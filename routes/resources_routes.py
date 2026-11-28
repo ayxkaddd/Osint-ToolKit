@@ -10,7 +10,7 @@ router = APIRouter(prefix="/api/resources")
 @router.get("/")
 def get_resources() -> JSONResponse:
     try:
-        with open("resources.json") as f:
+        with open("resources.json", encoding="utf-8") as f:
             resources = Resources.model_validate(json.load(f))
         resources.modules += [Module.model_validate(card) for card in _plugin_cards()]
         return resources

@@ -37,7 +37,7 @@ def hold(path: Path = LOCK_PATH) -> None:
     global _held
     if _held is not None:
         return
-    handle = open(path, "a+")
+    handle = open(path, "a+", encoding="utf-8")
     try:
         _lock(handle)
     except OSError:

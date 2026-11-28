@@ -46,16 +46,16 @@ def test_security_headers(client):
 
 
 def test_settings_reject_line_breaks(client):
-    before = Path(".env").read_text()
+    before = Path(".env").read_text(encoding="utf-8")
     for value in ["abc\nROOT_PASSWORD=x", "abc\rJWT_SECRET=x"]:
         response = client.post("/api/settings/update", json={"SERPAPI_KEY": value})
         assert response.status_code == 400 and "line breaks" in response.json()["detail"]
-    assert Path(".env").read_text() == before
+    assert Path(".env").read_text(encoding="utf-8") == before
 
 
 def test_settings_save_normal_values(client):
     assert client.post("/api/settings/update", json={"SERPAPI_KEY": "abc123"}).status_code == 200
-    assert "SERPAPI_KEY=abc123" in Path(".env").read_text()
+    assert "SERPAPI_KEY=abc123" in Path(".env").read_text(encoding="utf-8")
 
 
 def test_settings_only_editable_keys(client):
@@ -65,7 +65,7 @@ def test_settings_only_editable_keys(client):
 def test_reports_stay_inside_reports_folder(client):
     Path("reports").mkdir(exist_ok=True)
     Path("reports_x").mkdir(exist_ok=True)
-    Path("reports_x/leak.txt").write_text("secret")
+    Path("reports_x/leak.txt").write_text("secret", encoding="utf-8")
     for path in ["/reports/..%2freports_x%2fleak.txt", "/reports/..%2f.env", "/reports/%2e%2e/reports_x/leak.txt"]:
         response = client.get(path)
         assert response.status_code in (400, 403, 404)
@@ -299,11 +299,11 @@ def test_templates_have_no_inline_scripts_or_handlers():
     handler = re.compile(r'\son[a-z]+\s*=\s*["\']', re.I)
     problems = []
     for path in sorted((REPO / "templates").glob("*.html")):
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         problems += [f"{path.name}: {m.group(0)}" for m in inline_script.finditer(text)]
         problems += [f"{path.name}: {m.group(0)}" for m in handler.finditer(text)]
     for path in sorted((REPO / "static/js").rglob("*.js")):
-        problems += [f"{path.relative_to(REPO)}: {m.group(0)}" for m in handler.finditer(path.read_text())]
+        problems += [f"{path.relative_to(REPO)}: {m.group(0)}" for m in handler.finditer(path.read_text(encoding="utf-8"))]
     assert not problems, problems
 
 
@@ -314,7 +314,7 @@ def test_every_markup_action_is_registered():
     used, registered = {}, set()
     files = list((REPO / "templates").glob("*.html")) + list((REPO / "static/js").rglob("*.js"))
     for path in files:
-        text = re.sub(r'^\s*//[^\n]*', '', path.read_text(), flags=re.M)  # not the ones in comments
+        text = re.sub(r'^\s*//[^\n]*', '', path.read_text(encoding="utf-8"), flags=re.M)  # not the ones in comments
         for name in re.findall(r'data-(?:click|submit|img-error)="(\w+)"', text):
             used.setdefault(name, path.name)
         for block in re.findall(r'registerActions\(\{(.*?)\}\);', text, re.S):

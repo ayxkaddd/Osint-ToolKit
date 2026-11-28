@@ -153,7 +153,7 @@ class GHuntService:
                     raise GHuntError(f"GHunt is not logged in (run GHunt's `login` on the server). {summary}")
                 raise GHuntError(f"GHunt failed: {summary}")
             try:
-                return json.loads(output.read_text())
+                return json.loads(output.read_text(encoding="utf-8"))
             except json.JSONDecodeError as e:
                 raise GHuntError("GHunt produced unreadable output") from e
         finally:

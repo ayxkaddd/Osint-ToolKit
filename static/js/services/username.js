@@ -502,6 +502,12 @@ class OSINTSearch {
             case 'search_completed':
                 this.handleSearchCompleted(event.data);
                 break;
+
+            case 'error':
+                // The server couldn't run the search (e.g. no WhatsMyName site list)
+                showTemporaryNotification(event.data.message || 'The search failed', 'error');
+                this.stopSearch();
+                break;
         }
     }
 

@@ -12,7 +12,7 @@ def plugin_with_renderer():
     folder = Path("plugins/renderer_test")
     folder.mkdir()
     shutil.copy(REPO / "plugins/crtsh/plugin.yaml", folder / "plugin.yaml")
-    (folder / "renderer.js").write_text("registerPluginRenderer('renderer_test', () => null);\n")
+    (folder / "renderer.js").write_text("registerPluginRenderer('renderer_test', () => null);\n", encoding="utf-8")
     plugin_loader.refresh(force=True)
     yield "renderer_test"
     shutil.rmtree(folder)

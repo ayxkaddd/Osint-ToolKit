@@ -113,10 +113,10 @@ def cmd_new(args) -> int:
               "key": f"{plugin_id.upper()}_API_KEY"}
     folder.mkdir(parents=True)
     if args.python:
-        (folder / "plugin.yaml").write_text(PYTHON_YAML.format(**values))
-        (folder / "plugin.py").write_text(PYTHON_CODE.format(**values))
+        (folder / "plugin.yaml").write_text(PYTHON_YAML.format(**values), encoding="utf-8")
+        (folder / "plugin.py").write_text(PYTHON_CODE.format(**values), encoding="utf-8")
     else:
-        (folder / "plugin.yaml").write_text(NO_CODE.format(**values))
+        (folder / "plugin.yaml").write_text(NO_CODE.format(**values), encoding="utf-8")
     plugin_loader.write_trust(plugin_id, "local")
     files = ", ".join(p.name for p in sorted(folder.iterdir()))
     print(dedent(f"""\

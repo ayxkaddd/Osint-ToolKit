@@ -186,7 +186,7 @@ class ProxyPool:
             return
         seen: set[str] = set()
         urls: list[str] = []
-        for line in PROXY_FILE.read_text().splitlines():
+        for line in PROXY_FILE.read_text(encoding="utf-8").splitlines():
             url = parse_proxy(line, "http")
             if url and url not in seen:
                 seen.add(url)

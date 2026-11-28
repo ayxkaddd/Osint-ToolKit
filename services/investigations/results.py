@@ -118,7 +118,7 @@ class ResultsMixin:
         """Rebuild every index.json from the result files when the summary
         format changes (INDEX_VERSION), so listings never show stale summaries."""
         version_file = self.results_dir / ".index_version"
-        if version_file.exists() and version_file.read_text().strip() == str(INDEX_VERSION):
+        if version_file.exists() and version_file.read_text(encoding="utf-8").strip() == str(INDEX_VERSION):
             return
         investigations = self._load_investigations()
         for inv_id in investigations:
@@ -141,7 +141,7 @@ class ResultsMixin:
             self._save_cards(inv_id, {})
             self._update_cards(inv_id, records)
             self._touch(inv_id, investigations)
-        version_file.write_text(str(INDEX_VERSION))
+        version_file.write_text(str(INDEX_VERSION), encoding="utf-8")
 
     def get_investigation_results(self, investigation_id: UUID) -> list[dict[str, Any]]:
         """Result summaries for an investigation, newest first (no result payloads)."""

@@ -158,7 +158,7 @@ def _validation_message(error: ValidationError) -> str:
 def builtin_setting_keys() -> set:
     """API keys / paths of the built-in modules (resources.json)."""
     try:
-        modules = json.loads(RESOURCES_PATH.read_text()).get("modules", [])
+        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
     except (OSError, json.JSONDecodeError):
         return set()
     return {key.upper() for module in modules for key in (module.get("settings") or {})}

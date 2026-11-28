@@ -45,7 +45,7 @@ def _mask(value: str) -> str:
 def list_settings():
     """Editable settings per module with whether each is configured (values masked)."""
     try:
-        modules = json.loads(RESOURCES_PATH.read_text()).get("modules", [])
+        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
     except (OSError, json.JSONDecodeError):
         modules = []
     out = []

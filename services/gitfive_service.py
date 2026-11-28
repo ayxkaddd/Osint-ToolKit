@@ -64,7 +64,7 @@ class GitFiveService:
         username = self.normalize_username(username)
         output = self.output_path(username)
         if output.exists() and not refresh:
-            return json.loads(output.read_text()), True
+            return json.loads(output.read_text(encoding="utf-8")), True
 
         # Write to a temp file so a failed run never leaves (or returns) stale data
         tmp = output.with_name(output.name + ".tmp")
@@ -80,4 +80,4 @@ class GitFiveService:
             raise GitFiveError(f"GitFive failed: {result.error_summary()}")
 
         os.replace(tmp, output)
-        return json.loads(output.read_text()), False
+        return json.loads(output.read_text(encoding="utf-8")), False

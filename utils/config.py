@@ -53,7 +53,7 @@ def update_env(values: dict[str, Optional[str]]) -> None:
         # A line break would end the line and start another key in .env
         if any(c in str(key) + str(value or "") for c in "\r\n\x00"):
             raise ValueError(f"{key}: settings can't contain line breaks")
-    lines = ENV_PATH.read_text().splitlines() if ENV_PATH.exists() else []
+    lines = ENV_PATH.read_text(encoding="utf-8").splitlines() if ENV_PATH.exists() else []
     remaining = dict(values)
     out = []
     for line in lines:
@@ -70,7 +70,7 @@ def update_env(values: dict[str, Optional[str]]) -> None:
             out.append(f"{key}={value}")
 
     tmp = ENV_PATH.with_suffix(".tmp")
-    tmp.write_text("\n".join(out) + "\n")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
     os.replace(tmp, ENV_PATH)
 
     for key, value in values.items():

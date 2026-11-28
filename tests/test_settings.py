@@ -8,8 +8,8 @@ def test_real_env_is_not_loaded(app):
     real = REPO / ".env"
     if not real.exists():
         return
-    ours = {line.split("=", 1)[0] for line in Path(".env").read_text().splitlines() if "=" in line}
-    theirs = {line.split("=", 1)[0].strip() for line in real.read_text().splitlines()
+    ours = {line.split("=", 1)[0] for line in Path(".env").read_text(encoding="utf-8").splitlines() if "=" in line}
+    theirs = {line.split("=", 1)[0].strip() for line in real.read_text(encoding="utf-8").splitlines()
               if "=" in line and not line.lstrip().startswith("#")}
     assert not [key for key in theirs - ours if key in os.environ]
 

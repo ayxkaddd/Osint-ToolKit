@@ -80,7 +80,7 @@ class DNSReconService:
 
     async def run_httpx_toolkit(self, subdomains: list[str], warnings: list[str]) -> list[dict[str, Any]]:
         """Probe HTTP services with ProjectDiscovery httpx (JSON lines on stdout)."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode='w', encoding="utf-8", suffix='.txt', delete=False) as f:
             f.write("\n".join(subdomains))
             subdomain_file = f.name
         try:
