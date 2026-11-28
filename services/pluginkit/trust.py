@@ -26,7 +26,7 @@ def _hash(folder: Path) -> str:
 
 def load_trust() -> dict[str, dict[str, Any]]:
     try:
-        data = json.loads(TRUST_FILE.read_text())
+        data = json.loads(TRUST_FILE.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
@@ -42,7 +42,7 @@ def write_trust(plugin_id: str, mode: Optional[str], sha: str = "") -> None:
         else:
             trust.pop(plugin_id, None)
         TRUST_FILE.parent.mkdir(parents=True, exist_ok=True)
-        TRUST_FILE.write_text(json.dumps(trust, indent=2) + "\n")
+        TRUST_FILE.write_text(json.dumps(trust, indent=2) + "\n", encoding="utf-8")
 
 
 def _source(plugin_id: str, sha: str, trust: dict[str, dict[str, Any]]) -> str:

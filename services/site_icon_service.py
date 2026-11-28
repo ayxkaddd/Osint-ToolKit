@@ -71,7 +71,7 @@ async def _download(domain: str) -> Optional[str]:
                 f.write(response.content)
             os.replace(path + ".part", path)
             return path
-    with open(os.path.join(ICON_DIR, domain + ".missing"), "w"):
+    with open(os.path.join(ICON_DIR, domain + ".missing"), "w", encoding="utf-8"):
         pass
     return None
 

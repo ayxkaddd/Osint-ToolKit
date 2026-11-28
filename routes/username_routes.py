@@ -3,7 +3,8 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from services import mailbox_service as mailboxes
-from services.username_service import FOLLOW_MAX_DEPTH, FOLLOW_MAX_USERNAMES, StreamingUsernameSearchService
+from services.username_service import (FOLLOW_MAX_DEPTH, FOLLOW_MAX_USERNAMES, EventType, StreamEvent,
+                                       StreamingUsernameSearchService)
 import asyncio
 import logging
 from typing import Optional
@@ -11,7 +12,7 @@ from typing import Optional
 from utils.config import update_env
 from utils.investigation_decorator import save_investigation
 from utils.stream_reducers import reduce_username_search
-from utils.errors import fail
+from utils.errors import describe, fail
 
 router = APIRouter(prefix="/api/username")
 search_service = StreamingUsernameSearchService()
@@ -45,19 +46,30 @@ async def stream_search_sse(
     result if the client stops early).
     """
     async def generate():
-        async for event in search_service.stream_search(
-            username=username,
-            include_duckduckgo=include_duckduckgo,
-            extract_profile=extract_profile,
-            categories=categories,
-            priority_sites=priority_sites,
-            only_sites=only_sites,
-            check_mailboxes=check_mailboxes,
-            follow_clues=follow_clues,
-            max_depth=max_depth,
-            max_followed=max_followed,
-        ):
-            yield event.to_sse()
+        # The response has started by the time the search runs, so an exception
+        # raised here can't become an HTTP error page any more (Starlette answers
+        # "Caught handled exception, but response already started" and drops the
+        # connection). Report it to the page as an error event instead.
+        try:
+            async for event in search_service.stream_search(
+                username=username,
+                include_duckduckgo=include_duckduckgo,
+                extract_profile=extract_profile,
+                categories=categories,
+                priority_sites=priority_sites,
+                only_sites=only_sites,
+                check_mailboxes=check_mailboxes,
+                follow_clues=follow_clues,
+                max_depth=max_depth,
+                max_followed=max_followed,
+            ):
+                yield event.to_sse()
+        except HTTPException as e:
+            yield StreamEvent(event_type=EventType.ERROR, data={"message": str(e.detail)}).to_sse()
+        except Exception as e:
+            logger.exception("Username search failed")
+            yield StreamEvent(event_type=EventType.ERROR,
+                              data={"message": f"The search failed: {describe(e)}"}).to_sse()
 
     return StreamingResponse(
         generate(),

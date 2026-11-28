@@ -45,7 +45,7 @@ class HLRService:
         try:
             json_path = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sms_logins.json')
             logger.info('Loading credentials from: %s', json_path)
-            with open(json_path) as f:
+            with open(json_path, encoding="utf-8") as f:
                 creds = json.load(f)
             logger.info('Loaded credentials for regions: %s', ', '.join(creds.keys()))
             return creds

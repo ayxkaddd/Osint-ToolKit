@@ -31,7 +31,8 @@ shutil.copy(REPO / "resources.json", _workdir / "resources.json")
     # The proxy pool would otherwise fetch public proxy lists over the network at startup
     "PROXY_ENABLED=false\n"
     # Never the operator's real Google session (~/.malfrats/ghunt/creds.m) in tests
-    f"GHUNT_CREDS_PATH={_workdir / 'no-ghunt-session'}\n"
+    f"GHUNT_CREDS_PATH={_workdir / 'no-ghunt-session'}\n",
+    encoding="utf-8",
 )
 os.chdir(_workdir)
 sys.path.insert(0, str(REPO))

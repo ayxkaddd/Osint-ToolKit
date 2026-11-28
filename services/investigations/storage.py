@@ -34,7 +34,7 @@ _MIGRATED_DIRS: set = set()
 
 def _read_json(path: Path, default):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return default
@@ -43,7 +43,7 @@ def _read_json(path: Path, default):
 def _write_json_atomic(path: Path, data, compact: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, 'w') as f:
+    with open(tmp, 'w', encoding="utf-8") as f:
         if compact:
             json.dump(data, f, separators=(",", ":"), default=str)
         else:

@@ -233,7 +233,7 @@ def _google_cookies() -> Optional[dict[str, str]]:
     if not path.is_file():
         return None
     try:
-        cookies = json.loads(base64.b64decode(path.read_text()).decode())["cookies"]
+        cookies = json.loads(base64.b64decode(path.read_text(encoding="utf-8")).decode())["cookies"]
     except Exception:  # noqa: BLE001
         raise CheckError("The GHunt session file can't be read - run: ghunt login") from None
     return {str(k): str(v) for k, v in cookies.items()} if isinstance(cookies, dict) else None

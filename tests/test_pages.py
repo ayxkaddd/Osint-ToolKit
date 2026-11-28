@@ -72,21 +72,21 @@ def test_page_scripts_do_not_redeclare_shared_names():
     any_declaration = re.compile(r"^(?:async\s+)?(?:function\s+|const\s+|let\s+|class\s+)([A-Za-z_$][\w$]*)", re.M)
     lexical = re.compile(r"^(?:const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
     scripts = REPO / "static" / "js"
-    base = (REPO / "templates" / "base.html").read_text()
+    base = (REPO / "templates" / "base.html").read_text(encoding="utf-8")
     taken = {}
     for name in shared:
         assert f"/static/js/{name}" in base, f"{name} is no longer loaded by base.html"
-        for identifier in any_declaration.findall((scripts / name).read_text()):
+        for identifier in any_declaration.findall((scripts / name).read_text(encoding="utf-8")):
             assert identifier not in taken or name == taken[identifier], f"{identifier}: {taken[identifier]} and {name}"
             taken[identifier] = name
     clashes = []
     for path in sorted(scripts.rglob("*.js")):
         if path.name in shared or path.name == "lucide.js":
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         clashes += [f"{path.name}: {n} (also in {taken[n]})" for n in lexical.findall(text) if n in taken]
         # a shared const/let can't be redeclared as a function either
-        shared_lexical = {n for name in shared for n in lexical.findall((scripts / name).read_text())}
+        shared_lexical = {n for name in shared for n in lexical.findall((scripts / name).read_text(encoding="utf-8"))}
         clashes += [f"{path.name}: {n}" for n in any_declaration.findall(text) if n in shared_lexical and n not in lexical.findall(text)]
     assert not clashes, clashes
 

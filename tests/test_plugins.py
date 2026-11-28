@@ -12,7 +12,7 @@ def plugin_with_renderer():
     folder = Path("plugins/renderer_test")
     folder.mkdir()
     shutil.copy(REPO / "plugins/crtsh/plugin.yaml", folder / "plugin.yaml")
-    (folder / "renderer.js").write_text("registerPluginRenderer('renderer_test', () => null);\n")
+    (folder / "renderer.js").write_text("registerPluginRenderer('renderer_test', () => null);\n", encoding="utf-8")
     plugin_loader.refresh(force=True)
     yield "renderer_test"
     shutil.rmtree(folder)
@@ -65,7 +65,7 @@ def test_no_code_plugin_runs_end_to_end(client, local_api):
         "name: Local users\naccepts: [username]\n"
         f"request:\n  url: {url}/users\n  query:\n    q: \"{{value}}\"\n"
         "response:\n  items: \".\"\n  title: \"{login}\"\n  subtitle: \"{name}\"\n"
-        "  fields:\n    Email: email\n  entities:\n    email: email\n")
+        "  fields:\n    Email: email\n  entities:\n    email: email\n", encoding="utf-8")
     try:
         # a local address: off until the user says it's theirs
         plugin_loader.refresh(force=True)

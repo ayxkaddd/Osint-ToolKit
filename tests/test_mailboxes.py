@@ -280,7 +280,8 @@ def ghunt_session(tmp_path, monkeypatch):
     path = tmp_path / "creds.m"
     path.write_text(base64.b64encode(json.dumps({
         "cookies": {"SAPISID": "sapisid-value", "SID": "sid-value"},
-        "osids": {}, "android": {"master_token": "never-read", "authorization_tokens": {}}}).encode()).decode())
+        "osids": {}, "android": {"master_token": "never-read", "authorization_tokens": {}}}).encode()).decode(),
+        encoding="utf-8")
     update_env({m.GHUNT_CREDS_KEY: str(path)})
     yield path
     update_env({m.GHUNT_CREDS_KEY: previous, m.GMAIL_PERMISSION_KEY: None})

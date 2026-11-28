@@ -111,7 +111,7 @@ async def fingerprint_domains(domains: list[str]) -> AsyncGenerator[dict[str, An
     """Yields {"type": "domain", ...} per answering domain, then {"type": "complete"}."""
     domains = list(dict.fromkeys(d.strip().lower() for d in domains if d.strip()))[:MAX_DOMAINS]
     binary = get_setting("HTTPX_PATH", "httpx-toolkit") or "httpx-toolkit"
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt", delete=False) as f:
         f.write("\n".join(domains))
         list_file = f.name
     cmd = [binary, "-l", list_file, "-json", "-silent", "-no-color",

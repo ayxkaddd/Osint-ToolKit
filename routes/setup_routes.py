@@ -67,7 +67,7 @@ class AdminCredentials(BaseModel):
 def get_setup_state() -> SetupState:
     """Load setup state from file"""
     if SETUP_STATE_PATH.exists():
-        with open(SETUP_STATE_PATH) as f:
+        with open(SETUP_STATE_PATH, encoding="utf-8") as f:
             data = json.load(f)
             return SetupState(**data)
     return SetupState()
@@ -75,7 +75,7 @@ def get_setup_state() -> SetupState:
 
 def save_setup_state(state: SetupState):
     """Save setup state to file"""
-    with open(SETUP_STATE_PATH, 'w') as f:
+    with open(SETUP_STATE_PATH, 'w', encoding="utf-8") as f:
         json.dump(state.model_dump(), f, indent=2)
 
 
@@ -153,7 +153,7 @@ def check_go_tools() -> dict[str, dict[str, Any]]:
                 result = subprocess.run(
                     [info["command"], "-version"],
                     capture_output=True,
-                    text=True,
+                    text=True, encoding="utf-8", errors="replace",
                     timeout=5
                 )
                 raw = result.stdout.strip() or result.stderr.strip()
@@ -421,7 +421,7 @@ def install_go_tool(tool_name: str, package: str) -> dict[str, Any]:
                 ["go", "install", "-v", package],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=GO_INSTALL_TIMEOUT,
             )
         except subprocess.TimeoutExpired as e:
@@ -566,7 +566,7 @@ def setup_page(request: Request):
                 result = subprocess.run(
                     ["go", "version"],
                     capture_output=True,
-                    text=True,
+                    text=True, encoding="utf-8", errors="replace",
                     timeout=5
                 )
                 system_status["go_version"] = result.stdout.strip()
@@ -617,7 +617,7 @@ def setup_admin(
         # Read existing config if it exists
         existing_config = {}
         if CONFIG_PATH.exists():
-            with open(CONFIG_PATH) as f:
+            with open(CONFIG_PATH, encoding="utf-8") as f:
                 for line in f:
                     if "=" in line and not line.strip().startswith("#"):
                         key, val = line.strip().split("=", 1)
@@ -672,7 +672,7 @@ def setup_features(
     # Read existing config
     existing_config = {}
     if CONFIG_PATH.exists():
-        with open(CONFIG_PATH) as f:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
             for line in f:
                 if "=" in line and not line.strip().startswith("#"):
                     key, val = line.strip().split("=", 1)
@@ -736,7 +736,7 @@ def setup_apis(
     # Read existing config
     existing_config = {}
     if CONFIG_PATH.exists():
-        with open(CONFIG_PATH) as f:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
             for line in f:
                 if "=" in line and not line.strip().startswith("#"):
                     key, val = line.strip().split("=", 1)

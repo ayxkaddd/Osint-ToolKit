@@ -77,7 +77,7 @@ class MigrationMixin:
                 if changed:
                     self._write_result(inv_id, record)
                     repaired += 1
-        marker.write_text(datetime.now().isoformat())
+        marker.write_text(datetime.now().isoformat(), encoding="utf-8")
         if repaired:
             logger.info("Converted %d legacy investigation results to structured data", repaired)
 

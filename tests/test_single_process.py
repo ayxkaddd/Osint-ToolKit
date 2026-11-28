@@ -14,7 +14,7 @@ TRY_LOCK = (
 
 def _other_process(folder: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-c", TRY_LOCK, str(REPO)], cwd=folder,
-                          capture_output=True, text=True, timeout=30)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
 
 
 def test_second_process_on_the_folder_refuses(client):

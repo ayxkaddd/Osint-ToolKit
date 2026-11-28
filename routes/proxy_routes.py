@@ -28,7 +28,7 @@ class ProxySettings(BaseModel):
 async def get_proxies() -> dict:
     """Current toggles, the operator's list, and live pool health."""
     try:
-        text = PROXY_FILE.read_text()
+        text = PROXY_FILE.read_text(encoding="utf-8")
     except FileNotFoundError:
         text = ""
     status = pool.status()
@@ -50,7 +50,7 @@ async def save_proxies(settings: ProxySettings) -> dict:
         raise HTTPException(status_code=400, detail=f"Not valid proxies (use host:port or scheme://host:port): {shown}")
 
     PROXY_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PROXY_FILE.write_text("\n".join(valid) + ("\n" if valid else ""))
+    PROXY_FILE.write_text("\n".join(valid) + ("\n" if valid else ""), encoding="utf-8")
 
     env: dict[str, Optional[str]] = {
         "PROXY_ENABLED": "true" if settings.enabled else "false",

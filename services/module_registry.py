@@ -145,7 +145,7 @@ def setting_label(key: str) -> str:
         mtime = path.stat().st_mtime
         if _labels_cache["mtime"] != mtime:
             labels = {}
-            for module in json.loads(path.read_text()).get("modules", []):
+            for module in json.loads(path.read_text(encoding="utf-8")).get("modules", []):
                 for name, config in (module.get("settings") or {}).items():
                     # "SerpAPI Key (Optional)", "Telegram API ID (https://...)" -> the name alone
                     label = re.sub(r"\s*\([^)]*\)", "", str(config.get("label") or "")).strip()

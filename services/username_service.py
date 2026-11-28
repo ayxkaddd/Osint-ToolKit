@@ -388,7 +388,7 @@ class StreamingUsernameSearchService:
             return self._metadata_cache
 
         if self.WMN_LOCAL.exists():
-            self._metadata_cache = json.loads(self.WMN_LOCAL.read_text())
+            self._metadata_cache = json.loads(self.WMN_LOCAL.read_text(encoding="utf-8"))
             if time.time() - self.WMN_LOCAL.stat().st_mtime > self.WMN_MAX_AGE:
                 import threading
                 threading.Thread(target=self._refresh_metadata, daemon=True).start()
@@ -411,7 +411,7 @@ class StreamingUsernameSearchService:
                 raise ValueError("list has no sites")
             self.WMN_LOCAL.parent.mkdir(exist_ok=True)
             tmp = self.WMN_LOCAL.with_suffix(".json.part")
-            tmp.write_text(response.text)
+            tmp.write_text(response.text, encoding="utf-8")
             tmp.replace(self.WMN_LOCAL)
             self._metadata_cache = data
             logger.info("WhatsMyName list updated: %d sites", len(data["sites"]))
