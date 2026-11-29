@@ -287,6 +287,8 @@ export const pivoting = {
                 return this.stash.has(id) || this.state.data.collapsed.includes(id) || node.data('hidden') > 0;
             };
             const fresh = [];
+            // what a node hangs under may have changed (its home, its rank): the tree again
+            this.treeCache = null;
             for (const n of graph.nodes) {
                 const node = this.cy.getElementById(n.id);
                 if (node.length) {
@@ -317,7 +319,8 @@ export const pivoting = {
             }
             this.show('');
             this.loadSummary();
-            await this.grow(added.nodes(), around);
+            // a lookup started here grows into view; what came from elsewhere waits off the screen
+            await this.grow(added.nodes(), around, null, { anchor: around?.id(), reveal: !!around });
             this.pulse(added.nodes());
         } catch (error) {
             window.showTemporaryNotification?.(`The graph was not updated (${error.message})`, 'error');

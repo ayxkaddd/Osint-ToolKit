@@ -79,6 +79,11 @@ export const framing = {
     // Legend: the kinds of node drawn now
     // -----------------------------------------------------------------------
     renderLegend() {
+        // folded away: drawn when it is opened (toggleLegend)
+        if (this.legendBody.classList.contains('hidden')) {
+            this.legendShown = null;
+            return;
+        }
         const counts = new Map();
         const cards = new Map();
         const facts = new Map();
@@ -132,15 +137,19 @@ export const framing = {
             }`;
         const divider = (inner) =>
             inner ? `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1">${inner}</div>` : '';
-        this.legendBody.innerHTML =
+        const html =
             (cardRows || '') +
             (cardRows ? divider(rows) : rows) +
             divider(factRows) +
             `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1 text-gray-400">${shapes}</div>`;
+        if (html === this.legendShown) return;
+        this.legendShown = html;
+        this.legendBody.innerHTML = html;
     },
 
     toggleLegend() {
         const open = this.legendBody.classList.toggle('hidden');
+        if (!open) this.renderLegend();
         try {
             localStorage.setItem('graphLegend', open ? 'closed' : 'open');
         } catch {
@@ -151,10 +160,18 @@ export const framing = {
     // -----------------------------------------------------------------------
     // Minimap: the whole graph small, and where the screen is on it
     // -----------------------------------------------------------------------
-    // The nodes and links are drawn once per change (``nodesMoved``); panning and
-    // zooming only draw the frame of the screen over them
+    // The nodes and links are drawn once they stop moving (``nodesMoved``: not on every frame
+    // of an animation); panning and zooming only draw the frame of the screen over them
     drawMinimap(nodesMoved = true) {
-        this.minimapDirty = this.minimapDirty || nodesMoved;
+        if (nodesMoved) {
+            this.minimapDirty = true;
+            clearTimeout(this.minimapSettle);
+            this.minimapSettle = setTimeout(() => {
+                this.minimapSettle = null;
+                this.drawMinimap(false);
+            }, 150);
+            if (this.minimapBase) return;
+        }
         if (this.minimapQueued) return;
         this.minimapQueued = true;
         // at most every 80 ms: while zooming, every frame was a noticeable cost
@@ -171,7 +188,8 @@ export const framing = {
             const ratio = window.devicePixelRatio || 1;
             const width = canvas.clientWidth;
             const height = canvas.clientHeight;
-            if (this.minimapDirty || !this.minimapBase || this.minimapBase.width !== width * ratio) {
+            const settled = this.minimapDirty && !this.minimapSettle;
+            if (settled || !this.minimapBase || this.minimapBase.width !== width * ratio) {
                 this.minimapDirty = false;
                 this.minimapBase = this.drawMinimapBase(width, height, ratio);
             }

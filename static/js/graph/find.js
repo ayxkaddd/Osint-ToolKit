@@ -1,7 +1,6 @@
 // Finding your way: search (also inside folded groups), focus on a node, filters,
 // the path between two nodes, moving between nodes with the keyboard and the list of
 // keys. Methods of GraphView (view.js).
-import { spanningTree } from './layout.js';
 import { CARD_KINDS, MANUAL_TYPES, OFF, cardColor, typeColor } from './style.js';
 import { clip, typeName } from './view.js';
 
@@ -17,13 +16,17 @@ const TRIAGE_FILTERS = {
 };
 
 const KEYS = [
-    ['Click', 'A record or identifier: its panel, and what is under it; a group: open or fold it'],
-    ['Double-click', 'Fold what is under a record or identifier, or open it'],
+    ['Click', 'Select a node and show its panel'],
+    ['Double-click, or its +N / − badge', 'Open what is under a node, or fold it'],
+    ['Space', 'Open or fold the selected node'],
+    ['Space + drag', 'Move the graph'],
+    ['Scroll (touchpad)', 'Move the graph'],
+    ['Pinch, Ctrl + scroll, mouse wheel', 'Zoom'],
+    ['Shift + scroll', 'Move the graph sideways'],
     ['W', 'What we know: the case at a glance'],
     ['Right click / long press', 'The node’s menu'],
     ['Shift + drag', 'Select several nodes'],
-    ['← ↑ → ↓', 'Move to a connected node'],
-    ['Space', 'Open or fold the selected node'],
+    ['← ↑ → ↓', 'Move to a connected node; with nothing selected, move the graph'],
     ['/  or  Ctrl+F', 'Search'],
     ['F', 'Focus on the selected node (again: two steps)'],
     ['P', 'The path between two selected nodes'],
@@ -54,7 +57,7 @@ export const finding = {
         this.searchBox.classList.add('hidden');
         this.searchBox.querySelector('input').value = '';
         this.searchBox.querySelector('[data-search-more]').innerHTML = '';
-        this.cy.elements('.match, .search-dim').removeClass('match search-dim');
+        this.clearSearchMarks();
         this.matches = [];
         this.root.focus({ preventScroll: true });
         return true;
@@ -86,26 +89,43 @@ export const finding = {
         });
     },
 
+    clearSearchMarks() {
+        this.cy.batch(() => this.cy.elements('.match, .search-dim').removeClass('match search-dim'));
+        this.searchHits = null;
+    },
+
+    // What matches glows and the rest steps back; typing on restyles only the nodes that
+    // came in or went out (every element only when the search starts)
     searchHere(query) {
         const needle = query.trim().toLowerCase();
-        this.cy.batch(() => {
-            this.cy.elements('.match, .search-dim').removeClass('match search-dim');
-            if (needle.length < 2) {
-                this.matches = [];
-                return;
-            }
-            const drawn = this.cy.nodes().not(OFF);
-            const hits = drawn.filter((n) =>
-                [n.data('value'), n.data('display'), n.data('label'), n.data('target')].some((v) =>
-                    String(v ?? '')
-                        .toLowerCase()
-                        .includes(needle)
-                )
-            );
-            hits.addClass('match');
-            this.cy.elements().not(hits).addClass('search-dim');
+        if (needle.length < 2) {
+            this.clearSearchMarks();
+            this.matches = [];
+        } else {
+            const hits = this.cy
+                .nodes()
+                .not(OFF)
+                .filter((n) =>
+                    [n.data('value'), n.data('display'), n.data('label'), n.data('target')].some((v) =>
+                        String(v ?? '')
+                            .toLowerCase()
+                            .includes(needle)
+                    )
+                );
+            this.cy.batch(() => {
+                if (!this.searchHits) {
+                    this.cy.elements('.match, .search-dim').removeClass('match search-dim');
+                    this.cy.elements().not(hits).addClass('search-dim');
+                    hits.addClass('match');
+                } else {
+                    const before = this.searchHits.filter((n) => n.inside());
+                    before.difference(hits).removeClass('match').addClass('search-dim');
+                    hits.difference(before).removeClass('search-dim').addClass('match');
+                }
+            });
+            this.searchHits = hits;
             this.matches = hits.sort((a, b) => a.position('y') - b.position('y')).map((n) => n.id());
-        });
+        }
         this.matchAt = -1;
         this.searchBox.querySelector('[data-search-count]').textContent =
             needle.length < 2 ? '' : `${this.matches.length} here`;
@@ -117,8 +137,7 @@ export const finding = {
         const node = this.cy.getElementById(this.matches[this.matchAt]);
         this.cy.$(':selected').unselect();
         node.select();
-        this.moved = true;
-        this.cy.animate({ center: { eles: node }, zoom: Math.max(this.cy.zoom(), 0.8) }, { duration: motion(250) });
+        this.centerOn(node, { zoom: Math.max(this.cy.zoom(), 0.8), duration: motion(250) });
         this.searchBox.querySelector('[data-search-count]').textContent =
             `${this.matchAt + 1} of ${this.matches.length}`;
     },
@@ -205,7 +224,7 @@ export const finding = {
         if (!node.length || !node.is(OFF)) return;
         const s = this.state.data;
         const gone = [...s.hidden, ...s.removed];
-        const { parentOf } = spanningTree(this.cy.nodes());
+        const { parentOf } = this.fullTree();
         const hiders = [];
         for (let id = node.id(); id; id = parentOf.get(id)) if (gone.includes(id)) hiders.push(id);
         if (hiders.length) await this.showNodes(hiders);
@@ -220,6 +239,8 @@ export const finding = {
             return;
         }
         await this.unhideFor(node);
+        // what was opened is new to the search: marked again from the start
+        this.clearSearchMarks();
         this.searchHere(this.searchBox.querySelector('input').value);
         this.searchFolded(this.searchBox.querySelector('input').value);
         this.focusNode(match.id);
@@ -246,19 +267,19 @@ export const finding = {
         }
         const depth = this.focus?.id === id && this.focus.depth === 1 ? 2 : 1;
         this.focus = { id, depth };
-        this.refreshView();
         this.setMode(
             `Focus: ${clip(this.cy.getElementById(id).data('label')?.split('\n')[0] || id, 40)} · ${depth} step${depth > 1 ? 's' : ''} · F for ${depth === 1 ? 2 : 1} · Esc to leave`
         );
-        this.fit();
+        // fitted once the nodes are in their places
+        this.refreshView({ anchor: id }).then(() => this.fit());
     },
 
     leaveFocus() {
         if (!this.focus) return false;
+        const id = this.focus.id;
         this.focus = null;
-        this.refreshView();
         this.setMode('');
-        this.fit();
+        this.refreshView({ anchor: id }).then(() => this.fit());
         return true;
     },
 
@@ -350,7 +371,7 @@ export const finding = {
             if (d.kind === 'more') return matches(this.cy.getElementById(d.of));
             return d.kind === 'pending';
         };
-        const { parentOf } = spanningTree(this.cy.nodes());
+        const { parentOf } = this.fullTree();
         const keep = new Set();
         const shown = new Set();
         this.cy.nodes().forEach((n) => {
@@ -483,10 +504,10 @@ export const finding = {
         if (!this.filterPanel.classList.contains('hidden')) this.renderFilters();
     },
 
-    async refreshView() {
+    async refreshView({ anchor = null } = {}) {
         this.applyVisibility();
         this.updateStats();
-        await this.relayout();
+        await this.relayout({ anchor });
     },
 
     // -----------------------------------------------------------------------
@@ -520,8 +541,10 @@ export const finding = {
         this.onPath = true;
         const steps = found.path.nodes().length - 1;
         this.setMode(`Path: ${steps} step${steps === 1 ? '' : 's'} · Esc to clear`);
+        this.stopZoom();
+        this.cy.stop();
         this.moved = true;
-        this.cy.animate({ fit: { eles: found.path, padding: 80 } }, { duration: motion(300) });
+        this.cy.animate(this.fitView(found.path, 80), { duration: motion(300), easing: 'ease-in-out-cubic' });
     },
 
     clearPath() {
@@ -546,12 +569,10 @@ export const finding = {
         const mod = e.ctrlKey || e.metaKey;
         if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return (this.openSearch(), true);
         if (mod || e.altKey) return false;
-        if (key.startsWith('Arrow')) return (this.step(key.slice(5).toLowerCase()), true);
-        if (key === ' ') {
-            const node = this.cy.$('node:selected');
-            if (node.length === 1 && ['lookup', 'group'].includes(node.data('kind')))
-                this.toggle(node, { record: true });
-            else if (node.length === 1 && node.data('kind') === 'more') this.loadMore(node, { record: true });
+        if (key.startsWith('Arrow')) {
+            const direction = key.slice(5).toLowerCase();
+            if (this.cy.$('node:selected').length) this.step(direction);
+            else this.nudge(direction, e.shiftKey);
             return true;
         }
         if (key === 'f' || key === 'F') return (this.toggleFocus(), true);
@@ -565,54 +586,58 @@ export const finding = {
         return this.closeSearch() || this.clearPath() || this.leaveFocus();
     },
 
-    // To the connected node in that direction (nearest to the line), or the first root
+    // The graph moved a step that way (Shift: a bigger one), as the arrow keys scroll a page
+    nudge(direction, big = false) {
+        const [x, y] = { left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1] }[direction];
+        const step = big ? 360 : 90;
+        this.stopZoom();
+        this.moved = true;
+        this.cy.panBy({ x: x * step, y: y * step });
+    },
+
+    // To the connected node in that direction (nearest to the line)
     step(direction) {
         const drawn = this.cy.nodes().not(OFF);
         const current = this.cy.$('node:selected').first();
         let next;
-        if (!current.length) next = drawn.filter((n) => !n.incomers('node').not(OFF).length).first();
-        else {
-            const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction];
-            const from = current.position();
-            let best = Infinity;
-            current
-                .neighborhood('node')
-                .not(OFF)
-                .forEach((n) => {
-                    const dx = n.position('x') - from.x;
-                    const dy = n.position('y') - from.y;
-                    const along = dx * v[0] + dy * v[1];
-                    if (along <= 0) return;
-                    const across = Math.abs(dx * v[1] - dy * v[0]);
-                    const score = along + across * 2;
-                    if (score < best) {
-                        best = score;
-                        next = n;
-                    }
-                });
-            // nothing linked that way: the nearest drawn node that way
-            if (!next)
-                drawn.forEach((n) => {
-                    const dx = n.position('x') - from.x;
-                    const dy = n.position('y') - from.y;
-                    const along = dx * v[0] + dy * v[1];
-                    if (along <= 0 || n === current) return;
-                    const score = along + Math.abs(dx * v[1] - dy * v[0]) * 3;
-                    if (score < best) {
-                        best = score;
-                        next = n;
-                    }
-                });
-        }
+        const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction];
+        const from = current.position();
+        let best = Infinity;
+        current
+            .neighborhood('node')
+            .not(OFF)
+            .forEach((n) => {
+                const dx = n.position('x') - from.x;
+                const dy = n.position('y') - from.y;
+                const along = dx * v[0] + dy * v[1];
+                if (along <= 0) return;
+                const across = Math.abs(dx * v[1] - dy * v[0]);
+                const score = along + across * 2;
+                if (score < best) {
+                    best = score;
+                    next = n;
+                }
+            });
+        // nothing linked that way: the nearest drawn node that way
+        if (!next)
+            drawn.forEach((n) => {
+                const dx = n.position('x') - from.x;
+                const dy = n.position('y') - from.y;
+                const along = dx * v[0] + dy * v[1];
+                if (along <= 0 || n === current) return;
+                const score = along + Math.abs(dx * v[1] - dy * v[0]) * 3;
+                if (score < best) {
+                    best = score;
+                    next = n;
+                }
+            });
         if (!next?.length) return;
         this.cy.$(':selected').unselect();
         next.select();
-        const box = this.cy.extent();
-        const p = next.position();
-        if (p.x < box.x1 || p.x > box.x2 || p.y < box.y1 || p.y > box.y2) {
-            this.moved = true;
-            this.cy.animate({ center: { eles: next } }, { duration: motion(200) });
-        }
+        const area = this.viewArea();
+        const p = next.renderedPosition();
+        if (p.x < area.x1 + 30 || p.x > area.x2 - 30 || p.y < 60 || p.y > area.y2 - 30)
+            this.centerOn(next, { duration: motion(200) });
         if (!this.panel.classList.contains('hidden')) this.openPanel(next);
     },
 

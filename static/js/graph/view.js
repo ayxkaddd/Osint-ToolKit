@@ -13,7 +13,7 @@ import {
     stylesheet,
     typeColor,
 } from './style.js';
-import { GRID, box, overlaps, placeNew, treeLayout } from './layout.js';
+import { GRID, box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
 import { History, SavedView } from './state.js';
 import { editing } from './edit.js';
 import { pivoting } from './pivot.js';
@@ -158,9 +158,11 @@ export class GraphView {
                 'h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
             el.setAttribute('aria-label', el.title);
         });
-        // keys work while the graph has focus (clicking it gives it focus)
+        // keys work while the graph is on screen, wherever the focus is (not while typing)
         this.root.tabIndex = 0;
-        this.root.addEventListener('keydown', (e) => this.onKey(e));
+        window.addEventListener('keydown', (e) => this.onKey(e), true);
+        window.addEventListener('keyup', (e) => this.onKeyUp(e), true);
+        this.watchSpacePan();
         this.tray.addEventListener('click', (e) => this.onTrayClick(e));
         this.buildSearch();
         this.filterPanel = this.root.querySelector('.graph-filters');
@@ -197,6 +199,7 @@ export class GraphView {
             if (e.target.closest('[data-panel-edit]')) this.nodeDialog({ editing: this.panelNode });
             if (e.target.closest('[data-panel-add-to-case]'))
                 this.nodeDialog({ editing: this.panelNode, addToCase: true });
+            if (e.target.closest('[data-panel-toggle]') && shown?.length) this.toggle(shown, { record: true });
             const focus = e.target.closest('[data-focus-node]');
             if (focus) this.focusNode(focus.dataset.focusNode);
             const reveal = e.target.closest('[data-reveal-node]');
@@ -270,20 +273,70 @@ export class GraphView {
 
     fitAll() {
         this.stopZoom();
-        this.cy.fit(undefined, 64);
-        if (this.cy.zoom() > 1.1) this.cy.zoom({ level: 1.1, renderedPosition: this.center() });
-        this.besideSummary();
+        const drawn = this.cy.elements().not(OFF);
+        if (drawn.length) this.cy.viewport(this.fitView(drawn, 64, 1.1));
     }
 
-    // with the summary open on the left, the graph fits in the room beside it
-    besideSummary() {
-        const left = this.summaryOpen() ? this.summary.offsetWidth + 24 : 0;
+    // The part of the canvas, in pixels, that no panel covers: the summary on the left,
+    // a node's panel on the right
+    viewArea() {
         const width = this.canvas.clientWidth;
-        if (!left || width <= left * 2) return;
-        this.cy.zoom({
-            level: (this.cy.zoom() * (width - left)) / width,
-            renderedPosition: { x: width, y: this.canvas.clientHeight / 2 },
-        });
+        const x1 = this.summaryOpen() ? this.summary.offsetLeft + this.summary.offsetWidth + 12 : 0;
+        const x2 = this.panel.classList.contains('hidden') ? width : width - this.panel.offsetWidth;
+        return x2 - x1 < 200
+            ? { x1: 0, x2: width, y1: 0, y2: this.canvas.clientHeight }
+            : { x1, x2, y1: 0, y2: this.canvas.clientHeight };
+    }
+
+    // The zoom and pan that show ``eles`` in that part, ``padding`` pixels from its edges
+    fitView(eles, padding = 64, maxZoom = this.cy.maxZoom()) {
+        const b = eles.boundingBox();
+        const area = this.viewArea();
+        const w = Math.max(40, area.x2 - area.x1 - padding * 2);
+        const h = Math.max(40, area.y2 - area.y1 - padding * 2);
+        const zoom = Math.max(this.cy.minZoom(), Math.min(maxZoom, w / Math.max(b.w, 1), h / Math.max(b.h, 1)));
+        return {
+            zoom,
+            pan: {
+                x: (area.x1 + area.x2) / 2 - (b.x1 + b.w / 2) * zoom,
+                y: (area.y1 + area.y2) / 2 - (b.y1 + b.h / 2) * zoom,
+            },
+        };
+    }
+
+    // A node in the middle of that part
+    centerOn(node, { zoom = this.cy.zoom(), duration = motion(300) } = {}) {
+        this.stopZoom();
+        this.cy.stop();
+        this.moved = true;
+        const area = this.viewArea();
+        const p = node.position();
+        const pan = { x: (area.x1 + area.x2) / 2 - p.x * zoom, y: (area.y1 + area.y2) / 2 - p.y * zoom };
+        this.cy.animate({ zoom, pan }, { duration, easing: 'ease-in-out-cubic' });
+    }
+
+    // The node whose panel just opened, out from under the panel (or the summary)
+    keepClear(node) {
+        const area = this.viewArea();
+        const b = node.renderedBoundingBox({ includeLabels: true });
+        const margin = 40;
+        let dx = 0;
+        if (b.w > area.x2 - area.x1 - margin * 2) dx = (area.x1 + area.x2) / 2 - (b.x1 + b.x2) / 2;
+        else if (b.x2 > area.x2 - margin) dx = area.x2 - margin - b.x2;
+        else if (b.x1 < area.x1 + margin) dx = area.x1 + margin - b.x1;
+        if (Math.abs(dx) < 1) return;
+        this.stopZoom();
+        this.cy.stop();
+        this.moved = true;
+        const pan = this.cy.pan();
+        this.cy.animate({ pan: { x: pan.x + dx, y: pan.y } }, { duration: motion(250), easing: 'ease-in-out-cubic' });
+    }
+
+    // The tree over every node, shown or hidden (layout.js spanningTree), kept until nodes
+    // or links come or go: visibility, filters, folding and the layout all ask for it
+    fullTree() {
+        if (!this.treeCache) this.treeCache = spanningTree(this.cy.nodes());
+        return this.treeCache;
     }
 
     // Server nodes and edges as Cytoscape elements (new ones only)
@@ -311,6 +364,7 @@ export class GraphView {
                     ...(label ? { label } : {}),
                     ...(card ? { card } : {}),
                     color: card ? cardColor(card) : '#a78bfa',
+                    litColor: card ? cardColor(card) : '#a78bfa',
                 },
             });
         }
@@ -388,17 +442,19 @@ export class GraphView {
         });
     }
 
+    // The counts, the legend and the minimap; each drawn again only when what it shows changed
     updateStats() {
         this.renderLegend();
         this.drawMinimap();
         const s = this.statsData || {};
         const shown = this.cy.nodes('[kind = "identifier"]').not(OFF).length;
         const cards = this.cy.nodes('[kind = "card"]').not(OFF).length;
-        this.stats.textContent = `${shown} of ${s.identifiers ?? '?'} identifiers · ${cards} of ${s.cards ?? 0} records · ${s.lookups ?? 0} lookups${
+        const text = `${shown} of ${s.identifiers ?? '?'} identifiers · ${cards} of ${s.cards ?? 0} records · ${s.lookups ?? 0} lookups${
             s.noise || s.false_positive
                 ? ` · ${(s.noise || 0) + (s.false_positive || 0)} left out (noise, false positives)`
                 : ''
         }`;
+        if (this.stats.textContent !== text) this.stats.textContent = text;
     }
 
     // -----------------------------------------------------------------------
@@ -431,8 +487,17 @@ export class GraphView {
         cy.on('render', () => this.syncLanes());
         cy.on('position', 'node', () => (this.lanesDirty = true));
         cy.on('position add remove', () => this.drawMinimap());
+        // nodes or links came or went: the tree is worked out again when next asked for
+        cy.on('add remove', () => {
+            this.treeCache = null;
+            // a search marks every element again (find.js searchHere)
+            this.searchHits = null;
+        });
 
-        cy.on('tap', 'node', (e) => this.onTap(e.target));
+        cy.on('tap', 'node', (e) => this.onTap(e.target, e.position));
+        // the pointer on a node's +N / − badge: it can be clicked
+        cy.on('mousemove', 'node', (e) => this.badgeCursor(e.target, e.position));
+        cy.on('mouseout', 'node', () => this.badgeCursor(null));
         cy.on('tap', () => this.root.focus({ preventScroll: true }));
         // the order nodes were selected in (a link goes from the first to the second)
         cy.on(
@@ -457,12 +522,17 @@ export class GraphView {
         // while dragging: lined up with the nodes around or the grid (snap.js)
         cy.on('drag', 'node', (e) => this.snapMove(e.target, e));
         cy.on('free', 'node', () => this.snapEnd());
-        // double-click folds what hangs under a node, or opens it
-        cy.on('dbltap', 'node[kind = "identifier"], node[kind = "card"]', (e) =>
-            this.toggle(e.target, { record: true })
-        );
+        // double-click opens what hangs under a node, or folds it (a click only selects)
+        cy.on('dbltap', 'node', (e) => {
+            if (['identifier', 'card', 'lookup', 'group'].includes(e.target.data('kind')))
+                this.toggle(e.target, { record: true });
+        });
         cy.on('tap', (e) => {
-            if (e.target === cy) this.closePanel();
+            if (e.target !== cy && !e.target.isEdge()) return;
+            // the part of a badge outside its node (over the canvas or the link leaving it)
+            const badged = this.badgeAt(e.position);
+            if (badged) this.toggle(badged, { record: true });
+            else if (e.target === cy) this.closePanel();
         });
         cy.on('mouseover', 'node', (e) => this.hover(e.target, e.renderedPosition));
         cy.on('mouseout', 'node', () => this.unhover());
@@ -501,8 +571,10 @@ export class GraphView {
 
     fit() {
         this.stopZoom();
+        this.cy.stop();
         this.moved = true;
-        this.cy.animate({ fit: { eles: this.cy.elements().not(OFF), padding: 64 } }, { duration: motion(300) });
+        const drawn = this.cy.elements().not(OFF);
+        if (drawn.length) this.cy.animate(this.fitView(drawn), { duration: motion(300), easing: 'ease-in-out-cubic' });
     }
 
     zoomIn() {
@@ -553,23 +625,48 @@ export class GraphView {
         this.zooming = null;
     }
 
+    // Scrolling on the canvas: two fingers on a touchpad move the graph, as on a page; a
+    // pinch (the browser sends it as Ctrl + scroll), Ctrl + scroll and a mouse wheel zoom;
+    // Shift + scroll moves it sideways
     onWheel(e) {
-        // the side panel, tray and lists scroll as usual; only the canvas zooms
+        // the side panel, tray and lists scroll as usual
         if (!this.cy || !e.target.closest('.graph-canvas')) return;
         e.preventDefault();
         e.stopPropagation(); // before Cytoscape's own wheel zoom
         const box = this.canvas.getBoundingClientRect();
-        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.height : 1; // lines, pages, pixels
-        const dx = e.deltaX * unit;
-        const dy = e.deltaY * unit;
-        // a touchpad's sideways swipe moves the graph; pinch (ctrl + wheel) and the wheel zoom
-        if (!e.ctrlKey && Math.abs(dx) > Math.abs(dy)) {
-            this.moved = true;
-            this.cy.panBy({ x: -dx, y: 0 });
-            return;
+        // read before the deltas: Firefox says "lines" for a mouse wheel only when asked first
+        const mode = e.deltaMode;
+        const unit = mode === 1 ? 16 : mode === 2 ? box.height : 1; // lines, pages, pixels
+        let dx = e.deltaX * unit;
+        let dy = e.deltaY * unit;
+        const at = { x: e.clientX - box.left, y: e.clientY - box.top };
+        if (e.ctrlKey) return this.zoomBy(Math.exp(-dy * 0.012), at);
+        if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+        if (!e.shiftKey && this.isMouseWheel(e, mode)) return this.zoomBy(Math.exp(-dy * 0.0025), at);
+        this.stopZoom();
+        this.moved = true;
+        this.cy.panBy({ x: -dx, y: -dy });
+    }
+
+    // A mouse wheel's notch, not a touchpad's scroll. Firefox gives a wheel's in lines;
+    // Chrome in pixels, in steps of 120 (wheelDelta) with nothing sideways. A touchpad's
+    // gesture is many small, uneven steps: once one is seen, the next half second is the
+    // touchpad's too (a step of 120 can happen in it)
+    isMouseWheel(e, mode) {
+        const now = performance.now();
+        if (mode === 1 || mode === 2) return true;
+        if (now - (this.touchpadAt || 0) < 500) {
+            this.touchpadAt = now;
+            return false;
         }
-        const factor = Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0025));
-        this.zoomBy(factor, { x: e.clientX - box.left, y: e.clientY - box.top });
+        const notch = e.wheelDeltaY;
+        const wheel =
+            !e.deltaX &&
+            (notch
+                ? Math.abs(notch) >= 120 && notch % 120 === 0
+                : Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
+        if (!wheel) this.touchpadAt = now;
+        return wheel;
     }
 
     reload() {
@@ -579,20 +676,22 @@ export class GraphView {
     focusNode(id) {
         const node = this.cy.getElementById(id);
         if (!node.length) return;
-        this.stopZoom();
-        this.moved = true;
         this.cy.$(':selected').unselect();
         node.select();
-        this.cy.animate({ center: { eles: node }, zoom: Math.max(this.cy.zoom(), 0.9) }, { duration: motion(300) });
         this.openPanel(node);
+        this.centerOn(node, { zoom: Math.max(this.cy.zoom(), 0.9) });
     }
 
     // Where nodes go. The tree (layout.js) gives every node its own row, the same way each
     // time: growing pushes only the rows below down, smoothly, and nodes the analyst moved
     // stay where they were put. The web keeps every place and puts new nodes in free
     // space beside their parent (placeNew); ``full`` lays the web out again.
-    relayout({ animate = true, grown = null, full = false, initial = false } = {}) {
-        const { positions: tree, parentOf, decor } = treeLayout(this.cy);
+    //
+    // While it changes, the node the analyst is looking at stays where it is on screen
+    // (``anchor``: the node opened or folded, see anchorFor): the view moves with it as the
+    // nodes move, and only then, when new nodes are off the screen, towards them (``reveal``).
+    relayout({ animate = true, grown = null, full = false, initial = false, anchor = null, reveal = true } = {}) {
+        const { positions: tree, parentOf, decor } = treeLayout(this.cy, this.fullTree());
         this.parentOf = parentOf;
         this.scheduleSnapshot();
         const web = this.layoutName() === 'web';
@@ -664,12 +763,23 @@ export class GraphView {
         this.placeHints.clear();
         // many nodes moving at once: put in place (animating hundreds is slow on a modest laptop)
         const duration = animate && targets.size <= ANIMATE_MAX ? motion(260) : 0;
+        const keep = initial || full ? null : this.anchorFor(anchor, grown);
+        let pan = null;
+        if (keep && targets.has(keep.id())) {
+            const from = keep.position();
+            const to = targets.get(keep.id());
+            const zoom = this.cy.zoom();
+            const now = this.cy.pan();
+            if (Math.abs(to.x - from.x) > 0.5 || Math.abs(to.y - from.y) > 0.5)
+                pan = { x: now.x - (to.x - from.x) * zoom, y: now.y - (to.y - from.y) * zoom };
+        }
         const moves = [];
         targets.forEach((to, id) => {
             const node = this.cy.getElementById(id);
             const isNew = grown?.has(id);
             node.removeScratch('_to');
-            node.data('placed', true);
+            // set only when it changes: writing a node's data restyles it (every node, every layout)
+            if (!node.data('placed')) node.data('placed', true);
             const from = node.position();
             if (!duration) {
                 node.position(to);
@@ -683,9 +793,53 @@ export class GraphView {
                     .promise()
             );
         });
+        if (pan) {
+            // the same time and easing as the nodes: the anchor doesn't move on screen
+            this.stopZoom();
+            this.cy.stop();
+            this.moved = true;
+            if (duration)
+                moves.push(this.cy.animation({ pan }, { duration, easing: 'ease-in-out-cubic' }).play().promise());
+            else this.cy.pan(pan);
+        }
         if (web && targets.size) this.keepPlaces(targets);
-        if (grown?.size && !initial) this.bringIntoView([...grown].map((id) => targets.get(id)).filter(Boolean));
-        return Promise.all(moves);
+        const done = Promise.all(moves);
+        if (grown?.size && !initial && reveal) {
+            const points = [...grown].map((id) => targets.get(id)).filter(Boolean);
+            done.then(() => this.bringIntoView(points, keep));
+        }
+        return done;
+    }
+
+    // What the view keeps still while the graph changes: ``id`` (the node opened or folded)
+    // when it is on screen, else the selected node, else the one nearest the middle
+    anchorFor(id, grown = null) {
+        const area = this.viewArea();
+        const onScreen = (n) => {
+            if (!n?.length || n.is(OFF) || grown?.has(n.id())) return false;
+            const p = n.renderedPosition();
+            return p.x >= area.x1 && p.x <= area.x2 && p.y >= area.y1 && p.y <= area.y2;
+        };
+        const asked = id ? this.cy.getElementById(id) : null;
+        if (onScreen(asked)) return asked;
+        const selected = this.cy.$('node:selected').first();
+        if (onScreen(selected)) return selected;
+        const mid = { x: (area.x1 + area.x2) / 2, y: (area.y1 + area.y2) / 2 };
+        let best = null;
+        let nearest = Infinity;
+        this.cy
+            .nodes()
+            .not(OFF)
+            .forEach((n) => {
+                if (grown?.has(n.id())) return;
+                const p = n.renderedPosition();
+                const d = (p.x - mid.x) ** 2 + (p.y - mid.y) ** 2;
+                if (d < nearest) {
+                    nearest = d;
+                    best = n;
+                }
+            });
+        return onScreen(best) ? best : null;
     }
 
     pinnedIds() {
@@ -722,25 +876,30 @@ export class GraphView {
         });
     }
 
-    // New nodes off the screen (or under the toolbar): the view moves just enough to show
-    // them; the nodes stay where they are
-    bringIntoView(points) {
+    // New nodes off the screen (or under the toolbar or a panel): the view moves just enough
+    // to show them, never so far that ``keep`` (the node the analyst is at) goes off it; the
+    // nodes stay where they are
+    bringIntoView(points, keep = null) {
         if (!points.length) return;
         const zoom = this.cy.zoom();
         const pan = this.cy.pan();
-        const width = this.canvas.clientWidth;
-        const height = this.canvas.clientHeight;
+        const area = this.viewArea();
         // on screen, in pixels; the toolbar covers the top, the legend and minimap the bottom
         const xs = points.map((p) => p.x * zoom + pan.x);
         const ys = points.map((p) => p.y * zoom + pan.y);
-        const box = { x1: 60, x2: width - 60, y1: 90, y2: height - 60 };
+        const box = { x1: area.x1 + 60, x2: area.x2 - 60, y1: 90, y2: area.y2 - 60 };
         let dx = 0;
         let dy = 0;
         if (Math.min(...xs) < box.x1) dx = box.x1 - Math.min(...xs);
         else if (Math.max(...xs) > box.x2) dx = Math.max(box.x2 - Math.max(...xs), box.x1 - Math.min(...xs));
         if (Math.min(...ys) < box.y1) dy = box.y1 - Math.min(...ys);
         else if (Math.max(...ys) > box.y2) dy = Math.max(box.y2 - Math.max(...ys), box.y1 - Math.min(...ys));
-        if (!dx && !dy) return;
+        if (keep?.length && !keep.removed()) {
+            const k = keep.renderedPosition();
+            dx = Math.min(Math.max(dx, box.x1 - k.x), box.x2 - k.x);
+            dy = Math.min(Math.max(dy, box.y1 - k.y), box.y2 - k.y);
+        }
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
         this.stopZoom();
         this.moved = true;
         this.cy.animate(
@@ -791,26 +950,65 @@ export class GraphView {
     // -----------------------------------------------------------------------
     // Opening and folding
     // -----------------------------------------------------------------------
-    onTap(node) {
+    // A click selects a node and shows its panel; nothing on the graph moves. What hangs
+    // under it opens and folds with its +N / − badge, a double-click or Space.
+    onTap(node, at = null) {
         if (this.linking) return this.finishLink(node);
         const kind = node.data('kind');
         if (kind === 'pending') return node.data('status') === 'failed' ? this.dismissPending(node) : undefined;
         if (kind === 'more') return this.loadMore(node, { record: true });
-        if (kind === 'lookup' || kind === 'group') {
-            this.toggle(node, { record: true });
-            if (!this.panel.classList.contains('hidden')) this.openPanel(node);
-            return;
-        }
+        if (at && this.onBadge(node, at)) return this.toggle(node, { record: true });
         this.openPanel(node);
-        // clicking shows what hangs under it too (a double-click folds it)
-        if (['identifier', 'card'].includes(kind) && !node.data('open') && node.data('hidden'))
-            this.open(node, { record: true });
+        this.keepClear(node);
     }
 
-    toggle(node, options = {}) {
+    // The +N / − badge of a node, in the graph's coordinates (style.js decorate: ``toggle``)
+    badgeBox(node) {
+        const layer = (node.data('decor') || []).find((l) => l.toggle);
+        if (!layer) return null;
+        const w = node.width();
+        const h = node.height();
+        const bw = parseFloat(layer.w);
+        const bh = parseFloat(layer.h);
+        // as Cytoscape places a background image: a percentage of the room left, then the offset
+        const x1 = node.position('x') - w / 2 + ((w - bw) * parseFloat(layer.x)) / 100 + layer.ox;
+        const y1 = node.position('y') - h / 2 + ((h - bh) * parseFloat(layer.y)) / 100 + layer.oy;
+        return { x1, y1, x2: x1 + bw, y2: y1 + bh };
+    }
+
+    onBadge(node, at) {
+        const b = this.badgeBox(node);
+        const pad = 3 / Math.min(1, this.cy.zoom());
+        return !!b && at.x >= b.x1 - pad && at.x <= b.x2 + pad && at.y >= b.y1 - pad && at.y <= b.y2 + pad;
+    }
+
+    // A click beside a node that is on its badge (a badge sticks out of its node)
+    badgeAt(at) {
+        const near = this.cy
+            .nodes()
+            .not(OFF)
+            .filter((n) => {
+                const b = n.boundingBox();
+                return at.x >= b.x1 - 40 && at.x <= b.x2 + 40 && at.y >= b.y1 - 20 && at.y <= b.y2 + 20;
+            });
+        const hit = near.filter((n) => this.onBadge(n, at));
+        return hit.length ? hit.first() : null;
+    }
+
+    badgeCursor(node, at) {
+        const over = !!node && !!at && this.onBadge(node, at);
+        if (over !== this.overBadge) {
+            this.overBadge = over;
+            this.canvas.style.cursor = over ? 'pointer' : '';
+        }
+    }
+
+    async toggle(node, options = {}) {
         if (node.data('busy')) return;
-        if (node.data('open') && node.outgoers('node').length) return this.fold(node, options);
-        return this.open(node, options);
+        if (node.data('open') && node.outgoers('node').length) await this.fold(node, options);
+        else await this.open(node, options);
+        // its panel's Fold / +N button says what it does now
+        if (this.panelNode === node.id() && node.inside()) this.openPanel(node);
     }
 
     // record: remember it in the saved view and in undo; quiet: no animation or layout
@@ -845,7 +1043,7 @@ export class GraphView {
                 node.data('busy', false);
             }
         }
-        this.setData(node, { open: true });
+        this.setData(node, { open: true, hidden: 0 });
         this.attachManualEdges();
         if (record) {
             this.state.change((s) => {
@@ -855,7 +1053,7 @@ export class GraphView {
             this.history.push({ undo: () => this.foldById(id), redo: () => this.openById(id) });
         }
         if (quiet) return;
-        await this.grow(added.nodes(), node);
+        await this.grow(added.nodes(), node, null, { anchor: id });
     }
 
     async loadMore(more, { record = false, quiet = false } = {}) {
@@ -877,11 +1075,12 @@ export class GraphView {
         if (record) this.state.add('expanded', more.id());
         if (quiet) return;
         this.applyVisibility();
-        await this.grow(added.nodes(), null, from);
+        await this.grow(added.nodes(), null, from, { anchor: more.data('of') });
     }
 
-    // New nodes start small and clear at their parent and spring out to their places
-    async grow(nodes, parent, from = null) {
+    // New nodes start small and clear at their parent and spring out to their places.
+    // ``anchor``, ``reveal``: as relayout's (the view keeps the anchor still, then shows them)
+    async grow(nodes, parent, from = null, { anchor = parent?.id(), reveal = true } = {}) {
         nodes.forEach((n) => {
             // opened again: it goes back to where it was
             if (n.data('placed')) {
@@ -896,12 +1095,12 @@ export class GraphView {
         this.applyVisibility();
         this.refreshFoldable(this.cy.nodes());
         this.updateStats();
-        await this.relayout({ grown: new Set(nodes.map((n) => n.id())) });
+        await this.relayout({ grown: new Set(nodes.map((n) => n.id())), anchor, reveal });
     }
 
     // What hangs only under this node, in the tree: what folds into it. A node another
     // branch also links to stays (with what hangs under it).
-    branch(node, parentOf = this.parentOf) {
+    branch(node, parentOf = this.fullTree().parentOf) {
         const children = new Map();
         parentOf.forEach((parent, child) => {
             if (!children.has(parent)) children.set(parent, []);
@@ -936,6 +1135,16 @@ export class GraphView {
 
     async fold(node, { record = false, quiet = false } = {}) {
         const id = node.id();
+        const folding = this.branch(node);
+        if (!folding.length) {
+            // all that is under it hangs under other nodes too: nothing would go
+            if (!quiet)
+                window.showTemporaryNotification?.(
+                    'Nothing to fold: what is under it is also under other nodes',
+                    'info'
+                );
+            return;
+        }
         if (record) {
             this.state.change((s) => {
                 s.expanded = s.expanded.filter((x) => x !== id);
@@ -943,12 +1152,10 @@ export class GraphView {
             });
             this.history.push({ undo: () => this.openById(id), redo: () => this.foldById(id) });
         }
-        const folding = this.branch(node);
-        if (!folding.length) {
-            this.setData(node, { open: false });
-            return;
-        }
         const edges = folding.connectedEdges();
+        // what its +N badge says: the nodes right under it that fold away
+        const { parentOf } = this.fullTree();
+        const under = folding.filter((n) => parentOf.get(n.id()) === id).length;
         this.stash.set(node.id(), [...folding.jsons(), ...edges.jsons()]);
         node.data('busy', true);
         const duration = quiet || folding.length > ANIMATE_MAX ? 0 : motion(220);
@@ -962,11 +1169,11 @@ export class GraphView {
         if (folding.some((n) => n.id() === this.panelNode)) this.closePanel();
         this.cy.remove(folding);
         node.data('busy', false);
-        this.setData(node, { open: false });
+        this.setData(node, { open: false, hidden: Math.max(node.data('hidden') || 0, under) });
         if (quiet) return;
         this.refreshFoldable(this.cy.nodes());
         this.updateStats();
-        await this.relayout();
+        await this.relayout({ anchor: id });
     }
 
     async openById(id) {
@@ -987,20 +1194,62 @@ export class GraphView {
         });
     }
 
+    // Everything folded at once: one layout, and one step to undo
     async collapseAll() {
-        const open = this.cy
-            .nodes('[kind = "lookup"], [kind = "group"], [kind = "card"], [kind = "identifier"]')
-            .filter((n) => n.data('open') && n.outgoers('node').length);
-        // deepest first, so each fold keeps what is under it
-        const depth = (n) => {
+        const ids = await this.foldMany(
+            this.cy
+                .nodes('[kind = "lookup"], [kind = "group"], [kind = "card"], [kind = "identifier"]')
+                .filter((n) => n.data('open') && n.outgoers('node').length)
+                .map((n) => n.id())
+        );
+        if (!ids.length) return;
+        this.history.push({ undo: () => this.openMany(ids), redo: () => this.foldMany(ids) });
+        this.fit();
+    }
+
+    // Fold these quietly, the deepest first (each keeps what is folded inside it), then lay
+    // out once; the ones that folded
+    async foldMany(ids) {
+        const { parentOf } = this.fullTree();
+        const depth = (id) => {
             let d = 0;
-            for (let id = n.id(); this.parentOf.has(id); id = this.parentOf.get(id)) d++;
+            for (let at = id; parentOf.has(at); at = parentOf.get(at)) d++;
             return d;
         };
-        for (const node of open.sort((a, b) => depth(b) - depth(a)).toArray()) {
-            if (node.inside()) await this.fold(node, { record: true });
+        const folded = [];
+        for (const id of [...ids].sort((a, b) => depth(b) - depth(a))) {
+            const node = this.cy.getElementById(id);
+            if (!node.inside() || !node.data('open') || !node.outgoers('node').length) continue;
+            await this.fold(node, { quiet: true });
+            if (!node.data('open')) folded.push(id);
         }
-        this.fit();
+        this.state.change((s) => {
+            s.expanded = s.expanded.filter((x) => !folded.includes(x));
+            s.collapsed = [...new Set([...s.collapsed, ...folded])];
+        });
+        this.afterFolding();
+        await this.relayout({ animate: false });
+        return folded;
+    }
+
+    // Open these again quietly, the outermost first, then lay out once
+    async openMany(ids) {
+        for (const id of [...ids].reverse()) {
+            const node = this.cy.getElementById(id);
+            if (node.length && !node.data('open')) await this.open(node, { quiet: true });
+        }
+        this.state.change((s) => {
+            s.collapsed = s.collapsed.filter((x) => !ids.includes(x));
+            s.expanded = [...new Set([...s.expanded, ...ids])];
+        });
+        this.applyVisibility();
+        this.afterFolding();
+        await this.relayout({ animate: false });
+    }
+
+    afterFolding() {
+        this.refreshFoldable(this.cy.nodes());
+        this.updateStats();
     }
 
     // -----------------------------------------------------------------------
@@ -1012,7 +1261,11 @@ export class GraphView {
         this.cy.batch(() => {
             node.addClass('hover');
             node.neighborhood('node').addClass('near');
-            node.connectedEdges().data('color', color).addClass('lit');
+            // the hovered node's colour on its links (litColor: their own colour stays as it is)
+            // (one call each: on an empty collection data() gives nothing to go on with)
+            const edges = node.connectedEdges();
+            edges.data('litColor', color);
+            edges.addClass('lit');
         });
         this.showTooltip(this.nodeTooltip(node.data()), at);
     }
@@ -1038,7 +1291,7 @@ export class GraphView {
             if (d.cards > 1) lines.push([`In ${d.cards} records`, 'text-gray-400']);
             else if (d.found_by > 1) lines.push([`Found by ${d.found_by} lookups`, 'text-gray-400']);
             if (d.shared) lines.push([`Also in ${d.shared} other case${d.shared > 1 ? 's' : ''}`, 'text-indigo-300']);
-            if (d.hidden && !d.open) lines.push([`${d.hidden} more under it · click to open`, 'text-gray-500']);
+            if (d.hidden && !d.open) lines.push([`${d.hidden} more under it · double-click to open`, 'text-gray-500']);
         } else if (d.kind === 'card') {
             lines.push([`${cardName(d.card)}${d.date ? ` · ${d.date}` : ''}`, 'text-gray-500']);
             lines.push([d.title, 'text-white font-semibold'], [d.subtitle, 'text-gray-300 break-all']);
@@ -1049,7 +1302,7 @@ export class GraphView {
                 `Found by ${d.services.map((s) => moduleOf(s).name).join(', ')}${d.found_by > 1 ? ` (${d.found_by} lookups)` : ''}`,
                 'text-purple-300',
             ]);
-            if (d.hidden && !d.open) lines.push([`${d.hidden} more in it · click to open`, 'text-gray-500']);
+            if (d.hidden && !d.open) lines.push([`${d.hidden} more in it · double-click to open`, 'text-gray-500']);
         } else if (d.kind === 'fact') {
             lines.push([`${d.name} in ${d.count} records`, 'text-gray-500'], [d.label, 'text-white']);
         } else if (d.kind === 'lookup') {
@@ -1078,7 +1331,7 @@ export class GraphView {
                 [d.label, 'text-white'],
                 [d.section ? `From ${lookupTitle(d)}` : '', 'text-purple-300'],
                 [
-                    `${d.count} ${d.card ? 'records' : 'identifiers'} · click to ${d.open ? 'fold' : 'open'}`,
+                    `${d.count} ${d.card ? 'records' : 'identifiers'} · double-click to ${d.open ? 'fold' : 'open'}`,
                     'text-gray-400',
                 ]
             );
@@ -1190,11 +1443,23 @@ export class GraphView {
                     <div class="text-white font-semibold break-all mt-0.5">${esc(title)}</div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
+                    ${this.panelToggle(d)}
                     ${d.kind === 'identifier' ? '<button type="button" data-panel-menu class="text-gray-400 hover:text-white" aria-label="More" title="Look up, assess, note"><i data-lucide="ellipsis" class="w-5 h-5"></i></button>' : ''}
                     <button type="button" data-panel-close class="text-gray-400 hover:text-white" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
             </div>
             <div class="flex-1 overflow-y-auto custom-scrollbar px-5 py-4 space-y-5 text-sm">${body}</div>`;
+    }
+
+    // Open or fold what is under the node, from its panel
+    panelToggle(d) {
+        const node = this.cy.getElementById(d.id);
+        if (!node.length || !['identifier', 'card', 'lookup', 'group'].includes(node.data('kind'))) return '';
+        const open = node.data('open') && node.outgoers('node').length;
+        const hidden = node.data('kind') === 'group' ? node.data('count') : node.data('hidden');
+        if (!open && !hidden) return '';
+        const title = open ? 'Fold what is under it' : `Show the ${hidden} under it`;
+        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i data-lucide="${open ? 'fold-horizontal' : 'unfold-horizontal'}" class="w-3.5 h-3.5"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
     }
 
     panelBody(details) {
@@ -1312,7 +1577,7 @@ export class GraphView {
                     ? `<p class="text-xs text-gray-500">and ${esc(d.count - details.members.length)} more</p>`
                     : '';
             return [
-                `<div class="text-gray-300">${esc(d.count)} ${d.card ? 'records' : 'identifiers'}, folded. Click the group to open it.</div>`,
+                `<div class="text-gray-300">${esc(d.count)} ${d.card ? 'records' : 'identifiers'}${d.open ? '' : ', folded'}.</div>`,
                 details.owner ? section('Under', nodeRow(details.owner)) : '',
                 // why a group of domains is likely one owner's (the NS page's reasons)
                 section(

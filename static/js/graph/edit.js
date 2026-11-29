@@ -1,7 +1,6 @@
 // Editing the graph: putting the saved view back, hiding and removing nodes (and
 // the tray that brings them back), moving, adding nodes and links, the context
 // menus, keys, and undo / redo. Methods of GraphView (view.js), kept here.
-import { spanningTree } from './layout.js';
 import { CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, cardColor, typeColor } from './style.js';
 import { clip, typeName } from './view.js';
 
@@ -59,7 +58,7 @@ export const editing = {
         this.attachManualEdges();
 
         // folded: the deepest first, so each keeps what is folded inside it
-        this.parentOf = spanningTree(this.cy.nodes()).parentOf;
+        this.parentOf = this.fullTree().parentOf;
         const depth = (id) => {
             let d = 0;
             for (let at = id; this.parentOf.has(at); at = this.parentOf.get(at)) d++;
@@ -103,7 +102,7 @@ export const editing = {
     applyVisibility() {
         if (!this.cy) return;
         const gone = [...this.state.data.hidden, ...this.state.data.removed];
-        const { parentOf } = spanningTree(this.cy.nodes());
+        const { parentOf } = this.fullTree();
         this.cy.batch(() => {
             this.cy.elements('.is-hidden').removeClass('is-hidden');
             for (const id of gone) {
@@ -124,7 +123,7 @@ export const editing = {
         const s = this.state.data;
         ids = ids.filter((id) => !s.hidden.includes(id) && !s.removed.includes(id));
         if (!ids.length) return;
-        const { parentOf } = spanningTree(this.cy.nodes());
+        const { parentOf } = this.fullTree();
         let going = this.cy.collection();
         ids.forEach((id) => {
             const node = this.cy.getElementById(id);
@@ -453,13 +452,31 @@ export const editing = {
         ]);
     },
 
+    // The graph's keys, wherever the focus is while the graph is on screen: not while typing,
+    // or while a dialog or a menu is open (they have their own keys)
+    keysLive(e) {
+        if (!this.cy || !this.root.isConnected || this.root.closest('.hidden') || !this.root.offsetParent) return false;
+        const target = e.target instanceof Element ? e.target : null;
+        if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return false;
+        return !document.querySelector(
+            '#graphDialog, #contextMenu, #pivotMenu, .modal:not(.hidden), [aria-modal="true"]:not(.hidden)'
+        );
+    },
+
     onKey(e) {
-        if (e.target.closest('input, textarea, select, [contenteditable]') || document.getElementById('graphDialog'))
-            return;
+        if (!this.keysLive(e)) return;
         const mod = e.ctrlKey || e.metaKey;
         const key = e.key.toLowerCase();
         const selected = this.cy?.$('node:selected') || [];
         let handled = true;
+        // Space: held and dragged it moves the graph, pressed it opens or folds (onKeyUp)
+        if (e.key === ' ' && !mod && !e.altKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat && !this.spaceHeld) this.spaceHeld = { panned: false };
+            this.canvas.style.cursor = 'grab';
+            return;
+        }
         // the graph's keys aren't the page's too (/ also goes to the lookup box in the header)
         if (key !== 'escape' && this.onFindKey(e)) {
             e.preventDefault();
@@ -496,6 +513,75 @@ export const editing = {
             e.preventDefault();
             e.stopPropagation();
         }
+    },
+
+    onKeyUp(e) {
+        if (e.key !== ' ' || !this.spaceHeld) return;
+        const held = this.spaceHeld;
+        this.spaceHeld = null;
+        this.canvas.style.cursor = this.spacePan ? 'grabbing' : '';
+        e.preventDefault();
+        e.stopPropagation();
+        if (!held.panned && this.keysLive(e)) this.toggleSelected();
+    },
+
+    // The selected node opened or folded (Space)
+    toggleSelected() {
+        const node = this.cy.$('node:selected');
+        if (node.length !== 1) return;
+        if (node.data('kind') === 'more') this.loadMore(node, { record: true });
+        else if (['identifier', 'card', 'lookup', 'group'].includes(node.data('kind')))
+            this.toggle(node, { record: true });
+    },
+
+    // Space + drag moves the graph, whatever is under the pointer (a node isn't dragged)
+    watchSpacePan() {
+        const stop = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        };
+        this.root.addEventListener(
+            'mousedown',
+            (e) => {
+                if (!this.spaceHeld || e.button !== 0 || !e.target.closest('.graph-canvas')) return;
+                stop(e);
+                this.spacePan = { x: e.clientX, y: e.clientY };
+                this.canvas.style.cursor = 'grabbing';
+            },
+            true
+        );
+        window.addEventListener(
+            'mousemove',
+            (e) => {
+                if (!this.spacePan) return;
+                stop(e);
+                const dx = e.clientX - this.spacePan.x;
+                const dy = e.clientY - this.spacePan.y;
+                this.spacePan = { x: e.clientX, y: e.clientY };
+                if (!dx && !dy) return;
+                if (this.spaceHeld) this.spaceHeld.panned = true;
+                this.stopZoom();
+                this.moved = true;
+                this.cy.panBy({ x: dx, y: dy });
+            },
+            true
+        );
+        window.addEventListener(
+            'mouseup',
+            (e) => {
+                if (!this.spacePan) return;
+                stop(e);
+                this.spacePan = null;
+                this.canvas.style.cursor = this.spaceHeld ? 'grab' : '';
+            },
+            true
+        );
+        // the window lost the keys (another window took them): no Space held any more
+        window.addEventListener('blur', () => {
+            this.spaceHeld = null;
+            this.spacePan = null;
+            if (this.canvas) this.canvas.style.cursor = '';
+        });
     },
 
     async undo() {

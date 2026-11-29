@@ -181,11 +181,13 @@ const laneRank = (lane) => {
 const widthOf = (node) => (PILLS.has(node.data('kind')) ? node.data('w') : CELL - GRID);
 
 // Positions for the nodes on screen; ``parentOf`` is over every node, shown or hidden
-// (what folds or hides with a node); ``decor``: lanes, grids and clusters (lanes.js)
-export function treeLayout(cy) {
+// (what folds or hides with a node); ``decor``: lanes, grids and clusters (lanes.js).
+// ``whole``: spanningTree(cy.nodes()) when the caller has it already
+export function treeLayout(cy, whole = null) {
     // not ':visible': Cytoscape counts a clear node as not visible, and new nodes start clear
     const visible = cy.nodes().not(OFF);
-    const { parentOf, childrenOf, topLevel } = spanningTree(visible);
+    const everything = visible.length === cy.nodes().length;
+    const { parentOf, childrenOf, topLevel } = everything && whole ? whole : spanningTree(visible);
     const node = (id) => cy.getElementById(id);
     const inGrid = new Set();
 
@@ -477,7 +479,7 @@ export function treeLayout(cy) {
             edge.toggleClass('in-grid', tree && inGrid.has(edge.target().id()));
         });
     });
-    const all = visible.length === cy.nodes().length ? parentOf : spanningTree(cy.nodes()).parentOf;
+    const all = everything ? parentOf : (whole || spanningTree(cy.nodes())).parentOf;
     return { positions, parentOf: all, decor };
 }
 

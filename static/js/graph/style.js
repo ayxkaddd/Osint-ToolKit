@@ -192,9 +192,14 @@ export function decorate(data) {
     const layers = [];
     const add = (uri, extra) =>
         layers.push({ uri, w: '55%', h: '55%', x: '50%', y: '50%', ox: 0, oy: 0, fit: 'none', over: false, ...extra });
-    const badge = (b, corner) => {
+    const badge = (b, corner, toggle = false) => {
         const [x, y, ox, oy] = CORNERS[corner];
-        add(b.uri, { w: `${b.w}px`, h: `${b.h}px`, x, y, ox, oy, over: true });
+        add(b.uri, { w: `${b.w}px`, h: `${b.h}px`, x, y, ox, oy, over: true, toggle });
+    };
+    // +N: what is folded under it, a click opens it; −: open, a click folds it (view.js onBadge)
+    const foldBadge = () => {
+        if (!data.open && data.hidden) badge(pillBadge(`+${data.hidden}`, '#6d28d9'), 'right', true);
+        else if (data.open && data.foldable) badge(pillBadge('−', '#374151'), 'right', true);
     };
 
     if (data.kind === 'identifier') {
@@ -203,7 +208,7 @@ export function decorate(data) {
         if (data.status === 'confirmed') badge(iconBadge('check', PURPLE), 'top-right');
         else if (data.status === 'important') badge(iconBadge('star', AMBER, '#1f1300'), 'top-right');
         if (data.shared) badge(sharedBadge(data.shared), 'bottom-right');
-        if (!data.open && data.hidden) badge(pillBadge(`+${data.hidden}`, '#6d28d9'), 'right');
+        foldBadge();
     } else if (data.kind === 'card') {
         // the picture (or the kind's icon) on the left, the text beside it (stylesheet)
         const side = { w: '34px', h: '34px', x: '0%', ox: 9 };
@@ -217,7 +222,7 @@ export function decorate(data) {
         if (data.flags?.includes('password')) badge(iconBadge('key-round', '#b91c1c'), 'top-right');
         else if (data.flags?.length && data.card === 'breach') badge(iconBadge('shield-alert', '#9a3412'), 'top-right');
         if (data.found_by > 1) badge(pillBadge(`×${data.found_by}`, '#4c1d95'), 'top-left');
-        if (!data.open && data.hidden) badge(pillBadge(`+${data.hidden}`, '#6d28d9'), 'right');
+        foldBadge();
     } else if (data.kind === 'fact') {
         add(iconUri(FACT_KINDS[data.fact]?.icon || 'link', data.color, 0.9), { w: '50%', h: '50%' });
         badge(pillBadge(String(data.count), '#374151'), 'top-right');
@@ -229,13 +234,12 @@ export function decorate(data) {
     } else if (data.kind === 'lookup') {
         add(iconUri(data.icon || 'terminal', '#c4b5fd', 0.9), { w: '16px', h: '16px', x: '0%', ox: 12 });
         // + how many findings it hides; − when it is open and can fold
-        if (data.open && data.foldable) badge(pillBadge('−', '#374151'), 'right');
-        else if (!data.open && data.hidden) badge(pillBadge(`+${data.hidden}`, '#6d28d9'), 'right');
+        foldBadge();
     } else if (data.kind === 'group') {
         // a group of accounts shows one of their pictures
         if (data.pictures?.length) add(data.pictures[0], { w: '100%', h: '100%', fit: 'cover' });
         else add(iconUri(CARD_KINDS[data.card]?.icon || 'layers', data.color, 0.75));
-        badge(pillBadge(data.open ? '−' : String(data.count), data.open ? '#1f2937' : '#6d28d9'), 'top-right');
+        badge(pillBadge(data.open ? '−' : String(data.count), data.open ? '#1f2937' : '#6d28d9'), 'top-right', true);
     } else if (data.kind === 'pending') {
         add(
             iconUri(
@@ -294,6 +298,8 @@ export function stylesheet() {
                 'background-clip': (ele) => (ele.data('decor') || []).map((l) => (l.over ? 'none' : 'node')),
                 'background-image-containment': (ele) =>
                     (ele.data('decor') || []).map((l) => (l.over ? 'over' : 'inside')),
+                // badges stick out of their node: drawn whole, not cut at its edge
+                'bounds-expansion': (ele) => ((ele.data('decor') || []).some((l) => l.over) ? 18 : 0),
                 'background-image-crossorigin': 'null',
                 'background-image-smoothing': 'yes',
                 'overlay-opacity': 0,
@@ -499,8 +505,9 @@ export function stylesheet() {
         {
             selector: 'edge.lit',
             style: {
-                'line-color': 'data(color)',
-                'target-arrow-color': 'data(color)',
+                // (links the analyst drew and pending lookups' have no colour of their own)
+                'line-color': (e) => e.data('litColor') || '#a78bfa',
+                'target-arrow-color': (e) => e.data('litColor') || '#a78bfa',
                 'line-opacity': 1,
                 width: 2.6,
             },
