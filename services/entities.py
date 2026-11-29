@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Optional
 from collections.abc import Iterable
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import phonenumbers
 
@@ -653,6 +653,108 @@ def username_clues_read(result: dict[str, Any]) -> dict[str, Any]:
                                   else r for r in results]}
 
 
+# A found profile's page says a lot about the site and nothing about its owner: its home
+# page, its own accounts elsewhere, default pictures, search pages, API addresses. Each
+# is on every profile of that site, so as identifiers they tie unrelated people together.
+PICTURE_WORDS = {"image", "images", "img", "avatar", "avatars", "picture", "pic", "pics", "photo", "photos", "icon",
+                 "icons", "favicon", "logo", "banner", "background", "backgrounds", "texture", "snapcode", "thumb",
+                 "thumbnail", "cover", "sprite", "header"}
+PICTURE_PATH_RE = re.compile(r"/(avatars?|images?|img|icons?|thumbs?|thumbnails?|textures?|emojis?)/", re.I)
+DEFAULT_PICTURE_RE = re.compile(r"default[_-]?(avatar|profile|user|photo|image|pic)|/defaults?/|placeholder", re.I)
+PROFILE_PATH_RE = re.compile(r"results\[(\d+)\]\.profile_data(?=[.\[]|$)")
+ACCOUNT_URL_PATH_RE = re.compile(r"results\[(\d+)\]\.url$")
+
+
+def _key_words(key: str) -> list[str]:
+    """profile_image_url, snapcodeImage -> ["profile", "image", "url"], ["snapcode", "image"]"""
+    return [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+", key)]
+
+
+def _at(result: Any, path: str) -> Any:
+    """The value at a JSON path (results[3].profile_data.email)."""
+    for name, index in re.findall(r"([^.\[\]]+)|\[(\d+)\]", path):
+        if index:
+            result = result[int(index)] if isinstance(result, list) and int(index) < len(result) else None
+        else:
+            result = result.get(name) if isinstance(result, dict) else None
+    return result
+
+
+def username_site_noise(result: dict[str, Any]):
+    """For a username search: (entity, path) -> whether it is about a found account's site
+    rather than its owner (see PICTURE_WORDS). The account's own address, its clues and
+    what its fields say about the owner (an email, a name, a link to another site) stay."""
+    from services.investigations.cards import host, site_id      # cards imports this module
+    from services.username_clues import site_own_names, is_site_own
+
+    sites = result.get("results") if isinstance(result.get("results"), list) else []
+    contexts: dict[int, Optional[dict[str, Any]]] = {}
+
+    def context(i: int) -> Optional[dict[str, Any]]:
+        if i not in contexts:
+            site = sites[i] if i < len(sites) and isinstance(sites[i], dict) else None
+            if site is None:
+                contexts[i] = None
+            else:
+                ids = {x for x in (site_id(host(site.get("url"))), site_id(site.get("site_name"))) if x}
+                names, initials = site_own_names(str(site.get("site_name") or ""), None)
+                profile = site.get("profile_data") if isinstance(site.get("profile_data"), dict) else {}
+                owner = {re.sub(r"[^a-z0-9]", "", str(v).lower().lstrip("@"))
+                         for v in (site.get("searched"), result.get("username"), profile.get("username"))
+                         if isinstance(v, str) and v}
+                contexts[i] = {"ids": ids, "own": (names | {x for x in ids if len(x) >= 3}, initials),
+                               "owner": owner - {""}}
+        return contexts[i]
+
+    def noise(entity: Entity, path: str) -> bool:
+        if path.startswith("followed[") and ".via" in path:
+            return True     # how a followed username was reached: the account and clue again
+        if path.startswith("mailboxes[") and entity.type == "domain":
+            return True     # the mail provider's
+        m = ACCOUNT_URL_PATH_RE.match(path)
+        if m and entity.type == "url":
+            # an address the site is checked at that doesn't name the account (an API
+            # endpoint, the same for every username): not the account's address
+            site = context(int(m.group(1)))
+            flat = re.sub(r"[^a-z0-9]", "", unquote(entity.value).lower())
+            return site is not None and bool(site["owner"]) and not any(o in flat for o in site["owner"])
+        m = PROFILE_PATH_RE.match(path)
+        if not m or entity.type not in ("url", "domain"):
+            return False
+        site = context(int(m.group(1)))
+        if site is None:
+            return False
+        keys = re.findall(r"[^.\[\]]+", path[m.end():])
+        if entity.type == "domain":
+            if site_id(entity.value) in site["ids"]:
+                return True
+            value = _at(result, path)
+            # a fediverse handle (jdoe@mastodon.social) or a no-reply address: the server's domain
+            if isinstance(value, str) and "@" in value:
+                return "noreply" in entity.value or not any("mail" in k.lower() for k in keys)
+            # a "website" that is a profile on a platform (roblox.com/users/7145/profile): the
+            # platform's domain; someone's own site (johndoe.dev, johndoe.dev/blog) stays
+            if isinstance(value, str) and "//" in value:
+                parts = [part for part in urlparse(value).path.split("/") if part]
+                flat = re.sub(r"[^a-z0-9]", "", unquote(value.split("//", 1)[1].partition("/")[2]).lower())
+                return len(parts) > 1 or any(o in flat for o in site["owner"])
+            return False
+        url = urlparse(entity.value)
+        if site_id(url.hostname or "") in site["ids"]:
+            return True     # the profile again, the site's pages, pictures, API addresses
+        if any(w in PICTURE_WORDS for k in keys for w in _key_words(k)) \
+                or PICTURE_PATH_RE.search(url.path) or DEFAULT_PICTURE_RE.search(entity.value):
+            return True
+        if url.path in ("", "/") and not url.query and not (keys and keys[-1].lower() in OWN_SITE_KEYS):
+            return True     # a site's home page (someone's own site stays)
+        handle = next((part for part in reversed(url.path.split("/")) if part), "").lstrip("@")
+        flat = re.sub(r"[^a-z0-9]", "", handle.lower())
+        # the site's own account elsewhere (twitter.com/rumblevideo on Rumble)
+        return bool(flat) and flat not in site["owner"] and is_site_own(handle, site["own"])
+
+    return noise
+
+
 def gitfive_confirmed(result: dict[str, Any]) -> dict[str, Any]:
     """A GitFive result with only what is the target's (see GITFIVE_UNCONFIRMED)."""
     registered = result.get("registered_emails")
@@ -677,8 +779,10 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
     out: dict[str, tuple[Entity, str]] = {}
     if service == "gitfive" and isinstance(result, dict):
         result = gitfive_confirmed(result)
+    site_noise = None
     if service == "username" and isinstance(result, dict):
         result = username_clues_read(result)
+        site_noise = username_site_noise(result)
     if service == "ns" and isinstance(result, list):
         result = {"domains": result}     # the domains on both name servers
     if isinstance(result, dict) and result.get("kind") == "plugin_result":
@@ -691,6 +795,8 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
     national: list[tuple[str, str]] = []     # (as written, path) - by hand only
 
     def add(entity: Optional[Entity], path: str, typed: bool = False):
+        if entity and site_noise and site_noise(entity, path):
+            return
         if written is not None and entity and (entity.key in out or typed or not is_noise(entity)):
             forms = written.setdefault(entity.key, [])
             if entity.display and entity.display not in forms:
