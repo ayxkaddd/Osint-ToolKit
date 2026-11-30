@@ -494,6 +494,10 @@ export const editing = {
             );
         else if (key === 'n') this.nodeDialog({});
         else if (key === 'w') this.toggleSummary();
+        // leads (leads.js): the next one, a dead end, look it up (Enter on a button presses it)
+        else if (key === 'g') this.nextLead();
+        else if (key === 'd' && selected.length === 1) this.toggleDeadEnd(selected);
+        else if (key === 'enter' && selected.length === 1 && !e.target.closest?.('button, a')) this.lookUp(selected);
         else if (key === 'l') {
             if (selected.length === 2) this.linkDialog(...this.selectionOrder(selected));
             else this.startLink(selected.length === 1 ? selected : null);

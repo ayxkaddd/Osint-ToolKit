@@ -22,6 +22,8 @@ import { framing } from './chrome.js';
 import { snapping } from './snap.js';
 import { summing } from './summary.js';
 import { laning } from './lanes.js';
+import { LEAD_NAMES, LINK_NAMES, leading } from './leads.js';
+import { acting } from './actions.js';
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
@@ -142,6 +144,7 @@ export class GraphView {
             <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-[#0f1017] border border-[#24283b] rounded-lg px-3 py-2 text-xs text-gray-200 shadow-2xl"></div>
             <div class="graph-message hidden absolute inset-0 flex items-center justify-center text-sm text-gray-400"></div>
             <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm" aria-label="What we know"></aside>
+            <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-[#1a1b26] border border-[#24283b] rounded-lg p-0.5 shadow-xl" role="toolbar" aria-label="The selected node"></div>
             <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-[#1a1b26] border-l border-[#24283b] shadow-2xl z-30 flex flex-col" aria-label="Selected node"></aside>`;
         this.canvas = this.root.querySelector('.graph-canvas');
         this.tooltip = this.root.querySelector('.graph-tooltip');
@@ -153,6 +156,7 @@ export class GraphView {
         this.modeBar = this.root.querySelector('.graph-mode');
         this.buildSummary();
         this.buildLanes();
+        this.buildActions();
         this.root.querySelectorAll('.graph-toolbar button, .graph-toolbar a').forEach((el) => {
             el.className =
                 'h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
@@ -204,6 +208,12 @@ export class GraphView {
             if (focus) this.focusNode(focus.dataset.focusNode);
             const reveal = e.target.closest('[data-reveal-node]');
             if (reveal) this.revealNode(reveal.dataset.revealNode);
+            // the node's lead settled by hand, looked up, or left out (leads.js)
+            const mark = e.target.closest('[data-lead-mark]');
+            if (mark && shown?.length) this.markLead(shown.id(), mark.dataset.leadMark || null);
+            const lookUp = e.target.closest('[data-lead-lookup]');
+            if (lookUp && shown?.length) this.lookUp(shown, lookUp);
+            if (e.target.closest('[data-leave-out]') && shown?.length) this.leaveOut(shown.id());
         });
         window.refreshIcons?.();
     }
@@ -385,6 +395,9 @@ export class GraphView {
             const shown = String(node.display || node.value);
             data.label = clip(node.type === 'url' ? shown.replace(/^https?:\/\/(www\.)?/i, '') : shown);
             data.w = data.h = node.root ? 42 : 34;
+            // still to look up, looked up, a dead end: as the server says, unless settled by hand
+            data.lead_auto = node.lead;
+            data.lead = this.leadOf(node.id, node.lead);
         } else if (node.kind === 'card') {
             data.color = cardColor(node.card);
             // title, then who (the name or username on it), else when
@@ -495,6 +508,8 @@ export class GraphView {
         });
 
         cy.on('tap', 'node', (e) => this.onTap(e.target, e.position));
+        // the selected node's actions over it (actions.js)
+        this.watchActions();
         // the pointer on a node's +N / − badge: it can be clicked
         cy.on('mousemove', 'node', (e) => this.badgeCursor(e.target, e.position));
         cy.on('mouseout', 'node', () => this.badgeCursor(null));
@@ -629,8 +644,8 @@ export class GraphView {
     // pinch (the browser sends it as Ctrl + scroll), Ctrl + scroll and a mouse wheel zoom;
     // Shift + scroll moves it sideways
     onWheel(e) {
-        // the side panel, tray and lists scroll as usual
-        if (!this.cy || !e.target.closest('.graph-canvas')) return;
+        // the side panel, tray and lists scroll as usual (the selected node's bar is the graph's)
+        if (!this.cy || !e.target.closest('.graph-canvas, .graph-actions')) return;
         e.preventDefault();
         e.stopPropagation(); // before Cytoscape's own wheel zoom
         const box = this.canvas.getBoundingClientRect();
@@ -1288,7 +1303,18 @@ export class GraphView {
                     { confirmed: 'Confirmed', important: 'Important', false_positive: 'False positive' }[d.status],
                     'text-purple-300',
                 ]);
-            if (d.cards > 1) lines.push([`In ${d.cards} records`, 'text-gray-400']);
+            if (d.lead === 'open')
+                lines.push([`${LEAD_NAMES.open}${d.lead_why ? ` · ${d.lead_why}` : ''}`, 'text-amber-300']);
+            else if (d.lead === 'dead_end')
+                lines.push([
+                    d.lead_auto === 'dead_end' ? 'Dead end: looked up, nothing found' : 'Dead end (you marked it)',
+                    'text-gray-400',
+                ]);
+            if (d.cards > 1)
+                lines.push([
+                    `In ${d.cards} records${d.link ? ` · ${LINK_NAMES[d.link].toLowerCase()}` : ''}`,
+                    'text-gray-400',
+                ]);
             else if (d.found_by > 1) lines.push([`Found by ${d.found_by} lookups`, 'text-gray-400']);
             if (d.shared) lines.push([`Also in ${d.shared} other case${d.shared > 1 ? 's' : ''}`, 'text-indigo-300']);
             if (d.hidden && !d.open) lines.push([`${d.hidden} more under it · double-click to open`, 'text-gray-500']);
@@ -1516,6 +1542,8 @@ export class GraphView {
                 status || d.note
                     ? `<div class="space-y-1">${status ? `<div class="text-purple-300">${esc(status)}</div>` : ''}${d.note ? `<div class="text-gray-300 whitespace-pre-line">${esc(d.note)}</div>` : ''}</div>`
                     : '',
+                this.leadBlock(d),
+                this.linkBlock(details.link, { section, nodeRow }),
                 section('In these records', (details.cards || []).map(nodeRow).join('')),
                 section('Looked up with', (details.searched_in || []).map(lookupRow).join('')),
                 section('Found by', (details.found_in || []).map(lookupRow).join('')),
@@ -1593,6 +1621,46 @@ export class GraphView {
             ].join('');
         }
         return '';
+    }
+
+    // Where the identifier is as a lead, and what to do with it: look it up, or settle it
+    leadBlock(d) {
+        const mark = this.state.data.leads?.[d.id] || null;
+        const lead = this.leadOf(d.id, d.lead);
+        const small = (attrs, icon, text, on = false) =>
+            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-[#24283b] text-gray-300 hover:text-white hover:border-purple-500'}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i>${esc(text)}</button>`;
+        const says =
+            lead === 'open'
+                ? `<span class="text-amber-300">${LEAD_NAMES.open}</span>${d.lead_why ? `<span class="text-gray-400"> · ${esc(d.lead_why)}</span>` : ''}`
+                : lead === 'dead_end'
+                  ? `<span class="text-gray-300">Dead end</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'looked up, nothing found'}</span>`
+                  : lead === 'done'
+                    ? `<span class="text-gray-300">${mark ? 'Checked' : 'Looked up'}</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'see what it found below'}</span>`
+                    : '<span class="text-gray-500">No module looks this up</span>';
+        return `
+            <div class="rounded-lg border border-[#24283b] bg-[#14151f] px-3 py-2 space-y-2">
+                <div class="text-xs">${says}</div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${small('data-lead-lookup', 'search', 'Look up')}
+                    ${small(`data-lead-mark="${mark === 'done' ? '' : 'done'}"`, 'check-check', 'Checked', mark === 'done')}
+                    ${small(`data-lead-mark="${mark === 'dead_end' ? '' : 'dead_end'}"`, 'ban', 'Dead end', lead === 'dead_end')}
+                </div>
+            </div>`;
+    }
+
+    // How much this identifier being in several records says about them being one person's
+    linkBlock(link, { section, nodeRow }) {
+        if (!link) return '';
+        const color = { strong: 'text-emerald-300', fair: 'text-amber-300', weak: 'text-red-300' }[link.level];
+        return section(
+            'How strong a link',
+            `<div class="space-y-2">
+                <div class="${color} font-semibold">${esc(LINK_NAMES[link.level])}</div>
+                <p class="text-xs text-gray-400">${esc(link.why)}</p>
+                ${link.also?.length ? `<div><div class="text-xs text-gray-500 mb-1">The same records are also linked by</div>${link.also.map(nodeRow).join('')}</div>` : ''}
+                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i data-lucide="unlink" class="w-3.5 h-3.5"></i>Not the same person: leave it out</button>
+            </div>`
+        );
     }
 
     // A card's panel: everything the record says, what it holds (to look up further), where
@@ -1685,3 +1753,5 @@ Object.assign(GraphView.prototype, framing);
 Object.assign(GraphView.prototype, snapping);
 Object.assign(GraphView.prototype, summing);
 Object.assign(GraphView.prototype, laning);
+Object.assign(GraphView.prototype, leading);
+Object.assign(GraphView.prototype, acting);

@@ -130,6 +130,16 @@ export const framing = {
         const shapes = `
             ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-[#3b3f57] bg-[#0f1017] shrink-0"></span>Lookup (on no identifier)</div>' : ''}
             <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-gray-500 outline outline-1 outline-offset-1 outline-gray-600 shrink-0"></span>Group, folded</div>
+            ${
+                this.cy.nodes('[kind = "identifier"][lead = "open"]').not(OFF).length
+                    ? `<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 shrink-0"></span>Not looked up yet</div>
+                       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 outline outline-2 outline-offset-1 shrink-0" style="outline-color:#f59e0b"></span>Worth looking up next (G)</div>`
+                    : ''
+            }${
+                this.cy.nodes('[kind = "identifier"][lead = "dead_end"]').not(OFF).length
+                    ? '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-gray-500 opacity-50 shrink-0"></span>Dead end</div>'
+                    : ''
+            }
             <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-purple-300 shrink-0"></span>Your link</div>${
                 this.cy.edges('[kind = "clue"]').not(OFF).length
                     ? `<div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed shrink-0" style="border-color:#fbbf24"></span>Found in a profile</div>`

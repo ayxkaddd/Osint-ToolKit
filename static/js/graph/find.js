@@ -19,6 +19,9 @@ const KEYS = [
     ['Click', 'Select a node and show its panel'],
     ['Double-click, or its +N / − badge', 'Open what is under a node, or fold it'],
     ['Space', 'Open or fold the selected node'],
+    ['G', 'Go to the next lead: the best identifier not looked up yet'],
+    ['Enter', 'Look up the selected identifier with a module'],
+    ['D', 'Mark the selected identifier a dead end (again: undo)'],
     ['Space + drag', 'Move the graph'],
     ['Scroll (touchpad)', 'Move the graph'],
     ['Pinch, Ctrl + scroll, mouse wheel', 'Zoom'],
@@ -312,6 +315,7 @@ export const finding = {
             leaked: false,
             linked: false,
             noise: false,
+            leads: false,
             ...(this.state.data.filters || {}),
         };
     },
@@ -328,7 +332,8 @@ export const finding = {
             f.date_from ||
             f.date_to ||
             f.shared_only ||
-            f.noise
+            f.noise ||
+            f.leads
         );
     },
 
@@ -344,7 +349,7 @@ export const finding = {
             !(f.date_to && day(value) && day(value) > f.date_to);
         // filters on records, and on identifiers
         const byCard = !!(f.kinds.length || f.leaked || f.modules.length);
-        const byIdentifier = !!(f.types.length || f.triage.length || f.shared_only || f.linked);
+        const byIdentifier = !!(f.types.length || f.triage.length || f.shared_only || f.linked || f.leads);
         const cardMatches = (d) =>
             (!f.kinds.length || f.kinds.includes(d.card)) &&
             (!f.modules.length || (d.services || []).some((s) => f.modules.includes(s))) &&
@@ -353,10 +358,11 @@ export const finding = {
             dated(d.date || d.first_seen);
         const identifierMatches = (d) => {
             if (f.types.length && !f.types.includes(d.type)) return false;
-            if (d.kind === 'manual') return true;
+            if (d.kind === 'manual') return !f.leads;
             if (f.triage.length && !f.triage.includes(d.status || 'none')) return false;
             if (f.shared_only && !d.shared) return false;
             if (f.linked && !d.linked) return false;
+            if (f.leads && d.lead !== 'open') return false;
             return dated(d.last_seen) || dated(d.first_seen);
         };
         const matches = (n) => {
@@ -465,6 +471,7 @@ export const finding = {
                 `<div class="flex items-center gap-2"><input type="date" data-filter-date="date_from" value="${attr(f.date_from || '')}" class="flex-1 bg-gray-950 border border-gray-700 rounded px-2 py-1 text-xs text-white"><span class="text-gray-500 text-xs">to</span><input type="date" data-filter-date="date_to" value="${attr(f.date_to || '')}" class="flex-1 bg-gray-950 border border-gray-700 rounded px-2 py-1 text-xs text-white"></div>`
             )}
             <div class="px-3 py-2 space-y-1">
+                ${box('flag', 'leads', 'Only leads not looked up yet', f.leads)}
                 ${box('flag', 'leaked', 'Only breaches that leaked a password', f.leaked)}
                 ${box('flag', 'linked', 'Only what links records together', f.linked)}
                 ${box('flag', 'shared_only', 'Only what other cases have too', f.shared_only)}

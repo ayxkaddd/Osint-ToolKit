@@ -350,7 +350,9 @@ export function treeLayout(cy, whole = null) {
                 n.data('kind') === 'fact'
                     ? `${n.data('name')} ${n.data('label')}`
                     : String(n.data('display') || n.data('value'));
-            links.get(root).set(n.id(), label.length > 30 ? `${label.slice(0, 29)}…` : label);
+            // a short username, a name, an IP: says little on its own (graph.py _assess_links)
+            const weak = n.data('link') === 'weak';
+            links.get(root).set(n.id(), { label: label.length > 30 ? `${label.slice(0, 29)}…` : label, weak });
         }
     });
     // units: a cluster's trees one under another, or a tree on its own; in the trees' order
@@ -451,7 +453,15 @@ export function treeLayout(cy, whole = null) {
             y1: u.y - GRID / 2,
             y2: u.y + u.h + GRID / 2,
         };
-        if (u.cluster) decor.clusters.push({ ...box, links: [...(links.get(u.root)?.values() || [])].slice(0, 3) });
+        if (u.cluster) {
+            const by = [...(links.get(u.root)?.values() || [])];
+            decor.clusters.push({
+                ...box,
+                links: by.slice(0, 3).map((l) => l.label),
+                // only weak links hold the trees together: worth checking before taking them as one
+                weak: by.length > 0 && by.every((l) => l.weak),
+            });
+        }
         if (u.loose) {
             decor.lanes.push({
                 x: box.x1 + GRID / 2 + 4,

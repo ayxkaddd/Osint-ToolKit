@@ -208,6 +208,10 @@ export function decorate(data) {
         if (data.status === 'confirmed') badge(iconBadge('check', PURPLE), 'top-right');
         else if (data.status === 'important') badge(iconBadge('star', AMBER, '#1f1300'), 'top-right');
         if (data.shared) badge(sharedBadge(data.shared), 'bottom-right');
+        // a dead end; a lead the analyst checked some other way (leads.js)
+        if (data.lead === 'dead_end') badge(iconBadge('ban', '#374151', '#d1d5db'), 'top-left');
+        else if (data.lead === 'done' && data.lead_auto === 'open')
+            badge(iconBadge('check', '#374151', '#d1d5db'), 'top-left');
         foldBadge();
     } else if (data.kind === 'card') {
         // the picture (or the kind's icon) on the left, the text beside it (stylesheet)
@@ -419,6 +423,16 @@ export function stylesheet() {
         { selector: 'node[?root]', style: { 'border-width': 3, 'font-weight': 'bold' } },
         { selector: 'node[status = "confirmed"]', style: { 'border-color': PURPLE, 'border-width': 3 } },
         { selector: 'node[status = "false_positive"]', style: { opacity: 0.35, 'border-style': 'dashed' } },
+        // leads (leads.js): not looked up yet, dashed; the best of them ringed; dead ends step back
+        {
+            selector: 'node[kind = "identifier"][lead = "open"]',
+            style: { 'border-style': 'dashed', 'border-dash-pattern': [5, 3] },
+        },
+        {
+            selector: 'node[kind = "identifier"][lead = "open"][?lead_top]',
+            style: { 'outline-width': 2, 'outline-color': AMBER, 'outline-offset': 3, 'outline-opacity': 0.85 },
+        },
+        { selector: 'node[kind = "identifier"][lead = "dead_end"]', style: { opacity: 0.55 } },
         {
             selector: 'node.hover',
             style: {

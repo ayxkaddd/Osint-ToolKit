@@ -279,6 +279,8 @@ export const pivoting = {
         try {
             const graph = await this.api('graph');
             this.statsData = graph.stats;
+            // a finished lookup settles its identifier's lead: the list of leads is asked again
+            this.leadsData = null;
             // folded by the analyst, or closed by the server's budget: what is new waits in it
             const folded = (id) => {
                 const node = this.cy.getElementById(id);
@@ -313,6 +315,7 @@ export const pivoting = {
             if (!added.nodes().length) {
                 this.refreshFoldable(this.cy.nodes());
                 this.updateStats();
+                this.loadSummary();
                 // a pending node may have gone: the rows close up
                 await this.relayout();
                 return;
