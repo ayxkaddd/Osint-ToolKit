@@ -734,7 +734,8 @@ def read_plugin(result: dict, method: str, subject: list[str]) -> list[dict[str,
             continue
         fields = [(f[0], f[1]) for f in item.get("fields") or [] if isinstance(f, (list, tuple)) and len(f) == 2]
         labels = [str(label) for label, _ in fields]
-        kind = _plugin_kind(plugin, labels)
+        # a card may say what it is (a site's contacts beside the accounts it links to)
+        kind = item.get("kind") if item.get("kind") in CARD_KINDS else _plugin_kind(plugin, labels)
         title, subtitle = _text(item.get("title"), 120), _text(item.get("subtitle"), 80)
         site = _text(item.get("site"), 200).lower() or None
         if kind == "breach":

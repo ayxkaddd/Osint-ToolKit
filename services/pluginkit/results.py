@@ -80,6 +80,7 @@ def normalize_item(obj: Union[Item, Mapping[str, Any]], plugin: Plugin) -> dict[
         "site": site,
         "icon": icon,
         "category": _text(obj.get("category")).strip()[:80],
+        "kind": _text(obj.get("kind")).strip()[:20],
         "fields": fields[:100],
         "entities": entities,
     }
