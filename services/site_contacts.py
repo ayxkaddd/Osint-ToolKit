@@ -20,7 +20,8 @@ Then the accounts it links to are read as username search reads a found profile
 (``read_account``: socid_extractor, then the page's own profile data), for the name,
 picture, bio and the identifiers on them.
 
-``read_page`` is the reading (no network); ``crawl`` fetches the pages.
+``read_page`` is the reading (no network); ``crawl`` fetches the pages; ``lookup`` is the
+whole lookup, as saved: the site, the accounts, the Stripe accounts and the merchants.
 """
 import asyncio
 import json
@@ -314,7 +315,7 @@ def read_page(html: str, url: str, domain: str, found: Found, site_links=None) -
         elif "/cdn-cgi/l/email-protection#" in low:
             found.emails.setdefault(_email(_cloudflare_email(href.rsplit("#", 1)[1]) or "") or "", url)
         else:
-            _read_link(urljoin(url, href), a.get_text(" ", strip=True), domain, found, site_links)
+            _read_link(urljoin(url, href), a.get_text(" ", strip=True), domain, found, site_links, url)
     for tag in soup.find_all(attrs={"data-cfemail": True}):
         found.emails.setdefault(_email(_cloudflare_email(str(tag["data-cfemail"])) or "") or "", url)
     for script in soup.find_all("script", src=True):
@@ -354,14 +355,15 @@ def read_page(html: str, url: str, domain: str, found: Found, site_links=None) -
     found.emails.pop("", None)
 
 
-def _read_link(url: str, text: str, domain: str, found: Found, site_links) -> None:
+def _read_link(url: str, text: str, domain: str, found: Found, site_links, page: str = "") -> None:
+    """A link on ``page``: a WhatsApp number, a payment link, the site's own page to read, an account."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower().removeprefix("www.")
     if host in ("wa.me", "api.whatsapp.com", "web.whatsapp.com", "whatsapp.com"):
         number = parts.path.strip("/") if host == "wa.me" else (parse_qs(parts.query).get("phone") or [""])[0]
         phone = _phone("+" + re.sub(r"\D", "", number), None) if re.sub(r"\D", "", number) else None
         if phone:
-            found.phones.setdefault(phone, "")
+            found.phones.setdefault(phone, page)
             found.add("whatsapp", phone)
         return
     link = norm_payment_link(url)
@@ -413,7 +415,7 @@ def _read_schema(data: Any, url: str, domain: str, found: Found, site_links, reg
         same = data.get("sameAs")
         for link in same if isinstance(same, list) else [same] if isinstance(same, str) else []:
             if isinstance(link, str):
-                _read_link(link, "", domain, found, site_links)
+                _read_link(link, "", domain, found, site_links, url)
     address = data.get("address")
     if isinstance(address, dict):
         parts = [address.get(k) for k in ("streetAddress", "postalCode", "addressLocality", "addressRegion",
@@ -558,3 +560,68 @@ async def read_accounts(accounts: list[dict[str, Any]], client: BrowserClient) -
         batch = accounts[i:min(i + 4, MAX_PROFILES)]
         out += await asyncio.gather(*(read_account(a, client) for a in batch))
     return out + [None] * (len(accounts) - len(out))
+
+
+# Payment links read straight away when found on a site: what any visitor's browser asks
+QUIET_PAYMENTS = ("buy.stripe.com", "donate.stripe.com", "book.stripe.com", "revolut.me", "pots.lydia.me")
+
+
+async def lookup(domain: str, client: BrowserClient) -> Optional[dict[str, Any]]:
+    """A site's contacts, accounts, company, payments and owner IDs, as a saved result:
+    {domain, host, url, site: {..., entities}, accounts: [...], stripe_accounts: [...],
+    merchants: [...], pages, problems}. Each part lists its identifiers (``entities``) for
+    the case and the graph. None when the site did not open (``problems`` say why)."""
+    from services import payment_links    # (it imports entities too)
+
+    result = await crawl(domain, client, known_profiles())
+    found = result.found
+    start = urlsplit(result.start) if result.start else None
+    if not result.pages or start is None:
+        return {"domain": domain, "problems": result.problems, "pages": []}
+    host = (start.hostname or domain).lower().removeprefix("www.")
+
+    stripe_accounts = []
+    for key in found.stripe_keys[:3]:
+        account = await payment_links.stripe_account(key, client, origin=f"{start.scheme}://{start.hostname}")
+        account_id = (account or {}).get("account_id") or payment_links.stripe_account_id(key)
+        if account_id and account_id not in [a["account_id"] for a in stripe_accounts]:
+            stripe_accounts.append({**(account or {"provider": "Stripe"}), "account_id": account_id,
+                                    "entities": {"site_id": [account_id]}})
+
+    accounts = []
+    socials = list(found.accounts.values())
+    for account, read in zip(socials, await read_accounts(socials, client), strict=True):
+        entities = {k: list(v) for k, v in ((read or {}).get("entities") or {}).items()}
+        if account["type"]:
+            entities[account["type"]] = [account["name"], *[v for v in entities.get(account["type"], [])
+                                                            if v != account["name"]]]
+        accounts.append({**account, "profile": (read or {}).get("profile"), "picture": (read or {}).get("picture"),
+                         "entities": entities})
+
+    merchants = []
+    for link in [link for link in found.payment_links if urlsplit(link).hostname in QUIET_PAYMENTS][:5]:
+        try:
+            merchants.append(await payment_links.lookup(link, client))
+        except payment_links.PaymentLinkError as e:
+            result.problems.append(f"{link}: {e}")
+
+    crypto = {kind: [a for a, k in found.crypto.items() if k == kind] for kind in ("crypto_btc", "crypto_eth")}
+    site = {
+        "name": (found.names or found.titles or [host])[0],
+        "title": found.titles[0] if found.titles else None,
+        "description": found.description, "image": found.image,
+        "company": found.names[:3], "company_ids": found.company, "addresses": found.addresses[:3],
+        "emails": [{"email": e, "page": urlsplit(p).path or "/"} for e, p in sorted(found.emails.items())],
+        "phones": [{"phone": n, "page": urlsplit(p).path or "/" if p else None, "whatsapp": n in found.whatsapp}
+                   for n, p in found.phones.items()],
+        "payment_links": found.payment_links, "paypal": found.paypal, **{k: v for k, v in crypto.items() if v},
+        "site_ids": found.site_ids, "platforms": found.platforms[:6],
+        "entities": {"email": sorted(found.emails), "phone": list(found.phones), "domain": [host],
+                     "payment_link": found.payment_links, "url": found.paypal,
+                     "site_id": [a["account_id"] for a in stripe_accounts] + found.site_ids,
+                     **{k: v for k, v in crypto.items() if v}},
+    }
+    site["entities"] = {k: v for k, v in site["entities"].items() if v}
+    return {"domain": domain, "host": host, "url": result.start, "site": site, "accounts": accounts,
+            "stripe_accounts": stripe_accounts, "merchants": merchants,
+            "pages": [urlsplit(p).path or "/" for p in result.pages], "problems": result.problems}

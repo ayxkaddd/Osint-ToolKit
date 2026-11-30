@@ -668,6 +668,9 @@ SERVICE_SKIP_KEYS = {
     "whois": {"cleanText", "whoisServer"},
     # a site's address is its domain again ("final_url", where it leads, is kept)
     "ns": {"url"},
+    # a linked account's page (its identifiers, the site's own pages left out, are in its
+    # "entities"), and what didn't open
+    "website": {"profile", "problems"},
 }
 
 
@@ -840,6 +843,8 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
     # site's own contacts, not boilerplate
     own_domain = str(result.get("value") or "").lower().removeprefix("www.") \
         if isinstance(result, dict) and result.get("kind") == "plugin_result" and result.get("type") == "domain" else ""
+    if service == "website" and isinstance(result, dict):
+        own_domain = str(result.get("host") or result.get("domain") or "").lower().removeprefix("www.")
     national: list[tuple[str, str]] = []     # (as written, path) - by hand only
 
     def add(entity: Optional[Entity], path: str, typed: bool = False):

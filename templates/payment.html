@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Payment link - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-3xl">
+    <h1 class="page-title">Payment link</h1>
+    <p class="page-lead">Who a payment link pays, without paying: the merchant's name, support email and phone, website,
+        country and statement descriptor (Stripe), the merchant and amount (SumUp), the person (Revolut), the organiser
+        and IBAN (Lydia).</p>
+
+    <form id="paymentForm" class="space-y-3">
+        <div class="flex gap-3">
+            <input id="paymentInput" type="text" autocomplete="off" class="field flex-1"
+                placeholder="https://checkout.stripe.com/c/pay/cs_live_...#...">
+            <button type="submit" id="paymentSubmit" class="btn-primary">Look up</button>
+        </div>
+        <label class="flex items-start gap-2 text-sm text-gray-400 cursor-pointer">
+            <input type="checkbox" id="paymentSumupEmail" class="pick-box mt-0.5">
+            <span>Also read a SumUp merchant's email. SumUp only says it when a card payment starts: this leaves a
+                failed payment attempt the merchant can see, and uses up one of the link's few attempts.</span>
+        </label>
+    </form>
+
+    <details class="mt-4 text-sm text-gray-400">
+        <summary class="cursor-pointer text-gray-300">Where to get a Stripe link</summary>
+        <p class="mt-2">Most shops make a new checkout for each order, so there is no link on the site itself. Open the
+            shop's checkout (log in if it asks), then copy the whole address from the browser's address bar, including
+            the part after <span class="font-mono">#</span>: it holds the shop's key. A checkout lasts at most a day.
+            Payment links (<span class="font-mono">buy.stripe.com/…</span>) don't expire.</p>
+    </details>
+
+    <div id="paymentLoading" class="hidden loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Asking the payment page…</div>
+    <div id="paymentResult" class="mt-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="/static/js/services/payment.js"></script>
+{% endblock %}

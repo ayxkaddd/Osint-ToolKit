@@ -19,7 +19,7 @@ TRUST_FILE = PLUGINS_DIR / ".trust.json"
 
 RESOURCES_PATH = Path("resources.json")
 
-BUNDLED = {"github_user", "crtsh", "gravatar", "hunter_io", "oathnet", "website", "payment_link"}   # shipped with the toolkit
+BUNDLED = {"github_user", "crtsh", "gravatar", "hunter_io", "oathnet"}   # shipped with the toolkit
 
 ICON_FILES = ("icon.png", "icon.svg", "icon.webp", "icon.jpg")
 

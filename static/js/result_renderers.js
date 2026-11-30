@@ -18,6 +18,8 @@ const MODULES = {
     sharetrace: { name: 'ShareTrace Link Enrichment', icon: 'share-2', page: null },
     funstat: { name: 'Telegram Funstat', icon: 'message-square', page: '/funstat' },
     ip: { name: 'IP Lookup', icon: 'map-pin', page: '/ip' },
+    website: { name: 'Website contacts', icon: 'contact', page: '/website' },
+    payment_link: { name: 'Payment link', icon: 'credit-card', page: '/payment' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
 };
@@ -61,6 +63,8 @@ const METHOD_LABELS = {
     search_text: 'Text search',
     username_usage: 'Username usage',
     ip_lookup: 'IP info',
+    lookup_website: 'Contacts',
+    lookup_payment_link: 'Merchant',
     phone_info: 'Offline analysis',
     enrich_links: 'Link enrichment',
     run: 'Lookup', // plugins
@@ -134,6 +138,8 @@ const RENDERERS = {
     'funstat.search_text': renderFunstatTextSearch,
     'phone.phone_info': renderPhoneInfo,
     ip: renderIpInfo,
+    website: renderWebsiteContacts,
+    payment_link: renderPaymentLink,
     manual: renderManual,
 };
 
@@ -302,6 +308,162 @@ function renderIpInfo(d) {
             ${a && !a.error ? `<div class="text-sm">AbuseIPDB: <b class="${a.abuseConfidenceScore > 50 ? 'text-red-300' : 'text-emerald-300'}">${escapeHtml(a.abuseConfidenceScore)}%</b> confidence, ${escapeHtml(a.totalReports)} reports${a.isTor ? ' · <span class="text-yellow-300">Tor exit</span>' : ''}</div>` : ''}
             ${sh && !sh.error && sh.ports ? `<div class="text-sm">Shodan open ports: ${escapeHtml(sh.ports.join(', ') || 'none')}${(sh.vulns || []).length ? ` · <span class="text-red-300">${escapeHtml(sh.vulns.length)} CVEs</span>` : ''}</div>` : ''}
             ${(d.warnings || []).map((w) => `<div class="text-xs text-yellow-300">${escapeHtml(w)}</div>`).join('')}
+        </div>`;
+}
+
+// ----------------- Website contacts and payment links -----------------
+// (also the module pages' own view: static/js/services/website.js, payment.js)
+
+function webRow(label, html) {
+    return html
+        ? `<div class="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-1 text-sm"><div class="text-gray-500">${escapeHtml(label)}</div><div class="text-gray-100 break-words min-w-0">${html}</div></div>`
+        : '';
+}
+
+function webSection(icon, title, inner, note = '') {
+    return inner
+        ? `<section class="bg-gray-900 rounded-xl p-5 border border-gray-800 min-w-0">
+            <h3 class="flex items-center justify-between gap-2 font-bold mb-3"><span><i class="fas ${icon} text-purple-300 mr-2"></i>${escapeHtml(title)}</span><span class="text-xs font-normal text-gray-500">${escapeHtml(note)}</span></h3>${inner}</section>`
+        : '';
+}
+
+function webLink(url, label = url) {
+    const safe = url && safeUrl(url);
+    return safe
+        ? `<a href="${escapeAttr(safe)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white break-all">${escapeHtml(label)}</a>`
+        : escapeHtml(label || '');
+}
+
+const webChips = (type, values) => (values || []).map((v) => pivotChip(type, v)).join(' ');
+
+// Who a payment link pays (payment_links.lookup), as a card
+function renderPaymentLink(m) {
+    if (!m || !m.provider) return renderValue(m);
+    const amount = m.amount ? [m.amount, m.currency].filter(Boolean).join(' ') : '';
+    const pages = [
+        ['Support', m.support_url],
+        ['Privacy policy', m.privacy_url],
+        ['Terms', m.terms_url],
+    ]
+        .filter(([, url]) => url)
+        .map(([label, url]) => webLink(url, label))
+        .join(' · ');
+    return `
+        <section class="bg-gray-900 rounded-xl p-5 border border-gray-800 min-w-0">
+            <div class="flex items-start gap-3 mb-3">
+                ${m.logo ? `<img src="${escapeAttr(safeUrl(m.logo))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-lg object-cover border border-gray-700">` : `<div class="w-12 h-12 rounded-lg bg-gray-800 flex items-center justify-center"><i class="fas ${m.kind === 'person' ? 'fa-user' : 'fa-store'} text-gray-400"></i></div>`}
+                <div class="min-w-0">
+                    <div class="text-xs uppercase tracking-wider text-gray-500">${escapeHtml(m.provider)} · ${m.kind === 'person' ? 'person' : 'merchant'}</div>
+                    <div class="text-lg font-bold text-white break-words">${m.name ? (m.kind === 'person' ? pivotText('name', m.name) : escapeHtml(m.name)) : 'No name given'}</div>
+                </div>
+            </div>
+            ${webRow('Email', m.email ? pivotChip('email', m.email) : '')}
+            ${webRow('Phone', m.phone ? pivotText('phone', m.phone) : '')}
+            ${webRow('Website', m.website ? `${webLink(m.website)}` : '')}
+            ${webRow('Country', escapeHtml(m.country || ''))}
+            ${webRow('Statement descriptor', escapeHtml(m.statement_descriptor || ''))}
+            ${webRow('Product', escapeHtml(m.product || ''))}
+            ${webRow('Amount', escapeHtml(amount))}
+            ${webRow('IBAN', m.iban ? `<span class="font-mono">${escapeHtml(m.iban)}</span>` : '')}
+            ${webRow('BIC', escapeHtml(m.bic || ''))}
+            ${webRow('Revtag', m.username ? pivotChip('username', m.username) : '')}
+            ${webRow('Payment methods', escapeHtml(m.payment_methods || ''))}
+            ${webRow('Description', escapeHtml(m.description || ''))}
+            ${webRow('Merchant code', escapeHtml(m.merchant_code || ''))}
+            ${webRow('Stripe account', m.account_id ? pivotChip('site_id', m.account_id) : '')}
+            ${webRow('Pages', pages)}
+            ${webRow('Status', m.closed ? 'closed' : '')}
+            ${webRow('Link', m.link ? webLink(m.link, m.link.length > 70 ? `${m.link.slice(0, 69)}…` : m.link) : '')}
+            ${m.note ? `<p class="mt-3 text-xs text-yellow-200/90 bg-yellow-900/20 border border-yellow-800/50 rounded-lg px-3 py-2">${escapeHtml(m.note)}</p>` : ''}
+        </section>`;
+}
+
+// What a site says about who runs it (site_contacts.lookup)
+function renderWebsiteContacts(d) {
+    if (!d || !d.site) {
+        return (d?.problems || []).length
+            ? `<p class="text-sm text-red-300">The site did not open: ${escapeHtml(d.problems.join('; '))}</p>`
+            : renderValue(d);
+    }
+    const s = d.site;
+    const page = (p) => (p ? `<span class="text-xs text-gray-500 ml-1">${escapeHtml(p)}</span>` : '');
+    const emails = (s.emails || [])
+        .map((e) => `<div class="py-0.5">${pivotChip('email', e.email)}${page(e.page)}</div>`)
+        .join('');
+    const phones = (s.phones || [])
+        .map(
+            (p) =>
+                `<div class="py-0.5">${pivotText('phone', p.phone)}${p.whatsapp ? ' <span class="text-xs text-emerald-300">WhatsApp</span>' : ''}${page(p.page)}</div>`
+        )
+        .join('');
+    const company = [
+        webRow('Name', escapeHtml((s.company || []).join(', '))),
+        ...Object.entries(s.company_ids || {}).map(([label, values]) => webRow(label, escapeHtml(values.join(', ')))),
+        webRow('Address', (s.addresses || []).map((a) => escapeHtml(a)).join('<br>')),
+    ].join('');
+    const accounts = (d.accounts || [])
+        .map((a) => {
+            const p = a.profile || {};
+            const name = p.fullname || p.full_name || p.name || p.display_name || p.first_name || '';
+            const about = p.description || p.bio || p.biography || p.about || '';
+            const counts = ['followers', 'following', 'posts']
+                .filter((k) => p[k])
+                .map((k) => `${escapeHtml(p[k])} ${k}`)
+                .join(' · ');
+            return `
+            <div class="flex gap-3 bg-gray-950/60 border border-gray-800 rounded-lg p-3 min-w-0">
+                ${a.picture ? `<img src="${escapeAttr(safeUrl(a.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-full object-cover border border-gray-700 shrink-0">` : '<div class="w-12 h-12 rounded-full bg-gray-800 shrink-0"></div>'}
+                <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap"><span class="font-semibold text-white">${escapeHtml(a.site)}</span>${a.type ? pivotChip(a.type, a.name, `@${a.name}`) : escapeHtml(a.name)}<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-external-link-alt text-xs"></i></a></div>
+                    ${name ? `<div class="text-sm text-gray-200">${escapeHtml(name)}</div>` : ''}
+                    ${about ? `<div class="text-xs text-gray-400 line-clamp-3">${pivotInText(about)}</div>` : ''}
+                    ${counts ? `<div class="text-xs text-gray-500">${counts}</div>` : ''}
+                    ${!a.profile ? '<div class="text-xs text-gray-600">The profile page said nothing more</div>' : ''}
+                </div>
+            </div>`;
+        })
+        .join('');
+    const stripe = (d.stripe_accounts || [])
+        .map(
+            (a) => `
+            <div class="bg-gray-950/60 border border-gray-800 rounded-lg p-3">
+                <div class="font-semibold text-white">${escapeHtml(a.name || 'Stripe account')} <span class="text-xs font-normal text-gray-500">Stripe</span></div>
+                ${webRow('Country', escapeHtml(a.country || ''))}${webRow('Currency', escapeHtml(a.currency || ''))}${webRow('Kind of business', escapeHtml(a.category || ''))}
+                ${webRow('Account', pivotChip('site_id', a.account_id))}
+                <p class="text-xs text-gray-500 mt-1">From the site's Stripe key: what Stripe's payment form learns without a payment. Contacts come with a checkout link (Payment link).</p>
+            </div>`
+        )
+        .join('');
+    const payments = [
+        stripe,
+        (d.merchants || []).map(renderPaymentLink).join(''),
+        webRow('Payment links', webChips('payment_link', s.payment_links)),
+        webRow('PayPal', (s.paypal || []).map((u) => pivotChip('url', u)).join(' ')),
+        webRow('Bitcoin', webChips('crypto_btc', s.crypto_btc)),
+        webRow('Ethereum', webChips('crypto_eth', s.crypto_eth)),
+    ].join('');
+    const ids = (s.site_ids || []).filter((i) => !i.startsWith('acct_'));
+    return `
+        <div class="space-y-4">
+            <section class="bg-gray-900 rounded-xl p-5 border border-gray-800 flex gap-4 items-start min-w-0">
+                ${s.image ? `<img src="${escapeAttr(safeUrl(s.image))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-28 h-16 rounded-lg object-cover border border-gray-700 shrink-0">` : ''}
+                <div class="min-w-0 space-y-1">
+                    <div class="text-lg font-bold text-white break-words">${escapeHtml(s.name || d.host)}</div>
+                    <div class="text-sm">${pivotText('domain', d.host)}${d.host !== d.domain ? ` <span class="text-xs text-gray-500">(asked for ${escapeHtml(d.domain)})</span>` : ''}</div>
+                    ${s.title && s.title !== s.name ? `<div class="text-sm text-gray-300">${escapeHtml(s.title)}</div>` : ''}
+                    ${s.description ? `<div class="text-xs text-gray-400">${escapeHtml(s.description)}</div>` : ''}
+                    ${(s.platforms || []).length ? `<div class="flex flex-wrap gap-1.5 pt-1">${s.platforms.map((p) => `<span class="px-2 py-0.5 rounded-full bg-gray-800 text-xs text-gray-300">${escapeHtml(p)}</span>`).join('')}</div>` : ''}
+                </div>
+            </section>
+            <div class="grid md:grid-cols-2 gap-4">
+                ${webSection('fa-address-book', 'Contacts', emails + phones, 'the page each is on')}
+                ${webSection('fa-building', 'Company', company)}
+            </div>
+            ${webSection('fa-users', 'Accounts it links to', accounts ? `<div class="grid md:grid-cols-2 gap-3">${accounts}</div>` : '', `${(d.accounts || []).length}`)}
+            ${webSection('fa-credit-card', 'Payments', payments)}
+            ${webSection('fa-fingerprint', 'Owner IDs', ids.length ? `<div class="flex flex-wrap gap-1.5">${webChips('site_id', ids)}</div><p class="text-xs text-gray-500 mt-2">Analytics, ads and pixel IDs: other sites with the same ID are very likely the same owner's.</p>` : '')}
+            <p class="text-xs text-gray-500">Read ${escapeHtml((d.pages || []).length)} pages: ${escapeHtml((d.pages || []).join(', '))}</p>
+            ${(d.problems || []).length ? `<details class="text-xs text-yellow-300/80"><summary class="cursor-pointer">${escapeHtml(d.problems.length)} could not be read</summary>${d.problems.map((p) => `<div>${escapeHtml(p)}</div>`).join('')}</details>` : ''}
         </div>`;
 }
 

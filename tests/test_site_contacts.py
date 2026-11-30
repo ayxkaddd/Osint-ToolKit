@@ -165,8 +165,8 @@ def test_a_stripe_checkout_link_says_who_is_paid():
     assert merchant["product"] == "Gift card" and merchant["currency"] == "EUR"
     method, _, sent = client.asked[0]
     assert method == "POST" and sent["key"] == "pk_live_51ABCDEFGHIJKLMNOPxyz123456"
-    card = payment_links.merchant_item(merchant)
-    assert card.entities["email"] == "help@jdoe-shop.de" and card.entities["domain"] == "jdoe-shop.de"
+    entities = payment_links.merchant_entities(merchant)
+    assert entities["email"] == ["help@jdoe-shop.de"] and entities["domain"] == ["jdoe-shop.de"]
 
 
 def test_a_stripe_checkout_that_ended_or_lost_its_key_says_so():
@@ -216,7 +216,8 @@ def test_revolut_and_lydia():
     assert revolut["name"] == "John Doe" and revolut["country"] == "LT" and revolut["username"] == "jdoe"
     lydia = asyncio.run(payment_links.resolve("pots.lydia.me/collect/jdoe-pot", client))
     assert lydia["iban"] == "FR7630006000011234567890189" and lydia["country"] == "FR" and lydia["amount"] == "120"
-    assert payment_links.merchant_item(lydia).kind == "person"
+    # a person, named as an identifier (a business's name is not a person's)
+    assert payment_links.merchant_entities(lydia)["name"] == ["John Doe"]
 
 
 def test_a_sites_stripe_key_gives_the_business_not_the_contacts():
@@ -247,33 +248,104 @@ def test_payment_links_are_found_wherever_they_are_written():
     assert detect("buy.stripe.com/abc123def")[0].type == "payment_link"
 
 
-def test_a_domains_own_addresses_are_kept_in_a_plugin_result():
-    result = {"kind": "plugin_result", "plugin": "website", "value": "jdoe-shop.de", "type": "domain", "items": [
-        {"title": "Jdoe Shop", "entities": {"email": ["support@jdoe-shop.de", "support@other.test"]}}]}
+STRIPE_SESSION = Answer(200, {"account_id": "acct_1JDOESHOP0000000", "business_name": "Jdoe Trading",
+                              "merchant_country": "DE", "merchant_currency": "eur", "merchant_category_code": "5691"})
+
+
+def test_the_lookup_is_saved_as_the_site_its_accounts_and_payments():
+    profile = '<script type="application/ld+json">{"@type": "ProfilePage", "mainEntity": {"@type": "Person", ' \
+              '"name": "Jdoe Shop", "description": "Handmade in Berlin"}}</script>'
+    plink = '<script>{"key": "pk_live_51ABCDEFGHIJKLMNOPxyz123456", "id": "plink_1Abc23"}</script>'
+    client = FakeClient({
+        "https://jdoe-shop.de/static/app.js": Answer(200, "Stripe('pk_live_51JDOESHOP0000000TestKeyOnly123')"),
+        "https://jdoe-shop.de/": Answer(200, SHOP.replace("{cf}", "00"), "https://jdoe-shop.de/"),
+        "https://api.stripe.com/v1/elements/sessions": STRIPE_SESSION,
+        "https://instagram.com/jdoeshop": Answer(200, profile),
+        "https://buy.stripe.com/test_00g5kX1aB2cD": Answer(200, plink),
+        "https://api.stripe.com/v1/payment_pages/for_plink": Answer(200, {"account_settings": ACCOUNT}),
+    })
+    result = asyncio.run(site_contacts.lookup("jdoe-shop.de", client))
+    assert result["host"] == "jdoe-shop.de" and result["pages"][0] == "/"
+    site = result["site"]
+    assert {e["email"] for e in site["emails"]} >= {"hello@jdoe-shop.de", "office@jdoe-shop.de"}
+    assert {"page": "/", "phone": "+4915123456789", "whatsapp": True} in site["phones"]
+    assert site["entities"]["site_id"][0] == "acct_1JDOESHOP0000000" and "G-AB12CD34EF" in site["entities"]["site_id"]
+    assert result["stripe_accounts"][0]["name"] == "Jdoe Trading"
+    instagram = next(a for a in result["accounts"] if a["site"] == "Instagram")
+    assert instagram["profile"]["name"] == "Jdoe Shop" and instagram["entities"]["username"][0] == "jdoeshop"
+    # the payment link on the site was read: its merchant, with its contacts
+    assert result["merchants"][0]["email"] == "help@jdoe-shop.de" and result["merchants"][0]["kind"] == "business"
+
+
+def test_a_sites_own_addresses_are_kept():
+    result = {"domain": "jdoe-shop.de", "host": "jdoe-shop.de", "site": {"entities": {
+        "email": ["support@jdoe-shop.de", "support@other.test"]}}}
     emails = {e.value for e, _ in extract_entities(result, "website") if e.type == "email"}
     # support@ elsewhere is boilerplate; on the site it is about, its contact
     assert emails == {"support@jdoe-shop.de"}
 
 
-def test_the_website_plugins_cards_on_the_graph(client, investigation):
+def _site(domain, site_ids, accounts=()):
+    return {"domain": domain, "host": domain, "url": f"https://{domain}/", "pages": ["/"], "problems": [],
+            "site": {"name": domain.split(".")[0].title(), "emails": [{"email": f"office@{domain}", "page": "/"}],
+                     "entities": {"email": [f"office@{domain}"], "domain": [domain], "site_id": list(site_ids)}},
+            "accounts": list(accounts), "merchants": [],
+            "stripe_accounts": [{"provider": "Stripe", "account_id": i, "name": "Jdoe Trading", "country": "DE",
+                                 "entities": {"site_id": [i]}} for i in site_ids if i.startswith("acct_")]}
+
+
+def test_the_website_module_on_the_graph(client, investigation):
     from services.investigation_service import investigation_service
-    result = {"kind": "plugin_result", "plugin": "website", "name": "Website contacts", "value": "jdoe-shop.de",
-              "type": "domain", "completed": True, "items": [
-                  {"title": "Jdoe Shop", "subtitle": "jdoe-shop.de", "kind": "record",
-                   "entities": {"email": ["office@jdoe-shop.de"], "site_id": ["acct_1JDOESHOP0000000"]}},
-                  {"title": "Instagram", "subtitle": "@jdoeshop", "url": "https://instagram.com/jdoeshop", "kind": "account",
-                   "entities": {"username": ["jdoeshop"]}}]}
-    other = {**result, "value": "jdoe-store.de", "items": [
-        {"title": "Jdoe Store", "kind": "record", "entities": {"site_id": ["acct_1JDOESHOP0000000"]}}]}
-    for value in (result, other):
-        investigation_service.save_investigation_result(UUID(investigation), "website", "run",
-                                                        {"plugin_id": "website", "value": value["value"]}, value)
+    save = lambda service, method, params, result: investigation_service.save_investigation_result(  # noqa: E731
+        UUID(investigation), service, method, params, result)
+    instagram = {"site": "Instagram", "name": "jdoeshop", "type": "username", "url": "https://instagram.com/jdoeshop",
+                 "profile": {"name": "Jdoe Shop"}, "picture": "https://cdn.test/p.jpg",
+                 "entities": {"username": ["jdoeshop"]}}
+    save("website", "lookup_website", {"domain": "jdoe-shop.de"}, _site("jdoe-shop.de", ["acct_1JDOESHOP0000000"], [instagram]))
+    save("website", "lookup_website", {"domain": "jdoe-store.de"}, _site("jdoe-store.de", ["acct_1JDOESHOP0000000"]))
+    link = "https://checkout.stripe.com/c/pay/cs_live_x#fidabc"
+    save("payment_link", "lookup_payment_link", {"link": link},
+         {"provider": "Stripe", "link": link, "name": "Jdoe Trading", "email": "help@jdoe-shop.de", "kind": "business",
+          "account_id": "acct_1JDOESHOP0000000",
+          "entities": {"email": ["help@jdoe-shop.de"], "site_id": ["acct_1JDOESHOP0000000"], "payment_link": [link]}})
     nodes = {n["id"]: n for n in client.get(f"/api/investigations/{investigation}/graph").json()["nodes"]}
-    assert nodes["c:account:instagram:jdoeshop"]["card"] == "account"
-    assert any(n.get("card") == "record" and n.get("title") == "Jdoe Shop" for n in nodes.values())
-    # two sites on one Stripe account: one identifier linking both, a strong link
-    linker = nodes["e:site_id:acct_1JDOESHOP0000000"]
-    assert linker["cards"] == 2 and linker["link"] == "strong"
+    account = nodes["c:account:instagram:jdoeshop"]
+    assert account["card"] == "account" and account["picture"] == "https://cdn.test/p.jpg"
+    assert nodes["c:record:website:jdoe-shop.de"]["card"] == "record"
+    # the sites' Stripe account and the checkout's merchant are one card
+    stripe = nodes["c:registration:stripe:acct_1JDOESHOP0000000"]
+    assert stripe["found_by"] == 3
+    # two sites and a checkout on one Stripe account: a strong link
+    assert client.get(f"/api/investigations/{investigation}/graph/node",
+                      params={"node": "e:site_id:acct_1JDOESHOP0000000"}).json()["link"]["level"] == "strong"
+
+
+def test_the_modules_pages_and_their_answers(client, investigation, monkeypatch):
+    for page in ("/website", "/payment"):
+        assert client.get(page).status_code == 200
+    assert client.get("/api/website/contacts", params={"domain": "not a domain"}).status_code == 422
+    answer = client.get("/api/payment/link", params={"link": "https://example.com/pay"})
+    assert answer.status_code == 422 and "Not a payment link" in answer.json()["detail"]
+
+    async def site(domain, client):
+        return _site(domain, []) if domain == "jdoe-shop.de" else {"domain": domain, "pages": [], "problems": ["HTTP 503"]}
+
+    async def ended(link, client, sumup_email=False):
+        raise payment_links.PaymentLinkError("This checkout has ended")
+    monkeypatch.setattr(site_contacts, "lookup", site)
+    monkeypatch.setattr(payment_links, "lookup", ended)
+    # an address on the site is its domain; saved to the case being recorded
+    client.post("/api/investigations/set", data={"investigation_id": investigation})
+    answer = client.get("/api/website/contacts", params={"domain": "https://www.jdoe-shop.de/contact"})
+    assert answer.status_code == 200 and answer.json()["host"] == "jdoe-shop.de"
+    assert answer.headers.get("x-investigation-result-id")
+    answer = client.get("/api/website/contacts", params={"domain": "down.test"})
+    assert answer.status_code == 502 and "HTTP 503" in answer.json()["detail"]
+    answer = client.get("/api/payment/link", params={"link": "https://checkout.stripe.com/c/pay/cs_live_x#fid"})
+    assert answer.status_code == 422 and answer.json()["detail"] == "This checkout has ended"
+    # both can run as background lookups and pivots
+    from services.module_registry import modules_for
+    assert "website" in [m.id for m in modules_for("domain")] and [m.id for m in modules_for("payment_link")] == ["payment_link"]
 
 
 def test_a_linked_account_is_read_as_username_search_reads_a_profile():

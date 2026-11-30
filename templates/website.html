@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Website contacts - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-5xl">
+    <h1 class="page-title">Website contacts</h1>
+    <p class="page-lead">Who runs a site, from its own pages: emails and phones, the accounts it links to, the company and
+        its numbers, how it is paid (payment links, the Stripe account behind it, crypto addresses) and the analytics and
+        ads IDs it shares with its owner's other sites. Reads the homepage and up to 11 pages that hold contacts or payments.</p>
+
+    <form id="websiteForm" class="flex gap-3">
+        <input id="websiteInput" type="text" autocomplete="off" placeholder="shop-example.com" class="field flex-1">
+        <button type="submit" id="websiteSubmit" class="btn-primary">Read the site</button>
+    </form>
+
+    <div id="websiteLoading" class="hidden loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Reading the site's pages…</div>
+    <div id="websiteResult" class="mt-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="/static/js/services/website.js"></script>
+{% endblock %}

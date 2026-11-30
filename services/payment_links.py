@@ -29,7 +29,6 @@ import re
 from typing import Any, Optional
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from plugins.sdk import Item
 from services.entities import norm_payment_link
 from utils.browser_client import BrowserClient, RequestError
 
@@ -312,6 +311,27 @@ async def _lydia(link: str, client: BrowserClient) -> dict[str, Any]:
             "closed": bool(body.get("archived")), "account_type": _clean(body.get("owner_type"))}
 
 
+# Kinds of merchant: a person (Revolut, a Lydia pot's organiser), else a business
+PEOPLE = ("Revolut", "Lydia")
+
+
+def merchant_entities(m: dict[str, Any]) -> dict[str, list[str]]:
+    """The identifiers a merchant's details hold, by type (as a saved result lists them)."""
+    website = m.get("website")
+    host = urlsplit(website if "//" in str(website) else f"https://{website}").hostname if website else None
+    found = {"email": m.get("email"), "phone": m.get("phone"), "url": website, "domain": host,
+             "payment_link": m.get("link"), "site_id": m.get("account_id"), "username": m.get("username"),
+             "name": m.get("name") if m.get("provider") in PEOPLE else None}
+    return {kind: [value] for kind, value in found.items() if value}
+
+
+async def lookup(link: str, client: BrowserClient, sumup_email: bool = False) -> dict[str, Any]:
+    """The saved result of a lookup: the merchant (``resolve``) and its identifiers."""
+    merchant = await resolve(link, client, sumup_email)
+    return {**merchant, "kind": "person" if merchant.get("provider") in PEOPLE else "business",
+            "entities": merchant_entities(merchant)}
+
+
 async def resolve(link: str, client: BrowserClient, sumup_email: bool = False) -> dict[str, Any]:
     """The merchant behind a payment link (see the module's notes). Raises PaymentLinkError."""
     link = norm_payment_link(link) or ""
@@ -329,29 +349,3 @@ async def resolve(link: str, client: BrowserClient, sumup_email: bool = False) -
     else:
         raise PaymentLinkError("Not a payment link this can read (Stripe, SumUp, Revolut or Lydia)")
     return {"link": link, **{k: v for k, v in merchant.items() if v not in (None, "", False)}}
-
-
-def merchant_item(m: dict[str, Any]) -> Item:
-    """The card of the merchant behind a payment link (the payment_link and website plugins)."""
-    website = m.get("website")
-    return Item(
-        title=m.get("name") or f"{m['provider']} merchant",
-        subtitle=f"{m['provider']} · {m['link']}",
-        url=m["link"],
-        image=m.get("logo") or "",
-        site=urlsplit(m["link"]).hostname or "",
-        category="Payments",
-        fields=[("Name", m.get("name")), ("Email", m.get("email")), ("Phone", m.get("phone")),
-                ("Website", website), ("Country", m.get("country")), ("Statement descriptor", m.get("statement_descriptor")),
-                ("Product", m.get("product")), ("Amount", " ".join(x for x in (m.get("amount"), m.get("currency")) if x) or None),
-                ("IBAN", m.get("iban")), ("BIC", m.get("bic")), ("Revtag", m.get("username")),
-                ("Payment methods", m.get("payment_methods")), ("Merchant code", m.get("merchant_code")),
-                ("Support page", m.get("support_url")), ("Privacy policy", m.get("privacy_url")),
-                ("Terms", m.get("terms_url")), ("Stripe account", m.get("account_id")),
-                ("Status", "closed" if m.get("closed") else None), ("Note", m.get("note"))],
-        entities={"email": m.get("email"), "phone": m.get("phone"), "name": m.get("name") if m["provider"] in ("Revolut", "Lydia") else None,
-                  "url": website, "domain": urlsplit(website).hostname if website and "//" in website else website,
-                  "payment_link": m["link"], "site_id": m.get("account_id"),
-                  "username": m.get("username")},
-        kind="person" if m["provider"] in ("Revolut", "Lydia") else "registration",
-    )
