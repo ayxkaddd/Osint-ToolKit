@@ -3,7 +3,7 @@
 The method is the one ShopOSINT (github.com/redsecurityfr/ShopOSINT, roso.info/shoposint)
 showed: ask each provider's own API what its payment page asks it, without paying.
 
-- Stripe: a checkout link (checkout.stripe.com/c/pay/cs_...#...) carries the merchant's
+- Stripe: a checkout link (checkout.stripe.com/c/pay/cs_...#..., also /g/pay/...) carries the merchant's
   publishable key in its #... part (base64, each byte XOR 5); the page then asks
   ``POST /v1/payment_pages/<session>/init``, whose answer has the business name, support
   email and phone, website and country. A payment link (buy.stripe.com/...) makes a new

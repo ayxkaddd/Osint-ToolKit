@@ -155,7 +155,7 @@ ACCOUNT = {"display_name": "Jdoe Trading", "support_email": "help@jdoe-shop.de",
 
 
 def test_a_stripe_checkout_link_says_who_is_paid():
-    link = f"https://checkout.stripe.com/c/pay/cs_live_a1B2c3#{stripe_fragment('pk_live_51ABCDEFGHIJKLMNOPxyz123456')}"
+    link = f"https://checkout.stripe.com/g/pay/cs_live_a1B2c3#{stripe_fragment('pk_live_51ABCDEFGHIJKLMNOPxyz123456')}"
     assert payment_links.stripe_key_from_fragment(link.split("#")[1]) == "pk_live_51ABCDEFGHIJKLMNOPxyz123456"
     client = FakeClient({"https://api.stripe.com/v1/payment_pages/cs_live_a1B2c3/init": Answer(200, {
         "account_settings": ACCOUNT, "currency": "eur", "line_items": [{"name": "Gift card"}]})})
@@ -236,8 +236,11 @@ def test_a_sites_stripe_key_gives_the_business_not_the_contacts():
 def test_payment_links_are_found_wherever_they_are_written():
     found = {e.value: e.type for e, _ in extract_entities({"text": (
         "pay https://checkout.stripe.com/c/pay/cs_live_A1#fidXYZ or revolut.me/john.doe. "
+        "or https://checkout.stripe.com/g/pay/cs_live_B2#fid%2FAB%3D "
         "Docs: https://stripe.com/docs")}, "telegram")}
     assert found["https://checkout.stripe.com/c/pay/cs_live_A1#fidXYZ"] == "payment_link"
+    # Stripe's checkout links come as /c/pay/ and /g/pay/
+    assert found["https://checkout.stripe.com/g/pay/cs_live_B2#fid%2FAB%3D"] == "payment_link"
     assert found["https://revolut.me/john.doe"] == "payment_link"
     assert found["https://stripe.com/docs"] == "url"
     assert [(e.type, e.value) for e in detect("UA-1234567-2")] == [("site_id", "UA-1234567")]

@@ -53,7 +53,7 @@ PHONE_TEXT_RE = re.compile(r"\+\d[\d\s().-]{7,18}\d")
 # checkout (with the #... part that holds the key) and payment links, SumUp, Revolut, Lydia
 PAYMENT_LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:"
-    r"checkout\.stripe\.com/c/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
+    r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
     r"|(?:buy|donate|book)\.stripe\.com/[A-Za-z0-9_]{6,}"
     r"|pay\.sumup\.com/b2c/[A-Za-z0-9]{4,}"
     r"|revolut\.me/@?[A-Za-z0-9_.-]*[A-Za-z0-9_]"
