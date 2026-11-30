@@ -142,6 +142,25 @@ def _account_object(data, username: str):
     return fallback if fallback is not None else (data if isinstance(data, dict) else None)
 
 
+async def read_profile(text: str, url: str, content_type: str = "",
+                       username: str = "") -> tuple[Optional[dict], Optional[dict]]:
+    """A profile page's data, without blocking the event loop: socid_extractor first, then
+    the account's object in a JSON answer, then the profile the page describes about itself
+    (JSON-LD, OpenGraph). (readable plain fields, the fields as found)"""
+    if extract:
+        try:
+            data = await asyncio.to_thread(extract, text)
+            if data:
+                return _tidy_profile(data), data
+        except Exception as e:
+            logger.debug('socid_extractor failed for %s: %s', url, e)
+    try:
+        return await asyncio.to_thread(_page_profile, text, content_type, username)
+    except Exception as e:
+        logger.debug('profile parsing failed for %s: %s', url, e)
+        return None, None
+
+
 def _profile_from_page(text: str, content_type: str, username: str) -> Optional[dict]:
     """Profile data from a JSON answer or from the metadata a profile page carries."""
     return _page_profile(text, content_type, username)[0]
@@ -672,18 +691,7 @@ class StreamingUsernameSearchService:
     async def extract_profile(self, text: str, url: str, content_type: str = "",
                               username: str = "") -> tuple[Optional[dict], Optional[dict]]:
         """(profile data as extract_profile_data gives it, the fields as found)."""
-        if extract:
-            try:
-                data = await asyncio.to_thread(extract, text)
-                if data:
-                    return _tidy_profile(data), data
-            except Exception as e:
-                logger.debug('socid_extractor failed for %s: %s', url, e)
-        try:
-            return await asyncio.to_thread(_page_profile, text, content_type, username)
-        except Exception as e:
-            logger.debug('profile parsing failed for %s: %s', url, e)
-            return None, None
+        return await read_profile(text, url, content_type, username)
 
     def site_links(self, sites: list[dict]) -> SiteLinks:
         """Profile links -> (site, username) for this site list (built once per list)."""

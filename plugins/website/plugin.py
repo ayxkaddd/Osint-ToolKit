@@ -1,9 +1,11 @@
 """A website's contacts, accounts, company, payments and owner IDs, from its own pages.
 
 The site's card comes first; then one card per account it links to (the same card as
-username search's for that account), the Stripe account its key belongs to, and the
-merchant behind each payment link it shows that can be read without a trace (Stripe
-payment links, Revolut, Lydia; a SumUp link is left to look up on its own).
+username search's for that account, with what its page says: name, picture, bio and the
+identifiers on it, read with socid_extractor as username search does), the Stripe account
+its key belongs to, and the merchant behind each payment link it shows that can be read
+without a trace (Stripe payment links, Revolut, Lydia; a SumUp link is left to look up on
+its own).
 """
 from urllib.parse import urlsplit
 
@@ -70,13 +72,22 @@ async def run(value, type, ctx):
         kind="record",
     )
 
-    for account in socials:
+    # each account's page, read as username search reads a found profile (socid_extractor first)
+    profiles = await site_contacts.read_accounts(socials, ctx.browser)
+    for account, read in zip(socials, profiles, strict=True):
+        own = {account["type"]: account["name"], "url": account["url"]} if account["type"] else {"url": account["url"]}
+        profile = (read or {}).get("profile") or {}
+        entities = {**(read or {}).get("entities", {})}
+        for kind, value in own.items():
+            entities[kind] = [value, *[v for v in entities.get(kind, []) if v != value]]
         yield Item(
             title=account["site"],
             subtitle=f"@{account['name']}" if account["type"] else account["name"],
             url=account["url"],
+            image=(read or {}).get("picture") or "",
             category="Linked from the site",
-            entities={account["type"]: account["name"], "url": account["url"]} if account["type"] else {"url": account["url"]},
+            fields=list(profile.items())[:25],
+            entities=entities,
             kind="account",
         )
 

@@ -16,6 +16,10 @@ also found through its sitemap: at most ``MAX_PAGES``. From them:
   Manager, AdSense, a Meta pixel, Yandex Metrica. These are also read in the site's own
   scripts (up to ``MAX_SCRIPTS``), where keys are usually kept.
 
+Then the accounts it links to are read as username search reads a found profile
+(``read_account``: socid_extractor, then the page's own profile data), for the name,
+picture, bio and the identifiers on them.
+
 ``read_page`` is the reading (no network); ``crawl`` fetches the pages.
 """
 import asyncio
@@ -29,13 +33,14 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 import phonenumbers
 from bs4 import BeautifulSoup
 
-from services.entities import (EMAIL_RE, NOISE_DOMAINS, PAYMENT_LINK_RE, PHONE_TEXT_RE, norm_email,
-                               norm_payment_link, norm_site_id)
+from services.entities import (EMAIL_RE, NOISE_DOMAINS, PAYMENT_LINK_RE, PHONE_TEXT_RE, extract_entities,
+                               norm_email, norm_payment_link, norm_site_id)
 from services.username_clues import SiteLinks
 from utils.browser_client import BrowserClient, RequestError
 
 MAX_PAGES = 12
 MAX_SCRIPTS = 12
+MAX_PROFILES = 12          # linked accounts whose pages are read
 MAX_SITEMAP_URLS = 2000
 
 # Pages worth reading, best first: where contacts are, then where money is taken
@@ -514,3 +519,42 @@ async def crawl(domain: str, client: BrowserClient, site_links=None) -> Crawl:
         if not isinstance(response, BaseException) and response.status_code == 200:
             scan_ids(response.text, found)
     return Crawl(found, start, pages, problems)
+
+
+async def read_account(account: dict[str, Any], client: BrowserClient) -> Optional[dict[str, Any]]:
+    """A linked account's page read as username search reads a found profile: its fields
+    ({label: text}), picture, and the identifiers on it (by type), with what the page says
+    about the site itself left out, as for a username search (entities.username_site_noise).
+    None when the page didn't open or says nothing."""
+    from services.investigations.graph import profile_picture
+    from services.username_service import read_profile    # (heavy: only when accounts are read)
+    try:
+        response = await client.get(account["url"])
+    except RequestError:
+        return None
+    if response.status_code != 200:
+        return None
+    profile, _ = await read_profile(response.text, account["url"], response.headers.get("content-type", ""),
+                                    account["name"])
+    if not profile:
+        return None
+    site = {"site_name": account["site"], "url": account["url"], "profile_data": profile}
+    entities: dict[str, list[str]] = {}
+    for entity, _ in extract_entities({"username": account["name"], "results": [site]}, "username"):
+        # the account itself is the card already
+        if entity.value.lower().lstrip("@") == account["name"].lower() or entity.value == account["url"]:
+            continue
+        values = entities.setdefault(entity.type, [])
+        if entity.value not in values:
+            values.append(entity.value)
+    return {"profile": {k: v for k, v in profile.items() if k != "extracted_from"},
+            "picture": profile_picture(site), "entities": entities}
+
+
+async def read_accounts(accounts: list[dict[str, Any]], client: BrowserClient) -> list[Optional[dict[str, Any]]]:
+    """``read_account`` for the first ``MAX_PROFILES`` accounts, four at a time."""
+    out: list[Optional[dict[str, Any]]] = []
+    for i in range(0, min(len(accounts), MAX_PROFILES), 4):
+        batch = accounts[i:min(i + 4, MAX_PROFILES)]
+        out += await asyncio.gather(*(read_account(a, client) for a in batch))
+    return out + [None] * (len(accounts) - len(out))

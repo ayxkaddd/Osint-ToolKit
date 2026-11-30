@@ -271,3 +271,23 @@ def test_the_website_plugins_cards_on_the_graph(client, investigation):
     # two sites on one Stripe account: one identifier linking both, a strong link
     linker = nodes["e:site_id:acct_1JDOESHOP0000000"]
     assert linker["cards"] == 2 and linker["link"] == "strong"
+
+
+def test_a_linked_account_is_read_as_username_search_reads_a_profile():
+    page = """<html><head><script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage",
+      "mainEntity": {"@type": "Person", "name": "Jane Doe", "alternateName": "jdoeshop",
+                     "description": "Owner of jdoe-shop.de - write to jane@jdoe-mail.test",
+                     "image": "https://cdn.social.test/u/jdoeshop.jpg",
+                     "sameAs": ["https://github.com/janedoe-dev", "https://social.test/about"]}}</script></head></html>"""
+    client = FakeClient({"https://social.test/jdoeshop": Answer(200, page, "https://social.test/jdoeshop"),
+                         "https://social.test/nobody": Answer(404)})
+    account = {"site": "Social", "name": "jdoeshop", "type": "username", "url": "https://social.test/jdoeshop"}
+    gone = {**account, "name": "nobody", "url": "https://social.test/nobody"}
+    read, missing = asyncio.run(site_contacts.read_accounts([account, gone], client))
+    assert missing is None
+    assert read["profile"]["name"] == "Jane Doe" and read["picture"] == "https://cdn.social.test/u/jdoeshop.jpg"
+    assert read["entities"]["email"] == ["jane@jdoe-mail.test"]
+    assert "https://github.com/janedoe-dev" in read["entities"]["url"]
+    # the account itself and the site's own pages are not identifiers found on it
+    assert "jdoeshop" not in read["entities"].get("username", [])
+    assert "https://social.test/about" not in read["entities"].get("url", [])
