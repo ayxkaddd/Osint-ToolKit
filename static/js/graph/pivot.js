@@ -279,6 +279,8 @@ export const pivoting = {
         try {
             const graph = await this.api('graph');
             this.statsData = graph.stats;
+            // a finished lookup settles its identifier's lead: the list of leads is asked again
+            this.leadsData = null;
             // folded by the analyst, or closed by the server's budget: what is new waits in it
             const folded = (id) => {
                 const node = this.cy.getElementById(id);
@@ -287,6 +289,8 @@ export const pivoting = {
                 return this.stash.has(id) || this.state.data.collapsed.includes(id) || node.data('hidden') > 0;
             };
             const fresh = [];
+            // what a node hangs under may have changed (its home, its rank): the tree again
+            this.treeCache = null;
             for (const n of graph.nodes) {
                 const node = this.cy.getElementById(n.id);
                 if (node.length) {
@@ -311,13 +315,15 @@ export const pivoting = {
             if (!added.nodes().length) {
                 this.refreshFoldable(this.cy.nodes());
                 this.updateStats();
+                this.loadSummary();
                 // a pending node may have gone: the rows close up
                 await this.relayout();
                 return;
             }
             this.show('');
             this.loadSummary();
-            await this.grow(added.nodes(), around);
+            // a lookup started here grows into view; what came from elsewhere waits off the screen
+            await this.grow(added.nodes(), around, null, { anchor: around?.id(), reveal: !!around });
             this.pulse(added.nodes());
         } catch (error) {
             window.showTemporaryNotification?.(`The graph was not updated (${error.message})`, 'error');

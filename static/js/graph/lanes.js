@@ -123,15 +123,19 @@ export const laning = {
             under.fillStyle = 'rgba(109, 40, 217, 0.06)';
             under.fill();
             under.setLineDash([8 * zoom, 6 * zoom]);
-            under.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+            under.strokeStyle = c.weak ? 'rgba(251, 191, 36, 0.45)' : 'rgba(167, 139, 250, 0.45)';
             under.lineWidth = Math.max(1, 1.5 * zoom);
             under.stroke();
             under.setLineDash([]);
             if (!far && c.links.length) {
                 under.font = `${Math.max(9, 11 * zoom)}px ${FONT}`;
-                under.fillStyle = 'rgba(196, 181, 253, 0.9)';
+                under.fillStyle = c.weak ? 'rgba(251, 191, 36, 0.9)' : 'rgba(196, 181, 253, 0.9)';
                 under.textBaseline = 'middle';
-                under.fillText(`Linked by ${c.links.join(', ')}`, sx(c.x1 + 14), sy(c.y1 + 18));
+                under.fillText(
+                    `${c.weak ? 'Only a weak link: ' : 'Linked by '}${c.links.join(', ')}`,
+                    sx(c.x1 + 14),
+                    sy(c.y1 + 18)
+                );
             }
         }
 
@@ -250,11 +254,12 @@ export const laning = {
         }
     },
 
-    // "jdoe@mail.com and 2 more · 34 accounts · 6 breaches (2 passwords) · 12 identifiers"
+    // "jdoe@mail.com and 2 more · 34 accounts · 6 breaches (2 passwords) · 12 identifiers · 5 to look up"
     drawSummary(ctx, unit, { sx, sy, zoom }) {
         const kinds = new Map();
         let identifiers = 0;
         let passwords = 0;
+        let leads = 0;
         for (const id of unit.nodes) {
             const n = this.cy.getElementById(id);
             if (!n.length || n.is('.is-hidden, .filtered, .unfocused')) continue;
@@ -265,6 +270,7 @@ export const laning = {
             } else if (d.kind === 'group' && d.card) kinds.set(d.card, (kinds.get(d.card) || 0) + d.count);
             else if (d.kind === 'group') identifiers += d.count;
             else if (d.kind === 'identifier' && !unit.roots.includes(id)) identifiers += 1;
+            if (d.kind === 'identifier' && d.lead === 'open') leads += 1;
         }
         const name = (id) => {
             const d = this.cy.getElementById(id).data() || {};
@@ -280,6 +286,7 @@ export const laning = {
                 return `${n} ${n === 1 ? (CARD_KINDS[kind]?.label || kind).toLowerCase() : word}${kind === 'breach' && passwords ? ` (${passwords} with a password)` : ''}`;
             });
         if (identifiers && !unit.loose) parts.push(`${identifiers} identifier${identifiers === 1 ? '' : 's'}`);
+        if (leads) parts.push(`${leads} to look up`);
 
         const x = sx(unit.x1);
         const y = sy(unit.y1);

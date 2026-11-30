@@ -39,6 +39,41 @@ def test_a_username_search_is_one_account_card_per_site_with_what_its_profile_sa
     assert "domain:yahoo-not-the-target.test" not in keys
 
 
+def test_a_username_search_leaves_out_what_a_profile_says_about_its_site():
+    # what is on every profile of a site would tie unrelated people together
+    result = {
+        "username": "jdoe",
+        "results": [
+            {"site_name": "Rumble", "url": "https://rumble.com/user/jdoe", "searched": "jdoe", "profile_data": {
+                "url": "https://rumble.com/", "author_url": "https://rumble.com/c/JDoe",
+                "sameAs": ["https://twitter.com/rumblevideo", "https://www.facebook.com/rumblevideo/",
+                           "https://twitter.com/jdoe_real"],
+                "image": "https://cdn.test/u/1", "background": {"url": "https://cdn.test/userbackgrounds/default/"},
+                "website": "https://jdoe.dev", "links": ["https://www.tiktok.com", "https://www.roblox.com/users/71/profile"],
+                "email": "jdoe@corp.test", "alternateName": "jdoe@mastodon.social"}},
+            # a site checked at an API address, the same for every username
+            {"site_name": "Discord", "url": "https://discord.com/api/v9/unique-username/attempt", "searched": "jdoe"},
+        ],
+        "mailboxes": [{"provider": "Rambler", "email": "jdoe@rambler.ru", "status": "found"}],
+        "followed": [{"username": "jd_alt", "via": {"url": "https://rumble.com/user/jdoe", "link": "https://x.test/jd"}}],
+    }
+    keys = {e.key for e, _ in extract_entities(result, "username")}
+    leads = {"url:https://rumble.com/user/jdoe", "url:https://twitter.com/jdoe_real", "url:https://jdoe.dev",
+             "domain:jdoe.dev", "url:https://www.roblox.com/users/71/profile", "email:jdoe@corp.test",
+             "domain:corp.test", "email:jdoe@rambler.ru", "username:jd_alt"}
+    assert leads <= keys
+    for noise in ("url:https://rumble.com/", "url:https://rumble.com/c/JDoe", "url:https://twitter.com/rumblevideo",
+                  "url:https://www.facebook.com/rumblevideo/", "url:https://cdn.test/u/1",
+                  "url:https://cdn.test/userbackgrounds/default/", "url:https://www.tiktok.com", "domain:roblox.com",
+                  "domain:mastodon.social", "domain:rambler.ru", "url:https://x.test/jd",
+                  "url:https://discord.com/api/v9/unique-username/attempt"):
+        assert noise not in keys, noise
+    rumble, discord, _ = build_cards(_record("username", "lookup_username", {"username": "jdoe"}, result))
+    assert rumble["own"] == ["url:https://rumble.com/user/jdoe"]
+    # the API address isn't the Discord account's: two people's Discord accounts aren't one
+    assert discord["own"] == [] and discord["exposed"] == []
+
+
 def test_accounts_found_for_a_followed_username_hang_under_it():
     cards = build_cards(_record("username", "lookup_username", {"username": "jdoe"}, {
         "username": "jdoe", "followed": [{"username": "jd_alt", "depth": 1}],

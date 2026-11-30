@@ -1,7 +1,9 @@
 // What we know: the case at a glance, beside the graph (GET .../graph/summary). Names,
 // photos, places, contacts, accounts and breaches, counted over every record, however
-// much of the graph is folded; clicking one shows it on the graph. Methods of GraphView.
-import { CARD_KINDS, FACT_KINDS, cardColor } from './style.js';
+// much of the graph is folded; clicking one shows it on the graph. First the leads: what is
+// worth looking up next, the best first, to look up or settle in place. Methods of GraphView.
+import { CARD_KINDS, FACT_KINDS, cardColor, typeColor } from './style.js';
+import { typeName } from './view.js';
 
 const esc = (value) => window.escapeHtml(value);
 const attr = (value) => window.escapeAttr(value);
@@ -14,6 +16,17 @@ export const summing = {
             if (e.target.closest('[data-summary-close]')) return this.toggleSummary(false);
             const reveal = e.target.closest('[data-reveal-node]');
             if (reveal) this.revealNode(reveal.dataset.revealNode);
+            // a lead: looked up with a module (attached under the result it was found in), or settled
+            const lookUp = e.target.closest('[data-lead-row-lookup]');
+            if (lookUp) {
+                const { type, value, parent } = lookUp.dataset;
+                setTimeout(() => window.openPivotMenu(type, value, lookUp, { parentResultId: parent || null }));
+            }
+            const mark = e.target.closest('[data-lead-row-mark]');
+            if (mark) this.markLead(mark.closest('[data-lead-row]').dataset.leadRow, mark.dataset.leadRowMark);
+            if (e.target.closest('[data-lead-next]')) this.nextLead();
+            if (e.target.closest('[data-lead-filter]'))
+                this.setFilters({ ...this.filters(), leads: !this.filters().leads });
         });
         let open = null;
         try {
@@ -63,6 +76,8 @@ export const summing = {
             this.summary.innerHTML = `<p class="p-4 text-red-400">Could not load it (${esc(error.message)}).</p>`;
             return;
         }
+        // G goes through the same list (leads.js)
+        this.leadsData = data.leads;
         this.summary.innerHTML = this.summaryHtml(data);
         window.refreshIcons?.();
     },
@@ -151,6 +166,50 @@ export const summing = {
             )
             .join('');
         const s = this.statsData || {};
+        const l = data.leads || { next: [] };
+        const iconButton = (attrs, icon, title) =>
+            `<button type="button" ${attrs} class="text-gray-500 hover:text-purple-300 shrink-0" title="${attr(title)}" aria-label="${attr(title)}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i></button>`;
+        const leads = (l.next || [])
+            .map(
+                (r) => `
+                <div data-lead-row="${attr(r.id)}" class="py-1">
+                    <div class="flex items-center gap-2">
+                        <button type="button" data-reveal-node="${attr(r.id)}" class="min-w-0 flex-1 flex items-center gap-1.5 text-left hover:text-purple-300" title="Show it on the graph">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background:${attr(typeColor(r.type))}"></span>
+                            <span class="truncate text-gray-200">${esc(r.display || r.value)}</span>
+                        </button>
+                        <button type="button" data-lead-row-lookup data-type="${attr(r.type)}" data-value="${attr(r.value)}" data-parent="${attr(r.parent_result || '')}"
+                            class="px-1.5 py-0.5 rounded bg-purple-700 hover:bg-purple-600 text-[11px] text-white shrink-0" title="Look it up with a module">Look up</button>
+                        ${iconButton('data-lead-row-mark="done"', 'check-check', 'Checked some other way')}
+                        ${iconButton('data-lead-row-mark="dead_end"', 'ban', 'A dead end: not worth it')}
+                    </div>
+                    <div class="pl-3.5 text-[11px] text-gray-500 truncate">${esc(typeName(r.type))}${r.why?.length ? ` · ${esc(r.why.join(' · '))}` : ''}</div>
+                </div>`
+            )
+            .join('');
+        const leadNote = [
+            l.open ? `${l.open} to look up` : '',
+            l.dead_end ? `${l.dead_end} dead end${l.dead_end > 1 ? 's' : ''}` : '',
+        ]
+            .filter(Boolean)
+            .join(' · ');
+        const leadsSection = leads
+            ? section(
+                  'Next leads',
+                  `${leads}
+                  <div class="flex items-center gap-3 mt-2 text-[11px]">
+                      <button type="button" data-lead-next class="text-purple-300 hover:text-white">Go through them (G)</button>
+                      <button type="button" data-lead-filter class="text-gray-400 hover:text-white">${this.filters().leads ? 'Show everything' : 'Only leads on the graph'}</button>
+                  </div>`,
+                  leadNote
+              )
+            : l.done || l.dead_end
+              ? section(
+                    'Next leads',
+                    '<p class="text-xs text-gray-500">Every identifier a module can look up has been looked up or settled.</p>',
+                    leadNote
+                )
+              : '';
         return `
             <div class="sticky top-0 z-10 bg-[#1a1b26] flex items-start justify-between gap-2 px-4 py-3 border-b border-[#24283b]">
                 <div class="min-w-0">
@@ -160,6 +219,7 @@ export const summing = {
                 <button type="button" data-summary-close class="text-gray-400 hover:text-white" aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             ${kinds ? `<div class="px-4 py-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-300 border-b border-[#24283b]">${kinds}</div>` : ''}
+            ${leadsSection}
             ${photos ? section('Photos', `<div class="flex flex-wrap gap-2">${photos}</div>`) : ''}
             ${section('Names', names)}
             ${section('Places', places)}

@@ -79,6 +79,11 @@ export const framing = {
     // Legend: the kinds of node drawn now
     // -----------------------------------------------------------------------
     renderLegend() {
+        // folded away: drawn when it is opened (toggleLegend)
+        if (this.legendBody.classList.contains('hidden')) {
+            this.legendShown = null;
+            return;
+        }
         const counts = new Map();
         const cards = new Map();
         const facts = new Map();
@@ -125,6 +130,16 @@ export const framing = {
         const shapes = `
             ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-[#3b3f57] bg-[#0f1017] shrink-0"></span>Lookup (on no identifier)</div>' : ''}
             <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-gray-500 outline outline-1 outline-offset-1 outline-gray-600 shrink-0"></span>Group, folded</div>
+            ${
+                this.cy.nodes('[kind = "identifier"][lead = "open"]').not(OFF).length
+                    ? `<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 shrink-0"></span>Not looked up yet</div>
+                       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 outline outline-2 outline-offset-1 shrink-0" style="outline-color:#f59e0b"></span>Worth looking up next (G)</div>`
+                    : ''
+            }${
+                this.cy.nodes('[kind = "identifier"][lead = "dead_end"]').not(OFF).length
+                    ? '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-gray-500 opacity-50 shrink-0"></span>Dead end</div>'
+                    : ''
+            }
             <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-purple-300 shrink-0"></span>Your link</div>${
                 this.cy.edges('[kind = "clue"]').not(OFF).length
                     ? `<div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed shrink-0" style="border-color:#fbbf24"></span>Found in a profile</div>`
@@ -132,15 +147,19 @@ export const framing = {
             }`;
         const divider = (inner) =>
             inner ? `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1">${inner}</div>` : '';
-        this.legendBody.innerHTML =
+        const html =
             (cardRows || '') +
             (cardRows ? divider(rows) : rows) +
             divider(factRows) +
             `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1 text-gray-400">${shapes}</div>`;
+        if (html === this.legendShown) return;
+        this.legendShown = html;
+        this.legendBody.innerHTML = html;
     },
 
     toggleLegend() {
         const open = this.legendBody.classList.toggle('hidden');
+        if (!open) this.renderLegend();
         try {
             localStorage.setItem('graphLegend', open ? 'closed' : 'open');
         } catch {
@@ -151,10 +170,18 @@ export const framing = {
     // -----------------------------------------------------------------------
     // Minimap: the whole graph small, and where the screen is on it
     // -----------------------------------------------------------------------
-    // The nodes and links are drawn once per change (``nodesMoved``); panning and
-    // zooming only draw the frame of the screen over them
+    // The nodes and links are drawn once they stop moving (``nodesMoved``: not on every frame
+    // of an animation); panning and zooming only draw the frame of the screen over them
     drawMinimap(nodesMoved = true) {
-        this.minimapDirty = this.minimapDirty || nodesMoved;
+        if (nodesMoved) {
+            this.minimapDirty = true;
+            clearTimeout(this.minimapSettle);
+            this.minimapSettle = setTimeout(() => {
+                this.minimapSettle = null;
+                this.drawMinimap(false);
+            }, 150);
+            if (this.minimapBase) return;
+        }
         if (this.minimapQueued) return;
         this.minimapQueued = true;
         // at most every 80 ms: while zooming, every frame was a noticeable cost
@@ -171,7 +198,8 @@ export const framing = {
             const ratio = window.devicePixelRatio || 1;
             const width = canvas.clientWidth;
             const height = canvas.clientHeight;
-            if (this.minimapDirty || !this.minimapBase || this.minimapBase.width !== width * ratio) {
+            const settled = this.minimapDirty && !this.minimapSettle;
+            if (settled || !this.minimapBase || this.minimapBase.width !== width * ratio) {
                 this.minimapDirty = false;
                 this.minimapBase = this.drawMinimapBase(width, height, ratio);
             }

@@ -40,6 +40,33 @@ from .storage import _GRAPH_CACHE, _SHARED_CACHE, _STORE_LOCK, _read_json, _writ
 
 TRIAGE_RANK = {"confirmed": 0, "important": 1, None: 2, "false_positive": 3}
 
+# Leads: identifiers a module can look up that nobody has. How much each type tends to give
+# (an email or a phone leads to accounts and breaches, a domain or an IP to infrastructure)
+LEAD_WEIGHT = {"email": 3, "phone": 3, "telegram_id": 2.5, "gaia_id": 2.5, "vk": 2.5, "crypto_btc": 2.5,
+               "crypto_eth": 2.5, "username": 2, "telegram_username": 2, "name": 1.5, "domain": 1.5, "ip": 1,
+               "bssid": 1}
+LEAD_TOP = 10           # the best leads are marked on the graph
+LEAD_LIST = 15          # and listed in "What we know"
+# One of many a lookup listed with nothing more about it (the domains on the same name servers,
+# a site's subdomains, old DNS records) is not a lead of its own: the list is
+LEAD_BULK = 25
+LEAD_LIST_SECTIONS = ("domains", "subdomains", "history", "records", "hosting")
+LEAD_GROUP_MAX = 8      # a bigger "likely same owner" group is looked through as one
+
+# How much the same value in two records says about them being one person's: an email or a
+# phone belongs to one person; usernames, names and IPs are shared by many
+LINK_UNIQUE = {"email", "telegram_id", "gaia_id", "vk", "crypto_btc", "crypto_eth"}
+LINK_WEAK = {"name", "ip", "text"}
+LINK_WHY = {
+    "unique": "{what} belongs to one person: the records that hold it are very likely the same person's.",
+    "phone": "A phone number belongs to one person at a time, but numbers are given out again: check the records' dates.",
+    "username": "The same username on several sites is often, not always, the same person: look for a second link (a picture, a name, an email).",
+    "short": "A short or common username is used by many people: on its own this link says little.",
+    "domain": "A domain usually has one owner, but hosting and mail domains are shared by many.",
+    "weak": "{what} is shared by many people: on its own this link says little.",
+}
+LINK_LEVELS = ("weak", "fair", "strong")
+
 # The order of a node's cards: accounts first, mentions last
 CARD_ORDER = {"account": 0, "person": 1, "breach": 2, "registration": 3, "network": 4, "place": 5, "document": 6,
               "record": 7, "mention": 8}
@@ -138,6 +165,7 @@ class GraphFilters(_Strict):
     leaked: bool = False
     linked: bool = False
     noise: bool = False
+    leads: bool = False
 
 
 class GraphState(_Strict):
@@ -159,6 +187,15 @@ class GraphState(_Strict):
     viewport: Optional[GraphViewport] = None
     filters: Optional[GraphFilters] = None
     layout: Literal["tree", "web"] = "tree"
+    # leads the analyst settled by hand: checked some other way, or not worth checking
+    leads: dict[NodeId, Literal["done", "dead_end"]] = Field(default_factory=dict)
+
+    @field_validator("leads")
+    @classmethod
+    def _leads(cls, value: dict[str, str]) -> dict[str, str]:
+        if len(value) > 5000:
+            raise ValueError("at most 5000 leads")
+        return value
 
     @field_validator("positions")
     @classmethod
@@ -516,7 +553,127 @@ class GraphMixin:
         for kids in children.values():
             kids.sort(key=lambda n: self._sibling_order(model, n))
         model["rank"] = {node: i for kids in children.values() for i, node in enumerate(kids)}
+        self._assess_leads(model)
+        self._assess_links(model)
         return model
+
+    # -- leads and links: what to look up next, and how much a link between records says --
+
+    @staticmethod
+    def _lookup_types() -> set[str]:
+        from services.module_registry import MODULES      # (here: plugins add to it)
+        return {t for m in MODULES for t in m.accepts}
+
+    def _assess_leads(self, model: dict[str, Any]) -> None:
+        """Each identifier's lead: "open" (a module looks up its type, none has), "done" (looked
+        up, something found), "dead_end" (looked up, nothing found). The open ones are ranked
+        by what they promise: the type, how many records and modules agree on it, other cases,
+        the analyst's assessment; with why, in words."""
+        lookup_types = self._lookup_types()
+        entities, cards, lookups = model["entities"], model["cards"], model["lookups"]
+        bulk = {lid for lid, lookup in lookups.items() if len(lookup["found"]) > LEAD_BULK}
+
+        def listed(key: str) -> bool:
+            info = entities[key]
+            node = model["parent"].get(f"e:{key}")
+            for _ in range(3):      # in a section of a list, itself or its record
+                if node in model["sections"]:
+                    return model["sections"][node]["row"].get("key") in LEAD_LIST_SECTIONS \
+                        or len(model["children"].get(node, [])) > LEAD_GROUP_MAX
+                node = model["parent"].get(node) if node else None
+            return not info["cards"] and bool(info["found_in"]) and all(lid in bulk for lid in info["found_in"])
+
+        leads: dict[str, str] = {}
+        scored: dict[str, tuple[float, list[str]]] = {}
+        for key, info in entities.items():
+            if key in model["alias"]:
+                continue
+            entity = info["entity"]
+            if info["searched_in"]:
+                leads[key] = "done" if model["children"].get(f"e:{key}") else "dead_end"
+                continue
+            if entity.get("type") not in lookup_types or listed(key):
+                continue
+            leads[key] = "open"
+            score, why = LEAD_WEIGHT.get(entity.get("type"), 1.0), []
+            holders = info["cards"]
+            if entity.get("type") == "domain":
+                # an email's domain is in every record the email is in: those say nothing more
+                at = f"@{entity.get('value')}"
+                holders = [cid for cid in holders if not any(
+                    k.startswith("email:") and k.endswith(at) for k in cards[cid]["exposed"] + cards[cid]["own"])]
+            records = len(holders)
+            if records > 1:
+                score += 1.5 * min(records - 1, 4)
+                why.append(f"in {records} records")
+            services = {lookups[lid]["service"] for lid in info["found_in"]}
+            services |= {lookups[lid]["service"] for cid in info["cards"] for lid in cards[cid]["lookups"]}
+            if len(services) > 1:
+                score += min(len(services) - 1, 3)
+                why.append(f"found by {len(services)} modules")
+            if info["shared"]:
+                score += 2.5
+                why.append(f"also in {info['shared']} other case{'s' if info['shared'] > 1 else ''}")
+            if any("password" in cards[cid]["flags"] for cid in info["cards"]):
+                score += 1
+                why.append("in a breach that leaked a password")
+            if entity.get("status") == "important":
+                score += 4
+                why.append("marked important")
+            elif entity.get("status") == "confirmed":
+                score += 3
+                why.append("confirmed")
+            if entity.get("note"):
+                score += 1
+                why.append("has a note")
+            if entity.get("type") in ("username", "telegram_username") and len(str(entity.get("value") or "")) < 5:
+                score -= 1.5
+                why.append("a short username: many people have it")
+            scored[key] = (round(score, 2), why)
+        order = sorted(scored, key=lambda k: (-scored[k][0], k))
+        model.update(leads=leads, lead_info=scored, lead_order=order, lead_top=set(order[:LEAD_TOP]))
+
+
+    @staticmethod
+    def _assess_links(model: dict[str, Any]) -> None:
+        """How much each identifier in several records says about them being one person's: by
+        what it is (an email belongs to one person, a username or a name to many), a step more
+        when something else links the same records too."""
+        entities, cards = model["entities"], model["cards"]
+        links: dict[str, dict[str, Any]] = {}
+        for key, info in entities.items():
+            if key in model["alias"] or (len(info["cards"]) < 2 and not info["shared"]):
+                continue
+            entity = info["entity"]
+            kind, value = entity.get("type") or "", str(entity.get("value") or "")
+            what = ENTITY_TYPES.get(kind, "It")
+            if kind in LINK_UNIQUE:
+                level, why = "strong", LINK_WHY["unique"].format(what=f"An {what.lower()}" if what[0] in "AEIOU"
+                                                                 else f"A {what.lower()}")
+            elif kind == "phone":
+                level, why = "fair", LINK_WHY["phone"]
+            elif kind in ("username", "telegram_username"):
+                common = len(value.lstrip("@")) < 5 or (value.isalpha() and len(value) < 7)
+                level, why = ("weak", LINK_WHY["short"]) if common else ("fair", LINK_WHY["username"])
+            elif kind in ("domain", "url"):
+                level, why = "fair", LINK_WHY["domain"]
+            else:
+                level, why = "weak", LINK_WHY["weak"].format(what=what)
+            # the same records linked by something else too: an email in both, a shared password
+            holders = set(info["cards"])
+            also = []
+            if len(holders) > 1:
+                for card_id in info["cards"]:
+                    for other in cards[card_id]["exposed"] + cards[card_id]["own"]:
+                        node = model["alias"].get(other) or f"e:{other}"
+                        if other != key and node not in also and node not in holders \
+                                and len(holders & set(entities[other]["cards"])) > 1:
+                            also.append(node)
+                also += [fid for fid, fact in model["facts"].items() if len(holders & set(fact["cards"])) > 1]
+            if also:
+                level = LINK_LEVELS[min(LINK_LEVELS.index(level) + 1, 2)]
+            links[key] = {"level": level, "why": why, "also": also[:6]}
+        model["links"] = links
 
     @staticmethod
     def _with_ancestors(nodes: set, parent: dict[str, Optional[str]]) -> set:
@@ -627,6 +784,12 @@ class GraphMixin:
         if view is not None:
             return view
         must = model["must"]
+        # the best leads, out of their groups, with the way to them: they say what to do next
+        # (a few in a big view: none in a small one)
+        for key in model["lead_order"][:min(LEAD_TOP, budget // 25)]:
+            if len(must) >= budget * 3 // 4:
+                break
+            must = self._with_ancestors(must | {f"e:{key}"}, model["parent"])
         # then what links records or cases, with the way to it, while there is room for half the budget
         for node in model["extra"]:
             if len(must) >= budget // 2:
@@ -681,6 +844,11 @@ class GraphMixin:
             "children": len(model["children"].get(node, [])),
             # in two records, or in other cases too
             "linked": len(info["cards"]) > 1 or bool(info["shared"]),
+            # how much that link says (weak, fair, strong)
+            "link": (model["links"].get(key) or {}).get("level"),
+            # still to look up (open), looked up (done), found nothing (dead_end); the best open ones
+            "lead": model["leads"].get(key), "lead_top": key in model["lead_top"],
+            "lead_why": " · ".join(model["lead_info"].get(key, (0, []))[1]) or None,
         }
 
     @staticmethod
@@ -908,6 +1076,22 @@ class GraphMixin:
             "runs": lookup["runs"], "rerun": len(lookup["runs"]) > 1,
         }
 
+    @staticmethod
+    def _parent_result(model: dict[str, Any], node: str) -> Optional[str]:
+        """The result a lookup on ``node`` is attached under: the latest result of the record it
+        is in, or of the lookup that found it (as pivot.js parentResultFor does on the graph)."""
+        for _ in range(200):
+            if node is None:
+                return None
+            if node in model["cards"]:
+                return model["cards"][node]["runs"][-1]["result_id"]
+            if node in model["via"]:
+                return model["lookups"][model["via"][node]]["result_id"]
+            if node in model["lookups"]:
+                return model["lookups"][node]["result_id"]
+            node = model["parent"].get(node)
+        return None
+
     def _short(self, model: dict[str, Any], node: str) -> dict[str, Any]:
         """A node as a line in a list (the side panel, the summary)."""
         if node.startswith("c:"):
@@ -936,7 +1120,9 @@ class GraphMixin:
         if node_id.startswith("e:") and node_id[2:] in model["entities"]:
             key = node_id[2:]
             info = model["entities"][key]
+            link = model["links"].get(key)
             return {"node": self._identifier_node(model, key),
+                    "link": {**link, "also": [self._short(model, n) for n in link["also"]]} if link else None,
                     "cards": [self._short(model, c) for c in info["cards"]],
                     "found_in": [self._lookup_node(model, lid) for lid in info["found_in"]],
                     "searched_in": [self._lookup_node(model, lid) for lid in info["searched_in"]],
@@ -1083,6 +1269,7 @@ class GraphMixin:
         for card in cards.values():
             kinds[card["kind"]] = kinds.get(card["kind"], 0) + 1
         return {
+            "leads": self._lead_summary(investigation_id, model),
             "names": ranked("name"), "emails": ranked("email"), "phones": ranked("phone"),
             "usernames": ranked("username") + ranked("telegram_username", 6), "domains": ranked("domain", 8),
             "photos": photos[:12],
@@ -1097,6 +1284,27 @@ class GraphMixin:
             "counts": {"identifiers": len(entities), "cards": len(cards), "lookups": len(model["lookups"]),
                        "kinds": kinds},
         }
+
+    def _lead_summary(self, investigation_id: UUID, model: dict[str, Any]) -> dict[str, Any]:
+        """The leads still to look up, the best first (with why and where a lookup is attached),
+        and how many are open, done and dead ends; leads the analyst settled by hand count as
+        they said."""
+        marks = self.get_graph_state(investigation_id).get("leads") or {}
+        counts = {"open": 0, "done": 0, "dead_end": 0}
+        for key, lead in model["leads"].items():
+            counts[marks.get(f"e:{key}") or lead] += 1
+        rows = []
+        for key in model["lead_order"]:
+            if f"e:{key}" in marks:
+                continue
+            entity = model["entities"][key]["entity"]
+            score, why = model["lead_info"][key]
+            rows.append({"id": f"e:{key}", "type": entity.get("type"), "value": entity.get("value"),
+                         "display": entity.get("display") or entity.get("value"), "status": entity.get("status"),
+                         "why": why, "score": score, "parent_result": self._parent_result(model, f"e:{key}")})
+            if len(rows) >= LEAD_LIST:
+                break
+        return {"next": rows, **counts}
 
     # -- exporting and the picture of the graph --
 
