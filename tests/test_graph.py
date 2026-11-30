@@ -732,3 +732,67 @@ def test_sections_are_never_folded_into_other_groups(client, investigation):
     })
     data, nodes, _ = _graph(client, investigation)
     assert [n["label"] for n in nodes.values() if n.get("section")] == ["Hosting"]
+
+
+# ---------------------------------------------------------------------------
+# Leads: what is still to look up; links: how much a shared identifier says
+# ---------------------------------------------------------------------------
+def test_leads_say_what_is_still_to_look_up_the_best_first(client, investigation):
+    rid = _save(investigation, "username", "lookup_username", {"username": "leadcase"}, {
+        "username": "leadcase", "results": [
+            {"site_name": "GitHub", "url": "https://github.com/leadcase", "category": "coding",
+             "profile_data": {"email": "lead@corp.test", "twitter_username": "lc_other"}},
+            {"site_name": "GitLab", "url": "https://gitlab.com/leadcase", "category": "coding",
+             "profile_data": {"email": "lead@corp.test", "website": "https://blog.test/"}}]})
+    # the email looked up, nothing found; a phone looked up, something found
+    _save(investigation, "cavalier", "search", {"query": "lead@corp.test"}, {"stealers": []}, parent=rid)
+    _, nodes, _ = _graph(client, investigation)
+    assert nodes["e:username:leadcase"]["lead"] == "done"
+    assert nodes["e:email:lead@corp.test"]["lead"] == "dead_end"
+    other = nodes["e:username:lc_other"]
+    assert other["lead"] == "open" and other["lead_top"] is True
+    # no module looks up a URL: not a lead
+    assert nodes.get("e:url:https://blog.test/", {}).get("lead") is None
+
+    summary = client.get(f"/api/investigations/{investigation}/graph/summary").json()["leads"]
+    ids = [row["id"] for row in summary["next"]]
+    assert "e:username:lc_other" in ids and "e:email:lead@corp.test" not in ids
+    row = summary["next"][ids.index("e:username:lc_other")]
+    assert row["parent_result"] == rid and row["why"] == []
+    assert summary["dead_end"] == 1 and summary["done"] == 1 and summary["open"] == len(ids)
+
+    # settled by hand: out of the list, counted as the analyst said
+    state = client.get(f"/api/investigations/{investigation}/graph/state").json()
+    client.put(f"/api/investigations/{investigation}/graph/state",
+               json={**state, "leads": {"e:username:lc_other": "dead_end"}})
+    summary = client.get(f"/api/investigations/{investigation}/graph/summary").json()["leads"]
+    assert "e:username:lc_other" not in [row["id"] for row in summary["next"]] and summary["dead_end"] == 2
+
+
+def test_a_lead_many_records_agree_on_comes_first(client, investigation):
+    _save(investigation, "username", "lookup_username", {"username": "rank"}, {
+        "username": "rank", "results": [
+            {"site_name": f"S{i}", "url": f"https://s{i}.test/rank", "category": "social",
+             "profile_data": {"email": "often@corp.test" if i < 3 else f"once{i}@corp.test"}} for i in range(5)]})
+    summary = client.get(f"/api/investigations/{investigation}/graph/summary").json()["leads"]
+    first = summary["next"][0]
+    assert first["id"] == "e:email:often@corp.test" and first["why"] == ["in 3 records"]
+
+
+def test_a_link_says_how_much_it_proves(client, investigation):
+    _save(investigation, "username", "lookup_username", {"username": "linker"}, {
+        "username": "linker", "results": [
+            {"site_name": "A", "url": "https://a.test/linker", "category": "social",
+             "profile_data": {"email": "same@corp.test", "twitter_username": "bob", "full_name": "John Smith"}},
+            {"site_name": "B", "url": "https://b.test/linker", "category": "social",
+             "profile_data": {"twitter_username": "bob", "full_name": "John Smith"}}]})
+    _, nodes, _ = _graph(client, investigation)
+    # a short username in two records, nothing else in both: weak; with the name in both too: a step more
+    details = client.get(f"/api/investigations/{investigation}/graph/node", params={"node": "e:username:bob"}).json()
+    assert details["link"]["level"] == "fair" and "many people" in details["link"]["why"]
+    assert "e:name:John Smith" in [x["id"] for x in details["link"]["also"]]
+    # an email in one record links nothing
+    assert nodes["e:email:same@corp.test"]["link"] is None
+    # one identifier in one record links nothing
+    assert client.get(f"/api/investigations/{investigation}/graph/node",
+                      params={"node": "e:email:same@corp.test"}).json()["link"] is None
