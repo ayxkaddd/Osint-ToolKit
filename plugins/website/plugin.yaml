@@ -1,0 +1,10 @@
+# Python plugin: the reading is services/site_contacts.py, the payments services/payment_links.py.
+name: Website contacts
+description: What a website says about who runs it - emails, phones, the accounts it links to, the company and its numbers, how it is paid (payment links, the Stripe account behind it, crypto addresses) and IDs it shares with its owner's other sites (analytics, ads, Stripe). Reads the homepage and up to 11 pages that hold contacts or payments.
+icon: contact
+graph: record
+accepts: [domain]
+placeholder: shop-example.com
+speed: medium
+concurrency: 2
+timeout: 120

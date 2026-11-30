@@ -1,0 +1,16 @@
+# Python plugin: the reading is services/payment_links.py.
+name: Payment link
+description: Who a payment link pays - the merchant's name, support email and phone, website, country and statement descriptor (Stripe), the merchant and amount (SumUp), the person (Revolut), the organiser and IBAN (Lydia). Nothing is paid. A Stripe checkout link lasts at most a day; copy it whole, with the part after #.
+icon: credit-card
+graph: registration
+accepts: [payment_link]
+placeholder: https://checkout.stripe.com/c/pay/cs_live_...#...
+speed: fast
+concurrency: 2
+timeout: 60
+
+settings:
+  PAYMENT_LINK_SUMUP_EMAIL:
+    label: Read the SumUp merchant's email (yes / no)
+    required: false
+    help: "SumUp only says the merchant's email when a card payment is started: this leaves a failed payment attempt the merchant can see, and uses up one of the link's few attempts. Write yes to allow it."
