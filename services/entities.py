@@ -38,6 +38,8 @@ ENTITY_TYPES = {
     "crypto_btc": "Bitcoin address",
     "crypto_eth": "Ethereum address",
     "name": "Name",
+    "payment_link": "Payment link",
+    "site_id": "Site owner ID",
     "text": "Free text",
 }
 
@@ -47,6 +49,21 @@ DOMAIN_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.
 USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 BSSID_RE = re.compile(r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
 PHONE_TEXT_RE = re.compile(r"\+\d[\d\s().-]{7,18}\d")
+# A link to pay someone that says who is paid (services/payment_links.py reads it): Stripe
+# checkout (with the #... part that holds the key) and payment links, SumUp, Revolut, Lydia
+PAYMENT_LINK_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?(?:"
+    r"checkout\.stripe\.com/c/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
+    r"|(?:buy|donate|book)\.stripe\.com/[A-Za-z0-9_]{6,}"
+    r"|pay\.sumup\.com/b2c/[A-Za-z0-9]{4,}"
+    r"|revolut\.me/@?[A-Za-z0-9_.-]*[A-Za-z0-9_]"
+    r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_]"
+    r")", re.I)
+# IDs that tie websites to one owner: a Stripe account, Google Analytics (the account, not
+# the property: UA-123-1 and UA-123-2 are one owner's), GA4, Tag Manager, AdSense, Meta pixel,
+# Yandex Metrica
+SITE_ID_RE = re.compile(r"acct_[A-Za-z0-9]{16}|UA-\d{4,10}|G-[A-Z0-9]{6,12}|GTM-[A-Z0-9]{4,9}|ca-pub-\d{10,20}"
+                        r"|fb-pixel-\d{10,20}|ym-\d{5,10}")
 BTC_RE = re.compile(r"^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$")
 ETH_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
 
@@ -188,6 +205,27 @@ def norm_url(value: str, typed: bool = False) -> Optional[str]:
     return value
 
 
+def norm_payment_link(value: str) -> Optional[str]:
+    """https://<the link> (the host lower-cased, a Stripe checkout's #... part kept)."""
+    text = str(value or "").strip().rstrip(".,;:!?)]}'\"")
+    match = PAYMENT_LINK_RE.fullmatch(text)
+    if not match:
+        return None
+    link = re.sub(r"^(?:https?://)?(?:www\.)?", "", text, flags=re.I)
+    host, _, rest = link.partition("/")
+    return f"https://{host.lower()}/{rest}"
+
+
+def norm_site_id(value: str) -> Optional[str]:
+    text = str(value or "").strip()
+    text = re.sub(r"^(UA-\d{4,10})-\d{1,4}$", r"\1", text, flags=re.I)   # a property of the account
+    if re.fullmatch(r"pub-\d{10,20}", text):
+        text = f"ca-{text}"
+    if re.match(r"(ua|g|gtm)-", text, re.I):
+        text = text.upper()
+    return text if SITE_ID_RE.fullmatch(text) else None
+
+
 def norm_username(value: str, typed: bool = False) -> Optional[str]:
     value = (value or "").strip().lstrip("@")
     if not USERNAME_RE.match(value) or value.isdigit() or "@" in value:
@@ -296,6 +334,8 @@ NORMALIZERS = {
     "crypto_btc": lambda v: str(v).strip() if BTC_RE.match(str(v).strip()) else None,
     "crypto_eth": lambda v: str(v).strip().lower() if ETH_RE.match(str(v).strip()) else None,
     "name": norm_name,
+    "payment_link": norm_payment_link,
+    "site_id": norm_site_id,
     "text": lambda v: (str(v).strip() or None),
 }
 
@@ -334,6 +374,9 @@ def detect(query: str) -> list[Entity]:
             found.append(entity)
 
     lowered = q.lower()
+    # Payment links and site IDs say exactly what they are
+    add("payment_link", q)
+    add("site_id", q)
     # Profile links first: they say exactly what they are
     if re.search(r"(^|//|\.)vk\.(com|ru)/", lowered):
         match = re.search(r"vk\.(?:com|ru)/([A-Za-z0-9_.]+)", q)
@@ -378,7 +421,8 @@ def detect(query: str) -> list[Entity]:
         add("vk", q)
     if " " not in q and "." in q and not q.replace(".", "").isdigit():
         add("domain", q)
-    strong = {e.type for e in found} & {"email", "phone", "url", "ip", "bssid", "gaia_id", "crypto_btc", "crypto_eth", "vk"}
+    strong = {e.type for e in found} & {"email", "phone", "url", "ip", "bssid", "gaia_id", "crypto_btc", "crypto_eth", "vk",
+                                        "payment_link", "site_id"}
     if not strong and (not found or (not q.isdigit() and " " not in q and "." not in q and "@" not in q)):
         add("username", q)
     # "john.doe" has the shape of a domain, but is far more often a handle: offered as
@@ -792,9 +836,15 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
 
     # Identifiers the user listed when adding a result by hand are theirs, never noise
     by_hand = isinstance(result, dict) and result.get("kind") == "manual"
+    # a plugin that looked up a domain: its addresses there (support@, privacy@) are the
+    # site's own contacts, not boilerplate
+    own_domain = str(result.get("value") or "").lower().removeprefix("www.") \
+        if isinstance(result, dict) and result.get("kind") == "plugin_result" and result.get("type") == "domain" else ""
     national: list[tuple[str, str]] = []     # (as written, path) - by hand only
 
     def add(entity: Optional[Entity], path: str, typed: bool = False):
+        if entity and entity.type == "url":
+            entity = make_entity("payment_link", entity.value) or entity
         if entity and site_noise and site_noise(entity, path):
             return
         if written is not None and entity and (entity.key in out or typed or not is_noise(entity)):
@@ -877,7 +927,10 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
                         for i, item in enumerate(values if isinstance(values, list) else [values]):
                             if by_hand and entity_type == "text" and isinstance(item, str):
                                 scan_text(item, f"{sub}.text[{i}]")   # a line that wasn't one identifier
-                            add(make_entity(entity_type, item, typed=by_hand), f"{sub}.{entity_type}[{i}]", by_hand)
+                            own = bool(own_domain) and entity_type == "email" and isinstance(item, str) \
+                                and item.strip().lower().endswith(("@" + own_domain, "." + own_domain))
+                            add(make_entity(entity_type, item, typed=by_hand or own), f"{sub}.{entity_type}[{i}]",
+                                by_hand or own)
                     continue
                 if by_hand and k == "content" and isinstance(v, str) and _is_table(value.get("name")):
                     visit(_table_rows(v, value.get("name")), sub, depth + 1)
@@ -913,6 +966,10 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
         for m in URL_RE.finditer(text):
             url = make_entity("url", m.group(0))
             add(url, path)
+        # "send it to revolut.me/jdoe": payment links written without https://
+        for m in PAYMENT_LINK_RE.finditer(text):
+            if not text[max(0, m.start() - 3):m.start()].endswith(("/", ".")):
+                add(make_entity("payment_link", m.group(0)), path)
         if not by_hand:
             add_phones(text, path, labelled=False)
             return

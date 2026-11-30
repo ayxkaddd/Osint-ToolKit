@@ -42,7 +42,7 @@ TRIAGE_RANK = {"confirmed": 0, "important": 1, None: 2, "false_positive": 3}
 
 # Leads: identifiers a module can look up that nobody has. How much each type tends to give
 # (an email or a phone leads to accounts and breaches, a domain or an IP to infrastructure)
-LEAD_WEIGHT = {"email": 3, "phone": 3, "telegram_id": 2.5, "gaia_id": 2.5, "vk": 2.5, "crypto_btc": 2.5,
+LEAD_WEIGHT = {"payment_link": 3.5, "email": 3, "phone": 3, "telegram_id": 2.5, "gaia_id": 2.5, "vk": 2.5, "crypto_btc": 2.5,
                "crypto_eth": 2.5, "username": 2, "telegram_username": 2, "name": 1.5, "domain": 1.5, "ip": 1,
                "bssid": 1}
 LEAD_TOP = 10           # the best leads are marked on the graph
@@ -55,10 +55,11 @@ LEAD_GROUP_MAX = 8      # a bigger "likely same owner" group is looked through a
 
 # How much the same value in two records says about them being one person's: an email or a
 # phone belongs to one person; usernames, names and IPs are shared by many
-LINK_UNIQUE = {"email", "telegram_id", "gaia_id", "vk", "crypto_btc", "crypto_eth"}
+LINK_UNIQUE = {"email", "telegram_id", "gaia_id", "vk", "crypto_btc", "crypto_eth", "payment_link", "site_id"}
 LINK_WEAK = {"name", "ip", "text"}
 LINK_WHY = {
     "unique": "{what} belongs to one person: the records that hold it are very likely the same person's.",
+    "site_id": "A Stripe account or an analytics ID belongs to one owner: sites that share it are very likely run by the same person.",
     "phone": "A phone number belongs to one person at a time, but numbers are given out again: check the records' dates.",
     "username": "The same username on several sites is often, not always, the same person: look for a second link (a picture, a name, an email).",
     "short": "A short or common username is used by many people: on its own this link says little.",
@@ -647,7 +648,9 @@ class GraphMixin:
             entity = info["entity"]
             kind, value = entity.get("type") or "", str(entity.get("value") or "")
             what = ENTITY_TYPES.get(kind, "It")
-            if kind in LINK_UNIQUE:
+            if kind == "site_id":
+                level, why = "strong", LINK_WHY["site_id"]
+            elif kind in LINK_UNIQUE:
                 level, why = "strong", LINK_WHY["unique"].format(what=f"An {what.lower()}" if what[0] in "AEIOU"
                                                                  else f"A {what.lower()}")
             elif kind == "phone":
