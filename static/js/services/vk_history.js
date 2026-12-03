@@ -1,6 +1,3 @@
-// Initialize Lucide icons
-lucide.createIcons();
-
 // Enable result loading
 window.currentService = 'vk_profile';
 window.loadResultIntoView = function (data, record) {
@@ -46,9 +43,8 @@ function setStatus(kind, text) {
     els.statusIcon.innerHTML =
         kind === 'running'
             ? '<span class="block w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse"></span>'
-            : `<i data-lucide="${kind === 'done' ? 'check-circle-2' : 'circle-alert'}" class="w-4 h-4 ${kind === 'done' ? 'text-emerald-400' : 'text-amber-400'}"></i>`;
+            : `<i class="${faIcon(kind === 'done' ? 'circle-check' : 'circle-exclamation')} w-4 ${kind === 'done' ? 'text-emerald-400' : 'text-amber-400'} text-[14px] text-center" aria-hidden="true"></i>`;
     els.statusText.textContent = text;
-    lucide.createIcons();
 }
 
 function showError(message) {
@@ -226,13 +222,13 @@ const FIELD_ICONS = {
     gender: 'user',
     country: 'globe',
     hometown: 'home',
-    city: 'map-pin',
+    city: 'location-dot',
     last_login: 'clock',
-    device: 'smartphone',
+    device: 'mobile-screen-button',
     followers: 'users',
     university: 'graduation-cap',
     faculty: 'book-open',
-    username: 'at-sign',
+    username: 'at',
     marital_status: 'heart',
     normalized_name: 'user-check',
     education: 'book',
@@ -241,21 +237,21 @@ const FIELD_ICONS = {
     last_visit: 'clock',
     aka: 'user',
     region: 'map',
-    email: 'mail',
-    mobile_phone: 'smartphone',
+    email: 'envelope',
+    mobile_phone: 'mobile-screen-button',
     home_phone: 'phone',
-    icq: 'message-circle',
-    contacts: 'contact',
+    icq: 'comment',
+    contacts: 'address-book',
     website: 'globe',
     homepage: 'home',
     career: 'briefcase',
     family: 'users',
-    interests: 'sparkles',
+    interests: 'wand-magic-sparkles',
     music: 'music',
     movies: 'film',
     tv: 'tv',
     books: 'book',
-    games: 'gamepad-2',
+    games: 'gamepad',
 };
 
 function addEntry(entry) {
@@ -274,7 +270,7 @@ function addEntry(entry) {
                          alt="Profile avatar" data-image-view="" data-image-title="Profile avatar"
                          class="w-12 h-12 rounded-full object-cover"
                          data-placeholder-size="w-12 h-12 rounded-full shrink-0" data-placeholder-icon-only data-img-error="imageLoadFailed">`
-                        : '<div class="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center"><i data-lucide="user" class="w-6 h-6"></i></div>'
+                        : '<div class="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center"><i class="fas fa-user w-6 text-[20px] text-center" aria-hidden="true"></i></div>'
                 }
                 <div>
                     <span class="font-semibold">${escapeHtml(entry.year_month || 'Unknown date')}</span>
@@ -308,7 +304,7 @@ function addEntry(entry) {
                       : pivotField(key, items[0] ?? text);
         return `
             <div class="flex items-start gap-3 min-w-0 ${wide ? 'md:col-span-2' : ''}">
-                <div class="w-5 h-5 text-gray-400 shrink-0"><i data-lucide="${FIELD_ICONS[key] || 'circle'}"></i></div>
+                <div class="w-5 h-5 text-gray-400 shrink-0"><i class="${faIcon(FIELD_ICONS[key] || 'circle')}" aria-hidden="true"></i></div>
                 <span class="text-gray-400 text-sm shrink-0">${escapeHtml(label)}:</span>
                 <span class="text-sm min-w-0 break-words">${shown}</span>
             </div>`;
@@ -351,7 +347,6 @@ function addEntry(entry) {
     `;
     els.entries.querySelector('p.text-gray-400')?.remove();
     els.entries.appendChild(entryDiv);
-    lucide.createIcons();
 }
 
 function addPhotos(urls) {

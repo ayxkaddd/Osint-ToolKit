@@ -13,7 +13,6 @@ const paymentEls = {
 
 function showPayment(data) {
     paymentEls.result.innerHTML = renderPaymentLink(data || {});
-    window.refreshIcons?.();
 }
 
 async function lookupPayment() {

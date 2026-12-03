@@ -9,7 +9,7 @@ def client_script() -> str:
     """JS for every page: plugin names/icons for saved results, plus the custom
     renderers of plugins allowed to run code."""
     plugins = [p for p in refresh().values() if p.manifest]
-    meta = [{"id": p.id, "name": p.name, "icon": p.manifest.icon if p.manifest else "puzzle",
+    meta = [{"id": p.id, "name": p.name, "icon": p.manifest.icon if p.manifest else "puzzle-piece",
              "page": f"/plugins/{p.id}", "icon_url": p.icon_url} for p in plugins]
     parts = [f"registerPlugins({json.dumps(meta, ensure_ascii=False)});"]
     for plugin in plugins:

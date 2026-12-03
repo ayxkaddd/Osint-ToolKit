@@ -162,33 +162,6 @@ export function replaceKeepingImages(container, html) {
     container.replaceChildren(template.content);
 }
 
-// lucide.createIcons() re-renders *every* icon on the page on each call (rendered
-// SVGs keep their data-lucide attribute). Scripts call it after every render, so
-// patch it to only convert icons that have not been rendered yet.
-(function patchLucide() {
-    const L = window.lucide;
-    if (!L || typeof L.createIcons !== 'function' || L.__onlyPending) return;
-    const original = L.createIcons;
-    try {
-        L.createIcons = function (options = {}) {
-            const pending = document.querySelectorAll('[data-lucide]:not(svg)');
-            if (!pending.length) return;
-            pending.forEach((el) => el.setAttribute('data-lucide-pending', el.getAttribute('data-lucide')));
-            original({ ...options, nameAttr: 'data-lucide-pending' });
-            document
-                .querySelectorAll('svg[data-lucide-pending]')
-                .forEach((svg) => svg.removeAttribute('data-lucide-pending'));
-        };
-        L.__onlyPending = true;
-    } catch (e) {
-        /* read-only export: keep the original behaviour */
-    }
-})();
-
-export function refreshIcons() {
-    if (window.lucide) window.lucide.createIcons();
-}
-
 // Dates look the same everywhere: "Nov 11, 2026, 11:47 AM" in the reader's own locale
 // (month by name, so 11/12 can't be read two ways). `seconds` for message times.
 export function fmtDateTime(value, seconds = false) {

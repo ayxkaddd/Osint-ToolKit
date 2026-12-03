@@ -12,7 +12,6 @@ const websiteEls = {
 
 function showWebsite(data) {
     websiteEls.result.innerHTML = renderWebsiteContacts(data || {});
-    window.refreshIcons?.();
 }
 
 async function lookupWebsite() {

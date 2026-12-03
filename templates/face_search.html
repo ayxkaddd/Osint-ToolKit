@@ -15,7 +15,7 @@
         class="card border-2 border-dashed !border-gray-700 hover:!border-purple-500 p-10 text-center cursor-pointer transition-colors">
         <input type="file" id="fileInput" class="hidden" accept="image/*">
         <div class="flex flex-col items-center gap-3">
-            <i data-lucide="upload-cloud" class="w-12 h-12 text-gray-500"></i>
+            <i class="fas fa-cloud-arrow-up w-12 text-gray-500 text-[40px] text-center" aria-hidden="true"></i>
             <p class="text-lg text-gray-300">Drop an image here, or click to choose one</p>
             <p class="text-sm text-gray-500">JPG or PNG</p>
             <p class="text-xs text-yellow-400/80 max-w-md">The selected face is uploaded to similarfaces.me, a third-party service that searches VK profile photos.
@@ -31,9 +31,9 @@
             </div>
         </div>
         <div class="flex justify-center flex-wrap gap-3 mt-5">
-            <button type="button" id="detectButton" class="btn-primary"><i data-lucide="scan-face" class="w-4 h-4"></i>Detect faces</button>
-            <button type="button" id="searchButton" class="btn-primary hidden"><i data-lucide="search" class="w-4 h-4"></i>Search faces</button>
-            <button type="button" id="resetButton" class="btn-secondary"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Start over</button>
+            <button type="button" id="detectButton" class="btn-primary"><i class="fas fa-face-smile w-4 text-[14px] text-center" aria-hidden="true"></i>Detect faces</button>
+            <button type="button" id="searchButton" class="btn-primary hidden"><i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i>Search faces</button>
+            <button type="button" id="resetButton" class="btn-secondary"><i class="fas fa-arrows-rotate w-4 text-[14px] text-center" aria-hidden="true"></i>Start over</button>
         </div>
     </section>
 

@@ -1,6 +1,3 @@
-// Initialize Lucide icons
-lucide.createIcons();
-
 let dashboardInvestigations = [];
 let dashboardSelectedInvestigationId = null;
 let currentActiveInvestigationId = null;
@@ -201,7 +198,7 @@ function displayDashboardInvestigations(investigations) {
                                     ? `
                                 <button type="button" data-click="setActiveInvestigationDirectly" data-args="${clickArgs(inv.investigation_id)}"
                                     class="btn-secondary !py-1.5 !px-3 text-xs">
-                                    <i data-lucide="radio" class="w-3.5 h-3.5"></i> Record here
+                                    <i class="fas fa-tower-broadcast w-3.5 text-[12px] text-center" aria-hidden="true"></i> Record here
                                 </button>
                             `
                                     : `
@@ -218,8 +215,6 @@ function displayDashboardInvestigations(investigations) {
         `;
         })
         .join('');
-
-    lucide.createIcons();
 }
 
 function filterDashboardInvestigations() {
@@ -299,7 +294,7 @@ function openDashboardInvestigationDetails(investigationId) {
         if (investigation.picture_url) {
             pictureContainer.innerHTML = `<img src="${escapeAttr(investigation.picture_url)}" alt="" data-image-view="" data-image-title="${escapeAttr(investigation.name)}" data-image-note="Investigation picture" class="w-full h-full object-cover">`;
         } else {
-            pictureContainer.innerHTML = `<i data-lucide="folder-open" class="w-8 h-8 text-purple-400"></i>`;
+            pictureContainer.innerHTML = `<i class="fas fa-folder-open w-8 text-purple-400 text-[28px] text-center" aria-hidden="true"></i>`;
         }
     }
 
@@ -309,12 +304,14 @@ function openDashboardInvestigationDetails(investigationId) {
         const isCurrent =
             currentActiveInvestigationId && investigation.investigation_id === currentActiveInvestigationId;
         if (isCurrent) {
-            setActiveBtn.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i> Recording here';
+            setActiveBtn.innerHTML =
+                '<i class="fas fa-check w-5 text-[17px] text-center" aria-hidden="true"></i> Recording here';
             setActiveBtn.className =
                 'flex items-center justify-center gap-2 bg-emerald-950 border border-emerald-600 text-emerald-300 px-4 py-3 rounded-lg cursor-default font-medium';
             setActiveBtn.disabled = true;
         } else {
-            setActiveBtn.innerHTML = '<i data-lucide="radio" class="w-5 h-5"></i> Record here';
+            setActiveBtn.innerHTML =
+                '<i class="fas fa-tower-broadcast w-5 text-[17px] text-center" aria-hidden="true"></i> Record here';
             setActiveBtn.className =
                 'flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-lg transition-colors font-medium';
             setActiveBtn.disabled = false;
@@ -327,8 +324,6 @@ function openDashboardInvestigationDetails(investigationId) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
     }
-
-    lucide.createIcons();
 }
 
 function closeDashboardInvestigationDetailsModal() {
@@ -477,16 +472,14 @@ function openCreateInvestigationModal() {
 function showDashboardNotification(message, type = 'success') {
     const notification = document.createElement('div');
     const bgColor = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
-    const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
+    const icon = type === 'success' ? 'circle-check' : type === 'error' ? 'circle-exclamation' : 'circle-info';
 
     notification.className = `fixed bottom-4 right-4 ${bgColor} text-white px-5 py-3 rounded-lg shadow-lg shadow-black/40 transform transition duration-300 translate-y-full opacity-0 z-50 flex items-center gap-3`;
     notification.innerHTML = `
-        <i data-lucide="${icon}" class="w-5 h-5"></i>
+        <i class="${faIcon(icon)} w-5 text-[17px] text-center" aria-hidden="true"></i>
         <span class="font-medium text-sm">${escapeHtml(message)}</span>
     `;
     document.body.appendChild(notification);
-
-    lucide.createIcons();
 
     setTimeout(() => {
         notification.classList.remove('translate-y-full', 'opacity-0');

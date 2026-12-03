@@ -1,9 +1,6 @@
 window.currentService = 'face_search';
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Initialize Lucide icons
-    lucide.createIcons();
-
     const uploadArea = document.getElementById('uploadArea');
     const fileInput = document.getElementById('fileInput');
     const previewSection = document.getElementById('previewSection');
@@ -331,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <h3 class="font-bold text-lg text-white mb-1 truncate">${escapeHtml(result.name || 'Unknown')}</h3>
                     <div class="space-y-2 text-sm text-gray-400">
                         <div class="flex items-center">
-                            <i data-lucide="map-pin" class="w-4 h-4 mr-2"></i>
+                            <i class="fas fa-location-dot w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                             <span class="truncate">${escapeHtml(result.city || 'Unknown city')}</span>
                         </div>
                         ${
@@ -346,7 +343,5 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>`;
             resultsGrid.appendChild(card);
         });
-
-        lucide.createIcons();
     }
 });

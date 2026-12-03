@@ -149,7 +149,7 @@ class Plugin:
             "id": self.id,
             "name": self.name,
             "description": m.description if m else "",
-            "icon": m.icon if m else "puzzle",
+            "icon": m.icon if m else "puzzle-piece",
             "icon_url": self.icon_url,
             "site": m.site if m else "",
             "placeholder": m.placeholder if m else "",

@@ -223,27 +223,26 @@ function renderHeader(investigation) {
                     </div>
                     <p class="text-gray-400 text-sm max-w-2xl leading-relaxed whitespace-pre-line">${escapeHtml(investigation.description || 'No description provided.')}</p>
                     <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-gray-500">
-                        <span><i data-lucide="layers" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(investigation.results_count || 0)} results</span>
-                        <span><i data-lucide="sticky-note" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(investigation.notes_count || 0)} notes</span>
-                        <span><i data-lucide="calendar" class="w-3.5 h-3.5 inline mr-1"></i>Created ${escapeHtml(fmt(investigation.created_at))}</span>
-                        <span><i data-lucide="clock" class="w-3.5 h-3.5 inline mr-1"></i>Updated ${escapeHtml(fmt(investigation.updated_at))}</span>
+                        <span><i class="fas fa-layer-group w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${escapeHtml(investigation.results_count || 0)} results</span>
+                        <span><i class="fas fa-note-sticky w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${escapeHtml(investigation.notes_count || 0)} notes</span>
+                        <span><i class="fas fa-calendar w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>Created ${escapeHtml(fmt(investigation.created_at))}</span>
+                        <span><i class="fas fa-clock w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>Updated ${escapeHtml(fmt(investigation.updated_at))}</span>
                         ${sharedStatHtml()}
                     </div>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
-                ${isCurrent ? '' : `<button type="button" data-click="setThisInvestigationAsActive" class="px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-medium flex items-center gap-1.5"><i data-lucide="radio" class="w-4 h-4"></i>Record here</button>`}
-                <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/notes/view" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i data-lucide="sticky-note" class="w-4 h-4"></i>Notes</a>
-                <button type="button" data-click="openEditModal" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i data-lucide="pencil" class="w-4 h-4"></i>Edit</button>
-                <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/report" target="_blank" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i data-lucide="file-text" class="w-4 h-4"></i>Report</a>
-                <button type="button" data-click="exportResults" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i>Export</button>
-                <button type="button" data-click="deleteInvestigation" class="px-3 py-2 bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 hover:text-red-200 rounded-lg text-sm flex items-center gap-1.5"><i data-lucide="trash-2" class="w-4 h-4"></i>Delete</button>
+                ${isCurrent ? '' : `<button type="button" data-click="setThisInvestigationAsActive" class="px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-medium flex items-center gap-1.5"><i class="fas fa-tower-broadcast w-4 text-[14px] text-center" aria-hidden="true"></i>Record here</button>`}
+                <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/notes/view" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-note-sticky w-4 text-[14px] text-center" aria-hidden="true"></i>Notes</a>
+                <button type="button" data-click="openEditModal" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-pencil w-4 text-[14px] text-center" aria-hidden="true"></i>Edit</button>
+                <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/report" target="_blank" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-file-lines w-4 text-[14px] text-center" aria-hidden="true"></i>Report</a>
+                <button type="button" data-click="exportResults" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i>Export</button>
+                <button type="button" data-click="deleteInvestigation" class="px-3 py-2 bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 hover:text-red-200 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-trash-can w-4 text-[14px] text-center" aria-hidden="true"></i>Delete</button>
             </div>
         </div>
     `;
     document.getElementById('headerSkeleton').classList.add('hidden');
     header.classList.remove('hidden');
-    refreshIcons();
 }
 
 // ----------------- TIMELINE -----------------
@@ -346,7 +345,6 @@ function renderResults() {
     openCards.forEach((id) => {
         if (results.some((r) => r.result_id === id)) expandCard(id, true);
     });
-    refreshIcons();
 }
 
 function updateBulkBar(shownCount = filteredResults().length) {
@@ -374,7 +372,7 @@ function renderCard(r) {
                     <label data-action="none" title="Select this result" class="self-stretch shrink-0 flex items-center -my-4 -ml-4 pl-4 pr-3 cursor-pointer hover:bg-purple-500/10">
                         <input type="checkbox" data-action="select" ${selectedResults.has(r.result_id) ? 'checked' : ''} aria-label="Select this result" class="pick-box">
                     </label>
-                    <i data-lucide="${escapeAttr(info.icon)}" class="w-5 h-5 text-purple-400 shrink-0"></i>
+                    <i class="${faIcon(escapeAttr(info.icon))} w-5 text-purple-400 shrink-0 text-[17px] text-center" aria-hidden="true"></i>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-white">${escapeHtml(info.name)}</span>
@@ -401,7 +399,7 @@ function renderCard(r) {
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
                     <span class="text-xs text-gray-500 hidden sm:inline">${escapeHtml(time)}</span>
-                    <i data-lucide="chevron-down" class="w-5 h-5 text-gray-400 chevron"></i>
+                    <i class="fas fa-chevron-down w-5 text-gray-400 chevron text-[17px] text-center" aria-hidden="true"></i>
                 </div>
             </div>
             <div class="result-body hidden border-t border-gray-800/80 bg-gray-950/40"></div>
@@ -602,7 +600,6 @@ async function expandCard(id, silent = false) {
     if (!openCards.has(id)) return; // collapsed while loading
     body.innerHTML = renderDetail(detailCache[id]);
     masonryPackAll(body);
-    refreshIcons();
     loadResultEntities(id);
     loadResultReferences(id);
     loadResultChanges(id);
@@ -627,7 +624,7 @@ function renderDetail(record) {
         <section class="mt-6">
             <div class="flex items-center justify-between mb-3 border-b border-gray-800 pb-2">
                 <h4 class="text-sm font-bold text-purple-300 flex items-center gap-2">
-                    <i data-lucide="corner-down-right" class="w-4 h-4"></i>${escapeHtml(partTitle(child, (child.result || {}).title))}
+                    <i class="fas fa-turn-down w-4 text-[14px] text-center" aria-hidden="true"></i>${escapeHtml(partTitle(child, (child.result || {}).title))}
                     ${child.partial ? '<span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-yellow-900/60 text-yellow-300">partial</span>' : ''}
                 </h4>
                 <span class="text-xs text-gray-500">${escapeHtml(child.timestamp ? fmtDateTime(child.timestamp) : '')}</span>
@@ -644,13 +641,13 @@ function renderDetail(record) {
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 ${renderParameters(record.parameters)}
                 <div class="flex items-center gap-2 ml-auto">
-                    ${openUrl ? `<a href="${escapeAttr(openUrl)}" class="px-2.5 py-1.5 rounded-lg bg-purple-700/80 hover:bg-purple-600 text-white text-xs flex items-center gap-1.5"><i data-lucide="external-link" class="w-3.5 h-3.5"></i>Open in module</a>` : ''}
-                    <button type="button" data-action="note-link" title="Add a link to this result to the open note" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="link" class="w-3.5 h-3.5"></i>Link in note</button>
-                    <button type="button" data-action="note-attach" title="Attach a copy of this result to the open note - it stays there even if the result is deleted" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="paperclip" class="w-3.5 h-3.5"></i>Attach to note</button>
-                    <button type="button" data-action="manual-add" title="Add a screenshot, file or text found elsewhere to this result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="upload" class="w-3.5 h-3.5"></i>Add to this</button>
-                    <button type="button" data-action="copy-json" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy JSON</button>
-                    <button type="button" data-action="move-result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i>Move</button>
-                    <button type="button" data-action="delete-result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Delete</button>
+                    ${openUrl ? `<a href="${escapeAttr(openUrl)}" class="px-2.5 py-1.5 rounded-lg bg-purple-700/80 hover:bg-purple-600 text-white text-xs flex items-center gap-1.5"><i class="fas fa-arrow-up-right-from-square w-3.5 text-[12px] text-center" aria-hidden="true"></i>Open in module</a>` : ''}
+                    <button type="button" data-action="note-link" title="Add a link to this result to the open note" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-link w-3.5 text-[12px] text-center" aria-hidden="true"></i>Link in note</button>
+                    <button type="button" data-action="note-attach" title="Attach a copy of this result to the open note - it stays there even if the result is deleted" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-paperclip w-3.5 text-[12px] text-center" aria-hidden="true"></i>Attach to note</button>
+                    <button type="button" data-action="manual-add" title="Add a screenshot, file or text found elsewhere to this result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-upload w-3.5 text-[12px] text-center" aria-hidden="true"></i>Add to this</button>
+                    <button type="button" data-action="copy-json" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-copy w-3.5 text-[12px] text-center" aria-hidden="true"></i>Copy JSON</button>
+                    <button type="button" data-action="move-result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-file-import w-3.5 text-[12px] text-center" aria-hidden="true"></i>Move</button>
+                    <button type="button" data-action="delete-result" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-trash-can w-3.5 text-[12px] text-center" aria-hidden="true"></i>Delete</button>
                 </div>
             </div>
             ${triageControls(record)}
@@ -753,7 +750,6 @@ async function loadResultChanges(resultId) {
         if (!response.ok || !changes) return;
         box.innerHTML = changesHtml(changes);
         box.classList.remove('hidden');
-        refreshIcons();
     } catch (e) {
         // the comparison is extra; the result itself is shown anyway
     }
@@ -982,7 +978,6 @@ async function openMoveModal(ids) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     requestAnimationFrame(() => modal.classList.add('modal-open'));
-    refreshIcons();
 
     const text = await referencesWarning(ids, 'the move');
     warning.textContent = text;
@@ -1137,7 +1132,7 @@ function sharedStatHtml() {
     const n = entityState.sharedCount;
     if (!n) return '';
     return `<button type="button" data-click="showSharedIdentifiers" class="text-amber-300 hover:text-amber-200" title="Identifiers that other investigations have too">
-        <i data-lucide="folder-open" class="w-3.5 h-3.5 inline mr-1"></i>${n.toLocaleString()} in other investigations</button>`;
+        <i class="fas fa-folder-open w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${n.toLocaleString()} in other investigations</button>`;
 }
 
 function showSharedIdentifiers() {
@@ -1470,7 +1465,6 @@ function renderEvents() {
         (left > 0
             ? `<div class="text-center mt-4"><button type="button" data-events-more class="text-sm text-purple-300 hover:text-white">Show more (${left.toLocaleString()} left)</button></div>`
             : '');
-    refreshIcons();
 }
 
 function eventRow(e) {
@@ -1622,7 +1616,6 @@ function openManualModal(parentId = null) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     requestAnimationFrame(() => modal.classList.add('modal-open'));
-    refreshIcons();
     // unless a field was already clicked
     setTimeout(() => {
         if (!modal.contains(document.activeElement)) document.getElementById('manualTitle').focus();

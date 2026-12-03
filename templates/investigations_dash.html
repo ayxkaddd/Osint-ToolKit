@@ -15,7 +15,7 @@
                 <input type="text" id="dashboardSearchInput" placeholder="Search investigations…"
                     class="field field-sm w-64 pl-10">
                 <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                    <i data-lucide="search" class="w-4 h-4 text-gray-500"></i>
+                    <i class="fas fa-magnifying-glass w-4 text-gray-500 text-[14px] text-center" aria-hidden="true"></i>
                 </div>
             </div>
             <span class="text-sm text-gray-500"><span id="dashboardTotalInvestigations">0</span> investigations,
@@ -24,7 +24,7 @@
         </div>
         <button data-click="openCreateInvestigationModal"
             class="btn-primary !py-2">
-            <i data-lucide="plus" class="w-4 h-4"></i>
+            <i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i>
             New investigation
         </button>
     </div>
@@ -50,13 +50,13 @@
         <!-- Empty state -->
         <div id="dashboardEmptyState" class="hidden flex-col items-center justify-center py-16">
             <div class="bg-gray-900/50 p-8 rounded-full mb-4">
-                <i data-lucide="folder-open" class="w-16 h-16 text-gray-600"></i>
+                <i class="fas fa-folder-open w-16 text-gray-600 text-[52px] text-center" aria-hidden="true"></i>
             </div>
             <h3 id="dashboardEmptyTitle" class="text-xl font-semibold mb-2">No investigations found</h3>
             <p id="dashboardEmptyText" class="page-lead">Get started by creating your first investigation</p>
             <button data-click="openCreateInvestigationModal"
                 class="btn-primary">
-                <i data-lucide="plus" class="w-5 h-5"></i>
+                <i class="fas fa-plus w-5 text-[17px] text-center" aria-hidden="true"></i>
                 Create your first investigation
             </button>
         </div>
@@ -76,7 +76,7 @@
             <div class="flex items-center gap-4">
                 <div id="dashboardModalInvestigationPicture"
                     class="w-16 h-16 bg-gray-800 rounded-lg flex items-center justify-center overflow-hidden">
-                    <i data-lucide="folder-open" class="w-8 h-8 text-gray-600"></i>
+                    <i class="fas fa-folder-open w-8 text-gray-600 text-[28px] text-center" aria-hidden="true"></i>
                 </div>
                 <div>
                     <h2 id="dashboardModalInvestigationName" class="text-2xl font-bold"></h2>
@@ -88,7 +88,7 @@
             </div>
             <button data-click="closeDashboardInvestigationDetailsModal"
                 class="text-gray-400 hover:text-white transition-colors">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
 
@@ -103,21 +103,21 @@
             <div class="grid grid-cols-3 gap-4">
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="file-text" class="w-4 h-4 text-blue-400"></i>
+                        <i class="fas fa-file-lines w-4 text-blue-400 text-[14px] text-center" aria-hidden="true"></i>
                         <span class="text-xs text-gray-400">Results</span>
                     </div>
                     <span id="dashboardModalResultsCount" class="text-2xl font-bold">0</span>
                 </div>
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="calendar" class="w-4 h-4 text-green-400"></i>
+                        <i class="fas fa-calendar w-4 text-green-400 text-[14px] text-center" aria-hidden="true"></i>
                         <span class="text-xs text-gray-400">Created</span>
                     </div>
                     <span id="dashboardModalCreatedDate" class="text-sm font-semibold"></span>
                 </div>
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="clock" class="w-4 h-4 text-yellow-400"></i>
+                        <i class="fas fa-clock w-4 text-yellow-400 text-[14px] text-center" aria-hidden="true"></i>
                         <span class="text-xs text-gray-400">Last updated</span>
                     </div>
                     <span id="dashboardModalUpdatedDate" class="text-sm font-semibold"></span>
@@ -129,22 +129,22 @@
                 <button data-click="setDashboardInvestigationAsActive"
                     id="dashboardModalSetActiveBtn"
                     class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-lg transition-colors font-medium">
-                    <i data-lucide="radio" class="w-5 h-5"></i>
+                    <i class="fas fa-tower-broadcast w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Record here
                 </button>
                 <button data-click="viewDashboardInvestigationResults"
                     class="flex-1 flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-4 py-3 rounded-lg transition-colors font-medium">
-                    <i data-lucide="eye" class="w-5 h-5"></i>
+                    <i class="fas fa-eye w-5 text-[17px] text-center" aria-hidden="true"></i>
                     View results
                 </button>
                 <button data-click="openEditDashboardInvestigationModal"
                     class="flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-4 py-3 rounded-lg transition-colors">
-                    <i data-lucide="edit" class="w-5 h-5"></i>
+                    <i class="fas fa-pen-to-square w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Edit
                 </button>
                 <button data-click="deleteDashboardInvestigation"
                     class="flex items-center justify-center gap-2 bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-800 px-4 py-3 rounded-lg transition-colors">
-                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    <i class="fas fa-trash-can w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Delete
                 </button>
             </div>
@@ -158,10 +158,10 @@
     <div class="bg-gray-900 rounded-lg p-6 max-w-lg w-full mx-4 border border-gray-800">
         <div class="flex justify-between items-center mb-6">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i data-lucide="edit" class="w-5 h-5 text-purple-400"></i> Edit investigation
+                <i class="fas fa-pen-to-square w-5 text-purple-400 text-[17px] text-center" aria-hidden="true"></i> Edit investigation
             </h2>
             <button data-click="closeEditDashboardInvestigationModal" class="text-gray-400 hover:text-white">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
         <form id="editInvestigationForm" data-submit="submitEditInvestigation" class="space-y-4">

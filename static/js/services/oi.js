@@ -73,9 +73,8 @@ function setStatus(kind, text) {
     els.statusIcon.innerHTML =
         kind === 'running'
             ? '<span class="block w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse"></span>'
-            : `<i data-lucide="${kind === 'done' ? 'check-circle-2' : 'circle-alert'}" class="w-4 h-4 ${kind === 'done' ? 'text-emerald-400' : 'text-amber-400'}"></i>`;
+            : `<i class="${faIcon(kind === 'done' ? 'circle-check' : 'circle-exclamation')} w-4 ${kind === 'done' ? 'text-emerald-400' : 'text-amber-400'} text-[14px] text-center" aria-hidden="true"></i>`;
     els.statusText.textContent = text;
-    lucide.createIcons();
 }
 
 function showError(message) {
@@ -303,4 +302,3 @@ els.searchModeBtns.forEach((button) => {
 setActiveTypeButton(els.queryTypeBtns[0]);
 setActiveSearchMode(els.searchModeBtns[0]);
 updateCredits();
-lucide.createIcons();

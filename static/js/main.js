@@ -15,7 +15,6 @@ import {
     fmtDateTime,
     keepLoadedImages,
     pageData,
-    refreshIcons,
     registerActions,
     replaceKeepingImages,
     safeUrl,
@@ -68,6 +67,7 @@ import {
 import { externalSitesHtml, sharedCache } from './lib/identifiers.js';
 import { openImageViewer } from './lib/image_viewer.js';
 import { LOOKUP_EXAMPLES_HINT, phoneSuggestionsHtml, setupLinkHtml } from './lib/lookup_box.js';
+import { faIcon } from './lib/icons.js';
 
 window.escapeHtml = escapeHtml;
 window.escapeAttr = escapeAttr;
@@ -77,7 +77,7 @@ window.clickArgs = clickArgs;
 window.pageData = pageData;
 window.keepLoadedImages = keepLoadedImages;
 window.replaceKeepingImages = replaceKeepingImages;
-window.refreshIcons = refreshIcons;
+window.faIcon = faIcon;
 window.fmtDateTime = fmtDateTime;
 window.fmtDate = fmtDate;
 window.timeAgo = timeAgo;

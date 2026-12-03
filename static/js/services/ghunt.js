@@ -114,7 +114,6 @@
         const box = $('resultsData');
         box.innerHTML = ghuntResultHtml(data);
         box.classList.remove('hidden');
-        if (window.lucide) lucide.createIcons();
     }
 
     async function performSearch() {
@@ -181,5 +180,4 @@
     });
     $('searchButton').addEventListener('click', performSearch);
     setType('email');
-    if (window.lucide) lucide.createIcons();
 })();

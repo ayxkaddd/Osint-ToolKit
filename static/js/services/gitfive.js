@@ -1,7 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const lucide = window.lucide;
-    lucide.createIcons();
-
     const searchButton = document.getElementById('searchButton');
     const usernameInput = document.getElementById('usernameInput');
     const userDataDiv = document.getElementById('userData');
@@ -179,11 +176,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="flex items-center space-x-4 text-sm">
                     <span class="flex items-center">
-                        <i data-lucide="star" class="w-4 h-4 mr-1"></i>
+                        <i class="fas fa-star w-4 mr-1 text-[14px] text-center" aria-hidden="true"></i>
                         ${escapeHtml(repo.stars)}
                     </span>
                     <span class="flex items-center">
-                        <i data-lucide="git-fork" class="w-4 h-4 mr-1"></i>
+                        <i class="fas fa-code-fork w-4 mr-1 text-[14px] text-center" aria-hidden="true"></i>
                         ${escapeHtml(repo.forks)}
                     </span>
                 </div>
@@ -259,14 +256,14 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="mt-2 text-sm text-gray-400">
                 <div class="flex items-center mt-1">
-                    <i data-lucide="user" class="w-4 h-4 mr-2"></i>
+                    <i class="fas fa-user w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                     ${info.username ? userText(info.username) : ''}
                 </div>
                 ${
                     info.full_name
                         ? `
                     <div class="flex items-center mt-1">
-                        <i data-lucide="id-card" class="w-4 h-4 mr-2"></i>
+                        <i class="fas fa-id-card w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                         ${pivotText('name', info.full_name)}
                     </div>
                 `
@@ -380,9 +377,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Show results
         userDataDiv.classList.remove('hidden');
-
-        // Reinitialize Lucide icons for new content
-        lucide.createIcons();
 
         // Add event listeners for repo toggles
         document.querySelectorAll('.toggleRepos').forEach((button) => {

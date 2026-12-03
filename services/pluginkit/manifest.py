@@ -95,7 +95,7 @@ class Manifest(BaseModel):
     id: Optional[str] = None
     name: str = Field(min_length=1, max_length=80)
     description: str = ""
-    icon: str = Field("puzzle", pattern=r"^[a-z0-9-]{1,40}$")   # lucide icon name
+    icon: str = Field("puzzle-piece", pattern=r"^[a-z0-9-]{1,40}$")   # Font Awesome icon name (older Lucide names map, static/js/lib/icons.js)
     site: str = ""                                               # domain: card icon
     placeholder: str = ""
     cost: Literal["free", "paid"] = "free"

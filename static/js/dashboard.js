@@ -1,5 +1,3 @@
-lucide.createIcons();
-
 let modules = [];
 
 // Neutral icon when a favicon can't load (offline, blocked); onerror cleared so it can't loop
@@ -83,7 +81,7 @@ function resourceCard(resource) {
                 <div class="flex items-center gap-2">
                     <h3 class="font-semibold text-white truncate">${escapeHtml(resource.name)}</h3>
                     ${cost ? `<span class="text-[10px] px-1.5 py-0.5 rounded ${cost[1]}">${cost[0]}</span>` : ''}
-                    <i data-lucide="external-link" class="w-4 h-4 text-gray-500 group-hover:text-white ml-auto shrink-0"></i>
+                    <i class="fas fa-arrow-up-right-from-square w-4 text-gray-500 group-hover:text-white ml-auto shrink-0 text-[14px] text-center" aria-hidden="true"></i>
                 </div>
                 <p class="text-sm text-gray-400 mt-1">${escapeHtml(resource.description)}</p>
                 ${
@@ -128,7 +126,6 @@ function renderExternalResources() {
     }).join('');
     document.getElementById('resourcesList').innerHTML =
         sections || '<p class="text-sm text-gray-500">Nothing matches the filter.</p>';
-    lucide.createIcons();
 }
 
 document.getElementById('resourcesFacets')?.addEventListener('click', (event) => {
@@ -189,7 +186,6 @@ function renderResources(resources) {
 
     document.getElementById('loadingState').style.display = 'none';
     document.getElementById('contentContainer').style.display = 'block';
-    lucide.createIcons();
 }
 
 async function loadResources() {

@@ -17,7 +17,7 @@
                 <option value="phone">Phone</option>
             </select>
             <button id="previewButton" type="button" class="btn-primary opacity-50 cursor-not-allowed" disabled>
-                <i data-lucide="eye" class="w-4 h-4"></i>Build dorks</button>
+                <i class="fas fa-eye w-4 text-[14px] text-center" aria-hidden="true"></i>Build dorks</button>
         </div>
         <div class="flex items-center gap-5 mt-3 text-sm text-gray-300">
             <span class="text-gray-500">Engines:</span>
@@ -32,13 +32,13 @@
         <!-- Error Toast -->
         <div id="errorToast" class="hidden fixed top-6 right-6 z-50 max-w-md">
             <div class="bg-red-950 border border-red-800 rounded-lg p-4 flex items-start gap-3">
-                <i data-lucide="alert-circle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i>
+                <i class="fas fa-circle-exclamation w-5 text-red-400 shrink-0 mt-0.5 text-[17px] text-center" aria-hidden="true"></i>
                 <div>
                     <p class="text-sm font-bold text-red-300">Error</p>
                     <p id="errorMessage" class="text-sm text-red-400 mt-1"></p>
                 </div>
                 <button id="errorClose" class="text-red-400 hover:text-red-300 ml-auto shrink-0">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+                    <i class="fas fa-xmark w-4 text-[14px] text-center" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -51,7 +51,7 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-6">
                     <div class="flex items-center gap-3">
-                        <i data-lucide="code-2" class="w-5 h-5 text-gray-400"></i>
+                        <i class="fas fa-code w-5 text-gray-400 text-[17px] text-center" aria-hidden="true"></i>
                         <h3 class="text-lg font-bold">Generated dorks</h3>
                         <span class="text-xs text-gray-500">open any of them yourself for free, or run all through SerpAPI</span>
                     </div>
@@ -68,11 +68,11 @@
                 <!-- Preview Controls -->
                 <div class="mt-6 flex gap-3">
                     <button id="runSearchButton" type="button" class="btn-primary flex-1">
-                        <i data-lucide="play" class="w-4 h-4"></i>
+                        <i class="fas fa-play w-4 text-[14px] text-center" aria-hidden="true"></i>
                         Run search
                     </button>
                     <button id="editCustomButton" type="button" class="btn-secondary flex-1">
-                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                        <i class="fas fa-pencil w-4 text-[14px] text-center" aria-hidden="true"></i>
                         Edit & run custom
                     </button>
                 </div>
@@ -83,7 +83,7 @@
         <div id="customEditorPanel" class="hidden mt-4">
             <div class="card">
                 <div class="flex items-center gap-3 mb-4">
-                    <i data-lucide="terminal" class="w-5 h-5 text-gray-400"></i>
+                    <i class="fas fa-terminal w-5 text-gray-400 text-[17px] text-center" aria-hidden="true"></i>
                     <h3 class="text-lg font-bold">Custom dork editor</h3>
                 </div>
                 <p class="text-sm text-gray-400 mb-4">Edit dork queries below (one per line). These will be sent to
@@ -93,11 +93,11 @@
                     placeholder="Enter custom dork queries, one per line..."></textarea>
                 <div class="mt-4 flex gap-3">
                     <button id="runCustomSearchButton" type="button" class="btn-primary flex-1">
-                        <i data-lucide="play" class="w-4 h-4"></i>
+                        <i class="fas fa-play w-4 text-[14px] text-center" aria-hidden="true"></i>
                         Run custom search
                     </button>
                     <button id="cancelCustomButton" type="button" class="btn-secondary">
-                        <i data-lucide="x" class="w-4 h-4"></i>
+                        <i class="fas fa-xmark w-4 text-[14px] text-center" aria-hidden="true"></i>
                         Cancel
                     </button>
                 </div>

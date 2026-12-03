@@ -44,7 +44,7 @@ function ghuntSection(icon, title, body, extra = '') {
     return `
         <section class="card !p-4">
             <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-200 mb-3">
-                <i data-lucide="${icon}" class="w-4 h-4 text-purple-400"></i>${escapeHtml(title)}${extra}
+                <i class="${faIcon(icon)} w-4 text-purple-400 text-[14px] text-center" aria-hidden="true"></i>${escapeHtml(title)}${extra}
             </h3>
             ${body}
         </section>`;
@@ -72,7 +72,7 @@ function ghuntRawJson(data) {
 function ghuntAvatar(url, isDefault) {
     const src = safeUrl(url);
     if (!src)
-        return `<div class="w-24 h-24 rounded-full bg-gray-800 flex items-center justify-center shrink-0"><i data-lucide="user" class="w-10 h-10 text-gray-500"></i></div>`;
+        return `<div class="w-24 h-24 rounded-full bg-gray-800 flex items-center justify-center shrink-0"><i class="fas fa-user w-10 text-gray-500 text-[34px] text-center" aria-hidden="true"></i></div>`;
     const encoded = encodeURIComponent(src);
     return `
         <div class="relative shrink-0 group">
@@ -150,16 +150,16 @@ function ghuntAccountHtml(data) {
                 <div class="min-w-0 flex-1 space-y-2">
                     <h2 class="text-2xl font-bold text-white break-words">${name ? pivotText('name', name) : '<span class="text-gray-500 font-normal text-lg">Name not public</span>'}</h2>
                     <div class="flex flex-wrap items-center gap-2 text-sm">
-                        ${email ? `<span class="text-gray-500"><i data-lucide="mail" class="w-3.5 h-3.5 inline mr-1"></i></span>${pivotText('email', email)}` : ''}
-                        ${gaiaId ? `<span class="text-gray-500 ml-2" title="Gaia ID: Google's permanent ID of the account"><i data-lucide="hash" class="w-3.5 h-3.5 inline mr-1"></i>Gaia</span>${pivotText('gaia_id', gaiaId)}` : ''}
-                        ${name ? `<span class="text-gray-500 ml-2"><i data-lucide="user" class="w-3.5 h-3.5 inline mr-1"></i></span>${pivotText('text', name)}` : ''}
+                        ${email ? `<span class="text-gray-500"><i class="fas fa-envelope w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i></span>${pivotText('email', email)}` : ''}
+                        ${gaiaId ? `<span class="text-gray-500 ml-2" title="Gaia ID: Google's permanent ID of the account"><i class="fas fa-hashtag w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>Gaia</span>${pivotText('gaia_id', gaiaId)}` : ''}
+                        ${name ? `<span class="text-gray-500 ml-2"><i class="fas fa-user w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i></span>${pivotText('text', name)}` : ''}
                     </div>
                     ${badges ? `<div class="flex flex-wrap gap-1.5">${badges}</div>` : ''}
-                    ${lastEdit ? `<div class="text-xs text-gray-400"><i data-lucide="clock" class="w-3.5 h-3.5 inline mr-1"></i>Profile last changed ${ghuntDate(lastEdit)}</div>` : ''}
+                    ${lastEdit ? `<div class="text-xs text-gray-400"><i class="fas fa-clock w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>Profile last changed ${ghuntDate(lastEdit)}</div>` : ''}
                     ${
                         mapsUrl
                             ? `<div class="pt-1"><a href="${escapeAttr(mapsUrl)}" target="_blank" rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 text-sm text-purple-300 hover:text-white"><i data-lucide="map" class="w-4 h-4"></i>Google Maps profile and reviews</a></div>`
+                        class="inline-flex items-center gap-1.5 text-sm text-purple-300 hover:text-white"><i class="fas fa-map w-4 text-[14px] text-center" aria-hidden="true"></i>Google Maps profile and reviews</a></div>`
                             : ''
                     }
                 </div>
@@ -206,7 +206,7 @@ function ghuntAccountHtml(data) {
 
     const extraSections = [];
     if (container.play_games)
-        extraSections.push(ghuntSection('gamepad-2', 'Play Games profile', renderValue(container.play_games)));
+        extraSections.push(ghuntSection('gamepad', 'Play Games profile', renderValue(container.play_games)));
     if (container.calendar) {
         const events =
             (container.calendar.events && (container.calendar.events.items || container.calendar.events)) || [];
@@ -237,9 +237,9 @@ function ghuntAccountHtml(data) {
             ${header}
             <div class="grid gap-4 md:grid-cols-2">
                 ${ghuntSection('map-pin', 'Google Maps activity', mapsBody)}
-                ${ghuntSection('layout-grid', 'Google services', servicesBody)}
+                ${ghuntSection('table-cells-large', 'Google services', servicesBody)}
                 ${ghuntSection('id-card', 'Account details', detailsBody)}
-                ${!container.play_games ? ghuntSection('gamepad-2', 'Play Games', '<p class="text-sm text-gray-400">No public player profile.</p>') : ''}
+                ${!container.play_games ? ghuntSection('gamepad', 'Play Games', '<p class="text-sm text-gray-400">No public player profile.</p>') : ''}
                 ${!container.calendar ? ghuntSection('calendar', 'Calendar', '<p class="text-sm text-gray-400">No public calendar.</p>') : ''}
             </div>
             ${extraSections.length ? `<div class="grid gap-4 md:grid-cols-2">${extraSections.join('')}</div>` : ''}
@@ -286,7 +286,7 @@ function ghuntDriveHtml(data) {
                 ${data.file ? '' : '<p class="text-sm text-gray-400 mt-2">The file could not be read - it may be private.</p>'}
             </section>
             ${ghuntSection('users', `People on this file (${users.length})`, users.length ? userRows : '<p class="text-sm text-gray-400">No one visible.</p>')}
-            ${data.comments ? ghuntSection('message-square', 'Comments', renderValue(data.comments)) : ''}
+            ${data.comments ? ghuntSection('message', 'Comments', renderValue(data.comments)) : ''}
             ${ghuntRawJson(data)}
         </div>`;
 }
@@ -304,13 +304,13 @@ function ghuntGeolocateHtml(data) {
                     located
                         ? `
                     <div class="flex items-start gap-4">
-                        <i data-lucide="map-pin" class="w-6 h-6 text-purple-300 shrink-0 mt-1"></i>
+                        <i class="fas fa-location-dot w-6 text-purple-300 shrink-0 mt-1 text-[20px] text-center" aria-hidden="true"></i>
                         <div class="min-w-0 space-y-1">
                             <h2 class="text-xl font-bold text-white break-words">${escapeHtml(data.pretty_address || 'Location found')}</h2>
                             <div class="text-sm text-gray-400 font-mono">${lat.toFixed(6)}, ${lon.toFixed(6)}${data.accuracy ? ` <span class="font-sans">· within about ${escapeHtml(Math.round(data.accuracy))} m</span>` : ''}</div>
                             <div class="flex flex-wrap gap-3 pt-1 text-sm">
-                                <a href="${escapeAttr(osm)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white"><i data-lucide="map" class="w-4 h-4 inline mr-1"></i>OpenStreetMap</a>
-                                <a href="${escapeAttr(gmap)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white"><i data-lucide="map" class="w-4 h-4 inline mr-1"></i>Google Maps</a>
+                                <a href="${escapeAttr(osm)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white"><i class="fas fa-map w-4 inline mr-1 text-[14px] text-center" aria-hidden="true"></i>OpenStreetMap</a>
+                                <a href="${escapeAttr(gmap)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white"><i class="fas fa-map w-4 inline mr-1 text-[14px] text-center" aria-hidden="true"></i>Google Maps</a>
                             </div>
                         </div>
                     </div>`
@@ -333,7 +333,7 @@ function ghuntSpiderdalHtml(data) {
             const site = (s.asset && s.asset.site) || '';
             return `<div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-gray-800 first:border-0">
             ${pivotText('domain', host(site), host(site))}
-            <a href="${escapeAttr(safeUrl(site))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="Open"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+            <a href="${escapeAttr(safeUrl(site))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="Open"><i class="fas fa-arrow-up-right-from-square w-3.5 text-[12px] text-center" aria-hidden="true"></i></a>
             ${(s.origins || []).length ? `<span class="text-xs text-gray-500">linked from ${s.origins.length} place${s.origins.length === 1 ? '' : 's'}</span>` : ''}
         </div>`;
         })
@@ -353,7 +353,7 @@ function ghuntSpiderdalHtml(data) {
             <p class="text-sm text-gray-400">Websites and Android apps that declare each other as the same owner (Google Digital Asset Links).</p>
             <div class="grid gap-4 md:grid-cols-2">
                 ${ghuntSection('globe', `Websites (${sites.length})`, sites.length ? siteRows : '<p class="text-sm text-gray-400">None found.</p>')}
-                ${ghuntSection('smartphone', `Android apps (${packages.length})`, packages.length ? pkgRows : '<p class="text-sm text-gray-400">None found.</p>')}
+                ${ghuntSection('mobile-screen-button', `Android apps (${packages.length})`, packages.length ? pkgRows : '<p class="text-sm text-gray-400">None found.</p>')}
             </div>
             ${ghuntRawJson(data)}
         </div>`;

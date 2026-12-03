@@ -26,9 +26,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let currentPreviewData = null;
 
-    // --- Initialize Lucide Icons ---
-    lucide.createIcons();
-
     // --- Health Check ---
     // async function checkHealth() {
     //     try {
@@ -149,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
             engineBlock.className = 'space-y-2';
             engineBlock.innerHTML = `
                 <div class="flex items-center gap-2 mb-3">
-                    <i data-lucide="${engine === 'google' ? 'search' : 'globe'}" class="w-4 h-4 text-gray-400"></i>
+                    <i class="${faIcon(engine === 'google' ? 'magnifying-glass' : 'globe')} w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                     <h4 class="text-sm font-bold uppercase tracking-wider text-gray-300">${escapeHtml(engine)}</h4>
                     <span class="text-xs text-gray-500">${dorks.length} dorks</span>
                 </div>
@@ -163,10 +160,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         <code>${escapeHtml(dork)}</code>
                     </div>
                     <a href="${escapeAttr(engineUrl(engine, dork))}" target="_blank" rel="noopener noreferrer" class="shrink-0 p-2 rounded-lg bg-gray-800/50 border border-gray-700/50 hover:bg-gray-800 transition-colors" title="Open in ${escapeAttr(engine)} (free)">
-                        <i data-lucide="external-link" class="w-4 h-4 text-gray-400"></i>
+                        <i class="fas fa-arrow-up-right-from-square w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                     </a>
                     <button class="copy-dork-btn shrink-0 p-2 rounded-lg bg-gray-800/50 border border-gray-700/50 hover:bg-gray-800 transition-colors" data-dork="${escapeAttr(dork)}" title="Copy dork">
-                        <i data-lucide="copy" class="w-4 h-4 text-gray-400"></i>
+                        <i class="fas fa-copy w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                     </button>
                 `;
                 engineBlock.appendChild(dorkRow);
@@ -176,9 +173,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const total = Object.values(dorksByEngine).reduce((n, d) => n + d.length, 0);
-        runSearchButton.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Run all via SerpAPI <span class="text-xs text-yellow-300/80">(${total} searches)</span>`;
+        runSearchButton.innerHTML = `<i class="fas fa-play w-4 text-[14px] text-center" aria-hidden="true"></i> Run all via SerpAPI <span class="text-xs text-yellow-300/80">(${total} searches)</span>`;
         previewPanel.classList.remove('hidden');
-        lucide.createIcons();
         bindCopyButtons();
     }
 
@@ -189,12 +185,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const dork = this.getAttribute('data-dork');
                 navigator.clipboard.writeText(dork).then(() => {
                     const icon = this.querySelector('i');
-                    icon.setAttribute('data-lucide', 'check');
-                    lucide.createIcons();
-                    setTimeout(() => {
-                        icon.setAttribute('data-lucide', 'copy');
-                        lucide.createIcons();
-                    }, 1500);
+                    icon.classList.replace('fa-copy', 'fa-check');
+                    setTimeout(() => icon.classList.replace('fa-check', 'fa-copy'), 1500);
                 });
             });
         });
@@ -351,7 +343,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 <p class="card text-gray-400">Nothing found. Try other dorks.</p>
             `
             );
-            lucide.createIcons();
             return;
         }
 
@@ -383,7 +374,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     result.dork
                         ? `
                     <div class="flex items-center gap-2 mt-2 pt-2 border-t border-gray-800">
-                        <i data-lucide="terminal" class="w-3 h-3 text-gray-600"></i>
+                        <i class="fas fa-terminal w-3 text-gray-600 text-[11px] text-center" aria-hidden="true"></i>
                         <code class="text-xs text-gray-500 truncate">${escapeHtml(result.dork)}</code>
                     </div>
                 `
@@ -392,8 +383,6 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
             resultsContainer.appendChild(card);
         });
-
-        lucide.createIcons();
     }
 
     // --- Utilities ---

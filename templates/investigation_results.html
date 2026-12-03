@@ -10,7 +10,7 @@
 <div class="page max-w-6xl">
     <div class="mb-8">
         <a href="/investigations" class="text-gray-400 hover:text-white mb-4 inline-flex items-center text-sm">
-            <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
+            <i class="fas fa-arrow-left w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
             All investigations
         </a>
 
@@ -47,13 +47,13 @@
         <div class="flex flex-col md:flex-row items-start md:items-center justify-end gap-2 mb-2">
             <button type="button" data-click="openManualModal" title="Add a screenshot, file or text found outside the toolkit"
                 class="md:mr-auto px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5">
-                <i data-lucide="upload" class="w-4 h-4"></i>Add manually</button>
+                <i class="fas fa-upload w-4 text-[14px] text-center" aria-hidden="true"></i>Add manually</button>
             <div class="flex items-center gap-2 w-full md:w-auto flex-wrap">
                 <div class="relative flex-1 md:w-64">
                     <input type="search" id="timelineSearchInput" placeholder="Filter by target, module, summary..."
                         class="w-full bg-gray-900 border border-gray-700 rounded-lg py-2 pl-9 pr-3 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-purple-500">
                     <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-gray-500">
-                        <i data-lucide="search" class="w-4 h-4"></i>
+                        <i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i>
                     </div>
                 </div>
                 <select id="moduleFilterSelect" class="bg-gray-900 border border-gray-700 rounded-lg py-2 px-3 text-white text-sm focus:outline-none focus:border-purple-500">
@@ -86,8 +86,8 @@
                 <button type="button" data-bulk-triage="false_positive" class="px-2.5 py-1 rounded-lg border border-gray-700 text-xs text-gray-400 hover:text-white hover:border-gray-500"><i class="fas fa-times-circle mr-1"></i>False positive</button>
                 <button type="button" data-bulk-triage="" class="px-2.5 py-1 rounded-lg border border-gray-700 text-xs text-gray-400 hover:text-white hover:border-gray-500">Clear</button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
-                <button type="button" id="bulkMove" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i>Move</button>
-                <button type="button" id="bulkDelete" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 text-xs flex items-center gap-1.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Delete</button>
+                <button type="button" id="bulkMove" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-file-import w-3.5 text-[12px] text-center" aria-hidden="true"></i>Move</button>
+                <button type="button" id="bulkDelete" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-red-900/60 border border-gray-700 hover:border-red-700 text-gray-300 text-xs flex items-center gap-1.5"><i class="fas fa-trash-can w-3.5 text-[12px] text-center" aria-hidden="true"></i>Delete</button>
             </div>
         </div>
 
@@ -154,10 +154,10 @@
     <div class="modal-panel bg-gray-900 rounded-lg p-6 max-w-2xl w-full mx-4 border border-gray-800 max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex justify-between items-center mb-1">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i data-lucide="upload" class="w-5 h-5 text-purple-400"></i> <span id="manualModalTitle">Add manually</span>
+                <i class="fas fa-upload w-5 text-purple-400 text-[17px] text-center" aria-hidden="true"></i> <span id="manualModalTitle">Add manually</span>
             </h2>
             <button type="button" data-click="closeManualModal" class="text-gray-400 hover:text-white">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
         <p class="text-sm text-gray-400 mb-5">For what you found outside the toolkit: a site without an API, a Telegram bot, a leak, a page.
@@ -199,7 +199,7 @@
             <div>
                 <span class="block text-sm text-gray-300 mb-1">Files <span class="text-gray-500">(optional, up to 20, 50 MB each)</span></span>
                 <label id="manualDrop" class="flex flex-col items-center justify-center gap-1 border border-dashed border-gray-700 hover:border-purple-500 rounded-lg px-3 py-5 text-sm text-gray-400 cursor-pointer text-center">
-                    <i data-lucide="image-plus" class="w-6 h-6 text-purple-400"></i>
+                    <i class="fas fa-image w-6 text-purple-400 text-[20px] text-center" aria-hidden="true"></i>
                     <span>Drop files here, paste a screenshot (Ctrl+V) or click to choose</span>
                     <input type="file" id="manualFiles" multiple class="hidden">
                 </label>
@@ -221,10 +221,10 @@
     <div class="modal-panel bg-gray-900 rounded-lg p-6 max-w-lg w-full mx-4 border border-gray-800">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i data-lucide="folder-input" class="w-5 h-5 text-purple-400"></i> <span id="moveModalTitle">Move result</span>
+                <i class="fas fa-file-import w-5 text-purple-400 text-[17px] text-center" aria-hidden="true"></i> <span id="moveModalTitle">Move result</span>
             </h2>
             <button type="button" data-click="closeMoveModal" class="text-gray-400 hover:text-white">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
         <form data-submit="submitMoveModal" class="space-y-4">
@@ -251,10 +251,10 @@
     <div class="modal-panel bg-gray-900 rounded-lg p-6 max-w-lg w-full mx-4 border border-gray-800">
         <div class="flex justify-between items-center mb-6">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i data-lucide="pencil" class="w-5 h-5 text-purple-400"></i> Edit investigation
+                <i class="fas fa-pencil w-5 text-purple-400 text-[17px] text-center" aria-hidden="true"></i> Edit investigation
             </h2>
             <button type="button" data-click="closeEditModal" class="text-gray-400 hover:text-white">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
         <form id="editInvForm" data-submit="submitEditModal" class="space-y-4">

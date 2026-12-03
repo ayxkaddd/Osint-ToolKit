@@ -2,6 +2,7 @@
 // photos, places, contacts, accounts and breaches, counted over every record, however
 // much of the graph is folded; clicking one shows it on the graph. First the leads: what is
 // worth looking up next, the best first, to look up or settle in place. Methods of GraphView.
+import { faIcon } from '../lib/icons.js';
 import { CARD_KINDS, FACT_KINDS, cardColor, typeColor } from './style.js';
 import { typeName } from './view.js';
 
@@ -79,7 +80,6 @@ export const summing = {
         // G goes through the same list (leads.js)
         this.leadsData = data.leads;
         this.summary.innerHTML = this.summaryHtml(data);
-        window.refreshIcons?.();
     },
 
     summaryHtml(data) {
@@ -89,7 +89,7 @@ export const summing = {
                     <h3 class="flex items-center justify-between text-[11px] uppercase tracking-wider text-gray-500 mb-2">${esc(title)}<span class="normal-case tracking-normal">${esc(note)}</span></h3>${inner}</section>`
                 : '';
         const show = (id) =>
-            `<button type="button" data-reveal-node="${attr(id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph"><i data-lucide="crosshair" class="w-3.5 h-3.5"></i></button>`;
+            `<button type="button" data-reveal-node="${attr(id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph"><i class="fas fa-crosshairs w-3.5 text-[12px] text-center" aria-hidden="true"></i></button>`;
         const times = (n) => (n > 1 ? `<span class="text-xs text-gray-500 shrink-0">×${esc(n)}</span>` : '');
         // identifiers: the usual chip to look them up, and a way to them on the graph
         const identifiers = (rows) =>
@@ -133,7 +133,7 @@ export const summing = {
             .map(
                 (p) => `
                 <div class="flex items-center gap-2 py-0.5">
-                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-green-400 shrink-0"></i>
+                    <i class="fas fa-location-dot w-3.5 text-green-400 shrink-0 text-[12px] text-center" aria-hidden="true"></i>
                     <span class="min-w-0 flex-1 truncate text-gray-200">${window.pivotInText(p.value)}</span>${times(p.count)}${show(p.id)}
                 </div>`
             )
@@ -141,7 +141,7 @@ export const summing = {
         const accounts = Object.entries(data.accounts || {})
             .map(
                 ([category, n]) =>
-                    `<span class="px-2 py-0.5 rounded-full bg-[#24283b] text-xs text-gray-300">${esc(category)} <span class="text-gray-500">${esc(n)}</span></span>`
+                    `<span class="px-2 py-0.5 rounded-full bg-gray-800 text-xs text-gray-300">${esc(category)} <span class="text-gray-500">${esc(n)}</span></span>`
             )
             .join('');
         const b = data.breaches || {};
@@ -149,7 +149,7 @@ export const summing = {
             .map(
                 (x) => `
                 <button type="button" data-reveal-node="${attr(x.id)}" class="w-full flex items-center gap-2 py-0.5 text-left hover:text-purple-300">
-                    <i data-lucide="${x.flags?.includes('password') ? 'key-round' : 'shield-alert'}" class="w-3.5 h-3.5 shrink-0 ${x.flags?.includes('password') ? 'text-red-400' : 'text-orange-300'}"></i>
+                    <i class="${faIcon(x.flags?.includes('password') ? 'key' : 'shield')} w-3.5 shrink-0 ${x.flags?.includes('password') ? 'text-red-400' : 'text-orange-300'} text-[12px] text-center" aria-hidden="true"></i>
                     <span class="min-w-0 flex-1 truncate text-gray-200">${esc(x.title)}</span>
                     <span class="text-xs text-gray-500 shrink-0">${esc(x.date || '')}</span>
                 </button>`
@@ -159,7 +159,7 @@ export const summing = {
             .map(
                 (f) => `
                 <button type="button" data-reveal-node="${attr(f.id)}" class="w-full flex items-center gap-2 py-0.5 text-left hover:text-purple-300">
-                    <i data-lucide="${attr(FACT_KINDS[f.fact]?.icon || 'link')}" class="w-3.5 h-3.5 shrink-0" style="color:${attr(FACT_KINDS[f.fact]?.color || '#fbbf24')}"></i>
+                    <i class="${faIcon(attr(FACT_KINDS[f.fact]?.icon || 'link'))} w-3.5 shrink-0 text-[12px] text-center" style="color:${attr(FACT_KINDS[f.fact]?.color || '#fbbf24')}" aria-hidden="true"></i>
                     <span class="min-w-0 flex-1 truncate text-gray-200">${esc(f.name)} · ${esc(f.label)}</span>
                     <span class="text-xs text-gray-500 shrink-0">${esc(f.cards)} records</span>
                 </button>`
@@ -168,7 +168,7 @@ export const summing = {
         const s = this.statsData || {};
         const l = data.leads || { next: [] };
         const iconButton = (attrs, icon, title) =>
-            `<button type="button" ${attrs} class="text-gray-500 hover:text-purple-300 shrink-0" title="${attr(title)}" aria-label="${attr(title)}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i></button>`;
+            `<button type="button" ${attrs} class="text-gray-500 hover:text-purple-300 shrink-0" title="${attr(title)}" aria-label="${attr(title)}"><i class="${faIcon(icon)} w-3.5 text-[12px] text-center" aria-hidden="true"></i></button>`;
         const leads = (l.next || [])
             .map(
                 (r) => `
@@ -180,7 +180,7 @@ export const summing = {
                         </button>
                         <button type="button" data-lead-row-lookup data-type="${attr(r.type)}" data-value="${attr(r.value)}" data-parent="${attr(r.parent_result || '')}"
                             class="px-1.5 py-0.5 rounded bg-purple-700 hover:bg-purple-600 text-[11px] text-white shrink-0" title="Look it up with a module">Look up</button>
-                        ${iconButton('data-lead-row-mark="done"', 'check-check', 'Checked some other way')}
+                        ${iconButton('data-lead-row-mark="done"', 'check-double', 'Checked some other way')}
                         ${iconButton('data-lead-row-mark="dead_end"', 'ban', 'A dead end: not worth it')}
                     </div>
                     <div class="pl-3.5 text-[11px] text-gray-500 truncate">${esc(typeName(r.type))}${r.why?.length ? ` · ${esc(r.why.join(' · '))}` : ''}</div>
@@ -216,7 +216,7 @@ export const summing = {
                     <div class="text-white font-semibold">What we know</div>
                     <div class="text-xs text-gray-500 mt-0.5">${esc(c.cards ?? 0)} records · ${esc(c.identifiers ?? 0)} identifiers · ${esc(c.lookups ?? 0)} lookups${dates ? ` · ${esc(dates)}` : ''}</div>
                 </div>
-                <button type="button" data-summary-close class="text-gray-400 hover:text-white" aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" data-summary-close class="text-gray-400 hover:text-white" aria-label="Close"><i class="fas fa-xmark w-4 text-[14px] text-center" aria-hidden="true"></i></button>
             </div>
             ${kinds ? `<div class="px-4 py-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-300 border-b border-gray-800">${kinds}</div>` : ''}
             ${leadsSection}

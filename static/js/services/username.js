@@ -211,7 +211,7 @@ class OSINTSearch {
         const html = `
             <section class="username-category-section p-4 mb-4">
                 <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <h2 class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="mail" class="w-4 h-4 text-purple-300"></i>Email addresses</h2>
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-white"><i class="fas fa-envelope w-4 text-purple-300 text-[14px] text-center" aria-hidden="true"></i>Email addresses</h2>
                     <span class="text-xs text-gray-400">${status}</span>
                 </div>
                 ${
@@ -241,7 +241,6 @@ class OSINTSearch {
         if (html === this.mailboxHtml) return;
         this.mailboxHtml = html;
         replaceKeepingImages(container, html);
-        if (window.lucide) lucide.createIcons();
     }
 
     // A found address: provider, the address as a pivot chip, and what Gravatar or Google add
@@ -596,7 +595,6 @@ class OSINTSearch {
         this.overviewHtml = html;
         // The photos already shown stay as they are (rebuilding them made them blink)
         replaceKeepingImages(container, html);
-        if (window.lucide) lucide.createIcons();
     }
 
     getCategoryColor(category) {
@@ -2232,7 +2230,6 @@ class OSINTSearch {
                 <span><i class="username-tree-key"></i>same username</span>
                 <span><i class="username-tree-key is-clue"></i>found in a profile</span>
             </div>`;
-        if (window.lucide) lucide.createIcons();
     }
 
     treeBranch(name, seen) {

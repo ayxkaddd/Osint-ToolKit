@@ -218,7 +218,6 @@ function renderNoteEmbed(investigationId, results, link, el) {
             body.dataset.filled = '1';
             body.innerHTML = renderSnapshotBody(snapshot);
             if (typeof masonryPackAll === 'function') masonryPackAll(body);
-            if (window.lucide) lucide.createIcons();
         };
         if (open) requestAnimationFrame(fill);
         el.querySelector('[data-embed-toggle]').addEventListener('click', (event) => {

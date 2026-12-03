@@ -2,23 +2,23 @@
 // Shared by the investigation page and the notes editor (result snapshots in notes).
 
 const MODULES = {
-    ns: { name: 'Shared NS Domains', icon: 'network', page: '/ns' },
-    whois: { name: 'WHOIS', icon: 'info', page: '/whois' },
+    ns: { name: 'Shared NS Domains', icon: 'network-wired', page: '/ns' },
+    whois: { name: 'WHOIS', icon: 'circle-info', page: '/whois' },
     dns_recon: { name: 'DNS Reconnaissance', icon: 'globe', page: '/dnsrecon' },
     username: { name: 'Username Search', icon: 'user-check', page: '/username' },
     hlr: { name: 'HLR Phone Lookup', icon: 'phone', page: '/phone' },
     gitfive: { name: 'GitHub Recon (GitFive)', icon: 'github', page: '/gitfive' },
     vk_profile: { name: 'VK Profile History', icon: 'user', page: '/vk' },
-    oi: { name: 'OSINT Industries', icon: 'shield-alert', page: '/oi' },
+    oi: { name: 'OSINT Industries', icon: 'shield', page: '/oi' },
     cavalier: { name: 'Hudson Rock Cavalier', icon: 'shield', page: '/cavalier' },
-    ghunt: { name: 'GHunt Google Recon', icon: 'mail', page: '/ghunt' },
-    web_search: { name: 'Web Dorking', icon: 'search', page: '/websearch' },
-    data_search: { name: 'Local Data Search', icon: 'file-text' }, // removed module; old results stay readable
-    face_search: { name: 'Face Search', icon: 'scan-face', page: '/face-search' },
-    sharetrace: { name: 'ShareTrace Link Enrichment', icon: 'share-2', page: null },
-    funstat: { name: 'Telegram Funstat', icon: 'message-square', page: '/funstat' },
-    ip: { name: 'IP Lookup', icon: 'map-pin', page: '/ip' },
-    website: { name: 'Website contacts', icon: 'contact', page: '/website' },
+    ghunt: { name: 'GHunt Google Recon', icon: 'envelope', page: '/ghunt' },
+    web_search: { name: 'Web Dorking', icon: 'magnifying-glass', page: '/websearch' },
+    data_search: { name: 'Local Data Search', icon: 'file-lines' }, // removed module; old results stay readable
+    face_search: { name: 'Face Search', icon: 'face-smile', page: '/face-search' },
+    sharetrace: { name: 'ShareTrace Link Enrichment', icon: 'share-nodes', page: null },
+    funstat: { name: 'Telegram Funstat', icon: 'message', page: '/funstat' },
+    ip: { name: 'IP Lookup', icon: 'location-dot', page: '/ip' },
+    website: { name: 'Website contacts', icon: 'address-book', page: '/website' },
     payment_link: { name: 'Payment link', icon: 'credit-card', page: '/payment' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
@@ -916,7 +916,7 @@ function renderUsernameSearch(data) {
                             <div class="bg-gray-900 p-3 rounded-lg border border-gray-800 min-w-0">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-semibold text-white text-sm truncate">${escapeHtml(acc.site_name || 'Site')}</span>
-                                    ${safeUrl(acc.url) ? `<a href="${escapeAttr(safeUrl(acc.url))}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300 shrink-0"><i data-lucide="external-link" class="w-4 h-4"></i></a>` : ''}
+                                    ${safeUrl(acc.url) ? `<a href="${escapeAttr(safeUrl(acc.url))}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300 shrink-0"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></a>` : ''}
                                 </div>
                                 ${acc.profile_data && Object.keys(acc.profile_data).length ? `<details class="mt-2"><summary class="text-xs text-gray-500 cursor-pointer">Profile data</summary><div class="mt-2">${renderValue(acc.profile_data, 1)}</div></details>` : ''}
                             </div>`
@@ -962,9 +962,9 @@ function renderGitFive(data) {
                     </div>
                     ${data.bio ? `<p class="text-gray-300 text-sm mt-1">${pivotInText(data.bio)}</p>` : ''}
                     <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-gray-400">
-                        ${data.company ? `<span><i data-lucide="building" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(data.company)}</span>` : ''}
-                        ${data.location ? `<span><i data-lucide="map-pin" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(data.location)}</span>` : ''}
-                        ${data.blog ? `<span><i data-lucide="link" class="w-3.5 h-3.5 inline mr-1"></i>${link(data.blog)}</span>` : ''}
+                        ${data.company ? `<span><i class="fas fa-building w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${escapeHtml(data.company)}</span>` : ''}
+                        ${data.location ? `<span><i class="fas fa-location-dot w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${escapeHtml(data.location)}</span>` : ''}
+                        ${data.blog ? `<span><i class="fas fa-link w-3.5 inline mr-1 text-[12px] text-center" aria-hidden="true"></i>${link(data.blog)}</span>` : ''}
                         <span>${escapeHtml(data.nb_public_repos ?? 0)} repos · ${escapeHtml(data.nb_followers ?? 0)} followers · ${escapeHtml(data.nb_following ?? 0)} following</span>
                         ${data.created_at ? `<span>Joined ${escapeHtml(data.created_at)}</span>` : ''}
                     </div>
@@ -1016,8 +1016,8 @@ function renderOi(data) {
     if (data && data.url) {
         return `
             <div class="bg-gray-900 p-5 rounded-lg border border-gray-800 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-3"><i data-lucide="file-check" class="w-8 h-8 text-emerald-400"></i><span class="text-white font-semibold">PDF report generated</span></div>
-                <a href="${escapeAttr(safeUrl(data.url))}" target="_blank" class="btn-secondary"><i data-lucide="download" class="w-4 h-4"></i>Open report</a>
+                <div class="flex items-center gap-3"><i class="fas fa-clipboard-check w-8 text-emerald-400 text-[28px] text-center" aria-hidden="true"></i><span class="text-white font-semibold">PDF report generated</span></div>
+                <a href="${escapeAttr(safeUrl(data.url))}" target="_blank" class="btn-secondary"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i>Open report</a>
             </div>`;
     }
     if (data && Array.isArray(data.modules)) {

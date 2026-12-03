@@ -25,7 +25,7 @@ function showStep(step) {
         if (i < step) {
             indicator.classList.add('completed');
             indicator.classList.remove('active');
-            indicator.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i>';
+            indicator.innerHTML = '<i class="fas fa-check w-4 text-[14px] text-center" aria-hidden="true"></i>';
         } else if (i === step) {
             indicator.classList.add('active');
             indicator.classList.remove('completed');
@@ -40,7 +40,6 @@ function showStep(step) {
         }
     }
     currentStep = step;
-    if (typeof lucide !== 'undefined') lucide.createIcons();
 
     // Load step content dynamically
     loadStepContent(step);
@@ -58,7 +57,6 @@ function loadStepContent(step) {
     } else if (step === 5) {
         container.innerHTML = getStep5HTML();
     }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function nextStep() {

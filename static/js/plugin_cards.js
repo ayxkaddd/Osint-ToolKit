@@ -10,7 +10,7 @@ const PLUGIN_RENDERERS = {};
 function registerPlugins(list) {
     for (const plugin of list || []) {
         PLUGINS[plugin.id] = plugin;
-        MODULES[plugin.id] = { name: plugin.name, icon: plugin.icon || 'puzzle', page: plugin.page };
+        MODULES[plugin.id] = { name: plugin.name, icon: plugin.icon || 'puzzle-piece', page: plugin.page };
     }
 }
 
@@ -173,7 +173,7 @@ class PluginResultsView {
         root.innerHTML = `
             <div data-plugin-notice></div>
             <div data-plugin-filter-box class="hidden mb-4 relative">
-                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                <i class="fas fa-magnifying-glass w-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-[14px] text-center" aria-hidden="true"></i>
                 <input type="search" data-plugin-filter placeholder="Filter results…" class="field field-sm w-full !pl-9">
             </div>
             <p data-plugin-count class="hidden text-xs text-gray-500 mb-3"></p>
@@ -183,7 +183,6 @@ class PluginResultsView {
         this.cards = root.querySelector('[data-plugin-cards]');
         this.filter = root.querySelector('[data-plugin-filter]');
         this.filter.addEventListener('input', () => this.applyFilter());
-        if (window.lucide) lucide.createIcons();
     }
 
     event(event) {
@@ -231,7 +230,6 @@ class PluginResultsView {
     renderAll() {
         this.root.innerHTML = renderPluginResult(this.result);
         masonryPackAll(this.root);
-        if (window.lucide) lucide.createIcons();
     }
 
     // Cards of one lookup, under its name

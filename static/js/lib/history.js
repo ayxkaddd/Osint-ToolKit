@@ -1,5 +1,5 @@
 // Module pages: their saved results, the module registry and module badges.
-import { escapeAttr, escapeHtml, fmtDateTime, refreshIcons, showTemporaryNotification, timeAgo } from './dom.js';
+import { escapeAttr, escapeHtml, fmtDateTime, showTemporaryNotification, timeAgo } from './dom.js';
 import { currentInvestigationId } from './investigations.js';
 
 // ---------------------------------------------------------------------------
@@ -103,7 +103,6 @@ export function showSavedResultFallback(record) {
     const lead = page.querySelector(':scope > .page-lead');
     if (lead) lead.after(card);
     else page.prepend(card);
-    refreshIcons();
 }
 
 // A lookup still streaming in the background (opened from the jobs tray) comes back

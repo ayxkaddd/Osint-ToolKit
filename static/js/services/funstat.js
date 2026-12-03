@@ -868,7 +868,7 @@ function renderTikTokCard(data) {
                     ${
                         data.dm_available
                             ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs open</span>'
-                            : '<span class="text-gray-500"><i class="fas fa-envelope-slash mr-1"></i>DMs closed</span>'
+                            : '<span class="text-gray-500"><i class="fas fa-comment-slash mr-1"></i>DMs closed</span>'
                     }
                 </div>
             `

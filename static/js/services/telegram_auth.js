@@ -1,4 +1,3 @@
-lucide.createIcons();
 let currentPhoneNumber = null;
 
 function showStatus(message, isError = false) {
@@ -7,11 +6,10 @@ function showStatus(message, isError = false) {
     statusEl.classList.add(isError ? 'bg-red-800' : 'bg-gray-800');
     statusEl.innerHTML = `
         <div class="flex items-center justify-center gap-2">
-            ${isError ? '<i data-lucide="alert-circle"></i>' : '<i data-lucide="info"></i>'}
+            ${isError ? '<i class="fas fa-circle-exclamation" aria-hidden="true"></i>' : '<i class="fas fa-circle-info" aria-hidden="true"></i>'}
             <span>${message}</span>
         </div>
     `;
-    lucide.createIcons();
 }
 
 function showError(message) {

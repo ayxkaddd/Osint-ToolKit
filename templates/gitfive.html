@@ -33,44 +33,44 @@
                         <p id="userBio" class="text-gray-400 mt-2"></p>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                             <div class="flex items-center">
-                                <i data-lucide="git-fork" class="w-4 h-4 mr-2"></i>
+                                <i class="fas fa-code-fork w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                 <span id="repoCount"></span>
                             </div>
                             <div class="flex items-center">
-                                <i data-lucide="users" class="w-4 h-4 mr-2"></i>
+                                <i class="fas fa-users w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                 <span id="followerCount"></span>
                             </div>
                             <div class="flex items-center">
-                                <i data-lucide="user-plus" class="w-4 h-4 mr-2"></i>
+                                <i class="fas fa-user-plus w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                 <span id="followingCount"></span>
                             </div>
                             <div class="flex items-center">
-                                <i data-lucide="calendar" class="w-4 h-4 mr-2"></i>
+                                <i class="fas fa-calendar w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                 <span id="createdAt"></span>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                             <div id="blogContainer" class="hidden">
                                 <a id="blogLink" href="#" target="_blank" class="flex items-center text-blue-400 hover:text-blue-300">
-                                    <i data-lucide="link" class="w-4 h-4 mr-2"></i>
+                                    <i class="fas fa-link w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                     <span id="blogUrl"></span>
                                 </a>
                             </div>
                             <div id="companyContainer" class="hidden">
                                 <div class="flex items-center text-gray-400">
-                                    <i data-lucide="briefcase" class="w-4 h-4 mr-2"></i>
+                                    <i class="fas fa-briefcase w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                     <span id="companyName"></span>
                                 </div>
                             </div>
                             <div id="locationContainer" class="hidden">
                                 <div class="flex items-center text-gray-400">
-                                    <i data-lucide="map-pin" class="w-4 h-4 mr-2"></i>
+                                    <i class="fas fa-location-dot w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                     <span id="locationName"></span>
                                 </div>
                             </div>
                             <div id="twitterContainer" class="hidden flex items-center text-blue-400">
                                 <a id="twitterLink" href="#" target="_blank" rel="noopener noreferrer" class="hover:text-blue-300" title="Open on X/Twitter">
-                                    <i data-lucide="twitter" class="w-4 h-4 mr-2"></i>
+                                    <i class="fab fa-twitter w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                                 </a>
                                 <span id="twitterHandle"></span>
                             </div>
@@ -82,7 +82,7 @@
             <!-- Language Stats Section -->
             <div class="card">
                 <h3 class="card-title">
-                    <i data-lucide="pie-chart" class="w-5 h-5 mr-2"></i>
+                    <i class="fas fa-chart-pie w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                     Language statistics
                 </h3>
                 <div id="languageStats" class="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -94,11 +94,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="book" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-book w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         Repositories
                     </h3>
                     <button class="section-toggle" data-section="reposList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="reposList" class="space-y-2"></div>
@@ -108,11 +108,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="key" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-key w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         SSH Keys
                     </h3>
                     <button class="section-toggle" data-section="sshKeysList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="sshKeysList" class="space-y-2"></div>
@@ -122,11 +122,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="history" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-clock-rotate-left w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         Username history
                     </h3>
                     <button class="section-toggle" data-section="usernamesHistory">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="usernamesHistory" class="space-y-2"></div>
@@ -136,11 +136,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="globe" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-globe w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         Domains
                     </h3>
                     <button class="section-toggle" data-section="domainsList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="domainsList" class="space-y-2"></div>
@@ -150,11 +150,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="git-commit" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-code-commit w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         All contributions
                     </h3>
                     <button class="section-toggle" data-section="allContribsList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="allContribsList" class="space-y-4"></div>
@@ -164,11 +164,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="git-branch" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-code-branch w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         External contributions
                     </h3>
                     <button class="section-toggle" data-section="extContribsList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="extContribsList" class="space-y-4"></div>
@@ -178,11 +178,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="users" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-users w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         Near names
                     </h3>
                     <button class="section-toggle" data-section="nearNamesList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
             <div id="nearNamesList" class="space-y-4"></div>
@@ -191,11 +191,11 @@
             <div class="card">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="card-title !mb-0">
-                        <i data-lucide="mail-check" class="w-5 h-5 mr-2"></i>
+                        <i class="fas fa-envelope-open w-5 mr-2 text-[17px] text-center" aria-hidden="true"></i>
                         Registered emails
                     </h3>
                     <button class="section-toggle" data-section="registeredEmailsList">
-                        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+                        <i class="fas fa-chevron-down w-6 text-[20px] text-center" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div id="registeredEmailsList" class="space-y-2"></div>

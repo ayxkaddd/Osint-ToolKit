@@ -101,8 +101,8 @@ export const framing = {
             .map(
                 ([kind, count]) => `
                 <div class="flex items-center gap-2">
-                    <span class="w-5 h-3.5 rounded border bg-[#151621] flex items-center justify-center shrink-0" style="border-color:${attr(CARD_KINDS[kind]?.color || '#9ca3af')}">
-                        <img src="${attr(iconUri(CARD_KINDS[kind]?.icon || 'file-text', '#ffffff', 0.8))}" alt="" class="w-2.5 h-2.5"></span>
+                    <span class="w-5 h-3.5 rounded border bg-gray-900 flex items-center justify-center shrink-0" style="border-color:${attr(CARD_KINDS[kind]?.color || '#9ca3af')}">
+                        <img src="${attr(iconUri(CARD_KINDS[kind]?.icon || 'file-lines', '#ffffff', 0.8))}" alt="" class="w-2.5 h-2.5"></span>
                     <span class="flex-1 truncate">${esc(CARD_KINDS[kind]?.plural || kind)}</span><span class="text-gray-500">${count}</span>
                 </div>`
             )
@@ -128,7 +128,7 @@ export const framing = {
             )
             .join('');
         const shapes = `
-            ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-[#3b3f57] bg-gray-950 shrink-0"></span>Lookup (on no identifier)</div>' : ''}
+            ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-gray-700 bg-gray-950 shrink-0"></span>Lookup (on no identifier)</div>' : ''}
             <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-gray-500 outline outline-1 outline-offset-1 outline-gray-600 shrink-0"></span>Group, folded</div>
             ${
                 this.cy.nodes('[kind = "identifier"][lead = "open"]').not(OFF).length
