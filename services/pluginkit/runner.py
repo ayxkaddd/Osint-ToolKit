@@ -209,7 +209,7 @@ def _plugin_failure(plugin: Plugin, e: BaseException) -> PluginError:
     return PluginError(f"plugin.py failed: {e.__class__.__name__}: {e}")
 
 
-async def _python_stream(plugin: Plugin, agen, client: httpx.AsyncClient, timeout: float):
+async def _python_stream(plugin: Plugin, agen, ctx: Context, timeout: float):
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     try:
@@ -231,7 +231,7 @@ async def _python_stream(plugin: Plugin, agen, client: httpx.AsyncClient, timeou
         try:
             await agen.aclose()
         finally:
-            await client.aclose()
+            await ctx.aclose()
 
 
 async def _run_python(run: PreparedRun) -> None:
@@ -241,7 +241,7 @@ async def _run_python(run: PreparedRun) -> None:
     client = httpx.AsyncClient(timeout=httpx.Timeout(30), follow_redirects=True, headers={"User-Agent": USER_AGENT})
     ctx = Context(plugin.id, run.value, run.type, Settings(plugin.settings_values()), client, plugin.log)
     if inspect.isasyncgenfunction(plugin.run):
-        run.stream = _python_stream(plugin, plugin.run(run.value, run.type, ctx), client, timeout)
+        run.stream = _python_stream(plugin, plugin.run(run.value, run.type, ctx), ctx, timeout)
         return
     try:
         if inspect.iscoroutinefunction(plugin.run):
@@ -253,7 +253,7 @@ async def _run_python(run: PreparedRun) -> None:
     except Exception as e:
         raise _plugin_failure(plugin, e) from e
     finally:
-        await client.aclose()
+        await ctx.aclose()
     run.items, run.data = split_output(result, plugin)
 
 

@@ -661,6 +661,75 @@ def read_cavalier(result: dict, method: str, subject: list[str]) -> list[dict[st
     return cards
 
 
+def _merchant_card(m: dict, path: str) -> dict[str, Any]:
+    """Who a payment link pays: a person (Revolut, Lydia) or a business. A Stripe merchant is
+    one card per Stripe account, whichever link or site it was found by."""
+    kind = "person" if m.get("kind") == "person" else "registration"
+    provider = _text(m.get("provider"), 40) or "Payment"
+    amount = " ".join(_text(m.get(k), 20) for k in ("amount", "currency") if m.get(k)) if m.get("amount") else None
+    return card(kind, [path], m.get("name") or f"{provider} merchant",
+                key=f"registration:stripe:{m['account_id']}" if m.get("account_id")
+                else f"{kind}:{site_id(provider)}:{m.get('link')}",
+                subtitle=f"{provider} · payment link", site=host(m.get("link")), url=_text(m.get("link"), 2000) or None,
+                relation="paid through", category="payments", own=[("payment_link", m.get("link"))],
+                facts=facts_from([("Name", m.get("name")), ("Email", m.get("email")), ("Phone", m.get("phone")),
+                                  ("Website", m.get("website")), ("Country", m.get("country")),
+                                  ("Statement descriptor", m.get("statement_descriptor")), ("Product", m.get("product")),
+                                  ("Amount", amount), ("IBAN", m.get("iban")), ("BIC", m.get("bic")),
+                                  ("Revtag", m.get("username")), ("Stripe account", m.get("account_id")),
+                                  ("Merchant code", m.get("merchant_code")), ("Note", m.get("note"))]))
+
+
+def read_payment_link(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    return [_merchant_card(result, "")] if result.get("provider") else []
+
+
+def read_website(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    """The site (its contacts, company and owner IDs), the accounts it links to (the same
+    cards as username search's), the Stripe accounts its keys belong to, the merchants of
+    its payment links."""
+    site = result.get("site") if isinstance(result.get("site"), dict) else None
+    if not site:
+        return []
+    domain = _text(result.get("host") or result.get("domain"), 200)
+    cards = [card(
+        "record", ["site"], site.get("name") or domain, key=f"record:website:{domain}", subtitle=domain or None,
+        site=domain or None, url=_text(result.get("url"), 2000) or None, picture=_text(site.get("image"), 2000) or None,
+        relation="website", category="website", own=[("url", result.get("url"))],
+        facts=facts_from([("Title", site.get("title")), ("Company", site.get("company")),
+                          *[(label, values) for label, values in (site.get("company_ids") or {}).items()],
+                          ("Address", site.get("addresses")),
+                          ("Emails", [e.get("email") for e in site.get("emails") or [] if isinstance(e, dict)]),
+                          ("Phones", [p.get("phone") for p in site.get("phones") or [] if isinstance(p, dict)]),
+                          ("Owner IDs", site.get("site_ids")), ("Built with", site.get("platforms")),
+                          ("About", site.get("description")), ("Pages read", result.get("pages"))]))]
+    for i, account in enumerate(result.get("accounts") or []):
+        if not isinstance(account, dict) or not account.get("url"):
+            continue
+        profile = account.get("profile") if isinstance(account.get("profile"), dict) else {}
+        name = _first(profile, "fullname", "full_name", "name", "display_name", "displayName", "first_name")
+        cards.append(card(
+            "account", [f"accounts[{i}]"], account.get("site") or host(account["url"]),
+            key=f"account:{site_id(host(account['url']) or account.get('site'))}:{_text(account.get('name'), 100).casefold()}",
+            subtitle=_text(name, 80) or f"@{account.get('name')}", site=host(account["url"]), url=account["url"],
+            picture=_text(account.get("picture"), 2000) or None, category="linked from a site",
+            facts=facts_from([(k, v) for k, v in profile.items() if k.lower() not in PICTURE_KEYS]),
+            own=[("url", account["url"])]))
+    for i, account in enumerate(result.get("stripe_accounts") or []):
+        if isinstance(account, dict) and account.get("account_id"):
+            cards.append(card(
+                "registration", [f"stripe_accounts[{i}]"], account.get("name") or "Stripe account",
+                key=f"registration:stripe:{account['account_id']}", subtitle=f"Stripe account · {account['account_id']}",
+                site="stripe.com", picture=_text(account.get("logo"), 2000) or None, relation="paid through",
+                category="payments",
+                facts=facts_from([("Business name", account.get("name")), ("Country", account.get("country")),
+                                  ("Currency", account.get("currency")), ("Kind of business", account.get("category")),
+                                  ("Stripe account", account["account_id"])])))
+    cards += [_merchant_card(m, f"merchants[{i}]") for i, m in enumerate(result.get("merchants") or [])
+              if isinstance(m, dict) and m.get("provider")]
+    return cards
+
+
 def read_web_search(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
     return [card("mention", [f"results[{i}]"], r.get("title") or host(r.get("url")), key=f"mention:{r['url']}",
                  subtitle=host(r["url"]), site=host(r["url"]), url=r["url"], own=[("url", r["url"])],
@@ -734,7 +803,8 @@ def read_plugin(result: dict, method: str, subject: list[str]) -> list[dict[str,
             continue
         fields = [(f[0], f[1]) for f in item.get("fields") or [] if isinstance(f, (list, tuple)) and len(f) == 2]
         labels = [str(label) for label, _ in fields]
-        kind = _plugin_kind(plugin, labels)
+        # a card may say what it is (a site's contacts beside the accounts it links to)
+        kind = item.get("kind") if item.get("kind") in CARD_KINDS else _plugin_kind(plugin, labels)
         title, subtitle = _text(item.get("title"), 120), _text(item.get("subtitle"), 80)
         site = _text(item.get("site"), 200).lower() or None
         if kind == "breach":
@@ -770,6 +840,7 @@ READERS = {
     "vk_profile": read_vk_profile, "face_search": read_face_search, "whois": read_whois, "ns": read_ns,
     "dns_recon": read_dns_recon, "ip": read_ip, "phone": read_phone, "hlr": read_hlr, "cavalier": read_cavalier,
     "web_search": read_web_search, "sharetrace": read_sharetrace, "doxbin": read_doxbin, "manual": read_manual,
+    "website": read_website, "payment_link": read_payment_link,
 }
 
 

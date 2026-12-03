@@ -44,6 +44,14 @@ def oi_page(request: Request):
 def cavalier_page(request: Request):
     return templates.TemplateResponse(request=request, name="cavalier.html")
 
+@router.get('/website')
+def website_page(request: Request):
+    return templates.TemplateResponse(request=request, name="website.html")
+
+@router.get('/payment')
+def payment_page(request: Request):
+    return templates.TemplateResponse(request=request, name="payment.html")
+
 @router.get('/whois')
 def whois_page(request: Request):
     return templates.TemplateResponse(request=request, name="whois_history.html")

@@ -17,6 +17,8 @@ export const TYPE_COLORS = {
     crypto_eth: '#fb923c',
     bssid: '#2dd4bf',
     name: '#f472b6',
+    payment_link: '#4ade80',
+    site_id: '#e879f9',
     text: '#9ca3af',
 };
 
@@ -36,6 +38,8 @@ export const TYPE_ICONS = {
     crypto_eth: 'coins',
     bssid: 'wifi',
     name: 'id-card',
+    payment_link: 'credit-card',
+    site_id: 'fingerprint',
     text: 'type',
 };
 
