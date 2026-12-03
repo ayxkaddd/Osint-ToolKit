@@ -166,7 +166,7 @@ function displayDashboardInvestigations(investigations) {
             const isCurrent = currentActiveInvestigationId && inv.investigation_id === currentActiveInvestigationId;
 
             return `
-            <div class="bg-gray-900 border ${isCurrent ? 'border-red-800/70' : 'border-gray-800'} rounded-lg overflow-hidden hover:border-purple-500/50 transition-colors cursor-pointer group flex flex-col justify-between"
+            <div class="bg-gray-900 border ${isCurrent ? 'border-purple-700/70' : 'border-gray-800'} rounded-lg overflow-hidden hover:border-purple-500/50 transition-colors cursor-pointer group flex flex-col justify-between"
                  data-investigation-card="${escapeAttr(inv.investigation_id)}" title="Right-click for more"
                  data-click="openDashboardInvestigationDetails" data-args="${clickArgs(inv.investigation_id)}">
                 ${inv.picture_url ? `<div class="h-32 bg-gray-950 overflow-hidden"><img src="${escapeAttr(inv.picture_url)}" alt="" loading="lazy" class="w-full h-full object-cover"></div>` : ''}
@@ -174,7 +174,7 @@ function displayDashboardInvestigations(investigations) {
                     <div>
                         <div class="flex items-center gap-2 mb-1">
                             <h3 class="font-semibold text-white group-hover:text-purple-300 transition-colors truncate flex-1">${escapeHtml(inv.name)}</h3>
-                            ${isCurrent ? '<span class="tag !bg-red-950/60 !text-red-300 shrink-0"><span class="rec-dot"></span>Recording</span>' : ''}
+                            ${isCurrent ? '<span class="tag shrink-0">Recording</span>' : ''}
                             <span class="tag border ${statusColor} shrink-0">${escapeHtml(inv.status)}</span>
                         </div>
                         ${inv.description ? `<p class="text-sm text-gray-400 line-clamp-2">${escapeHtml(inv.description)}</p>` : ''}

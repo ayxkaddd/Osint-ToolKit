@@ -219,7 +219,7 @@ function renderHeader(investigation) {
                     <div class="flex items-center gap-2 flex-wrap mb-1">
                         <h1 class="text-2xl font-bold text-white truncate">${escapeHtml(investigation.name || 'Untitled case')}</h1>
                         <span class="px-2 py-0.5 rounded text-xs font-semibold border ${statusColors[investigation.status] || statusColors.archived}">${escapeHtml(investigation.status || 'active')}</span>
-                        ${isCurrent ? '<span class="px-2 py-0.5 rounded text-xs font-semibold border border-red-700/60 bg-red-950/60 text-red-300 flex items-center gap-1.5"><span class="rec-dot"></span>Recording</span>' : ''}
+                        ${isCurrent ? '<span class="tag">Recording</span>' : ''}
                     </div>
                     <p class="text-gray-400 text-sm max-w-2xl leading-relaxed whitespace-pre-line">${escapeHtml(investigation.description || 'No description provided.')}</p>
                     <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-gray-500">
@@ -234,6 +234,7 @@ function renderHeader(investigation) {
             <div class="flex flex-wrap gap-2 shrink-0">
                 ${isCurrent ? '' : `<button type="button" data-click="setThisInvestigationAsActive" class="px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-medium flex items-center gap-1.5"><i class="fas fa-tower-broadcast w-4 text-[14px] text-center" aria-hidden="true"></i>Record here</button>`}
                 <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/notes/view" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-note-sticky w-4 text-[14px] text-center" aria-hidden="true"></i>Notes</a>
+                <a href="/investigations/${escapeAttr(investigation.investigation_id)}/graph" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-project-diagram w-4 text-[14px] text-center" aria-hidden="true"></i>Graph</a>
                 <button type="button" data-click="openEditModal" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-pencil w-4 text-[14px] text-center" aria-hidden="true"></i>Edit</button>
                 <a href="/api/investigations/${escapeAttr(investigation.investigation_id)}/report" target="_blank" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-file-lines w-4 text-[14px] text-center" aria-hidden="true"></i>Report</a>
                 <button type="button" data-click="exportResults" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i>Export</button>

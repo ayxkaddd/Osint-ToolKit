@@ -37,7 +37,7 @@ function updateRunBar() {
 
 function renderInvestigationBanner(investigationId) {
     if (investigationId) {
-        lookupEls.investigation.innerHTML = `<span class="text-gray-400"><span class="rec-dot mr-1.5"></span>Results are saved to the current investigation.</span>
+        lookupEls.investigation.innerHTML = `<span class="text-gray-400">Results are saved to the current investigation.</span>
       <a href="/api/investigations/${escapeAttr(investigationId)}/view" class="text-purple-300 hover:text-white ml-2">Open it</a>`;
     } else {
         lookupEls.investigation.innerHTML = `

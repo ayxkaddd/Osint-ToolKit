@@ -158,17 +158,17 @@ function renderResources(resources) {
                                 type="button"
                                 title="${escapeAttr(module.name)} settings"
                                 aria-label="${escapeAttr(module.name)} settings"
-                                class="absolute top-3 right-3 p-1.5 text-gray-500 hover:text-white transition-colors z-10">
+                                class="absolute top-4 right-4 p-1.5 text-gray-500 hover:text-white transition-colors z-10">
                                 <i class="fas fa-cog"></i>
                             </button>
                         `
                                 : ''
                         }
-                        <a href="${escapeAttr(module.endpoint)}" class="block p-4 flex-1">
-                            <h3 class="flex items-center gap-2.5 font-semibold text-white pr-7">
-                                <i class="${module.icon_type} fa-${module.icon} text-${module.icon_color}-400 w-4 text-center shrink-0"></i>${escapeHtml(module.name)}
+                        <a href="${escapeAttr(module.endpoint)}" class="block p-5 flex-1">
+                            <h3 class="flex items-center gap-3 text-lg font-semibold text-white pr-8">
+                                <i class="${module.icon_type} fa-${module.icon} text-${module.icon_color}-400 text-xl w-6 text-center shrink-0"></i>${escapeHtml(module.name)}
                             </h3>
-                            <p class="text-sm text-gray-400 mt-1.5">${escapeHtml(module.description)}</p>
+                            <p class="text-gray-400 mt-2">${escapeHtml(module.description)}</p>
                         </a>
                     </div>
                 </div>
@@ -176,9 +176,9 @@ function renderResources(resources) {
             )
             .join('') +
         `
-                <a href="/plugins/builder" class="border border-dashed border-gray-800 hover:border-purple-700/60 rounded-lg p-4 transition-colors">
-                    <h3 class="flex items-center gap-2.5 font-semibold text-white"><i class="fas fa-plus text-purple-400 w-4 text-center"></i>Build a plugin</h3>
-                    <p class="text-sm text-gray-400 mt-1.5">Search another site or service from here. No code needed.</p>
+                <a href="/plugins/builder" class="border border-dashed border-gray-800 hover:border-purple-700/60 rounded-lg p-5 transition-colors">
+                    <h3 class="flex items-center gap-3 text-lg font-semibold text-white"><i class="fas fa-plus text-purple-400 text-xl w-6 text-center"></i>Build a plugin</h3>
+                    <p class="text-gray-400 mt-2">Search another site or service from here. No code needed.</p>
                 </a>`;
 
     externalResources = ext_res || [];
@@ -230,18 +230,30 @@ async function loadActiveInvestigation() {
         const inv = data.investigation;
 
         if (inv) {
+            // No picture: the first letters of its name ("Jdoe shop fraud" -> "JS")
+            const initials = (inv.name || '?')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((word) => [...word][0])
+                .join('')
+                .toUpperCase();
             banner.innerHTML = `
                 <div class="card !py-3 !px-4 flex items-center justify-between gap-4 flex-wrap">
                     <div class="flex items-center gap-3 min-w-0">
-                        ${inv.picture_url ? `<img src="${escapeAttr(inv.picture_url)}" alt="" class="w-9 h-9 rounded-md object-cover shrink-0">` : ''}
+                        ${
+                            inv.picture_url
+                                ? `<img src="${escapeAttr(inv.picture_url)}" alt="" class="w-9 h-9 rounded-md object-cover shrink-0">`
+                                : `<div class="w-9 h-9 rounded-md bg-purple-900/40 text-purple-200 text-sm font-semibold flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initials)}</div>`
+                        }
                         <div class="min-w-0">
-                            <div class="text-xs text-gray-500 flex items-center gap-1.5"><span class="rec-dot"></span>Lookups are saved into</div>
+                            <div class="text-xs text-gray-500">Lookups are saved into</div>
                             <div class="font-semibold text-white truncate">${escapeHtml(inv.name || 'Untitled case')}</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <a href="/api/investigations/${encodeURIComponent(inv.investigation_id)}/view" class="btn-primary !py-2 !px-4 text-sm">Results <span class="font-normal opacity-75">${escapeHtml(inv.results_count || 0)}</span></a>
-                        <a href="/investigations" class="btn-secondary">Switch</a>
+                        <a href="/investigations/${encodeURIComponent(inv.investigation_id)}/graph" class="btn-secondary"><i class="fas fa-project-diagram" aria-hidden="true"></i>Graph</a>
                     </div>
                 </div>
             `;
@@ -417,7 +429,7 @@ async function annotateReadiness() {
         const line = document.createElement('a');
         line.href = first.href;
         line.className =
-            'flex items-center gap-2 px-4 py-2 border-t border-gray-800 text-xs text-amber-300/80 hover:text-amber-200 hover:bg-gray-800/50 transition-colors';
+            'flex items-center gap-2 px-5 py-2.5 border-t border-gray-800 text-xs text-amber-300/80 hover:text-amber-200 hover:bg-gray-800/50 transition-colors';
         line.title = blocked.map((m) => `${m.name}: ${m.problems.join('; ')}`).join('\n');
         line.innerHTML = `<i class="fas fa-wrench text-[10px]"></i><span class="truncate">${partial ? `${escapeHtml(blocked.map((m) => m.name).join(', '))}: ` : ''}${escapeHtml(first.text)}</span><span class="ml-auto shrink-0 text-gray-500">Set up →</span>`;
         link.parentElement.appendChild(line);

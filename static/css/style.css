@@ -183,25 +183,8 @@
   mask-image: radial-gradient(ellipse 100% 85% at 50% 0%, #000 45%, transparent 100%);
 }
 
-/* Recording indicator on the investigation selector */
-.rec-indicator {
-  display: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: #ef4444;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
-}
-#investigationsDropdown.recording .rec-indicator { display: inline-block; }
+/* The investigation selector while lookups are saved into a case */
 #investigationsDropdown.recording { border: 1px solid rgba(168, 85, 247, 0.35); }
-.rec-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #ef4444;
-  flex-shrink: 0;
-}
 
 /* Modals: toggled with .modal-open (opacity only - cheap to animate) */
 .modal { opacity: 0; transition: opacity 0.15s ease; }
