@@ -125,7 +125,7 @@
         const box = document.getElementById('settingsTelegram');
         try {
             const status = await fetch('/auth/tg/status').then((r) => r.json());
-            box.innerHTML = `<div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center justify-between">
+            box.innerHTML = `<div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex items-center justify-between">
                 <span><i class="fab fa-telegram text-sky-400 mr-2"></i>Telegram account (VK history, Funstat media)</span>
                 ${
                     status.configured === false
@@ -150,7 +150,7 @@
             box.innerHTML = `<div class="flex flex-wrap gap-3">${entries
                 .map(
                     ([k, v]) =>
-                        `<div class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-2 text-sm"><span class="text-gray-400">${escapeHtml(names[k] || k)}:</span> <span class="text-white">${escapeHtml(v)}</span></div>`
+                        `<div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-sm"><span class="text-gray-400">${escapeHtml(names[k] || k)}:</span> <span class="text-white">${escapeHtml(v)}</span></div>`
                 )
                 .join('')}</div>`;
         } catch (e) {

@@ -304,7 +304,7 @@ function ghuntGeolocateHtml(data) {
                     located
                         ? `
                     <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-lg bg-purple-600/20 flex items-center justify-center shrink-0"><i data-lucide="map-pin" class="w-6 h-6 text-purple-300"></i></div>
+                        <i data-lucide="map-pin" class="w-6 h-6 text-purple-300 shrink-0 mt-1"></i>
                         <div class="min-w-0 space-y-1">
                             <h2 class="text-xl font-bold text-white break-words">${escapeHtml(data.pretty_address || 'Location found')}</h2>
                             <div class="text-sm text-gray-400 font-mono">${lat.toFixed(6)}, ${lon.toFixed(6)}${data.accuracy ? ` <span class="font-sans">· within about ${escapeHtml(Math.round(data.accuracy))} m</span>` : ''}</div>

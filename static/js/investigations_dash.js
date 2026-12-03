@@ -169,7 +169,7 @@ function displayDashboardInvestigations(investigations) {
             const isCurrent = currentActiveInvestigationId && inv.investigation_id === currentActiveInvestigationId;
 
             return `
-            <div class="bg-gray-900 border ${isCurrent ? 'border-emerald-500 shadow-lg shadow-emerald-950/30 ring-1 ring-emerald-500/50' : 'border-gray-800'} rounded-xl overflow-hidden hover:border-purple-500/50 transition-all duration-300 cursor-pointer group flex flex-col justify-between relative"
+            <div class="bg-gray-900 border ${isCurrent ? 'border-emerald-500 ring-1 ring-emerald-500/50' : 'border-gray-800'} rounded-lg overflow-hidden hover:border-purple-500/50 transition duration-300 cursor-pointer group flex flex-col justify-between relative"
                  data-investigation-card="${escapeAttr(inv.investigation_id)}" title="Right-click for more"
                  data-click="openDashboardInvestigationDetails" data-args="${clickArgs(inv.investigation_id)}">
                 
@@ -177,7 +177,7 @@ function displayDashboardInvestigations(investigations) {
                     isCurrent
                         ? `
                     <div class="absolute top-3 left-3 z-10">
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-500 text-emerald-300 flex items-center gap-1.5 shadow-md">
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-950/90 border border-emerald-500 text-emerald-300 flex items-center gap-1.5 shadow-md">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Recording
                         </span>
                     </div>
@@ -186,16 +186,14 @@ function displayDashboardInvestigations(investigations) {
                 }
 
                 <!-- Picture Header -->
-                <div class="h-36 bg-gradient-to-br from-gray-800/80 to-gray-950 flex items-center justify-center relative overflow-hidden">
+                <div class="h-36 bg-gray-950 flex items-center justify-center relative overflow-hidden">
                     ${
                         inv.picture_url
                             ? `<img src="${escapeAttr(inv.picture_url)}" alt="" loading="lazy" class="w-full h-full object-cover">`
-                            : `<div class="w-14 h-14 rounded-2xl bg-gray-800/80 border border-gray-700 flex items-center justify-center text-gray-500 group-hover:text-purple-400 group-hover:scale-110 transition-all">
-                            <i data-lucide="folder-open" class="w-7 h-7"></i>
-                         </div>`
+                            : `<i data-lucide="folder-open" class="w-8 h-8 text-gray-700 group-hover:text-purple-400 transition-colors"></i>`
                     }
                     <div class="absolute top-3 right-3">
-                        <span class="text-xs px-2.5 py-1 rounded-full border ${statusColor} font-medium">
+                        <span class="text-xs px-2.5 py-1 rounded border ${statusColor} font-medium">
                             ${escapeHtml(inv.status)}
                         </span>
                     </div>
@@ -305,7 +303,7 @@ function openDashboardInvestigationDetails(investigationId) {
     const statusElement = document.getElementById('dashboardModalInvestigationStatus');
     if (statusElement) {
         statusElement.textContent = investigation.status;
-        statusElement.className = `text-xs px-2.5 py-1 rounded-full ${statusColors[investigation.status] || statusColors['active']}`;
+        statusElement.className = `text-xs px-2.5 py-1 rounded ${statusColors[investigation.status] || statusColors['active']}`;
     }
 
     const createdDate = new Date(investigation.created_at);
@@ -515,7 +513,7 @@ function showDashboardNotification(message, type = 'success') {
     const bgColor = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
     const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
 
-    notification.className = `fixed bottom-4 right-4 ${bgColor} text-white px-5 py-3 rounded-xl shadow-2xl transform transition-all duration-300 translate-y-full opacity-0 z-50 flex items-center gap-3`;
+    notification.className = `fixed bottom-4 right-4 ${bgColor} text-white px-5 py-3 rounded-lg shadow-lg shadow-black/40 transform transition duration-300 translate-y-full opacity-0 z-50 flex items-center gap-3`;
     notification.innerHTML = `
         <i data-lucide="${icon}" class="w-5 h-5"></i>
         <span class="font-medium text-sm">${escapeHtml(message)}</span>

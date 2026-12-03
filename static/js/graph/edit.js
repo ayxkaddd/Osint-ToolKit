@@ -788,7 +788,7 @@ export const editing = {
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.innerHTML = `
-            <form class="modal-panel bg-gray-900 rounded-xl p-6 max-w-lg w-full border border-gray-800 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar space-y-4">
+            <form class="modal-panel bg-gray-900 rounded-lg p-6 max-w-lg w-full border border-gray-800 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-4">
                 <div class="flex justify-between items-center">
                     <h2 class="text-lg font-bold text-white">${esc(title)}</h2>
                     <button type="button" data-dialog-close class="text-gray-400 hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button>

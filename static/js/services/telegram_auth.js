@@ -32,11 +32,11 @@ async function checkAuth() {
             );
             document.getElementById('phoneForm').classList.add('hidden');
         } else if (authorized) {
-            showStatus('✅ Authenticated successfully!');
+            showStatus('Logged in to Telegram.');
             document.getElementById('phoneForm').classList.add('hidden');
             document.getElementById('codeForm').classList.add('hidden');
         } else {
-            showStatus('🔒 Please authenticate with Telegram');
+            showStatus('Not logged in to Telegram yet.');
             document.getElementById('phoneForm').classList.remove('hidden');
         }
     } catch (error) {
@@ -58,7 +58,7 @@ async function handlePhoneSubmit(e) {
         if (response.ok) {
             document.getElementById('phoneForm').classList.add('hidden');
             document.getElementById('codeForm').classList.remove('hidden');
-            showStatus('📲 Verification code sent to your Telegram');
+            showStatus('Telegram sent you a code.');
         } else {
             const error = await response.json();
             showError(error.detail);

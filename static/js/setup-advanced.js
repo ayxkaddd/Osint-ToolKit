@@ -43,7 +43,7 @@ function getStep2HTML() {
                     <div class="flex-1">
                         <div class="flex items-center gap-2 mb-1">
                             <span class="text-white font-semibold">GitHub Analysis (GitFive)</span>
-                            <span class="text-xs px-2 py-1 bg-blue-600 rounded">Advanced</span>
+                            <span class="tag">Advanced</span>
                         </div>
                         <span class="text-gray-400 text-sm block mb-2">Deep profile analysis, repositories, SSH keys</span>
                         <div class="text-xs space-y-1">
@@ -109,7 +109,7 @@ function getStep2HTML() {
                     <div class="flex-1">
                         <div class="flex items-center gap-2 mb-1">
                             <span class="text-white font-semibold">WHOIS History</span>
-                            <span class="text-xs px-2 py-1 bg-blue-600 rounded">Basic</span>
+                            <span class="tag">Basic</span>
                         </div>
                         <span class="text-gray-400 text-sm block mb-2">Historical domain registration data</span>
                         <div class="text-xs space-y-1">
@@ -158,7 +158,7 @@ function getStep3HTML() {
                 Go Tools Installation
             </h3>
             <div id="go-tools-status" class="space-y-3 mb-4"></div>
-            <button type="button" data-click="installGoTools" id="install-go-btn" class="w-full bg-blue-600 hover:bg-blue-700 border border-blue-600 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2">
+            <button type="button" data-click="installGoTools" id="install-go-btn" class="btn-primary w-full">
                 <i data-lucide="download" class="w-4 h-4"></i> Install Go Tools
             </button>
         </div>
@@ -389,7 +389,7 @@ async function showGitFiveGuide() {
         html += '</ul></div></div>';
 
         const modal = document.createElement('div');
-        modal.className = 'fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4';
+        modal.className = 'fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4';
         modal.innerHTML =
             html +
             '<button data-click="removeParent" class="absolute top-4 right-4 text-white hover:text-gray-400"><i data-lucide="x" class="w-6 h-6"></i></button>';

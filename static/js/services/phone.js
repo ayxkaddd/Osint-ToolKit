@@ -120,7 +120,7 @@ function displayResults(data) {
                         <button data-raw="${escapeAttr(result.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors mr-2">
                             <i data-lucide="code" class="w-3 h-3 inline-block mr-1"></i>Raw
                         </button>
-                        <span class="text-sm px-3 py-1 rounded-full ${result.status === 'OK' ? 'bg-green-900/50 text-green-200' : 'bg-yellow-900/50 text-yellow-200'}">
+                        <span class="text-sm px-3 py-1 rounded ${result.status === 'OK' ? 'bg-green-900/50 text-green-200' : 'bg-yellow-900/50 text-yellow-200'}">
                             ${escapeHtml(result.status)}
                         </span>
                     </div>
@@ -206,7 +206,7 @@ function phoneInfoCard(info) {
         <div class="bg-gray-900 rounded-lg p-5 border ${info.valid ? 'border-gray-800' : 'border-yellow-700/60'}">
             <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
                 <div>${pivotChip('phone', info.e164, info.international)}</div>
-                <span class="text-xs px-2 py-0.5 rounded-full ${info.valid ? 'bg-emerald-900/50 text-emerald-300' : 'bg-yellow-900/50 text-yellow-300'}">${info.valid ? 'valid number' : 'not a valid number'}</span>
+                <span class="text-xs px-2 py-0.5 rounded ${info.valid ? 'bg-emerald-900/50 text-emerald-300' : 'bg-yellow-900/50 text-yellow-300'}">${info.valid ? 'valid number' : 'not a valid number'}</span>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 ${field('Country / region', [info.location, info.region].filter(Boolean).join(' · '))}

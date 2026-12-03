@@ -79,7 +79,7 @@ function renderCandidates(data) {
     renderInvestigationBanner(data.investigation_id);
     const suggestions = phoneSuggestionsHtml(data.suggestions);
     const suggestionsCard = suggestions
-        ? `<section class="bg-gray-900 border border-purple-500/30 rounded-xl p-5">${suggestions}</section>`
+        ? `<section class="bg-gray-900 border border-purple-500/30 rounded-lg p-5">${suggestions}</section>`
         : '';
     if (!data.candidates.length) {
         lookupEls.candidates.innerHTML =
@@ -92,7 +92,7 @@ function renderCandidates(data) {
         data.candidates
             .map(
                 (c, i) => `
-    <section class="bg-gray-900 border border-gray-800 rounded-xl p-5">
+    <section class="bg-gray-900 border border-gray-800 rounded-lg p-5">
         <div class="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
             <div>
                 <span class="text-xs uppercase tracking-wider text-gray-500">${i === 0 ? 'Looks like' : 'Could also be'} · ${escapeHtml(c.label)}</span>

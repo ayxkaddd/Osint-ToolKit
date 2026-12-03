@@ -324,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'result-card relative group';
             card.innerHTML = `
                 <div class="relative aspect-square overflow-hidden">
-                    ${faceImageHtml(image, result.name, 'w-full h-full', 'object-cover group-hover:scale-105 transition-transform duration-300')}
+                    ${faceImageHtml(image, result.name, 'w-full h-full', 'object-cover')}
                     <div class="similarity-badge ${similarityClass}">${escapeHtml(result.similarity_rate)}% match</div>
                 </div>
                 <div class="p-4">

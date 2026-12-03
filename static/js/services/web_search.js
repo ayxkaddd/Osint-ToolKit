@@ -374,7 +374,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         </a>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                        ${result.engine ? `<span class="text-xs px-2 py-0.5 rounded-full border border-gray-700 text-gray-400 uppercase tracking-wider">${escapeHtml(result.engine)}</span>` : ''}
+                        ${result.engine ? `<span class="text-xs px-2 py-0.5 rounded border border-gray-700 text-gray-400 uppercase tracking-wider">${escapeHtml(result.engine)}</span>` : ''}
                         <span class="text-xs text-gray-600">#${index + 1}</span>
                     </div>
                 </div>

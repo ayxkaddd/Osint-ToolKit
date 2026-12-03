@@ -281,7 +281,7 @@
 .inv-tab { padding: 0.6rem 1rem; color: #9a9db2; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 0.9rem; }
 .inv-tab:hover { color: #fff; }
 .inv-tab.active { color: #fff; border-bottom-color: #a855f7; }
-.facet { padding: 0.25rem 0.65rem; border-radius: 9999px; background: #14151f; border: 1px solid #33374d; color: #c2c4d2; font-size: 0.75rem; }
+.facet { padding: 0.25rem 0.65rem; border-radius: 0.375rem; background: #14151f; border: 1px solid #33374d; color: #c2c4d2; font-size: 0.75rem; }
 .facet span { color: #6e7189; margin-left: 0.25rem; }
 .facet:hover { border-color: #6e7189; }
 .facet.active { background: rgba(109, 40, 217, 0.35); border-color: #8b5cf6; color: #fff; }
@@ -291,7 +291,7 @@
 .recon-section {
   background: #14151f;
   border: 1px solid #24283b;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
 }
 .panel > summary,
 .recon-section > summary {

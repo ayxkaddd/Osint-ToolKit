@@ -212,14 +212,14 @@ function renderHeader(investigation) {
             <div class="flex items-start gap-5 min-w-0">
                 ${
                     investigation.picture_url
-                        ? `<img src="${escapeAttr(investigation.picture_url)}" alt="" data-image-view="" data-image-title="${escapeAttr(investigation.name)}" data-image-note="Investigation picture" class="w-20 h-20 rounded-2xl object-cover border border-gray-700 shrink-0">`
-                        : `<div class="w-20 h-20 rounded-2xl bg-purple-950/40 border border-purple-800/60 flex items-center justify-center shrink-0"><i data-lucide="folder-open" class="w-9 h-9 text-purple-400"></i></div>`
+                        ? `<img src="${escapeAttr(investigation.picture_url)}" alt="" data-image-view="" data-image-title="${escapeAttr(investigation.name)}" data-image-note="Investigation picture" class="w-20 h-20 rounded-lg object-cover border border-gray-700 shrink-0">`
+                        : ''
                 }
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap mb-1">
                         <h1 class="text-2xl font-bold text-white truncate">${escapeHtml(investigation.name || 'Untitled Case')}</h1>
-                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${statusColors[investigation.status] || statusColors.archived}">${escapeHtml(investigation.status || 'active')}</span>
-                        ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold border border-red-700/60 bg-red-950/60 text-red-300 flex items-center gap-1.5"><span class="rec-dot"></span>Recording</span>' : ''}
+                        <span class="px-2 py-0.5 rounded text-xs font-semibold border ${statusColors[investigation.status] || statusColors.archived}">${escapeHtml(investigation.status || 'active')}</span>
+                        ${isCurrent ? '<span class="px-2 py-0.5 rounded text-xs font-semibold border border-red-700/60 bg-red-950/60 text-red-300 flex items-center gap-1.5"><span class="rec-dot"></span>Recording</span>' : ''}
                     </div>
                     <p class="text-gray-400 text-sm max-w-2xl leading-relaxed whitespace-pre-line">${escapeHtml(investigation.description || 'No description provided.')}</p>
                     <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-gray-500">
@@ -368,15 +368,13 @@ function renderCard(r) {
     const id = escapeAttr(r.result_id);
 
     return `
-        <div class="result-card inv-result-card bg-gray-900 border border-gray-800 rounded-xl overflow-hidden hover:border-purple-500/40 ${(r.triage || {}).status === 'false_positive' ? 'opacity-60' : ''}" data-result-id="${id}">
+        <div class="result-card inv-result-card bg-gray-900 border border-gray-800 rounded-lg overflow-hidden hover:border-purple-500/40 ${(r.triage || {}).status === 'false_positive' ? 'opacity-60' : ''}" data-result-id="${id}">
             <div class="p-4 flex items-center justify-between gap-3 cursor-pointer select-none" data-action="toggle" title="Click to open, right-click for actions">
                 <div class="flex items-center gap-3 min-w-0">
                     <label data-action="none" title="Select this result" class="self-stretch shrink-0 flex items-center -my-4 -ml-4 pl-4 pr-3 cursor-pointer hover:bg-purple-500/10">
                         <input type="checkbox" data-action="select" ${selectedResults.has(r.result_id) ? 'checked' : ''} aria-label="Select this result" class="pick-box">
                     </label>
-                    <div class="p-2.5 rounded-xl bg-purple-950/50 border border-purple-800/40 text-purple-400 shrink-0">
-                        <i data-lucide="${escapeAttr(info.icon)}" class="w-5 h-5"></i>
-                    </div>
+                    <i data-lucide="${escapeAttr(info.icon)}" class="w-5 h-5 text-purple-400 shrink-0"></i>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-white">${escapeHtml(info.name)}</span>
@@ -1444,7 +1442,7 @@ function filteredEvents() {
 function renderEvents() {
     const list = document.getElementById('eventsList');
     if (!eventState.events.length) {
-        list.innerHTML = `<div class="text-center py-12 bg-gray-900 border border-gray-800 rounded-xl">
+        list.innerHTML = `<div class="text-center py-12 bg-gray-900 border border-gray-800 rounded-lg">
             <p class="text-gray-300 font-medium mb-1">No dates found in the results yet</p>
             <p class="text-gray-500 text-sm max-w-md mx-auto">Lookups that return creation dates, WHOIS records, leaks or messages fill this in.
                 Dates you give when adding something manually are shown here too.</p></div>`;

@@ -297,20 +297,13 @@ export function appConfirm(message, options = {}) {
     overlay.setAttribute('role', 'alertdialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.innerHTML = `
-        <div class="modal-panel bg-gray-900 rounded-xl p-6 max-w-md w-full border border-gray-800 shadow-2xl">
-            <div class="flex items-start gap-4">
-                <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${danger ? 'bg-red-950/70 text-red-300' : 'bg-purple-950/70 text-purple-300'}">
-                    <i class="fas ${danger ? 'fa-trash' : 'fa-question'}"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <h2 id="appConfirmTitle" class="text-lg font-semibold text-white">${escapeHtml(title)}</h2>
-                    <p class="mt-2 text-sm text-gray-300 whitespace-pre-line break-words">${escapeHtml(message)}</p>
-                </div>
-            </div>
+        <div class="modal-panel bg-gray-900 rounded-lg p-6 max-w-md w-full border border-gray-800">
+            <h2 id="appConfirmTitle" class="text-lg font-semibold text-white">${escapeHtml(title)}</h2>
+            <p class="mt-2 text-sm text-gray-300 whitespace-pre-line break-words">${escapeHtml(message)}</p>
             <div class="flex justify-end gap-3 mt-6">
-                <button type="button" data-confirm-answer="no" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500">${escapeHtml(cancelLabel)}</button>
+                <button type="button" data-confirm-answer="no" class="btn-secondary focus:outline-none focus:ring-2 focus:ring-gray-500">${escapeHtml(cancelLabel)}</button>
                 <button type="button" data-confirm-answer="yes"
-                    class="px-5 py-2 ${danger ? 'bg-red-600 hover:bg-red-500 focus:ring-red-400' : 'bg-purple-600 hover:bg-purple-500 focus:ring-purple-400'} text-white font-medium rounded-lg focus:outline-none focus:ring-2">${escapeHtml(confirmLabel)}</button>
+                    class="${danger ? 'btn-danger focus:ring-red-400' : 'btn-primary !py-2 !px-4 text-sm focus:ring-purple-400'} focus:outline-none focus:ring-2">${escapeHtml(confirmLabel)}</button>
             </div>
         </div>`;
     overlay.setAttribute('aria-labelledby', 'appConfirmTitle');

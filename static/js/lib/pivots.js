@@ -46,7 +46,7 @@ export async function openPivotMenu(type, value, anchor, options = {}) {
     };
     const menu = document.createElement('div');
     menu.id = 'pivotMenu';
-    menu.className = 'fixed z-[70] w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl text-sm slide-in';
+    menu.className = 'fixed z-[70] w-80 menu text-sm slide-in';
     const rows = modules.length
         ? modules
               .map(

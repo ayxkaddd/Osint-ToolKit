@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="text-sm text-gray-400">${escapeHtml(percentage)}%</span>
             </div>
             <div class="w-full bg-gray-700 rounded-full h-2 mt-2">
-                <div class="bg-blue-500 rounded-full h-2" style="width: ${Number(percentage) || 0}%"></div>
+                <div class="bg-purple-500 rounded-full h-2" style="width: ${Number(percentage) || 0}%"></div>
             </div>
         </div>
     `

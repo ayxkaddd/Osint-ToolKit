@@ -77,7 +77,7 @@ function resourceCard(resource) {
     const opens = Object.keys(resource.search || {});
     return `
         <a href="${escapeAttr(safeUrl(resource.url))}" target="_blank" rel="noopener noreferrer"
-           class="bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-xl p-4 flex items-start gap-4 group transition-colors">
+           class="bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-lg p-4 flex items-start gap-4 group transition-colors">
             <img src="${escapeAttr(resourceIcon(resource))}" alt="" loading="lazy" class="w-8 h-8 rounded shrink-0" data-img-error="faviconFallback">
             <div class="min-w-0 flex-grow">
                 <div class="flex items-center gap-2">
@@ -151,7 +151,7 @@ function renderResources(resources) {
         modules
             .map(
                 (module) => `
-                <div class="bg-gray-900 border border-gray-800 hover:border-purple-700/60 rounded-xl overflow-hidden flex flex-col transition-colors">
+                <div class="bg-gray-900 border border-gray-800 hover:border-purple-700/60 rounded-lg overflow-hidden flex flex-col transition-colors">
                     <div class="relative">
                         ${
                             module.settings
@@ -177,7 +177,7 @@ function renderResources(resources) {
                                 ${module.tags
                                     .map(
                                         (tag) => `
-                                    <span class="px-3 py-1 bg-gray-800 text-gray-300 rounded-full text-sm">${escapeHtml(tag)}</span>
+                                    <span class="px-3 py-1 bg-gray-800 text-gray-300 rounded text-sm">${escapeHtml(tag)}</span>
                                 `
                                     )
                                     .join('')}
@@ -189,7 +189,7 @@ function renderResources(resources) {
             )
             .join('') +
         `
-                <a href="/plugins/builder" class="bg-gray-900 border border-dashed border-gray-800 hover:border-purple-700/60 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors">
+                <a href="/plugins/builder" class="bg-gray-900 border border-dashed border-gray-800 hover:border-purple-700/60 rounded-lg p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors">
                     <div class="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center"><i class="fas fa-plus text-purple-400 text-2xl"></i></div>
                     <h3 class="text-xl font-semibold text-white">Build a plugin</h3>
                     <p class="text-gray-400">Connect another website or service and search it from here - no coding needed.</p>
@@ -255,16 +255,16 @@ async function loadActiveInvestigation() {
             });
 
             banner.innerHTML = `
-                <div class="bg-gradient-to-r from-purple-950/40 via-gray-900 to-indigo-950/40 border border-purple-800/40 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                <div class="bg-gradient-to-r from-purple-950/40 via-gray-900 to-indigo-950/40 border border-purple-800/40 rounded-lg p-6 shadow-lg shadow-black/40 relative overflow-hidden">
                     <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-purple-600/10 rounded-full blur-3xl pointer-events-none"></div>
                     <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
                         <div class="flex items-center gap-5">
-                            <div class="w-16 h-16 rounded-2xl bg-purple-900/40 border border-purple-700/50 flex items-center justify-center text-purple-300 text-2xl overflow-hidden shrink-0 shadow-inner">
+                            <div class="w-16 h-16 rounded-lg bg-purple-900/40 border border-purple-700/50 flex items-center justify-center text-purple-300 text-2xl overflow-hidden shrink-0 shadow-inner">
                                 ${inv.picture_url ? `<img src="${escapeAttr(inv.picture_url)}" alt="" class="w-full h-full object-cover">` : `<i class="fas fa-shield-alt"></i>`}
                             </div>
                             <div>
                                 <div class="flex items-center gap-3 mb-1.5 flex-wrap">
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950 border border-emerald-700 text-emerald-300 flex items-center gap-1.5">
+                                    <span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-950 border border-emerald-700 text-emerald-300 flex items-center gap-1.5">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active Investigation
                                     </span>
                                     <span class="text-xs text-gray-400">Created ${dateStr}</span>
@@ -276,11 +276,11 @@ async function loadActiveInvestigation() {
 
                         <div class="flex flex-wrap items-center gap-3 shrink-0 w-full md:w-auto">
                             <a href="/api/investigations/${encodeURIComponent(inv.investigation_id)}/view" 
-                               class="flex-1 md:flex-initial px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl transition-all duration-200 flex items-center justify-center gap-2 text-sm shadow-lg shadow-purple-950/50 hover:shadow-purple-900/50 hover:-translate-y-0.5">
+                               class="flex-1 md:flex-initial px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-lg transition duration-200 flex items-center justify-center gap-2 text-sm shadow-lg shadow-purple-950/50 hover:shadow-purple-900/50 hover:-translate-y-0.5">
                                 <i class="fas fa-chart-line"></i> View Results (${inv.results_count || 0})
                             </a>
                             <a href="/investigations" 
-                               class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm">
+                               class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
                                 <i class="fas fa-folder-open"></i> Switch Case
                             </a>
                         </div>
@@ -291,7 +291,7 @@ async function loadActiveInvestigation() {
             banner.innerHTML = `
                 <div class="card flex flex-col md:flex-row items-center justify-between gap-6">
                     <div class="flex items-center gap-4 text-center md:text-left">
-                        <div class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-400 text-xl shrink-0">
+                        <div class="w-12 h-12 rounded-lg bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-400 text-xl shrink-0">
                             <i class="fas fa-folder-plus"></i>
                         </div>
                         <div>
@@ -301,11 +301,11 @@ async function loadActiveInvestigation() {
                     </div>
                     <div class="flex items-center gap-3 w-full md:w-auto justify-end">
                         <button type="button" data-click="openCreateInvestigationModal"
-                                class="flex-1 md:flex-initial px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-xl transition-colors flex items-center justify-center gap-2 text-sm">
+                                class="flex-1 md:flex-initial px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
                             <i class="fas fa-plus"></i> Create Investigation
                         </button>
                         <a href="/investigations" 
-                           class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm">
+                           class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
                             <i class="fas fa-folder-open"></i> Browse Cases
                         </a>
                     </div>
@@ -362,28 +362,14 @@ function openSettings(moduleName) {
 
     document.getElementById('settingsTitle').textContent = `${moduleName} Settings`;
     const modal = document.getElementById('settingsModal');
-    const modalContent = modal.querySelector('div');
-
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-
-    setTimeout(() => {
-        modal.classList.remove('opacity-0');
-        modalContent.classList.remove('scale-95', 'opacity-0');
-    }, 10);
 }
 
 function closeSettings() {
     const modal = document.getElementById('settingsModal');
-    const modalContent = modal.querySelector('div');
-
-    modal.classList.add('opacity-0');
-    modalContent.classList.add('scale-95', 'opacity-0');
-
-    setTimeout(() => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    }, 300);
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
 }
 
 async function saveSettings() {
@@ -429,7 +415,7 @@ async function saveSettings() {
 
             const notification = document.createElement('div');
             notification.className =
-                'fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 translate-y-full opacity-0';
+                'fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform transition duration-300 translate-y-full opacity-0';
             notification.innerHTML = `
                     <div class="flex items-center space-x-2">
                         <i class="fas fa-check-circle"></i>

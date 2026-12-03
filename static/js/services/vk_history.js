@@ -363,7 +363,7 @@ function addPhotos(urls) {
             <button type="button" data-image-view="${escapeAttr(safeUrl(photoUrl))}" data-image-title="Profile photo" class="block w-full">
                 <img src="${escapeAttr(safeUrl(photoUrl))}" referrerpolicy="no-referrer"
                      alt="Profile photo"
-                     class="w-full h-48 object-cover rounded-lg transition-transform duration-200 group-hover:scale-105"
+                     class="w-full h-48 object-cover rounded-lg"
                      data-placeholder-size="w-full h-48 rounded-lg" data-img-error="imageLoadFailed">
             </button>
         `;

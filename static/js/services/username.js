@@ -1109,7 +1109,7 @@ class OSINTSearch {
                     <button class="copy-btn bg-purple-600 hover:bg-purple-700 text-white" data-format="json">
                         <i class="fas fa-copy mr-2"></i>Copy as JSON
                     </button>
-                    <button class="copy-btn bg-blue-600 hover:bg-blue-700 text-white" data-format="text">
+                    <button class="copy-btn bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white" data-format="text">
                         <i class="fas fa-copy mr-2"></i>Copy as Text
                     </button>
                 </div>

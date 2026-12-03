@@ -322,7 +322,7 @@ function webRow(label, html) {
 
 function webSection(icon, title, inner, note = '') {
     return inner
-        ? `<section class="bg-gray-900 rounded-xl p-5 border border-gray-800 min-w-0">
+        ? `<section class="bg-gray-900 rounded-lg p-5 border border-gray-800 min-w-0">
             <h3 class="flex items-center justify-between gap-2 font-bold mb-3"><span><i class="fas ${icon} text-purple-300 mr-2"></i>${escapeHtml(title)}</span><span class="text-xs font-normal text-gray-500">${escapeHtml(note)}</span></h3>${inner}</section>`
         : '';
 }
@@ -349,7 +349,7 @@ function renderPaymentLink(m) {
         .map(([label, url]) => webLink(url, label))
         .join(' · ');
     return `
-        <section class="bg-gray-900 rounded-xl p-5 border border-gray-800 min-w-0">
+        <section class="bg-gray-900 rounded-lg p-5 border border-gray-800 min-w-0">
             <div class="flex items-start gap-3 mb-3">
                 ${m.logo ? `<img src="${escapeAttr(safeUrl(m.logo))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-lg object-cover border border-gray-700">` : `<div class="w-12 h-12 rounded-lg bg-gray-800 flex items-center justify-center"><i class="fas ${m.kind === 'person' ? 'fa-user' : 'fa-store'} text-gray-400"></i></div>`}
                 <div class="min-w-0">
@@ -445,14 +445,14 @@ function renderWebsiteContacts(d) {
     const ids = (s.site_ids || []).filter((i) => !i.startsWith('acct_'));
     return `
         <div class="space-y-4">
-            <section class="bg-gray-900 rounded-xl p-5 border border-gray-800 flex gap-4 items-start min-w-0">
+            <section class="bg-gray-900 rounded-lg p-5 border border-gray-800 flex gap-4 items-start min-w-0">
                 ${s.image ? `<img src="${escapeAttr(safeUrl(s.image))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-28 h-16 rounded-lg object-cover border border-gray-700 shrink-0">` : ''}
                 <div class="min-w-0 space-y-1">
                     <div class="text-lg font-bold text-white break-words">${escapeHtml(s.name || d.host)}</div>
                     <div class="text-sm">${pivotText('domain', d.host)}${d.host !== d.domain ? ` <span class="text-xs text-gray-500">(asked for ${escapeHtml(d.domain)})</span>` : ''}</div>
                     ${s.title && s.title !== s.name ? `<div class="text-sm text-gray-300">${escapeHtml(s.title)}</div>` : ''}
                     ${s.description ? `<div class="text-xs text-gray-400">${escapeHtml(s.description)}</div>` : ''}
-                    ${(s.platforms || []).length ? `<div class="flex flex-wrap gap-1.5 pt-1">${s.platforms.map((p) => `<span class="px-2 py-0.5 rounded-full bg-gray-800 text-xs text-gray-300">${escapeHtml(p)}</span>`).join('')}</div>` : ''}
+                    ${(s.platforms || []).length ? `<div class="flex flex-wrap gap-1.5 pt-1">${s.platforms.map((p) => `<span class="px-2 py-0.5 rounded bg-gray-800 text-xs text-gray-300">${escapeHtml(p)}</span>`).join('')}</div>` : ''}
                 </div>
             </section>
             <div class="grid md:grid-cols-2 gap-4">
@@ -469,7 +469,7 @@ function renderWebsiteContacts(d) {
 
 function stat(label, value, color = 'text-white') {
     return `
-        <div class="bg-gray-900 p-3 rounded-xl border border-gray-800 text-center min-w-0">
+        <div class="bg-gray-900 p-3 rounded-lg border border-gray-800 text-center min-w-0">
             <div class="text-lg font-bold ${color} truncate">${escapeHtml(value ?? '—')}</div>
             <div class="text-xs text-gray-400">${escapeHtml(label)}</div>
         </div>`;
@@ -952,8 +952,8 @@ function renderGitFive(data) {
     }));
     return `
         <div class="space-y-5">
-            <div class="flex items-start gap-5 bg-gray-900 rounded-xl p-5 border border-gray-800">
-                ${safeUrl(data.avatar_url) ? `<img src="${escapeAttr(safeUrl(data.avatar_url))}" alt="" loading="lazy" data-image-view="" data-image-title="Profile picture" class="w-16 h-16 rounded-xl border border-gray-700 shrink-0">` : ''}
+            <div class="flex items-start gap-5 bg-gray-900 rounded-lg p-5 border border-gray-800">
+                ${safeUrl(data.avatar_url) ? `<img src="${escapeAttr(safeUrl(data.avatar_url))}" alt="" loading="lazy" data-image-view="" data-image-title="Profile picture" class="w-16 h-16 rounded-lg border border-gray-700 shrink-0">` : ''}
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h4 class="text-xl font-bold text-white">${escapeHtml(data.name || data.username)}</h4>
@@ -1015,9 +1015,9 @@ function renderVkProfile(data) {
 function renderOi(data) {
     if (data && data.url) {
         return `
-            <div class="bg-gray-900 p-5 rounded-xl border border-gray-800 flex items-center justify-between gap-4">
+            <div class="bg-gray-900 p-5 rounded-lg border border-gray-800 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3"><i data-lucide="file-check" class="w-8 h-8 text-emerald-400"></i><span class="text-white font-semibold">PDF report generated</span></div>
-                <a href="${escapeAttr(safeUrl(data.url))}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold"><i data-lucide="download" class="w-4 h-4"></i>Open report</a>
+                <a href="${escapeAttr(safeUrl(data.url))}" target="_blank" class="btn-secondary"><i data-lucide="download" class="w-4 h-4"></i>Open report</a>
             </div>`;
     }
     if (data && Array.isArray(data.modules)) {
@@ -1041,7 +1041,7 @@ function renderCavalier(data) {
             ${entries
                 .map(
                     (e) => `
-                <div class="bg-gray-900 rounded-xl p-4 border border-red-900/40 space-y-3">
+                <div class="bg-gray-900 rounded-lg p-4 border border-red-900/40 space-y-3">
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                         <div><div class="text-gray-500">Compromised</div><div class="text-gray-200">${escapeHtml((e.date_compromised || '').slice(0, 19).replace('T', ' '))}</div></div>
                         <div><div class="text-gray-500">Computer</div><div class="text-gray-200 break-all">${escapeHtml(e.computer_name)}</div></div>
@@ -1143,8 +1143,8 @@ function renderFunstatUsers(data) {
     return users
         .map(
             (u) => `
-        <div class="bg-gray-900 rounded-xl p-4 border border-gray-800 flex items-center gap-4">
-            <div class="w-12 h-12 rounded-full bg-purple-900/50 flex items-center justify-center text-xl shrink-0">${u.is_bot ? '🤖' : '👤'}</div>
+        <div class="bg-gray-900 rounded-lg p-4 border border-gray-800 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-gray-800 text-gray-400 flex items-center justify-center shrink-0"><i class="fas ${u.is_bot ? 'fa-robot' : 'fa-user'}"></i></div>
             <div class="min-w-0">
                 <div class="text-lg font-bold text-white">${u.first_name || u.last_name ? telegramName(u) : 'Unknown'}</div>
                 <div class="text-sm text-gray-400">${u.username ? `${pivotText('telegram_username', u.username, '@' + u.username)} ${link(`https://t.me/${encodeURIComponent(u.username)}`, '↗')} · ` : ''}<span class="font-mono">ID ${pivotText('telegram_id', u.id)}</span></div>

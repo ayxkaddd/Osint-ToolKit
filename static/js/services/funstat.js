@@ -793,7 +793,7 @@ function renderEnrichedCard(result) {
 
 function renderTikTokCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url
@@ -801,7 +801,7 @@ function renderTikTokCard(data) {
                     <img src="${escapeAttr(safeUrl(data.avatar_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
                 `
                         : `
-                    <div class="enriched-avatar bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center text-2xl">
+                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
                         <i class="fab fa-tiktok"></i>
                     </div>
                 `
@@ -883,7 +883,7 @@ function renderTikTokCard(data) {
 
 function renderInstagramCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.profile_pic_url
@@ -891,7 +891,7 @@ function renderInstagramCard(data) {
                     <img src="${escapeAttr(safeUrl(data.avatar_url || data.profile_pic_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
                 `
                         : `
-                    <div class="enriched-avatar bg-gradient-to-br from-pink-500 via-red-500 to-yellow-500 flex items-center justify-center text-2xl">
+                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
                         <i class="fab fa-instagram"></i>
                     </div>
                 `
@@ -948,7 +948,7 @@ function renderInstagramCard(data) {
 
 function renderDiscordCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.icon_url || data.avatar_url
@@ -1001,7 +1001,7 @@ function renderDiscordCard(data) {
 
 function renderTelegramCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.photo_url
@@ -1056,7 +1056,7 @@ function renderGenericCard(data, platform) {
     const url = data.url || data.profile || data.link || '#';
 
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.icon_url || data.image_url
@@ -1498,11 +1498,11 @@ function enableUserActions() {
 
 function displayUserBasicInfo(user, savedTmeProfile = null) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 card-hover fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 card-hover fade-in">
             <div class="flex items-start justify-between mb-4">
                 <div class="flex items-center space-x-4">
-                    <div id="tmeAvatar" class="bg-purple-600 rounded-full w-16 h-16 shrink-0 overflow-hidden flex items-center justify-center text-2xl">
-                        ${escapeHtml(user.is_bot ? '🤖' : '👤')}
+                    <div id="tmeAvatar" class="bg-gray-800 text-gray-400 rounded-full w-16 h-16 shrink-0 overflow-hidden flex items-center justify-center text-2xl">
+                        <i class="fas ${user.is_bot ? 'fa-robot' : 'fa-user'}"></i>
                     </div>
                     <div>
                         <h3 class="text-2xl font-bold text-white">
@@ -1519,9 +1519,9 @@ function displayUserBasicInfo(user, savedTmeProfile = null) {
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    ${user.is_active ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-green-400">Active</span>' : '<span class="stat-badge px-3 py-1 rounded-full text-xs text-red-400">Inactive</span>'}
-                    ${user.has_premium ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-yellow-400">Premium</span>' : ''}
-                    ${user.is_bot ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-blue-400">Bot</span>' : ''}
+                    ${user.is_active ? '<span class="stat-badge px-3 py-1 rounded text-xs text-green-400">Active</span>' : '<span class="stat-badge px-3 py-1 rounded text-xs text-red-400">Inactive</span>'}
+                    ${user.has_premium ? '<span class="stat-badge px-3 py-1 rounded text-xs text-yellow-400">Premium</span>' : ''}
+                    ${user.is_bot ? '<span class="stat-badge px-3 py-1 rounded text-xs text-blue-400">Bot</span>' : ''}
                 </div>
             </div>
         </div>
@@ -1570,7 +1570,7 @@ function displayUserStats(stats, full = false) {
     const existingCard = document.querySelector('#userResults .result-card');
 
     const statsHtml = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6 fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-chart-bar text-purple-400 mr-2"></i>
                 ${full ? 'Full Statistics' : 'Basic Statistics'}
@@ -1634,7 +1634,7 @@ function displayUserStats(stats, full = false) {
 
 function displayUserGroups(groups) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6 fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-users text-purple-400 mr-2"></i>
                 User Groups (${groups.length})
@@ -1644,7 +1644,7 @@ function displayUserGroups(groups) {
                 ${groups
                     .map(
                         (g) => `
-                    <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition-all">
+                    <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition">
                         <div class="flex justify-between items-start">
                             <div class="flex-1">
                                 <p class="font-semibold text-white">${escapeHtml(g.chat.title)}</p>
@@ -1681,7 +1681,7 @@ function displayUserMessages(data) {
     const totalPages = paging.totalPages || Math.ceil((paging.total || 0) / (paging.pageSize || 20)) || 1;
 
     const html = `
-        <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-comments text-purple-400 mr-2"></i>
                 Messages (${paging.total || messages.length})
@@ -1971,7 +1971,7 @@ function displayAllMessagesWithFilters(messages) {
     const groups = window.currentUserGroups || [];
 
     const html = `
-        <div id="allMessagesCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="allMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center justify-between gap-3">
                 <span><i class="fas fa-comments text-purple-400 mr-2"></i>All Messages</span>
                 <span id="messageListCount" class="text-sm font-normal text-gray-400"></span>
@@ -2130,7 +2130,7 @@ function analysisMessageHtml(msg, riskClass, formatDataType) {
         // Not what the text below already shows as a chip
         .filter((chip) => !textHtml.includes(chip.match(/data-pivot-value="[^"]*"/)[0]));
     return `
-        <div class="bg-gray-800/50 p-3 rounded-lg sensitive-message-card hover:bg-gray-800 transition-all">
+        <div class="bg-gray-800/50 p-3 rounded-lg sensitive-message-card hover:bg-gray-800 transition">
             <div class="flex justify-between items-start mb-2">
                 <div class="flex-1">
                     <a href="${escapeAttr(chatLink)}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-purple-400 hover:text-purple-300">
@@ -2191,7 +2191,7 @@ function displayMessagesAnalysis(analysis) {
     };
 
     const html = `
-        <div id="messagesAnalysisCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="messagesAnalysisCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-shield-alt text-purple-400 mr-2"></i>
                 Messages Analysis
@@ -2346,11 +2346,11 @@ function displayGroupInfo(group) {
     const data = group.data || group;
 
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <div class="flex items-start justify-between mb-4">
                 <div class="flex items-center space-x-4">
-                    <div class="bg-blue-600 rounded-full w-16 h-16 flex items-center justify-center text-2xl">
-                        👥
+                    <div class="bg-gray-800 text-gray-400 rounded-full w-16 h-16 flex items-center justify-center text-2xl">
+                        <i class="fas fa-users"></i>
                     </div>
                     <div>
                         <h3 class="text-2xl font-bold text-white">${escapeHtml(data.title || 'Unknown Group')}</h3>
@@ -2405,7 +2405,7 @@ function displayGroupInfo(group) {
 
 function displayGroupMembers(members) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-user-friends text-purple-400 mr-2"></i>
                 Group Members (${members.length})
@@ -2415,10 +2415,10 @@ function displayGroupMembers(members) {
                 ${members
                     .map(
                         (member) => `
-                    <div class="bg-gray-800/50 p-3 rounded-lg hover:bg-gray-800 transition-all flex justify-between items-center">
+                    <div class="bg-gray-800/50 p-3 rounded-lg hover:bg-gray-800 transition flex justify-between items-center">
                         <div class="flex items-center space-x-3">
-                            <div class="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center">
-                                ${escapeHtml(member.is_admin ? '👑' : '👤')}
+                            <div class="w-10 h-10 bg-gray-800 text-gray-400 rounded-full flex items-center justify-center" title="${member.is_admin ? 'Admin' : 'Member'}">
+                                <i class="fas ${member.is_admin ? 'fa-crown text-amber-300' : 'fa-user'}"></i>
                             </div>
                             <div>
                                 <p class="font-medium text-white">
@@ -2454,7 +2454,7 @@ function displayTextResults(data) {
     const results = data.results || [];
 
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-file-alt text-purple-400 mr-2"></i>
                 Search Results (${escapeHtml(data.total || results.length)})
@@ -2471,7 +2471,7 @@ function displayTextResults(data) {
                             : '#';
 
                         return `
-                        <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition-all">
+                        <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition">
                             <div class="flex justify-between items-start mb-2">
                                 <div class="flex items-center gap-2">
                                     ${result.username ? `<span class="text-purple-400">${pivotText('telegram_username', result.username, '@' + result.username)}</span>` : ''}
@@ -2549,7 +2549,7 @@ function displayTextResults(data) {
 
 function displayUsernameResults(data) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-at text-purple-400 mr-2"></i>
                 Username Usage Results
@@ -2660,7 +2660,7 @@ function appendResultCard(containerId, html) {
 
 function displayError(containerId, message) {
     document.getElementById(containerId).innerHTML = `
-        <div class="bg-red-900/20 border border-red-800 rounded-xl p-12 text-center">
+        <div class="bg-red-900/20 border border-red-800 rounded-lg p-12 text-center">
             <i class="fas fa-exclamation-triangle text-6xl text-red-400 mb-4"></i>
             <p class="text-red-400 break-words">${escapeHtml(message)}</p>
         </div>
