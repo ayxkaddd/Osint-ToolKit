@@ -2,12 +2,12 @@
 function getStep2HTML() {
     return `
     <div id="step-2" class="setup-step">
-        <h2 class="text-2xl font-bold mb-2">Select Features</h2>
+        <h2 class="text-2xl font-bold mb-2">Select features</h2>
         <p class="text-gray-400 mb-6">Choose which OSINT modules to enable</p>
 
         <div class="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-6">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="text-white font-semibold">System Status</h3>
+                <h3 class="text-white font-semibold">System status</h3>
                 <button data-click="refreshSystemStatus" class="text-gray-400 hover:text-white transition-colors">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                 </button>
@@ -22,7 +22,7 @@ function getStep2HTML() {
                     <span class="text-gray-300">${systemStatus.platform}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-gray-400">Go Installed:</span>
+                    <span class="text-gray-400">Go installed:</span>
                     <span class="${systemStatus.go_installed ? 'text-green-400' : 'text-red-400'}">
                         ${systemStatus.go_installed ? 'Yes' : 'No'}
                     </span>
@@ -149,28 +149,28 @@ function getStep2HTML() {
 function getStep3HTML() {
     return `
     <div id="step-3" class="setup-step">
-        <h2 class="text-2xl font-bold mb-2">Install Required Tools</h2>
+        <h2 class="text-2xl font-bold mb-2">Install required tools</h2>
         <p class="text-gray-400 mb-6">Install Go tools and configure external dependencies</p>
 
         <div class="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-6">
             <h3 class="text-white font-semibold mb-4 flex items-center gap-2">
                 <i data-lucide="package" class="w-5 h-5"></i>
-                Go Tools Installation
+                Go tools installation
             </h3>
             <div id="go-tools-status" class="space-y-3 mb-4"></div>
             <button type="button" data-click="installGoTools" id="install-go-btn" class="btn-primary w-full">
-                <i data-lucide="download" class="w-4 h-4"></i> Install Go Tools
+                <i data-lucide="download" class="w-4 h-4"></i> Install Go tools
             </button>
         </div>
 
         <div class="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-6">
             <h3 class="text-white font-semibold mb-4 flex items-center gap-2">
                 <i data-lucide="git-branch" class="w-5 h-5"></i>
-                GitFive Setup Guide
+                GitFive setup guide
             </h3>
             <div id="gitfive-guide" class="space-y-2 mb-4 text-sm text-gray-400"></div>
             <button type="button" data-click="showGitFiveGuide" class="w-full bg-purple-600 hover:bg-purple-700 border border-purple-600 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2">
-                <i data-lucide="book-open" class="w-4 h-4"></i> View Detailed Guide
+                <i data-lucide="book-open" class="w-4 h-4"></i> View detailed guide
             </button>
         </div>
 
@@ -185,7 +185,7 @@ function getStep3HTML() {
     </div>`;
 }
 
-// Step 4: API Configuration HTML
+// Step 4: API keys HTML
 function getStep4HTML() {
     const apis = [
         { name: 'hacker_target', label: 'HackerTarget API', url: 'https://hackertarget.com/api/' },
@@ -202,7 +202,7 @@ function getStep4HTML() {
             <div class="flex items-center justify-between mb-3">
                 <label class="text-white font-semibold">${api.label}</label>
                 <a href="${api.url}" target="_blank" class="text-blue-400 hover:text-blue-300 text-sm flex items-center gap-1">
-                    <i data-lucide="external-link" class="w-3 h-3"></i> Get Key
+                    <i data-lucide="external-link" class="w-3 h-3"></i> Get key
                 </a>
             </div>
             <div class="flex gap-2">
@@ -219,21 +219,21 @@ function getStep4HTML() {
 
     return `
     <div id="step-4" class="setup-step">
-        <h2 class="text-2xl font-bold mb-2">API Configuration</h2>
+        <h2 class="text-2xl font-bold mb-2">API keys</h2>
         <p class="text-gray-400 mb-6">Configure API keys with real-time validation</p>
 
         <form id="api-form" class="space-y-4">
             ${apiHTML}
 
             <div class="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mt-6">
-                <h3 class="text-white font-semibold mb-3">GitFive Paths (If Enabled)</h3>
+                <h3 class="text-white font-semibold mb-3">GitFive paths (if enabled)</h3>
                 <div class="space-y-3">
                     <div>
-                        <label class="block text-gray-400 mb-2 text-sm">Virtual Environment Python Path</label>
+                        <label class="block text-gray-400 mb-2 text-sm">Virtual environment Python path</label>
                         <input type="text" name="gitfive_venv" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 text-white rounded focus:outline-none focus:border-gray-500 transition-colors placeholder-gray-500" placeholder="/path/to/GitFive/venv/bin/python">
                     </div>
                     <div>
-                        <label class="block text-gray-400 mb-2 text-sm">Main Script Path</label>
+                        <label class="block text-gray-400 mb-2 text-sm">Main script path</label>
                         <input type="text" name="gitfive_script" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 text-white rounded focus:outline-none focus:border-gray-500 transition-colors placeholder-gray-500" placeholder="/path/to/GitFive/main.py">
                     </div>
                 </div>
@@ -251,16 +251,16 @@ function getStep4HTML() {
     </div>`;
 }
 
-// Step 5: Review & Complete HTML
+// Step 5: Review & complete HTML
 function getStep5HTML() {
     return `
     <div id="step-5" class="setup-step">
-        <h2 class="text-2xl font-bold mb-2">Review & Complete</h2>
+        <h2 class="text-2xl font-bold mb-2">Review & complete</h2>
         <p class="text-gray-400 mb-6">Review your configuration and complete setup</p>
 
         <div class="space-y-4 mb-6">
             <div class="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-                <h3 class="text-white font-semibold mb-3">Configuration Summary</h3>
+                <h3 class="text-white font-semibold mb-3">Configuration summary</h3>
                 <ul class="text-gray-400 space-y-2 text-sm" id="config-summary">
                     <li class="flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4 text-green-400"></i> Admin account configured</li>
                     <li class="flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4 text-green-400"></i> Features selected</li>
@@ -271,7 +271,7 @@ function getStep5HTML() {
 
             <div class="bg-gray-800/50 border border-gray-600 rounded-lg p-4">
                 <h3 class="text-white font-semibold mb-3 flex items-center gap-2">
-                    <i data-lucide="info" class="w-4 h-4"></i> Next Steps
+                    <i data-lucide="info" class="w-4 h-4"></i> Next steps
                 </h3>
                 <ul class="text-gray-400 space-y-2 text-sm">
                     <li>• Review your .env configuration file</li>
@@ -288,7 +288,7 @@ function getStep5HTML() {
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> Back
             </button>
             <button type="button" data-click="completeSetup" class="flex-1 bg-green-600 hover:bg-green-700 border border-green-600 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2">
-                Complete Setup <i data-lucide="check" class="w-4 h-4"></i>
+                Complete setup <i data-lucide="check" class="w-4 h-4"></i>
             </button>
         </div>
     </div>`;
@@ -298,7 +298,7 @@ function getStep5HTML() {
 async function checkGoTools() {
     const statusDiv = document.getElementById('go-tools-status');
     statusDiv.innerHTML =
-        '<div class="flex items-center justify-between text-sm"><span class="text-gray-400">Checking tools...</span><div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div></div>';
+        '<div class="flex items-center justify-between text-sm"><span class="text-gray-400">Checking tools…</span><div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div></div>';
 
     try {
         const response = await fetch('/setup/system-check');
@@ -316,7 +316,7 @@ async function checkGoTools() {
                         <span class="text-white">${name}</span>
                         ${info.version ? `<span class="text-gray-500 text-xs">${info.version}</span>` : ''}
                     </div>
-                    <span class="${statusColor}">${info.installed ? 'Installed' : 'Not Installed'}</span>
+                    <span class="${statusColor}">${info.installed ? 'Installed' : 'Not installed'}</span>
                 </div>`;
         }
 
@@ -337,10 +337,10 @@ async function checkGoTools() {
 
 // Install Go tools
 async function installGoTools() {
-    showLoading(true, 'Installing Go tools... This may take a few minutes.');
+    showLoading(true, 'Installing Go tools… This may take a few minutes.');
     const btn = document.getElementById('install-go-btn');
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Installing...';
+    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Installing…';
 
     try {
         const response = await fetch('/setup/install-tools', { method: 'POST' });
@@ -358,7 +358,7 @@ async function installGoTools() {
     } finally {
         showLoading(false);
         btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> Install Go Tools';
+        btn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> Install Go tools';
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 }
@@ -370,7 +370,7 @@ async function showGitFiveGuide() {
         const data = await response.json();
 
         let html =
-            '<div class="bg-gray-900 border border-gray-700 rounded-lg p-6"><h3 class="text-xl font-bold mb-4">GitFive Setup Instructions</h3><div class="space-y-4">';
+            '<div class="bg-gray-900 border border-gray-700 rounded-lg p-6"><h3 class="text-xl font-bold mb-4">GitFive setup instructions</h3><div class="space-y-4">';
 
         data.guide.steps.forEach((step) => {
             html += `
@@ -382,7 +382,7 @@ async function showGitFiveGuide() {
         });
 
         html +=
-            '</div><div class="mt-4 bg-yellow-900/30 border border-yellow-700 rounded p-3"><div class="text-yellow-400 font-semibold mb-2">⚠ Important Warnings:</div><ul class="text-yellow-300 text-sm space-y-1">';
+            '</div><div class="mt-4 bg-yellow-900/30 border border-yellow-700 rounded p-3"><div class="text-yellow-400 font-semibold mb-2">⚠ Important warnings:</div><ul class="text-yellow-300 text-sm space-y-1">';
         data.guide.warnings.forEach((warn) => {
             html += `<li>• ${warn}</li>`;
         });
@@ -474,7 +474,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target.id === 'features-form') {
             e.preventDefault();
             const formData = new FormData(e.target);
-            showLoading(true, 'Saving features...');
+            showLoading(true, 'Saving features…');
 
             try {
                 const response = await fetch('/setup/features', { method: 'POST', body: formData });
@@ -495,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target.id === 'api-form') {
             e.preventDefault();
             const formData = new FormData(e.target);
-            showLoading(true, 'Saving API keys...');
+            showLoading(true, 'Saving API keys…');
 
             try {
                 const response = await fetch('/setup/apis', { method: 'POST', body: formData });

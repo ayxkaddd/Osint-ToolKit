@@ -217,7 +217,7 @@ function renderHeader(investigation) {
                 }
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap mb-1">
-                        <h1 class="text-2xl font-bold text-white truncate">${escapeHtml(investigation.name || 'Untitled Case')}</h1>
+                        <h1 class="text-2xl font-bold text-white truncate">${escapeHtml(investigation.name || 'Untitled case')}</h1>
                         <span class="px-2 py-0.5 rounded text-xs font-semibold border ${statusColors[investigation.status] || statusColors.archived}">${escapeHtml(investigation.status || 'active')}</span>
                         ${isCurrent ? '<span class="px-2 py-0.5 rounded text-xs font-semibold border border-red-700/60 bg-red-950/60 text-red-300 flex items-center gap-1.5"><span class="rec-dot"></span>Recording</span>' : ''}
                     </div>
@@ -589,7 +589,7 @@ async function expandCard(id, silent = false) {
 
     if (!detailCache[id]) {
         body.innerHTML =
-            '<div class="p-6 text-sm text-gray-400 flex items-center gap-2"><i class="fas fa-spinner fa-spin"></i> Loading result...</div>';
+            '<div class="p-6 text-sm text-gray-400 flex items-center gap-2"><i class="fas fa-spinner fa-spin"></i> Loading result…</div>';
         try {
             const response = await fetch(`/api/investigations/${investigationId}/results/${encodeURIComponent(id)}`);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);

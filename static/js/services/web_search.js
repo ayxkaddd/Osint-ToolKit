@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
     //         if (data.status === 'healthy') {
     //             healthBadge.classList.add('border-green-800', 'text-green-400');
     //             healthDot.classList.add('bg-green-400');
-    //             healthText.textContent = 'Service Ready';
+    //             healthText.textContent = 'Service ready';
     //         } else {
     //             healthBadge.classList.add('border-red-800', 'text-red-400');
     //             healthDot.classList.add('bg-red-400');
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function () {
     //         healthBadge.classList.remove('hidden');
     //         healthBadge.classList.add('border-red-800', 'text-red-400');
     //         healthDot.classList.add('bg-red-400');
-    //         healthText.textContent = 'Service Unavailable';
+    //         healthText.textContent = 'Service unavailable';
     //     }
     // }
     // checkHealth();
@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // --- Loading ---
     function showLoading(text) {
-        loadingText.textContent = text || 'Loading...';
+        loadingText.textContent = text || 'Loading…';
         loadingIndicator.classList.remove('hidden');
     }
     function hideLoading() {
@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // --- Run Search ---
+    // --- Run search ---
     runSearchButton.addEventListener('click', async function () {
         const value = searchInput.value.trim();
         const engines = getSelectedEngines();
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // --- Edit & Run Custom ---
+    // --- Edit & run custom ---
     editCustomButton.addEventListener('click', function () {
         if (!currentPreviewData) return;
 
@@ -275,7 +275,7 @@ document.addEventListener('DOMContentLoaded', function () {
         customEditorPanel.classList.add('hidden');
         statsContainer.classList.add('hidden');
         resultsContainer.innerHTML = '';
-        showLoading('Running custom dork search...');
+        showLoading('Running custom dork search…');
 
         try {
             const res = await fetch('/web/search/custom', {

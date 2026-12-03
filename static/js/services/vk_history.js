@@ -277,7 +277,7 @@ function addEntry(entry) {
                         : '<div class="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center"><i data-lucide="user" class="w-6 h-6"></i></div>'
                 }
                 <div>
-                    <span class="font-semibold">${escapeHtml(entry.year_month || 'Unknown Date')}</span>
+                    <span class="font-semibold">${escapeHtml(entry.year_month || 'Unknown date')}</span>
                     ${entry.full_name ? `<div class="text-sm text-gray-400">${pivotText('name', entry.full_name)}</div>` : ''}
                 </div>
             </div>

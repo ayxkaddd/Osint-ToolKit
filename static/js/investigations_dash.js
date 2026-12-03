@@ -131,7 +131,7 @@ function displayDashboardInvestigations(investigations) {
         const searching = Boolean(document.getElementById('dashboardSearchInput')?.value.trim());
         const firstCase = !dashboardInvestigations.length;
         document.getElementById('dashboardEmptyTitle').textContent = firstCase
-            ? 'No Investigations Found'
+            ? 'No investigations found'
             : searching
               ? 'Nothing matches the search'
               : `No ${dashboardStatusTab} investigations`;

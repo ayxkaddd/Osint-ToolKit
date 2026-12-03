@@ -30,7 +30,7 @@ function createStealerCard(data, isEmailSearch) {
 
     const title = document.createElement('h2');
     title.className = 'text-xl font-bold text-white mb-4 flex items-center gap-2';
-    title.innerHTML = '<i class="fas fa-shield-virus text-blue-500"></i>Cavalier Information';
+    title.innerHTML = '<i class="fas fa-shield-virus text-blue-500"></i>Cavalier information';
 
     const content = document.createElement('div');
     content.className = 'space-y-4';
@@ -47,15 +47,15 @@ function createStealerCard(data, isEmailSearch) {
             data.data.forEach((entry, index) => {
                 content.innerHTML += `
                         ${index > 0 ? '<hr class="my-4">' : ''}
-                        <p><i class="fas fa-calendar-alt stealer-icon"></i><span class="stealer-label">Date Compromised:</span>
+                        <p><i class="fas fa-calendar-alt stealer-icon"></i><span class="stealer-label">Date compromised:</span>
                         <span class="stealer-value">${formatDateNew(entry.date_compromised)}</span></p>
-                        <p><i class="fas fa-bug stealer-icon"></i><span class="stealer-label">Stealer Family:</span>
+                        <p><i class="fas fa-bug stealer-icon"></i><span class="stealer-label">Stealer family:</span>
                         <span class="stealer-value">${escapeHtml(entry.stealer) || '••••••••••••••••••••'}</span></p>
-                        <p><i class="fas fa-desktop stealer-icon"></i><span class="stealer-label">Computer Name:</span>
+                        <p><i class="fas fa-desktop stealer-icon"></i><span class="stealer-label">Computer name:</span>
                         <span class="stealer-value">${escapeHtml(entry.computer_name)}</span></p>
-                        <p><i class="fab fa-windows stealer-icon"></i><span class="stealer-label">Operating System:</span>
+                        <p><i class="fab fa-windows stealer-icon"></i><span class="stealer-label">Operating system:</span>
                         <span class="stealer-value">${escapeHtml(entry.operating_system)}</span></p>
-                        <p><i class="fas fa-file-code stealer-icon"></i><span class="stealer-label">Malware Path:</span>
+                        <p><i class="fas fa-file-code stealer-icon"></i><span class="stealer-label">Malware path:</span>
                         <span class="stealer-value">${escapeHtml(entry.malware_path)}</span></p>
                         <p><i class="fas fa-shield-alt stealer-icon"></i><span class="stealer-label">Antiviruses:</span>
                         <span class="stealer-value">${escapeHtml(Array.isArray(entry.antiviruses) ? entry.antiviruses.join(', ') : entry.antiviruses)}</span></p>
@@ -105,25 +105,25 @@ function createStealerCard(data, isEmailSearch) {
             data.stealers.forEach((stealer, index) => {
                 content.innerHTML += `
                         ${index > 0 ? '<hr class="my-4">' : ''}
-                        <p><i class="fas fa-calendar-alt stealer-icon"></i><span class="stealer-label">Date Compromised:</span>
+                        <p><i class="fas fa-calendar-alt stealer-icon"></i><span class="stealer-label">Date compromised:</span>
                         <span class="stealer-value">${formatDateNew(stealer.date_compromised)}</span></p>
-                        <p><i class="fas fa-bug stealer-icon"></i><span class="stealer-label">Stealer Family:</span>
+                        <p><i class="fas fa-bug stealer-icon"></i><span class="stealer-label">Stealer family:</span>
                         <span class="stealer-value">${escapeHtml(stealer.stealer_family)}</span></p>
-                        <p><i class="fas fa-desktop stealer-icon"></i><span class="stealer-label">Computer Name:</span>
+                        <p><i class="fas fa-desktop stealer-icon"></i><span class="stealer-label">Computer name:</span>
                         <span class="stealer-value">${escapeHtml(stealer.computer_name)}</span></p>
-                        <p><i class="fab fa-windows stealer-icon"></i><span class="stealer-label">Operating System:</span>
+                        <p><i class="fab fa-windows stealer-icon"></i><span class="stealer-label">Operating system:</span>
                         <span class="stealer-value">${escapeHtml(stealer.operating_system)}</span></p>
-                        <p><i class="fas fa-file-code stealer-icon"></i><span class="stealer-label">Malware Path:</span>
+                        <p><i class="fas fa-file-code stealer-icon"></i><span class="stealer-label">Malware path:</span>
                         <span class="stealer-value">${escapeHtml(stealer.malware_path)}</span></p>
                         <p><i class="fas fa-shield-alt stealer-icon"></i><span class="stealer-label">Antiviruses:</span>
                         <span class="stealer-value">${escapeHtml(Array.isArray(stealer.antiviruses) ? stealer.antiviruses.join(', ') : stealer.antiviruses)}</span></p>
                         <p><i class="fas fa-network-wired stealer-icon"></i><span class="stealer-label">IP:</span>
                         <span class="stealer-value">${pivotText('ip', stealer.ip)}</span></p>
-                        <p><i class="fas fa-key stealer-icon"></i><span class="stealer-label">Top Passwords:</span>
+                        <p><i class="fas fa-key stealer-icon"></i><span class="stealer-label">Top passwords:</span>
                         <ul class="stealer-list">
                             ${stealer.top_passwords.map((pwd) => `<li>${escapeHtml(pwd)}</li>`).join('')}
                         </ul></p>
-                        <p><i class="fas fa-user stealer-icon"></i><span class="stealer-label">Top Logins:</span>
+                        <p><i class="fas fa-user stealer-icon"></i><span class="stealer-label">Top logins:</span>
                         <ul class="stealer-list">
                             ${stealer.top_logins.map((login) => `<li>${pivotLogin(login)}</li>`).join('')}
                         </ul></p>

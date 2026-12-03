@@ -410,7 +410,7 @@ class OSINTSearch {
         this.errorReasons = {}; // site -> why it couldn't be checked
         this.showProgress();
         this.searchActive = true;
-        this.elements.searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Searching...';
+        this.elements.searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Searching…';
         this.elements.searchBtn.disabled = true;
         this.elements.stopBtn.classList.remove('hidden');
 
@@ -985,7 +985,7 @@ class OSINTSearch {
         const currentValue = this.elements.categoryFilter.value;
 
         this.elements.categoryFilter.innerHTML =
-            '<option value="all">All Categories</option>' +
+            '<option value="all">All categories</option>' +
             categories
                 .map(
                     (category) =>
@@ -1096,7 +1096,7 @@ class OSINTSearch {
                 <div class="modal-header">
                     <div>
                         <h2 class="text-xl font-bold text-white">${escapeHtml(result.siteName)}</h2>
-                        <p class="text-sm text-gray-400 mt-1">Full Profile Data</p>
+                        <p class="text-sm text-gray-400 mt-1">Full profile data</p>
                     </div>
                     <button class="close-modal text-gray-400 hover:text-white transition-colors">
                         <i class="fas fa-times text-xl"></i>
@@ -1110,7 +1110,7 @@ class OSINTSearch {
                         <i class="fas fa-copy mr-2"></i>Copy as JSON
                     </button>
                     <button class="copy-btn bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white" data-format="text">
-                        <i class="fas fa-copy mr-2"></i>Copy as Text
+                        <i class="fas fa-copy mr-2"></i>Copy as text
                     </button>
                 </div>
             </div>
@@ -1774,7 +1774,7 @@ class OSINTSearch {
     renderFullProfileData(profileData) {
         if (!profileData || Object.keys(profileData).length === 0) return '';
 
-        let html = '<div class="text-xs text-gray-400 mb-2 font-semibold">Full Profile Data:</div>';
+        let html = '<div class="text-xs text-gray-400 mb-2 font-semibold">Full profile data:</div>';
 
         for (const [key, value] of Object.entries(profileData)) {
             if (value === null || value === undefined || value === '') continue;
@@ -2334,7 +2334,7 @@ class OSINTSearch {
         });
         this.renderClues();
         this.elements.searchBtn.disabled = false;
-        this.elements.searchBtn.innerHTML = '<i class="fas fa-search mr-2"></i>Search Username';
+        this.elements.searchBtn.innerHTML = '<i class="fas fa-search mr-2"></i>Search username';
         this.elements.stopBtn.classList.add('hidden');
         this.elements.currentlyChecking.classList.add('hidden');
     }

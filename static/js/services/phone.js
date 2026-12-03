@@ -69,7 +69,7 @@ async function performHLRLookup() {
                             <i data-lucide="alert-triangle" class="w-5 h-5 text-yellow-500"></i>
                         </div>
                         <div>
-                            <span class="text-lg font-semibold">Request Failed</span>
+                            <span class="text-lg font-semibold">Request failed</span>
                             <div class="text-sm text-gray-400 mt-1">${escapeHtml(errorData.message || error.message)}</div>
                         </div>
                     </div>
@@ -79,7 +79,7 @@ async function performHLRLookup() {
                         ? `
                 <div class="p-4 bg-gray-900/50">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm text-gray-400">Raw SMSC Response:</span>
+                        <span class="text-sm text-gray-400">Raw SMSC response:</span>
                         <button data-copy="${escapeAttr(errorData.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors">
                             <i data-lucide="copy" class="w-3 h-3 inline-block mr-1"></i>Copy
                         </button>
@@ -113,7 +113,7 @@ function displayResults(data) {
                         </div>
                         <div>
                             <span class="text-lg font-semibold">${pivotText('phone', /^\d/.test(String(result.phone || '')) ? '+' + result.phone : result.phone, result.phone)}</span>
-                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(result.operator || 'Unknown Operator')} • ${escapeHtml(result.region || 'Unknown Region')}</div>
+                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(result.operator || 'Unknown operator')} • ${escapeHtml(result.region || 'Unknown region')}</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
@@ -168,7 +168,7 @@ function showRawResponse(rawResponse) {
     modal.innerHTML = `
         <div class="bg-gray-900 rounded-lg p-6 max-w-2xl w-full mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Raw SMSC Response</h3>
+                <h3 class="text-lg font-semibold">Raw SMSC response</h3>
                 <button type="button" data-click="removeClosest" data-args='[".fixed"]' class="text-gray-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>

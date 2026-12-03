@@ -430,7 +430,7 @@ function renderWebsiteContacts(d) {
                 <div class="font-semibold text-white">${escapeHtml(a.name || 'Stripe account')} <span class="text-xs font-normal text-gray-500">Stripe</span></div>
                 ${webRow('Country', escapeHtml(a.country || ''))}${webRow('Currency', escapeHtml(a.currency || ''))}${webRow('Kind of business', escapeHtml(a.category || ''))}
                 ${webRow('Account', pivotChip('site_id', a.account_id))}
-                <p class="text-xs text-gray-500 mt-1">From the site's Stripe key: what Stripe's payment form learns without a payment. Contacts come with a checkout link (Payment link).</p>
+                <p class="text-xs text-gray-500 mt-1">From the site's Stripe key. The support email and phone need a checkout link (Payment link).</p>
             </div>`
         )
         .join('');
@@ -461,7 +461,7 @@ function renderWebsiteContacts(d) {
             </div>
             ${webSection('fa-users', 'Accounts it links to', accounts ? `<div class="grid md:grid-cols-2 gap-3">${accounts}</div>` : '', `${(d.accounts || []).length}`)}
             ${webSection('fa-credit-card', 'Payments', payments)}
-            ${webSection('fa-fingerprint', 'Owner IDs', ids.length ? `<div class="flex flex-wrap gap-1.5">${webChips('site_id', ids)}</div><p class="text-xs text-gray-500 mt-2">Analytics, ads and pixel IDs: other sites with the same ID are very likely the same owner's.</p>` : '')}
+            ${webSection('fa-fingerprint', 'Owner IDs', ids.length ? `<div class="flex flex-wrap gap-1.5">${webChips('site_id', ids)}</div><p class="text-xs text-gray-500 mt-2">Other sites with the same ID are very likely the same owner's.</p>` : '')}
             <p class="text-xs text-gray-500">Read ${escapeHtml((d.pages || []).length)} pages: ${escapeHtml((d.pages || []).join(', '))}</p>
             ${(d.problems || []).length ? `<details class="text-xs text-yellow-300/80"><summary class="cursor-pointer">${escapeHtml(d.problems.length)} could not be read</summary>${d.problems.map((p) => `<div>${escapeHtml(p)}</div>`).join('')}</details>` : ''}
         </div>`;

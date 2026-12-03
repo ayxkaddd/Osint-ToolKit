@@ -24,7 +24,7 @@
         },
         {
             "name": "Shared NS Lookup",
-            "description": "Domains on the same name servers, with WHOIS and website fingerprints to find a shared owner",
+            "description": "Domains on the same name servers, grouped by who likely runs them",
             "endpoint": "/ns",
             "icon": "network-wired",
             "icon_color": "blue",
@@ -167,7 +167,7 @@
         },
         {
             "name": "DNS Recon",
-            "description": "Subdomains, mail and DNS providers, verification tokens, hosting and DNS history",
+            "description": "Subdomains, providers, tracking IDs and DNS history of a domain",
             "endpoint": "/dnsrecon",
             "icon": "network-wired",
             "icon_color": "blue",
@@ -277,7 +277,7 @@
         },
         {
             "name": "Website contacts",
-            "description": "Who runs a site: emails, phones, linked accounts, the company, how it is paid and the IDs it shares with its owner's other sites",
+            "description": "Who runs a site: contacts, linked accounts, the company and how it is paid",
             "endpoint": "/website",
             "icon": "address-book",
             "icon_color": "teal",
@@ -290,7 +290,7 @@
         },
         {
             "name": "Payment link",
-            "description": "Who a Stripe, SumUp, Revolut or Lydia payment link pays: the merchant's name, support email and phone, without paying",
+            "description": "Who a Stripe, SumUp, Revolut or Lydia payment link pays",
             "endpoint": "/payment",
             "icon": "credit-card",
             "icon_color": "green",

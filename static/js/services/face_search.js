@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        setLoading(true, 'Searching for matches...');
+        setLoading(true, 'Searching for matches…');
         resultsSection.classList.add('hidden');
         resultsGrid.innerHTML = '';
 

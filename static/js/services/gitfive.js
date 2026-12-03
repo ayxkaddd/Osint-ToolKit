@@ -253,8 +253,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <code class="text-sm">${emailText(email)}</code>
                 ${
                     info.is_target
-                        ? '<span class="px-2 py-0.5 text-xs bg-green-500 text-black rounded">Target User</span>'
-                        : '<span class="px-2 py-0.5 text-xs bg-gray-700 rounded">Other User</span>'
+                        ? '<span class="px-2 py-0.5 text-xs bg-green-500 text-black rounded">Target user</span>'
+                        : '<span class="px-2 py-0.5 text-xs bg-gray-700 rounded">Other user</span>'
                 }
             </div>
             <div class="mt-2 text-sm text-gray-400">

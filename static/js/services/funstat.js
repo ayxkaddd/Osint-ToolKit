@@ -283,7 +283,7 @@ function closeHistoryModal() {
     modal.classList.remove('flex');
 }
 
-// NEW: Get Username History
+// NEW: Get username history
 // Name history per user id, so reopening the modal doesn't refetch it
 const nameHistoryCache = new Map();
 
@@ -297,7 +297,7 @@ async function getUsernameHistory() {
     const btn = document.getElementById('getUsernameHistoryBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/user_names_history`, funstatUserResultId);
@@ -497,7 +497,7 @@ async function getMessageContext(chatUsername, messageId, contextSize = 5) {
         return;
     }
 
-    showLoading('Fetching conversation context...');
+    showLoading('Fetching conversation context…');
 
     try {
         const params = new URLSearchParams({
@@ -546,7 +546,7 @@ function displayContextModal(context, chatUsername) {
             typeLabel = '<span class="text-xs bg-purple-600 text-white px-2 py-0.5 rounded ml-2">Target</span>';
         } else if (type === 'reply') {
             typeClass = 'reply-chain';
-            typeLabel = '<span class="text-xs bg-amber-600 text-white px-2 py-0.5 rounded ml-2">Reply Chain</span>';
+            typeLabel = '<span class="text-xs bg-amber-600 text-white px-2 py-0.5 rounded ml-2">Reply chain</span>';
         }
 
         return `
@@ -597,7 +597,7 @@ function displayContextModal(context, chatUsername) {
 
     // Reply chain section (if any)
     if (context.reply_chain && context.reply_chain.length > 0) {
-        html += `<div class="context-section-header"><i class="fas fa-reply mr-1"></i> Reply Chain (${escapeHtml(context.reply_chain.length)})</div>`;
+        html += `<div class="context-section-header"><i class="fas fa-reply mr-1"></i> Reply chain (${escapeHtml(context.reply_chain.length)})</div>`;
         context.reply_chain.forEach((msg) => {
             html += formatContextMessage(msg, 'reply');
         });
@@ -613,7 +613,7 @@ function displayContextModal(context, chatUsername) {
 
     // Target message
     if (context.target_message) {
-        html += `<div class="context-section-header"><i class="fas fa-bullseye mr-1"></i> Target Message</div>`;
+        html += `<div class="context-section-header"><i class="fas fa-bullseye mr-1"></i> Target message</div>`;
         html += formatContextMessage(context.target_message, 'target');
     }
 
@@ -806,7 +806,7 @@ function renderTikTokCard(data) {
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 mb-1">
                         <h6 class="font-bold text-white truncate">${escapeHtml(data.nickname || data.username || 'Unknown')}</h6>
-                        ${data.private_account ? '<i class="fas fa-lock text-gray-500 text-xs" title="Private Account"></i>' : ''}
+                        ${data.private_account ? '<i class="fas fa-lock text-gray-500 text-xs" title="Private account"></i>' : ''}
                     </div>
                     <span class="text-sm text-purple-400 hover:text-purple-300">${data.username ? pivotText('username', data.username, '@' + data.username) : '@unknown'}</span>
                         <a href="${escapeAttr(safeUrl(data.profile || '#'))}" target="_blank" rel="noopener noreferrer" class="text-sm text-purple-400 hover:text-purple-300 ml-1" title="Open profile"><i class="fas fa-external-link-alt text-[10px]"></i></a>
@@ -867,8 +867,8 @@ function renderTikTokCard(data) {
                 <div class="mt-2 text-xs">
                     ${
                         data.dm_available
-                            ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs Open</span>'
-                            : '<span class="text-gray-500"><i class="fas fa-envelope-slash mr-1"></i>DMs Closed</span>'
+                            ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs open</span>'
+                            : '<span class="text-gray-500"><i class="fas fa-envelope-slash mr-1"></i>DMs closed</span>'
                     }
                 </div>
             `
@@ -959,7 +959,7 @@ function renderDiscordCard(data) {
                 `
                 }
                 <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${escapeHtml(data.name || data.guild_name || 'Unknown Server')}</h6>
+                    <h6 class="font-bold text-white truncate">${escapeHtml(data.name || data.guild_name || 'Unknown server')}</h6>
                     ${
                         data.description
                             ? `
@@ -1207,7 +1207,7 @@ async function searchUser() {
         return;
     }
 
-    showLoading('Searching user...');
+    showLoading('Searching user…');
 
     try {
         let endpoint;
@@ -1264,7 +1264,7 @@ async function getUserStats() {
     const btn = document.getElementById('getStatsBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/stats`, funstatUserResultId);
@@ -1287,7 +1287,7 @@ async function getUserGroups() {
     const btn = document.getElementById('getGroupsBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/groups`, funstatUserResultId);
@@ -1310,7 +1310,7 @@ async function getUserMessages(page = 1) {
     const btn = document.getElementById('getMessagesBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(
@@ -1346,7 +1346,7 @@ async function getAllUserMessages() {
     const btn = document.getElementById('getAllMessagesBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Fetching...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Fetching…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/messages/all`, funstatUserResultId);
@@ -1395,7 +1395,7 @@ async function searchGroup() {
         return;
     }
 
-    showLoading('Searching group...');
+    showLoading('Searching group…');
 
     try {
         const response = await fetch(`/funstat/groups/${encodeURIComponent(groupId)}`);
@@ -1443,7 +1443,7 @@ async function searchText(page = 1) {
         return;
     }
 
-    showLoading('Searching text...');
+    showLoading('Searching text…');
 
     try {
         const response = await fetch(
@@ -1469,7 +1469,7 @@ async function searchUsernameUsage() {
         return;
     }
 
-    showLoading('Looking up username...');
+    showLoading('Looking up username…');
 
     try {
         const response = await fetch(`/funstat/users/username_usage?username=${encodeURIComponent(username)}`);
@@ -1570,25 +1570,25 @@ function displayUserStats(stats, full = false) {
         <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-chart-bar text-purple-400 mr-2"></i>
-                ${full ? 'Full Statistics' : 'Basic Statistics'}
+                ${full ? 'Full statistics' : 'Basic statistics'}
             </h4>
 
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-purple-400">${escapeHtml(stats.total_msg_count || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Total messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-blue-400">${escapeHtml(stats.total_groups || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Groups</div>
+                    <div class="text-xs text-gray-400 mt-1">Total groups</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-green-400">${escapeHtml(stats.adm_in_groups || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Admin Groups</div>
+                    <div class="text-xs text-gray-400 mt-1">Admin groups</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-yellow-400">${escapeHtml(stats.usernames_count || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Usernames Used</div>
+                    <div class="text-xs text-gray-400 mt-1">Usernames used</div>
                 </div>
             </div>
 
@@ -1596,7 +1596,7 @@ function displayUserStats(stats, full = false) {
                 full && stats.favorite_chat
                     ? `
                 <div class="mt-6 p-4 bg-gray-800/50 rounded-lg">
-                    <p class="text-sm text-gray-400 mb-2">Favorite Chat:</p>
+                    <p class="text-sm text-gray-400 mb-2">Favorite chat:</p>
                     <p class="text-white font-medium">${escapeHtml(stats.favorite_chat.title)}</p>
                 </div>
             `
@@ -1608,11 +1608,11 @@ function displayUserStats(stats, full = false) {
                     ? `
                 <div class="mt-4 grid grid-cols-2 gap-4">
                     <div class="text-sm">
-                        <span class="text-gray-400">First Message:</span>
+                        <span class="text-gray-400">First message:</span>
                         <span class="ml-2 text-white">${fmtDate(stats.first_msg_date)}</span>
                     </div>
                     <div class="text-sm">
-                        <span class="text-gray-400">Last Message:</span>
+                        <span class="text-gray-400">Last message:</span>
                         <span class="ml-2 text-white">${fmtDate(stats.last_msg_date)}</span>
                     </div>
                 </div>
@@ -1830,7 +1830,7 @@ function messageRowHtml(msg) {
                         ? `
                     <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.messageId)}"
                         class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
-                        <i class="fas fa-comments mr-1"></i>Get Context
+                        <i class="fas fa-comments mr-1"></i>Get context
                     </button>
                 `
                         : `
@@ -1970,7 +1970,7 @@ function displayAllMessagesWithFilters(messages) {
     const html = `
         <div id="allMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center justify-between gap-3">
-                <span><i class="fas fa-comments text-purple-400 mr-2"></i>All Messages</span>
+                <span><i class="fas fa-comments text-purple-400 mr-2"></i>All messages</span>
                 <span id="messageListCount" class="text-sm font-normal text-gray-400"></span>
             </h4>
 
@@ -2131,7 +2131,7 @@ function analysisMessageHtml(msg, riskClass, formatDataType) {
             <div class="flex justify-between items-start mb-2">
                 <div class="flex-1">
                     <a href="${escapeAttr(chatLink)}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-purple-400 hover:text-purple-300">
-                        ${escapeHtml(msg.group?.title || 'Unknown Group')}
+                        ${escapeHtml(msg.group?.title || 'Unknown group')}
                     </a>
                     <div class="flex items-center gap-2 mt-1">
                         <span class="px-2 py-0.5 rounded text-xs ${riskClass(msg.risk_level)}">
@@ -2192,34 +2192,34 @@ function displayMessagesAnalysis(analysis) {
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-shield-alt text-purple-400 mr-2"></i>
                 Messages Analysis
-                ${analysis.has_sensitive_data ? '<span class="ml-2 px-2 py-1 text-xs rounded bg-yellow-900/30 text-yellow-400 border border-yellow-700">Contains Sensitive Data</span>' : '<span class="ml-2 px-2 py-1 text-xs rounded bg-green-900/30 text-green-400 border border-green-700">No Sensitive Data</span>'}
+                ${analysis.has_sensitive_data ? '<span class="ml-2 px-2 py-1 text-xs rounded bg-yellow-900/30 text-yellow-400 border border-yellow-700">Contains sensitive data</span>' : '<span class="ml-2 px-2 py-1 text-xs rounded bg-green-900/30 text-green-400 border border-green-700">No sensitive data</span>'}
             </h4>
 
             <!-- Summary Stats -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-white">${analysis.total_messages || 0}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Total messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-yellow-400">${analysis.messages_with_sensitive_data || 0}</div>
-                    <div class="text-xs text-gray-400 mt-1">With Sensitive Data</div>
+                    <div class="text-xs text-gray-400 mt-1">With sensitive data</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-green-400">${(((analysis.total_messages - analysis.messages_with_sensitive_data) / analysis.total_messages) * 100).toFixed(1)}%</div>
-                    <div class="text-xs text-gray-400 mt-1">Clean Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Clean messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-purple-400">${Object.keys(dataTypeFreq).length}</div>
-                    <div class="text-xs text-gray-400 mt-1">Data Types Found</div>
+                    <div class="text-xs text-gray-400 mt-1">Data types found</div>
                 </div>
             </div>
 
-            <!-- Risk Summary -->
+            <!-- Risk summary -->
             <div class="mb-6">
                 <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                     <i class="fas fa-exclamation-triangle mr-2 text-yellow-500"></i>
-                    Risk Summary
+                    Risk summary
                 </h5>
                 <div class="grid grid-cols-4 gap-3">
                     <div class="p-3 rounded-lg bg-red-900/20 border border-red-900/50 text-center">
@@ -2248,7 +2248,7 @@ function displayMessagesAnalysis(analysis) {
                 <div class="mb-6">
                     <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                         <i class="fas fa-tags mr-2 text-blue-500"></i>
-                        Data Types Found
+                        Data types found
                     </h5>
                     <div class="flex flex-wrap gap-2">
                         ${Object.entries(dataTypeFreq)
@@ -2273,7 +2273,7 @@ function displayMessagesAnalysis(analysis) {
                 <div class="mb-6">
                     <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                         <i class="fas fa-database mr-2 text-green-500"></i>
-                        Extracted Data Summary
+                        Extracted data summary
                     </h5>
                     <div class="space-y-3">
                         ${Object.entries(aggregatedData)
@@ -2350,7 +2350,7 @@ function displayGroupInfo(group) {
                         <i class="fas fa-users"></i>
                     </div>
                     <div>
-                        <h3 class="text-2xl font-bold text-white">${escapeHtml(data.title || 'Unknown Group')}</h3>
+                        <h3 class="text-2xl font-bold text-white">${escapeHtml(data.title || 'Unknown group')}</h3>
                         ${
                             data.username
                                 ? `
@@ -2384,11 +2384,11 @@ function displayGroupInfo(group) {
                     </div>
                     <div class="stat-badge p-3 rounded-lg text-center">
                         <div class="text-2xl font-bold text-blue-400">${escapeHtml(data.stats.today_messages || 0)}</div>
-                        <div class="text-xs text-gray-400">Today's Messages</div>
+                        <div class="text-xs text-gray-400">Today's messages</div>
                     </div>
                     <div class="stat-badge p-3 rounded-lg text-center">
                         <div class="text-2xl font-bold text-green-400">${escapeHtml(data.stats.active_members || 0)}</div>
-                        <div class="text-xs text-gray-400">Active Members</div>
+                        <div class="text-xs text-gray-400">Active members</div>
                     </div>
                 </div>
             `
@@ -2504,7 +2504,7 @@ function displayTextResults(data) {
                                             ? `
                                         <button type="button" data-click="getMessageContext" data-args="${clickArgs(result.group.username, Number(result.message_id))}"
                                             class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
-                                            <i class="fas fa-comments mr-1"></i>Get Context
+                                            <i class="fas fa-comments mr-1"></i>Get context
                                         </button>
                                     `
                                             : `
@@ -2549,14 +2549,14 @@ function displayUsernameResults(data) {
         <div class="result-card border border-gray-800 rounded-lg p-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-at text-purple-400 mr-2"></i>
-                Username Usage Results
+                Username usage results
             </h4>
 
             ${
                 data.actual_users && data.actual_users.length > 0
                     ? `
                 <div class="mb-6">
-                    <h5 class="text-lg font-semibold mb-3 text-green-400">Current Users</h5>
+                    <h5 class="text-lg font-semibold mb-3 text-green-400">Current users</h5>
                     <div class="space-y-2">
                         ${data.actual_users
                             .map(
@@ -2581,7 +2581,7 @@ function displayUsernameResults(data) {
                 data.usage_by_users_in_the_past && data.usage_by_users_in_the_past.length > 0
                     ? `
                 <div class="mb-6">
-                    <h5 class="text-lg font-semibold mb-3 text-yellow-400">Previously Used By</h5>
+                    <h5 class="text-lg font-semibold mb-3 text-yellow-400">Previously used by</h5>
                     <div class="space-y-2">
                         ${data.usage_by_users_in_the_past
                             .map(
