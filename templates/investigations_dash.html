@@ -8,58 +8,24 @@
     <h1 class="page-title">Investigations</h1>
     <p class="page-lead">Every case and what was looked up in it. The active one (red dot in the header) records every module lookup.</p>
 
-    <!-- Stats Overview -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-purple-900/50 p-3 rounded-lg">
-                    <i data-lucide="folder-open" class="w-6 h-6 text-purple-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Total Investigations</div>
-                    <div class="text-2xl font-bold" id="dashboardTotalInvestigations">0</div>
-                </div>
-            </div>
-        </div>
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-green-900/50 p-3 rounded-lg">
-                    <i data-lucide="activity" class="w-6 h-6 text-green-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Active Investigations</div>
-                    <div class="text-2xl font-bold" id="dashboardActiveInvestigations">0</div>
-                </div>
-            </div>
-        </div>
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-900/50 p-3 rounded-lg">
-                    <i data-lucide="file-text" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Total Results</div>
-                    <div class="text-2xl font-bold" id="dashboardTotalResults">0</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Actions Bar -->
     <div class="flex justify-between items-center gap-3 flex-wrap mb-6">
         <div class="flex items-center gap-3 flex-wrap">
             <div class="relative">
-                <input type="text" id="dashboardSearchInput" placeholder="Search investigations..."
+                <input type="text" id="dashboardSearchInput" placeholder="Search investigations…"
                     class="field field-sm w-64 pl-10">
                 <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
                     <i data-lucide="search" class="w-4 h-4 text-gray-500"></i>
                 </div>
             </div>
+            <span class="text-sm text-gray-500"><span id="dashboardTotalInvestigations">0</span> investigations,
+                <span id="dashboardActiveInvestigations">0</span> active,
+                <span id="dashboardTotalResults">0</span> results</span>
         </div>
         <button data-click="openCreateInvestigationModal"
             class="btn-primary !py-2">
             <i data-lucide="plus" class="w-4 h-4"></i>
-            Create Investigation
+            New investigation
         </button>
     </div>
 

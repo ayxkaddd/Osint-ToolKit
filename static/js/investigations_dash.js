@@ -169,79 +169,45 @@ function displayDashboardInvestigations(investigations) {
             const isCurrent = currentActiveInvestigationId && inv.investigation_id === currentActiveInvestigationId;
 
             return `
-            <div class="bg-gray-900 border ${isCurrent ? 'border-emerald-500 ring-1 ring-emerald-500/50' : 'border-gray-800'} rounded-lg overflow-hidden hover:border-purple-500/50 transition duration-300 cursor-pointer group flex flex-col justify-between relative"
+            <div class="bg-gray-900 border ${isCurrent ? 'border-red-800/70' : 'border-gray-800'} rounded-lg overflow-hidden hover:border-purple-500/50 transition-colors cursor-pointer group flex flex-col justify-between"
                  data-investigation-card="${escapeAttr(inv.investigation_id)}" title="Right-click for more"
                  data-click="openDashboardInvestigationDetails" data-args="${clickArgs(inv.investigation_id)}">
-                
-                ${
-                    isCurrent
-                        ? `
-                    <div class="absolute top-3 left-3 z-10">
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-950/90 border border-emerald-500 text-emerald-300 flex items-center gap-1.5 shadow-md">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Recording
-                        </span>
-                    </div>
-                `
-                        : ''
-                }
-
-                <!-- Picture Header -->
-                <div class="h-36 bg-gray-950 flex items-center justify-center relative overflow-hidden">
-                    ${
-                        inv.picture_url
-                            ? `<img src="${escapeAttr(inv.picture_url)}" alt="" loading="lazy" class="w-full h-full object-cover">`
-                            : `<i data-lucide="folder-open" class="w-8 h-8 text-gray-700 group-hover:text-purple-400 transition-colors"></i>`
-                    }
-                    <div class="absolute top-3 right-3">
-                        <span class="text-xs px-2.5 py-1 rounded border ${statusColor} font-medium">
-                            ${escapeHtml(inv.status)}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Content -->
-                <div class="p-5 flex-1 flex flex-col justify-between">
+                ${inv.picture_url ? `<div class="h-32 bg-gray-950 overflow-hidden"><img src="${escapeAttr(inv.picture_url)}" alt="" loading="lazy" class="w-full h-full object-cover"></div>` : ''}
+                <div class="p-4 flex-1 flex flex-col justify-between">
                     <div>
-                        <h3 class="text-lg font-bold text-white mb-1.5 group-hover:text-purple-400 transition-colors truncate">
-                            ${escapeHtml(inv.name)}
-                        </h3>
-                        <p class="text-sm text-gray-400 mb-4 line-clamp-2 leading-relaxed">
-                            ${escapeHtml(inv.description || 'No description provided.')}
-                        </p>
+                        <div class="flex items-center gap-2 mb-1">
+                            <h3 class="font-semibold text-white group-hover:text-purple-300 transition-colors truncate flex-1">${escapeHtml(inv.name)}</h3>
+                            ${isCurrent ? '<span class="tag !bg-red-950/60 !text-red-300 shrink-0"><span class="rec-dot"></span>Recording</span>' : ''}
+                            <span class="tag border ${statusColor} shrink-0">${escapeHtml(inv.status)}</span>
+                        </div>
+                        ${inv.description ? `<p class="text-sm text-gray-400 line-clamp-2">${escapeHtml(inv.description)}</p>` : ''}
                     </div>
 
-                    <div>
-                        <!-- Stats -->
-                        <div class="flex items-center justify-between text-xs text-gray-400 mb-4 pt-3 border-t border-gray-800/80">
-                            <div class="flex items-center gap-1.5">
-                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-purple-400"></i>
-                                <span class="font-medium text-gray-300">${inv.results_count || 0}</span> results
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-gray-500"></i>
-                                <span>${formattedDate}</span>
-                            </div>
+                    <div class="mt-4">
+                        <div class="flex items-center justify-between text-xs text-gray-500 mb-3">
+                            <span><span class="text-gray-300">${inv.results_count || 0}</span> results</span>
+                            <span>${formattedDate}</span>
                         </div>
 
                         <!-- Action Buttons -->
                         <div class="grid grid-cols-2 gap-2">
                             <a href="/api/investigations/${encodeURIComponent(inv.investigation_id)}/view"
                                data-click="none"
-                               class="bg-purple-600/80 hover:bg-purple-600 text-white py-2 rounded-lg transition-colors text-xs font-semibold flex items-center justify-center gap-1.5">
-                                <i data-lucide="eye" class="w-3.5 h-3.5"></i> Results
+                               class="btn-primary !py-1.5 !px-3 text-xs">
+                                Results
                             </a>
                             ${
                                 !isCurrent
                                     ? `
                                 <button type="button" data-click="setActiveInvestigationDirectly" data-args="${clickArgs(inv.investigation_id)}"
-                                    class="bg-gray-800 hover:bg-emerald-600 hover:text-white text-gray-300 py-2 rounded-lg transition-colors text-xs font-medium flex items-center justify-center gap-1.5 border border-gray-700">
+                                    class="btn-secondary !py-1.5 !px-3 text-xs">
                                     <i data-lucide="radio" class="w-3.5 h-3.5"></i> Record here
                                 </button>
                             `
                                     : `
                                 <button type="button" data-click="openDashboardInvestigationDetails" data-args="${clickArgs(inv.investigation_id)}"
-                                    class="bg-emerald-950/60 border border-emerald-700 text-emerald-300 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5">
-                                    <i data-lucide="info" class="w-3.5 h-3.5"></i> Details
+                                    class="btn-secondary !py-1.5 !px-3 text-xs">
+                                    Details
                                 </button>
                             `
                             }

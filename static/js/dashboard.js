@@ -152,7 +152,7 @@ function renderResources(resources) {
             .map(
                 (module) => `
                 <div class="bg-gray-900 border border-gray-800 hover:border-purple-700/60 rounded-lg overflow-hidden flex flex-col transition-colors">
-                    <div class="relative">
+                    <div class="relative flex flex-col flex-1">
                         ${
                             module.settings
                                 ? `
@@ -161,27 +161,17 @@ function renderResources(resources) {
                                 type="button"
                                 title="${escapeAttr(module.name)} settings"
                                 aria-label="${escapeAttr(module.name)} settings"
-                                class="absolute top-4 right-4 p-2 text-gray-400 hover:text-white transition-colors z-10">
+                                class="absolute top-3 right-3 p-1.5 text-gray-500 hover:text-white transition-colors z-10">
                                 <i class="fas fa-cog"></i>
                             </button>
                         `
                                 : ''
                         }
-                        <a href="${escapeAttr(module.endpoint)}" class="block p-6">
-                            <div class="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center mb-4">
-                                <i class="${module.icon_type} fa-${module.icon} text-${module.icon_color}-500 text-2xl"></i>
-                            </div>
-                            <h3 class="text-xl font-semibold text-white mb-2">${escapeHtml(module.name)}</h3>
-                            <p class="text-gray-400 mb-4">${escapeHtml(module.description)}</p>
-                            <div class="flex flex-wrap gap-2">
-                                ${module.tags
-                                    .map(
-                                        (tag) => `
-                                    <span class="px-3 py-1 bg-gray-800 text-gray-300 rounded text-sm">${escapeHtml(tag)}</span>
-                                `
-                                    )
-                                    .join('')}
-                            </div>
+                        <a href="${escapeAttr(module.endpoint)}" class="block p-4 flex-1">
+                            <h3 class="flex items-center gap-2.5 font-semibold text-white pr-7">
+                                <i class="${module.icon_type} fa-${module.icon} text-${module.icon_color}-400 w-4 text-center shrink-0"></i>${escapeHtml(module.name)}
+                            </h3>
+                            <p class="text-sm text-gray-400 mt-1.5">${escapeHtml(module.description)}</p>
                         </a>
                     </div>
                 </div>
@@ -189,10 +179,9 @@ function renderResources(resources) {
             )
             .join('') +
         `
-                <a href="/plugins/builder" class="bg-gray-900 border border-dashed border-gray-800 hover:border-purple-700/60 rounded-lg p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors">
-                    <div class="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center"><i class="fas fa-plus text-purple-400 text-2xl"></i></div>
-                    <h3 class="text-xl font-semibold text-white">Build a plugin</h3>
-                    <p class="text-gray-400">Connect another website or service and search it from here - no coding needed.</p>
+                <a href="/plugins/builder" class="border border-dashed border-gray-800 hover:border-purple-700/60 rounded-lg p-4 transition-colors">
+                    <h3 class="flex items-center gap-2.5 font-semibold text-white"><i class="fas fa-plus text-purple-400 w-4 text-center"></i>Build a plugin</h3>
+                    <p class="text-sm text-gray-400 mt-1.5">Search another site or service from here. No code needed.</p>
                 </a>`;
 
     externalResources = ext_res || [];
@@ -227,10 +216,7 @@ async function loadResources() {
         console.error('Error loading resources:', error);
         if (!shown) {
             document.getElementById('loadingState').innerHTML = `
-                <div class="text-red-500">
-                    <i class="fas fa-exclamation-circle text-2xl mb-2"></i>
-                    <p>Error loading resources. Please try again later.</p>
-                </div>
+                <p class="text-red-400">Couldn't load the modules. Is the server running?</p>
             `;
             return;
         }
@@ -248,66 +234,28 @@ async function loadActiveInvestigation() {
         const inv = data.investigation;
 
         if (inv) {
-            const dateStr = new Date(inv.created_at || Date.now()).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-            });
-
             banner.innerHTML = `
-                <div class="bg-gradient-to-r from-purple-950/40 via-gray-900 to-indigo-950/40 border border-purple-800/40 rounded-lg p-6 shadow-lg shadow-black/40 relative overflow-hidden">
-                    <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-purple-600/10 rounded-full blur-3xl pointer-events-none"></div>
-                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
-                        <div class="flex items-center gap-5">
-                            <div class="w-16 h-16 rounded-lg bg-purple-900/40 border border-purple-700/50 flex items-center justify-center text-purple-300 text-2xl overflow-hidden shrink-0 shadow-inner">
-                                ${inv.picture_url ? `<img src="${escapeAttr(inv.picture_url)}" alt="" class="w-full h-full object-cover">` : `<i class="fas fa-shield-alt"></i>`}
-                            </div>
-                            <div>
-                                <div class="flex items-center gap-3 mb-1.5 flex-wrap">
-                                    <span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-950 border border-emerald-700 text-emerald-300 flex items-center gap-1.5">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active Investigation
-                                    </span>
-                                    <span class="text-xs text-gray-400">Created ${dateStr}</span>
-                                </div>
-                                <h2 class="text-2xl font-bold text-white tracking-tight">${escapeHtml(inv.name || 'Untitled Case')}</h2>
-                                <p class="text-gray-400 text-sm mt-0.5 line-clamp-1 max-w-xl">${escapeHtml(inv.description || 'Module lookups are automatically recorded into this investigation.')}</p>
-                            </div>
+                <div class="card !py-3 !px-4 flex items-center justify-between gap-4 flex-wrap">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${inv.picture_url ? `<img src="${escapeAttr(inv.picture_url)}" alt="" class="w-9 h-9 rounded-md object-cover shrink-0">` : ''}
+                        <div class="min-w-0">
+                            <div class="text-xs text-gray-500 flex items-center gap-1.5"><span class="rec-dot"></span>Lookups are saved into</div>
+                            <div class="font-semibold text-white truncate">${escapeHtml(inv.name || 'Untitled case')}</div>
                         </div>
-
-                        <div class="flex flex-wrap items-center gap-3 shrink-0 w-full md:w-auto">
-                            <a href="/api/investigations/${encodeURIComponent(inv.investigation_id)}/view" 
-                               class="flex-1 md:flex-initial px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-lg transition duration-200 flex items-center justify-center gap-2 text-sm shadow-lg shadow-purple-950/50 hover:shadow-purple-900/50 hover:-translate-y-0.5">
-                                <i class="fas fa-chart-line"></i> View Results (${inv.results_count || 0})
-                            </a>
-                            <a href="/investigations" 
-                               class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
-                                <i class="fas fa-folder-open"></i> Switch Case
-                            </a>
-                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a href="/api/investigations/${encodeURIComponent(inv.investigation_id)}/view" class="btn-primary !py-2 !px-4 text-sm">Results <span class="font-normal opacity-75">${escapeHtml(inv.results_count || 0)}</span></a>
+                        <a href="/investigations" class="btn-secondary">Switch</a>
                     </div>
                 </div>
             `;
         } else {
             banner.innerHTML = `
-                <div class="card flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div class="flex items-center gap-4 text-center md:text-left">
-                        <div class="w-12 h-12 rounded-lg bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-400 text-xl shrink-0">
-                            <i class="fas fa-folder-plus"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-bold text-white">No Active Investigation Selected</h3>
-                            <p class="text-gray-400 text-sm mt-0.5">Select an existing investigation or create a new case to start saving all OSINT module results automatically.</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3 w-full md:w-auto justify-end">
-                        <button type="button" data-click="openCreateInvestigationModal"
-                                class="flex-1 md:flex-initial px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
-                            <i class="fas fa-plus"></i> Create Investigation
-                        </button>
-                        <a href="/investigations" 
-                           class="flex-1 md:flex-initial px-4 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm">
-                            <i class="fas fa-folder-open"></i> Browse Cases
-                        </a>
+                <div class="card !py-3 !px-4 flex items-center justify-between gap-4 flex-wrap">
+                    <p class="text-sm text-gray-400">No investigation selected: lookups are shown but not saved.</p>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" data-click="openCreateInvestigationModal" class="btn-primary !py-2 !px-4 text-sm">New investigation</button>
+                        <a href="/investigations" class="btn-secondary">Open one</a>
                     </div>
                 </div>
             `;
@@ -360,7 +308,7 @@ function openSettings(moduleName) {
         })
         .join('');
 
-    document.getElementById('settingsTitle').textContent = `${moduleName} Settings`;
+    document.getElementById('settingsTitle').textContent = `${moduleName} settings`;
     const modal = document.getElementById('settingsModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -473,7 +421,7 @@ async function annotateReadiness() {
         const line = document.createElement('a');
         line.href = first.href;
         line.className =
-            'flex items-center gap-2 px-6 py-2.5 border-t border-gray-800 text-xs text-amber-300/80 hover:text-amber-200 hover:bg-gray-800/50 transition-colors';
+            'flex items-center gap-2 px-4 py-2 border-t border-gray-800 text-xs text-amber-300/80 hover:text-amber-200 hover:bg-gray-800/50 transition-colors';
         line.title = blocked.map((m) => `${m.name}: ${m.problems.join('; ')}`).join('\n');
         line.innerHTML = `<i class="fas fa-wrench text-[10px]"></i><span class="truncate">${partial ? `${escapeHtml(blocked.map((m) => m.name).join(', '))}: ` : ''}${escapeHtml(first.text)}</span><span class="ml-auto shrink-0 text-gray-500">Set up →</span>`;
         link.parentElement.appendChild(line);

@@ -71,10 +71,7 @@ function updateInvestigationsList() {
 
     if (shown.length === 0) {
         listContainer.innerHTML = `
-            <div class="p-4 text-center text-gray-500 text-sm">
-                <i class="fas fa-folder-open"></i>
-                <span class="ml-2">${investigations.length ? 'No active investigations' : 'No investigations yet'}</span>
-            </div>${closedLink}
+            <p class="px-4 py-3 text-gray-500 text-sm">${investigations.length ? 'No active investigations' : 'No investigations yet'}</p>${closedLink}
         `;
         return;
     }
@@ -101,7 +98,7 @@ function updateInvestigationsList() {
                     ${
                         investigation.picture_url
                             ? `<img src="${escapeAttr(investigation.picture_url)}" alt="" loading="lazy" class="w-8 h-8 rounded-md object-cover shrink-0">`
-                            : `<div class="w-8 h-8 rounded-md bg-gray-800 flex items-center justify-center shrink-0 text-gray-500"><i class="fas fa-folder"></i></div>`
+                            : ''
                     }
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2">

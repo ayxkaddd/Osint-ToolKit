@@ -348,11 +348,7 @@ document.addEventListener('DOMContentLoaded', function () {
             resultsContainer.insertAdjacentHTML(
                 'beforeend',
                 `
-                <div class="bg-gray-900 border border-gray-700 rounded-lg p-8 text-center">
-                    <i data-lucide="search-x" class="w-10 h-10 text-gray-600 mx-auto mb-3"></i>
-                    <p class="text-gray-400">No results found</p>
-                    <p class="text-sm text-gray-500 mt-1">Try adjusting your query or using different dorks</p>
-                </div>
+                <p class="card text-gray-400">Nothing found. Try other dorks.</p>
             `
             );
             lucide.createIcons();

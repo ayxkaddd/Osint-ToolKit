@@ -327,7 +327,7 @@ function renderResults() {
     document.getElementById('noResults').classList.toggle('hidden', results.length > 0);
     document.getElementById('noResultsTitle').textContent = allResults.length
         ? 'Nothing matches the filter'
-        : 'No results recorded yet';
+        : 'No results yet';
 
     let lastDay = null;
     container.innerHTML = results

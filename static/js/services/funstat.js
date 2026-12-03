@@ -632,10 +632,7 @@ function displayContextModal(context, chatUsername) {
         (!context.next_messages || context.next_messages.length === 0)
     ) {
         html += `
-            <div class="text-center py-8">
-                <i class="fas fa-inbox text-4xl text-gray-600 mb-3"></i>
-                <p class="text-gray-500">No context messages found</p>
-            </div>
+            <p class="text-gray-500 py-4">No messages around it.</p>
         `;
     }
 
@@ -2643,10 +2640,7 @@ function displayUsernameResults(data) {
 
 function displayNoResults(containerId, message) {
     document.getElementById(containerId).innerHTML = `
-        <div class="card !p-12 text-center">
-            <i class="fas fa-search text-6xl text-gray-700 mb-4"></i>
-            <p class="text-gray-500">${escapeHtml(message)}</p>
-        </div>
+        <p class="card text-gray-400">${escapeHtml(message)}</p>
     `;
 }
 
@@ -2660,10 +2654,7 @@ function appendResultCard(containerId, html) {
 
 function displayError(containerId, message) {
     document.getElementById(containerId).innerHTML = `
-        <div class="bg-red-900/20 border border-red-800 rounded-lg p-12 text-center">
-            <i class="fas fa-exclamation-triangle text-6xl text-red-400 mb-4"></i>
-            <p class="text-red-400 break-words">${escapeHtml(message)}</p>
-        </div>
+        <p class="bg-red-900/20 border border-red-800 rounded-lg px-4 py-3 text-red-300 break-words">${escapeHtml(message)}</p>
     `;
 }
 
