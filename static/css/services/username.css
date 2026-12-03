@@ -144,7 +144,7 @@ to {
     padding: 20px;
 }
 .modal-content {
-    background: #1a1b26;
+    background: #14151f;
     border: 1px solid #24283b;
     border-radius: 12px;
     max-width: 800px;
@@ -207,7 +207,7 @@ to {
 
 .username-view-controls select {
     min-width: 0;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     background: rgba(15, 18, 24, 0.92);
     color: #f8fafc;
     border-radius: 8px;
@@ -230,7 +230,7 @@ to {
 }
 .username-stat {
     min-width: 0;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     background: rgba(15, 18, 24, 0.72);
     border-radius: 8px;
     padding: 0.65rem 0.75rem;
@@ -240,7 +240,7 @@ to {
     gap: 0.75rem;
 }
 .username-stat span {
-    color: #8b95a7;
+    color: #9a9db2;
     font-size: 0.75rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -279,7 +279,7 @@ to {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.8rem;
 }
 .username-current span {
@@ -293,7 +293,7 @@ to {
 }
 .username-current strong {
     min-width: 0;
-    color: #e5e7eb;
+    color: #dfe0e8;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -315,7 +315,7 @@ to {
 .username-segmented {
     display: inline-grid;
     grid-template-columns: repeat(3, minmax(0, auto));
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     border-radius: 8px;
     overflow: hidden;
     background: rgba(15, 18, 24, 0.92);
@@ -325,9 +325,9 @@ to {
     align-items: center;
     gap: 0.4rem;
     padding: 0.55rem 0.75rem;
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.8rem;
-    border-right: 1px solid #293142;
+    border-right: 1px solid #24283b;
     transition: background 0.2s, color 0.2s;
 }
 .username-segmented button:last-child {
@@ -357,9 +357,9 @@ to {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     background: rgba(15, 18, 24, 0.72);
-    color: #cbd5e1;
+    color: #c2c4d2;
     border-radius: 999px;
     padding: 0.35rem 0.65rem;
     font-size: 0.78rem;
@@ -438,7 +438,7 @@ which made
 .username-card-avatar {
     border-radius: 8px;
     object-fit: cover;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
 }
 .username-card-title {
     min-width: 0;
@@ -453,7 +453,7 @@ which made
 }
 .username-card-title span {
     display: block;
-    color: #8b95a7;
+    color: #9a9db2;
     font-size: 0.75rem;
     text-transform: lowercase;
     overflow: hidden;
@@ -475,7 +475,7 @@ which made
     padding: 0.45rem 0.55rem;
     margin-bottom: 0.75rem;
     border-radius: 6px;
-    background: #151a24;
+    background: #14151f;
     color: #c4b5fd;
 }
 .username-handle-row span {
@@ -486,11 +486,11 @@ which made
     font-size: 0.8rem;
 }
 .username-handle-row button {
-    color: #9ca3af;
+    color: #9a9db2;
     flex: 0 0 auto;
 }
 .username-card-content {
-    color: #cbd5e1;
+    color: #c2c4d2;
     flex: 1;
 }
 .username-card-bio {
@@ -509,7 +509,7 @@ which made
     gap: 0.75rem;
     align-items: start;
     padding: 0.45rem 0;
-    border-bottom: 1px solid #273044;
+    border-bottom: 1px solid #24283b;
 }
 .username-data-row:last-child {
     border-bottom: 0;
@@ -536,13 +536,13 @@ which made
 }
 .username-mini-stats div {
     min-width: 0;
-    background: #151a24;
+    background: #14151f;
     border-radius: 6px;
     padding: 0.5rem;
 }
 .username-mini-stats span {
     display: block;
-    color: #8b95a7;
+    color: #9a9db2;
     font-size: 0.68rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -570,7 +570,7 @@ which made
     justify-content: center;
     border-radius: 6px;
     color: #c4b5fd;
-    background: #151a24;
+    background: #14151f;
 }
 .username-card-actions {
     display: flex;
@@ -579,7 +579,7 @@ which made
     gap: 0.75rem;
     padding-top: 0.85rem;
     margin-top: 0.85rem;
-    border-top: 1px solid #273044;
+    border-top: 1px solid #24283b;
 }
 .username-card-actions a,
 .username-card-actions button {
@@ -683,7 +683,7 @@ which made
     height: 100%;
     border-radius: 8px;
     object-fit: cover;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
 }
 .username-avatar-preview-btn:hover .username-card-avatar {
     border-color: rgba(192, 132, 252, 0.7);
@@ -697,7 +697,7 @@ which made
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     border-radius: 8px;
     background: #11131c;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
@@ -708,7 +708,7 @@ which made
     justify-content: space-between;
     gap: 1rem;
     padding: 0.9rem 1rem;
-    border-bottom: 1px solid #293142;
+    border-bottom: 1px solid #24283b;
 }
 .username-image-preview-header h2 {
     color: #fff;
@@ -717,7 +717,7 @@ which made
     line-height: 1.25;
 }
 .username-image-preview-header p {
-    color: #8b95a7;
+    color: #9a9db2;
     font-size: 0.78rem;
 }
 .username-image-preview-header button,
@@ -728,9 +728,9 @@ which made
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     border-radius: 6px;
-    color: #cbd5e1;
+    color: #c2c4d2;
     background: rgba(31, 41, 55, 0.45);
 }
 .username-image-preview-header button:hover,
@@ -753,7 +753,7 @@ which made
     object-fit: contain;
 }
 .username-image-preview-body span {
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.9rem;
 }
 .username-reverse-search {
@@ -793,7 +793,7 @@ which made
     font-weight: 600;
 }
 .username-card-title span {
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.875rem;
 }
 .username-handle-row {
@@ -810,7 +810,7 @@ which made
     color: #c084fc;
 }
 .username-card-bio {
-    color: #f3f4f6;
+    color: #eeeff4;
     font-size: 0.875rem;
     line-height: 1.5;
 }
@@ -820,7 +820,7 @@ which made
     border-bottom: 0;
 }
 .username-data-row strong {
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.8rem;
     font-weight: 400;
 }
@@ -833,7 +833,7 @@ which made
     background: rgba(31, 41, 55, 0.3);
 }
 .username-mini-stats span {
-    color: #9ca3af;
+    color: #9a9db2;
 }
 .username-card-actions {
     flex-wrap: wrap;
@@ -852,7 +852,7 @@ which made
 }
 .username-category-section {
     min-width: 0;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     border-radius: 8px;
     background: rgba(15, 18, 24, 0.58);
     overflow: hidden;
@@ -863,7 +863,7 @@ which made
     justify-content: space-between;
     gap: 1rem;
     padding: 0.8rem 1rem;
-    border-bottom: 1px solid #293142;
+    border-bottom: 1px solid #24283b;
 }
 .username-category-heading h2 {
     min-width: 0;
@@ -942,7 +942,7 @@ which made
     margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 0;
     padding: 0;
     border: 0;
-    background: #151a24;
+    background: #14151f;
     cursor: zoom-in;
     overflow: hidden;
 }
@@ -985,8 +985,8 @@ which made
     height: 100%;
     border-radius: 10px;
     object-fit: cover;
-    border: 1px solid #293142;
-    background: #151a24;
+    border: 1px solid #24283b;
+    background: #14151f;
 }
 .has-banner .username-profile-avatar {
     border: 3px solid #161722;
@@ -1053,7 +1053,7 @@ which made
 }
 .username-profile-cat {
     flex: 0 0 auto;
-    color: #6b7280;
+    color: #6e7189;
     font-weight: 400;
     letter-spacing: 0;
     text-transform: lowercase;
@@ -1086,7 +1086,7 @@ which made
     color: #c084fc;
 }
 .username-profile-handle .copy-username-btn {
-    color: #6b7280;
+    color: #6e7189;
     font-size: 0.75rem;
 }
 .username-profile-handle .copy-username-btn:hover {
@@ -1097,7 +1097,7 @@ which made
     flex-wrap: wrap;
     gap: 0.35rem 1rem;
     margin-bottom: 0.75rem;
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.8rem;
 }
 .username-profile-stats strong {
@@ -1125,7 +1125,7 @@ which made
 
 /* ---- Following the clues: the bar under the counts, clue lines on cards, the tree ---- */
 .username-clues {
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     background: rgba(15, 18, 24, 0.72);
     border-radius: 8px;
     padding: 0.65rem 0.75rem;
@@ -1139,7 +1139,7 @@ which made
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #9ca3af;
+    color: #9a9db2;
     margin-bottom: 0.5rem;
 }
 .username-clues-head i {
@@ -1149,7 +1149,7 @@ which made
 .username-clues-count {
     text-transform: none;
     letter-spacing: 0;
-    color: #6b7280;
+    color: #6e7189;
 }
 .username-clues-list {
     display: flex;
@@ -1162,7 +1162,7 @@ which made
     gap: 0.5rem;
     max-width: 100%;
     padding: 0.3rem 0.5rem;
-    border: 1px dashed #3b3f57;
+    border: 1px dashed #33374d;
     border-radius: 8px;
     font-size: 0.8rem;
 }
@@ -1170,7 +1170,7 @@ which made
     border-color: rgba(251, 191, 36, 0.45);
 }
 .username-clue-from {
-    color: #6b7280;
+    color: #6e7189;
     font-size: 0.75rem;
     white-space: nowrap;
     overflow: hidden;
@@ -1180,7 +1180,7 @@ which made
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.72rem;
     white-space: nowrap;
 }
@@ -1196,8 +1196,8 @@ which made
     gap: 0.3rem;
     padding: 0.15rem 0.45rem;
     border-radius: 6px;
-    border: 1px solid #3b3f57;
-    color: #e5e7eb;
+    border: 1px solid #33374d;
+    color: #dfe0e8;
     font-size: 0.72rem;
     white-space: nowrap;
 }
@@ -1246,7 +1246,7 @@ a.username-clue-link:hover {
     text-decoration: underline;
 }
 .username-clue-arrow {
-    color: #4b5563;
+    color: #4b4f68;
 }
 
 .username-tree {
@@ -1267,7 +1267,7 @@ a.username-clue-link:hover {
     list-style: none;
     margin: 0 0 0 1.1rem;
     padding: 0.35rem 0 0 0;
-    border-left: 2px solid #3b3f57;
+    border-left: 2px solid #33374d;
 }
 .username-tree-accounts > li {
     position: relative;
@@ -1279,7 +1279,7 @@ a.username-clue-link:hover {
     left: 0;
     top: 1.05rem;
     width: 1rem;
-    border-top: 2px solid #3b3f57;
+    border-top: 2px solid #33374d;
 }
 .username-tree-account {
     display: inline-flex;
@@ -1288,7 +1288,7 @@ a.username-clue-link:hover {
     gap: 0.5rem;
     max-width: 100%;
     padding: 0.4rem 0.65rem;
-    border: 1px solid #293142;
+    border: 1px solid #24283b;
     border-radius: 8px;
     background: rgba(15, 18, 24, 0.85);
     font-size: 0.82rem;
@@ -1300,13 +1300,13 @@ a.username-clue-link:hover {
 }
 .username-tree-account > i,
 .username-tree-account a {
-    color: #6b7280;
+    color: #6e7189;
 }
 .username-tree-account a:hover {
     color: #c4b5fd;
 }
 .username-tree-handle {
-    color: #9ca3af;
+    color: #9a9db2;
 }
 .username-tree-accounts .username-clue-lines {
     margin: 0.3rem 0 0 0.65rem;
@@ -1332,7 +1332,7 @@ a.username-clue-link:hover {
 }
 .username-tree-more,
 .username-tree-empty {
-    color: #9ca3af;
+    color: #9a9db2;
     font-size: 0.78rem;
 }
 .username-tree-more:hover {
@@ -1343,7 +1343,7 @@ a.username-clue-link:hover {
     flex-wrap: wrap;
     gap: 1.5rem;
     margin-top: 0.75rem;
-    color: #6b7280;
+    color: #6e7189;
     font-size: 0.75rem;
 }
 .username-tree-legend span {
@@ -1354,7 +1354,7 @@ a.username-clue-link:hover {
 .username-tree-key {
     display: inline-block;
     width: 1.5rem;
-    border-top: 2px solid #3b3f57;
+    border-top: 2px solid #33374d;
 }
 .username-tree-key.is-clue {
     border-top: 2px dashed rgba(251, 191, 36, 0.8);

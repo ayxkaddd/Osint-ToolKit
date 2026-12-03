@@ -4,17 +4,17 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #1f2937;
+  background: #24283b;
   border-radius: 4px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #4b5563;
+  background: #4b4f68;
   border-radius: 4px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #6b7280;
+  background: #6e7189;
 }
 
 /* Animations */
@@ -34,7 +34,7 @@
 /* Added markdown preview styles */
 /* Markdown Preview Styles */
 .markdown-preview {
-  color: #e5e7eb;
+  color: #dfe0e8;
   line-height: 1.6;
 }
 
@@ -79,7 +79,7 @@
 }
 
 .markdown-preview code {
-  background-color: #1f2937;
+  background-color: #24283b;
   color: #a78bfa;
   padding: 0.2em 0.4em;
   border-radius: 0.25rem;
@@ -88,8 +88,8 @@
 }
 
 .markdown-preview pre {
-  background-color: #111827;
-  border: 1px solid #374151;
+  background-color: #14151f;
+  border: 1px solid #33374d;
   border-radius: 0.5rem;
   padding: 1rem;
   overflow-x: auto;
@@ -99,7 +99,7 @@
 .markdown-preview pre code {
   background-color: transparent;
   padding: 0;
-  color: #e5e7eb;
+  color: #dfe0e8;
 }
 
 .markdown-preview blockquote {
@@ -107,7 +107,7 @@
   padding-left: 1rem;
   margin-left: 0;
   margin-bottom: 1rem;
-  color: #9ca3af;
+  color: #9a9db2;
   font-style: italic;
 }
 
@@ -127,12 +127,12 @@
 
 .markdown-preview em {
   font-style: italic;
-  color: #d1d5db;
+  color: #c2c4d2;
 }
 
 .markdown-preview hr {
   border: none;
-  border-top: 1px solid #374151;
+  border-top: 1px solid #33374d;
   margin: 1.5rem 0;
 }
 
@@ -144,13 +144,13 @@
 
 .markdown-preview th,
 .markdown-preview td {
-  border: 1px solid #374151;
+  border: 1px solid #33374d;
   padding: 0.5rem;
   text-align: left;
 }
 
 .markdown-preview th {
-  background-color: #1f2937;
+  background-color: #24283b;
   font-weight: 600;
   color: #a78bfa;
 }
@@ -278,12 +278,12 @@
 .pivot-chip .shared-badge i { opacity: 1; }
 
 /* Investigation tabs and identifier facets */
-.inv-tab { padding: 0.6rem 1rem; color: #9ca3af; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 0.9rem; }
+.inv-tab { padding: 0.6rem 1rem; color: #9a9db2; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 0.9rem; }
 .inv-tab:hover { color: #fff; }
 .inv-tab.active { color: #fff; border-bottom-color: #a855f7; }
-.facet { padding: 0.25rem 0.65rem; border-radius: 9999px; background: #111827; border: 1px solid #374151; color: #d1d5db; font-size: 0.75rem; }
-.facet span { color: #6b7280; margin-left: 0.25rem; }
-.facet:hover { border-color: #6b7280; }
+.facet { padding: 0.25rem 0.65rem; border-radius: 9999px; background: #14151f; border: 1px solid #33374d; color: #c2c4d2; font-size: 0.75rem; }
+.facet span { color: #6e7189; margin-left: 0.25rem; }
+.facet:hover { border-color: #6e7189; }
 .facet.active { background: rgba(109, 40, 217, 0.35); border-color: #8b5cf6; color: #fff; }
 
 /* Collapsible result sections (.panel; .recon-section is the same) */
@@ -313,7 +313,7 @@
   font-weight: 900;
   font-size: 0.7rem;
   margin-left: auto;
-  color: #6b7280;
+  color: #6e7189;
   transition: transform 0.15s ease;
 }
 .panel[open] > summary::after,
@@ -321,7 +321,7 @@
 .panel > summary > i,
 .recon-section > summary > i { color: #a78bfa; width: 1rem; text-align: center; }
 .panel > summary .count,
-.recon-section > summary .count { font-size: 0.75rem; color: #6b7280; font-weight: 400; }
+.recon-section > summary .count { font-size: 0.75rem; color: #6e7189; font-weight: 400; }
 .panel > .panel-body,
 .recon-section > .recon-body { padding: 0 1.25rem 1.25rem; }
 
@@ -333,9 +333,9 @@
     height: 1rem;
     display: inline-grid;
     place-content: center;
-    border: 1px solid #4b5563;
+    border: 1px solid #4b4f68;
     border-radius: 0.25rem;
-    background: #1f2937;
+    background: #24283b;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease;
 }

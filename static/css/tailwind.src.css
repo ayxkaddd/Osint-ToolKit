@@ -7,28 +7,45 @@
   .page { @apply container mx-auto px-6 py-8 max-w-5xl; }
   .page-title { @apply text-3xl font-bold mb-1; }
   .page-lead { @apply text-gray-400 mb-6; }
+  /* Corners: controls rounded-md, cards and menus rounded-lg, rounded-full only for
+     avatars, dots and counters. Greys: tailwind.config.js. */
   .field {
-    @apply w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500
+    @apply w-full bg-gray-900 border border-gray-700 rounded-md px-4 py-3 text-white placeholder-gray-500
       focus:outline-none focus:border-purple-500 transition-colors;
   }
   .field-sm { @apply py-2 px-3 text-sm; }
   .field-icon { @apply absolute inset-y-0 left-4 flex items-center pointer-events-none text-gray-500; }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50
-      disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg font-semibold transition-colors;
+      disabled:cursor-not-allowed text-white px-6 py-3 rounded-md font-semibold transition-colors;
   }
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-700
-      disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors;
+      disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-md text-sm font-medium transition-colors;
   }
-  .card { @apply bg-[#14151f] border border-[#24283b] rounded-xl p-5; }
+  /* Quiet: an icon or a word, no box until hovered */
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800
+      px-2.5 py-1.5 rounded-md text-sm transition-colors;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 bg-red-900/40 hover:bg-red-800/60 border border-red-800/70
+      text-red-100 px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50;
+  }
+  .card { @apply bg-gray-900 border border-gray-800 rounded-lg p-5; }
   .card-title { @apply text-lg font-semibold flex items-center gap-2 mb-4; }
   .card-title > i { @apply text-purple-400; }
+  /* A box inside a card */
+  .panel { @apply bg-gray-950/60 border border-gray-800 rounded-md p-3; }
+  /* A short label: a tag, a kind, a status */
+  .tag { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 text-xs; }
+  /* Dropdowns and popovers */
+  .menu { @apply bg-gray-900 border border-gray-700 rounded-lg shadow-lg shadow-black/50; }
   .loading-line { @apply text-gray-400 mt-6; }
   .muted-note { @apply text-xs text-gray-500; }
   /* Pick one of a few modes: buttons inside, .active on the chosen one */
-  .segmented { @apply inline-flex flex-wrap bg-gray-900 border border-gray-700 rounded-lg p-1 gap-1; }
-  .segmented > button { @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-gray-400 hover:text-white hover:bg-gray-800 transition-colors; }
+  .segmented { @apply inline-flex flex-wrap bg-gray-900 border border-gray-700 rounded-md p-1 gap-1; }
+  .segmented > button { @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-gray-400 hover:text-white hover:bg-gray-800 transition-colors; }
   .segmented > button.active { @apply bg-purple-600 text-white hover:bg-purple-600; }
 
   /* Plugin builder (templates/plugin_builder.html) */

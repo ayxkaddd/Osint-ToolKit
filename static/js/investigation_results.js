@@ -368,7 +368,7 @@ function renderCard(r) {
     const id = escapeAttr(r.result_id);
 
     return `
-        <div class="result-card inv-result-card bg-[#14151f] border border-[#24283b] rounded-xl overflow-hidden hover:border-purple-500/40 ${(r.triage || {}).status === 'false_positive' ? 'opacity-60' : ''}" data-result-id="${id}">
+        <div class="result-card inv-result-card bg-gray-900 border border-gray-800 rounded-xl overflow-hidden hover:border-purple-500/40 ${(r.triage || {}).status === 'false_positive' ? 'opacity-60' : ''}" data-result-id="${id}">
             <div class="p-4 flex items-center justify-between gap-3 cursor-pointer select-none" data-action="toggle" title="Click to open, right-click for actions">
                 <div class="flex items-center gap-3 min-w-0">
                     <label data-action="none" title="Select this result" class="self-stretch shrink-0 flex items-center -my-4 -ml-4 pl-4 pr-3 cursor-pointer hover:bg-purple-500/10">
@@ -1262,7 +1262,7 @@ function entityRow(e) {
         ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-900/50 text-purple-300" title="Looked up with ${escapeAttr(e.searched.join(', '))}">looked up</span>`
         : '';
     return `
-        <div class="flex items-center gap-3 bg-[#14151f] border border-[#24283b] rounded-lg px-3 py-2 ${status === 'false_positive' ? 'opacity-50' : ''}" data-entity-key="${escapeAttr(e.key)}">
+        <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 ${status === 'false_positive' ? 'opacity-50' : ''}" data-entity-key="${escapeAttr(e.key)}">
             <span class="text-[11px] text-gray-500 w-28 shrink-0 truncate">${escapeHtml(e.label || e.type)}</span>
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">${pivotChip(e.type, e.value, e.display || e.value)} ${searched}</div>
@@ -1444,7 +1444,7 @@ function filteredEvents() {
 function renderEvents() {
     const list = document.getElementById('eventsList');
     if (!eventState.events.length) {
-        list.innerHTML = `<div class="text-center py-12 bg-[#14151f] border border-[#24283b] rounded-xl">
+        list.innerHTML = `<div class="text-center py-12 bg-gray-900 border border-gray-800 rounded-xl">
             <p class="text-gray-300 font-medium mb-1">No dates found in the results yet</p>
             <p class="text-gray-500 text-sm max-w-md mx-auto">Lookups that return creation dates, WHOIS records, leaks or messages fill this in.
                 Dates you give when adding something manually are shown here too.</p></div>`;
@@ -1487,7 +1487,7 @@ function eventRow(e) {
           ? `<span class="text-white">${escapeHtml(e.label)}</span>`
           : `<span>${escapeHtml(e.label)}${e.section ? ` <span class="text-gray-500">in ${escapeHtml(e.section)}</span>` : ''}</span>`;
     return `
-        <div class="flex items-start gap-3 bg-[#14151f] border border-[#24283b] rounded-lg px-3 py-2">
+        <div class="flex items-start gap-3 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2">
             <div class="w-56 shrink-0 text-xs text-gray-300 font-mono pt-0.5">${escapeHtml(when)}</div>
             <div class="min-w-0 flex-1">
                 <div class="text-sm text-gray-300 flex flex-wrap items-center gap-2">

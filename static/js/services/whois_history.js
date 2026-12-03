@@ -52,7 +52,7 @@ async function checkHistory() {
         const preview = await fetchJson(`/api/domain/history/preview?domain=${encodeURIComponent(domain)}`);
         const count = preview.records_count || 0;
         whoisEls.preview.innerHTML = `
-            <div class="bg-[#14151f] border border-[#24283b] rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap">
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap">
                 <div>
                     <div class="text-lg">${pivotChip('domain', domain)} <span class="ml-2 ${count ? 'text-white' : 'text-gray-400'}">${count} archived record${count === 1 ? '' : 's'}</span></div>
                     <div class="text-xs text-gray-500 mt-1">${count ? 'Loading them uses WhoisXML credits.' : 'Nothing to load - no credits were used.'}</div>
@@ -171,7 +171,7 @@ function displayResults(data) {
         `<div class="bg-gray-900 rounded-lg p-3 border border-gray-800"><div class="text-xs text-gray-500">${escapeHtml(label)}</div><div class="text-lg font-bold text-white">${escapeHtml(value ?? '—')}</div></div>`;
 
     whoisEls.data.innerHTML = `
-        <section class="bg-[#14151f] border border-[#24283b] rounded-xl p-5">
+        <section class="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <div class="mb-4">${domain ? pivotChip('domain', domain) : ''}</div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                 ${stat('Archived records', data.recordsCount ?? records.length)}

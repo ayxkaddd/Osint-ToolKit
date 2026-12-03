@@ -894,7 +894,7 @@ function renderUsernameSearch(data) {
                 <div class="flex flex-wrap gap-2">${data.mailboxes
                     .map(
                         (m) => `
-                    <span class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-[#293142]">
+                    <span class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-gray-800">
                         ${mailboxIcon(m.provider, m.email)}${pivotText('email', m.email)}
                     </span>`
                     )

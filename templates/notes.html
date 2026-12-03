@@ -17,7 +17,7 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)] gap-4 md:h-[calc(100vh-15rem)] md:min-h-[30rem]">
-        <aside class="bg-[#14151f] border border-[#24283b] rounded-xl p-3 flex flex-col min-h-0 max-h-72 md:max-h-none">
+        <aside class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex flex-col min-h-0 max-h-72 md:max-h-none">
             <div class="flex gap-2 mb-3">
                 <input type="search" id="noteSearch" placeholder="Search notes…" class="field field-sm flex-1 min-w-0">
                 <button type="button" id="newNoteBtn" class="btn-primary !px-3 !py-1.5" title="New note"><i class="fas fa-plus"></i></button>
@@ -25,8 +25,8 @@
             <div id="notesList" class="space-y-1 overflow-auto custom-scrollbar flex-1 min-h-0"></div>
         </aside>
 
-        <section class="bg-[#14151f] border border-[#24283b] rounded-xl flex flex-col min-h-[26rem] md:min-h-0 overflow-hidden">
-            <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#24283b]">
+        <section class="bg-gray-900 border border-gray-800 rounded-xl flex flex-col min-h-[26rem] md:min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-800">
                 <span id="noteStatus" class="text-xs text-gray-500 truncate"></span>
                 <div class="flex items-center gap-1 shrink-0">
                     <button type="button" id="exportNoteBtn" class="p-2 rounded text-gray-400 hover:text-white hover:bg-white/5" title="Download as Markdown (links become URLs, snapshots become summaries)"><i class="fas fa-download"></i></button>

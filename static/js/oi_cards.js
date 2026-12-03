@@ -344,7 +344,7 @@ function oiExpandable(key, items, render, limit) {
 function oiSummaryRow(icon, label, items, render, limit = 8) {
     if (!items.length) return '';
     return `
-        <div class="flex gap-3 py-2 border-t border-[#24283b] first:border-t-0">
+        <div class="flex gap-3 py-2 border-t border-gray-800 first:border-t-0">
             <div class="w-28 shrink-0 flex items-center gap-2 text-xs text-gray-400 pt-1 self-start"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i>${label}</div>
             <div class="flex flex-wrap gap-1.5 min-w-0">${oiExpandable(label, items, render, limit)}</div>
         </div>`;
@@ -402,7 +402,7 @@ function oiSeenRow(accounts) {
         `<span class="text-sm text-gray-400">${label} <strong class="font-semibold text-gray-100">${escapeHtml(d.text)}</strong>
             <span class="text-xs text-gray-500">${escapeHtml(d.site || '')}</span></span>`;
     return `
-        <div class="flex gap-3 py-2 border-t border-[#24283b] first:border-t-0">
+        <div class="flex gap-3 py-2 border-t border-gray-800 first:border-t-0">
             <div class="w-28 shrink-0 flex items-center gap-2 text-xs text-gray-400 pt-1 self-start"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>Active</div>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-w-0">${part('First seen', first)}${last.t > first.t ? part('Last seen', last) : ''}</div>
         </div>`;
@@ -443,7 +443,7 @@ function oiTimeline(cards) {
             </div>`);
     }
     return `
-        <div class="pt-3 mt-1 border-t border-[#24283b]">
+        <div class="pt-3 mt-1 border-t border-gray-800">
             <div class="flex items-center justify-between text-xs text-gray-400 mb-2">
                 <span class="flex items-center gap-2"><i data-lucide="chart-column" class="w-3.5 h-3.5"></i>Timeline</span>
                 <span class="flex gap-3 text-gray-500"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-purple-400/80"></span>account created</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-red-400/70"></span>breach</span></span>
@@ -506,7 +506,7 @@ function oiSummaryHtml(cards, { timeline: withTimeline = true } = {}) {
                           (p) => `
                 <button type="button" data-image-view="${escapeAttr(safeUrl(p.value))}" data-image-title="${escapeAttr(p.sources.join(', ') || 'Photo')}" title="${escapeAttr(p.sources.join(', '))}" class="shrink-0">
                     <img src="${escapeAttr(safeUrl(p.value))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="oiPictureFailed"
-                        class="w-14 h-14 rounded-lg object-cover border border-[#293142] hover:border-purple-400/70"></button>`,
+                        class="w-14 h-14 rounded-lg object-cover border border-gray-800 hover:border-purple-400/70"></button>`,
                           10
                       )}
             </div>`

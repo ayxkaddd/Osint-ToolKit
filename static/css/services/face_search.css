@@ -30,9 +30,9 @@
 }
 
 .result-card {
-    background-color: #1f2937;
+    background-color: #24283b;
     /* gray-800 */
-    border: 1px solid #374151;
+    border: 1px solid #33374d;
     /* gray-700 */
     border-radius: 0.5rem;
     overflow: hidden;
@@ -42,7 +42,7 @@
 .result-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
-    border-color: #4b5563;
+    border-color: #4b4f68;
     /* gray-600 */
 }
 

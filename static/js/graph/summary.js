@@ -85,7 +85,7 @@ export const summing = {
     summaryHtml(data) {
         const section = (title, inner, note = '') =>
             inner
-                ? `<section class="px-4 py-3 border-b border-[#24283b]">
+                ? `<section class="px-4 py-3 border-b border-gray-800">
                     <h3 class="flex items-center justify-between text-[11px] uppercase tracking-wider text-gray-500 mb-2">${esc(title)}<span class="normal-case tracking-normal">${esc(note)}</span></h3>${inner}</section>`
                 : '';
         const show = (id) =>
@@ -118,7 +118,7 @@ export const summing = {
         const photos = (data.photos || [])
             .map(
                 (p) =>
-                    `<button type="button" data-reveal-node="${attr(p.id)}" title="${attr([p.title, p.subtitle].filter(Boolean).join(' · '))}" class="shrink-0"><img src="${attr(window.safeUrl(p.url))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-lg object-cover border border-[#24283b] hover:border-purple-400"></button>`
+                    `<button type="button" data-reveal-node="${attr(p.id)}" title="${attr([p.title, p.subtitle].filter(Boolean).join(' · '))}" class="shrink-0"><img src="${attr(window.safeUrl(p.url))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-lg object-cover border border-gray-800 hover:border-purple-400"></button>`
             )
             .join('');
         const names = (data.names || [])
@@ -211,14 +211,14 @@ export const summing = {
                 )
               : '';
         return `
-            <div class="sticky top-0 z-10 bg-[#1a1b26] flex items-start justify-between gap-2 px-4 py-3 border-b border-[#24283b]">
+            <div class="sticky top-0 z-10 bg-gray-900 flex items-start justify-between gap-2 px-4 py-3 border-b border-gray-800">
                 <div class="min-w-0">
                     <div class="text-white font-semibold">What we know</div>
                     <div class="text-xs text-gray-500 mt-0.5">${esc(c.cards ?? 0)} records · ${esc(c.identifiers ?? 0)} identifiers · ${esc(c.lookups ?? 0)} lookups${dates ? ` · ${esc(dates)}` : ''}</div>
                 </div>
                 <button type="button" data-summary-close class="text-gray-400 hover:text-white" aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            ${kinds ? `<div class="px-4 py-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-300 border-b border-[#24283b]">${kinds}</div>` : ''}
+            ${kinds ? `<div class="px-4 py-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-300 border-b border-gray-800">${kinds}</div>` : ''}
             ${leadsSection}
             ${photos ? section('Photos', `<div class="flex flex-wrap gap-2">${photos}</div>`) : ''}
             ${section('Names', names)}

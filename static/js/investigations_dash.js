@@ -169,7 +169,7 @@ function displayDashboardInvestigations(investigations) {
             const isCurrent = currentActiveInvestigationId && inv.investigation_id === currentActiveInvestigationId;
 
             return `
-            <div class="bg-[#14151f] border ${isCurrent ? 'border-emerald-500 shadow-lg shadow-emerald-950/30 ring-1 ring-emerald-500/50' : 'border-[#24283b]'} rounded-xl overflow-hidden hover:border-purple-500/50 transition-all duration-300 cursor-pointer group flex flex-col justify-between relative"
+            <div class="bg-gray-900 border ${isCurrent ? 'border-emerald-500 shadow-lg shadow-emerald-950/30 ring-1 ring-emerald-500/50' : 'border-gray-800'} rounded-xl overflow-hidden hover:border-purple-500/50 transition-all duration-300 cursor-pointer group flex flex-col justify-between relative"
                  data-investigation-card="${escapeAttr(inv.investigation_id)}" title="Right-click for more"
                  data-click="openDashboardInvestigationDetails" data-args="${clickArgs(inv.investigation_id)}">
                 

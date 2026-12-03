@@ -77,7 +77,7 @@ function resourceCard(resource) {
     const opens = Object.keys(resource.search || {});
     return `
         <a href="${escapeAttr(safeUrl(resource.url))}" target="_blank" rel="noopener noreferrer"
-           class="bg-[#14151f] border border-[#24283b] hover:border-gray-600 rounded-xl p-4 flex items-start gap-4 group transition-colors">
+           class="bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-xl p-4 flex items-start gap-4 group transition-colors">
             <img src="${escapeAttr(resourceIcon(resource))}" alt="" loading="lazy" class="w-8 h-8 rounded shrink-0" data-img-error="faviconFallback">
             <div class="min-w-0 flex-grow">
                 <div class="flex items-center gap-2">
@@ -151,7 +151,7 @@ function renderResources(resources) {
         modules
             .map(
                 (module) => `
-                <div class="bg-[#14151f] border border-[#24283b] hover:border-purple-700/60 rounded-xl overflow-hidden flex flex-col transition-colors">
+                <div class="bg-gray-900 border border-gray-800 hover:border-purple-700/60 rounded-xl overflow-hidden flex flex-col transition-colors">
                     <div class="relative">
                         ${
                             module.settings
@@ -189,7 +189,7 @@ function renderResources(resources) {
             )
             .join('') +
         `
-                <a href="/plugins/builder" class="bg-[#14151f] border border-dashed border-[#24283b] hover:border-purple-700/60 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors">
+                <a href="/plugins/builder" class="bg-gray-900 border border-dashed border-gray-800 hover:border-purple-700/60 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors">
                     <div class="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center"><i class="fas fa-plus text-purple-400 text-2xl"></i></div>
                     <h3 class="text-xl font-semibold text-white">Build a plugin</h3>
                     <p class="text-gray-400">Connect another website or service and search it from here - no coding needed.</p>

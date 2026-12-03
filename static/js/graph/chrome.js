@@ -111,7 +111,7 @@ export const framing = {
             .map(
                 ([kind, count]) => `
                 <div class="flex items-center gap-2">
-                    <span class="w-3 h-3 rotate-45 border bg-[#0f1017] shrink-0 ml-1 mr-0.5" style="border-color:${attr(FACT_KINDS[kind]?.color || '#fbbf24')}"></span>
+                    <span class="w-3 h-3 rotate-45 border bg-gray-950 shrink-0 ml-1 mr-0.5" style="border-color:${attr(FACT_KINDS[kind]?.color || '#fbbf24')}"></span>
                     <span class="flex-1 truncate">Shared ${esc((FACT_KINDS[kind]?.label || kind).toLowerCase())}</span><span class="text-gray-500">${count}</span>
                 </div>`
             )
@@ -121,14 +121,14 @@ export const framing = {
             .map(
                 ([type, count]) => `
                 <div class="flex items-center gap-2">
-                    <span class="w-4 h-4 rounded-full border-2 bg-[#1a1b26] flex items-center justify-center shrink-0" style="border-color:${attr(typeColor(type))}">
+                    <span class="w-4 h-4 rounded-full border-2 bg-gray-900 flex items-center justify-center shrink-0" style="border-color:${attr(typeColor(type))}">
                         <img src="${attr(iconUri(MANUAL_TYPES[type]?.icon || TYPE_ICONS[type] || 'circle', '#ffffff', 0.8))}" alt="" class="w-2.5 h-2.5"></span>
                     <span class="flex-1 truncate">${esc(typeName(type))}</span><span class="text-gray-500">${count}</span>
                 </div>`
             )
             .join('');
         const shapes = `
-            ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-[#3b3f57] bg-[#0f1017] shrink-0"></span>Lookup (on no identifier)</div>' : ''}
+            ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-[#3b3f57] bg-gray-950 shrink-0"></span>Lookup (on no identifier)</div>' : ''}
             <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-gray-500 outline outline-1 outline-offset-1 outline-gray-600 shrink-0"></span>Group, folded</div>
             ${
                 this.cy.nodes('[kind = "identifier"][lead = "open"]').not(OFF).length
@@ -146,12 +146,12 @@ export const framing = {
                     : ''
             }`;
         const divider = (inner) =>
-            inner ? `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1">${inner}</div>` : '';
+            inner ? `<div class="mt-1.5 pt-1.5 border-t border-gray-800 space-y-1">${inner}</div>` : '';
         const html =
             (cardRows || '') +
             (cardRows ? divider(rows) : rows) +
             divider(factRows) +
-            `<div class="mt-1.5 pt-1.5 border-t border-[#24283b] space-y-1 text-gray-400">${shapes}</div>`;
+            `<div class="mt-1.5 pt-1.5 border-t border-gray-800 space-y-1 text-gray-400">${shapes}</div>`;
         if (html === this.legendShown) return;
         this.legendShown = html;
         this.legendBody.innerHTML = html;

@@ -94,7 +94,7 @@ export class GraphView {
             <div class="graph-canvas absolute inset-0" role="application" aria-label="Investigation graph"></div>
             <canvas class="graph-over absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
             <canvas class="graph-guides absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
-            <div class="graph-toolbar absolute top-3 left-3 flex items-center gap-1 bg-[#1a1b26] border border-[#24283b] rounded-lg p-1 shadow-xl">
+            <div class="graph-toolbar absolute top-3 left-3 flex items-center gap-1 bg-gray-900 border border-gray-800 rounded-lg p-1 shadow-xl">
                 <button type="button" data-graph="fit" title="Fit to screen (0)"><i data-lucide="scan" class="w-4 h-4"></i></button>
                 <button type="button" data-graph="zoomIn" title="Zoom in (+)"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
                 <button type="button" data-graph="zoomOut" title="Zoom out (-)"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
@@ -123,29 +123,29 @@ export class GraphView {
                         : `<a href="/investigations/${esc(this.investigationId)}/graph" title="Full screen"><i data-lucide="maximize-2" class="w-4 h-4"></i></a>`
                 }
             </div>
-            <div class="graph-tray hidden absolute top-14 left-3 z-20 w-80 max-h-[60%] overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm"></div>
+            <div class="graph-tray hidden absolute top-14 left-3 z-20 w-80 max-h-[60%] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-2xl text-sm"></div>
             <div class="graph-mode hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-purple-950/90 border border-purple-700 text-purple-100 text-xs rounded-lg px-3 py-2"></div>
-            <div class="graph-search hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 w-96 max-w-[90%] bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm">
+            <div class="graph-search hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 w-96 max-w-[90%] bg-gray-900 border border-gray-800 rounded-lg shadow-2xl text-sm">
                 <div class="flex items-center gap-2 px-3 py-2">
                     <i data-lucide="search" class="w-4 h-4 text-gray-500 shrink-0"></i>
                     <input type="search" aria-label="Search the graph" placeholder="Find an identifier… (Enter: next)" class="flex-1 min-w-0 bg-transparent text-white placeholder-gray-500 focus:outline-none">
                     <span data-search-count class="text-[11px] text-gray-500 shrink-0"></span>
                     <button type="button" data-search-close class="text-gray-500 hover:text-white" aria-label="Close the search"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
-                <div data-search-more class="max-h-64 overflow-y-auto custom-scrollbar border-t border-[#24283b] empty:border-0"></div>
+                <div data-search-more class="max-h-64 overflow-y-auto custom-scrollbar border-t border-gray-800 empty:border-0"></div>
             </div>
-            <div class="graph-filters hidden absolute top-14 left-3 z-20 w-80 max-h-[70%] overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm"></div>
-            <div class="graph-legend absolute bottom-10 left-3 z-10 w-52 bg-[#1a1b26]/95 border border-[#24283b] rounded-lg text-[11px] text-gray-300">
+            <div class="graph-filters hidden absolute top-14 left-3 z-20 w-80 max-h-[70%] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-2xl text-sm"></div>
+            <div class="graph-legend absolute bottom-10 left-3 z-10 w-52 bg-gray-900/95 border border-gray-800 rounded-lg text-[11px] text-gray-300">
                 <button type="button" data-legend-toggle class="w-full flex items-center justify-between px-3 py-1.5 text-gray-400 hover:text-white">Legend<i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i></button>
                 <div data-legend-body class="px-3 pb-2 space-y-1 max-h-64 overflow-y-auto custom-scrollbar"></div>
             </div>
-            <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-[#0f1017]/90 border border-[#24283b] rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
+            <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-gray-950/90 border border-gray-800 rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
             <div class="graph-stats absolute bottom-3 left-3 text-[11px] text-gray-500 bg-black/60 rounded px-2 py-1 pointer-events-none"></div>
-            <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-[#0f1017] border border-[#24283b] rounded-lg px-3 py-2 text-xs text-gray-200 shadow-2xl"></div>
+            <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 shadow-2xl"></div>
             <div class="graph-message hidden absolute inset-0 flex items-center justify-center text-sm text-gray-400"></div>
-            <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm" aria-label="What we know"></aside>
-            <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-[#1a1b26] border border-[#24283b] rounded-lg p-0.5 shadow-xl" role="toolbar" aria-label="The selected node"></div>
-            <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-[#1a1b26] border-l border-[#24283b] shadow-2xl z-30 flex flex-col" aria-label="Selected node"></aside>`;
+            <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-2xl text-sm" aria-label="What we know"></aside>
+            <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-gray-900 border border-gray-800 rounded-lg p-0.5 shadow-xl" role="toolbar" aria-label="The selected node"></div>
+            <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-gray-900 border-l border-gray-800 shadow-2xl z-30 flex flex-col" aria-label="Selected node"></aside>`;
         this.canvas = this.root.querySelector('.graph-canvas');
         this.tooltip = this.root.querySelector('.graph-tooltip');
         this.panel = this.root.querySelector('.graph-panel');
@@ -1463,7 +1463,7 @@ export class GraphView {
                     ? cardColor(d.card)
                     : '#a78bfa';
         return `
-            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#24283b]">
+            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-800">
                 <div class="min-w-0">
                     <div class="text-[11px] uppercase tracking-wider" style="color:${esc(color)}">${esc(kind)}</div>
                     <div class="text-white font-semibold break-all mt-0.5">${esc(title)}</div>
@@ -1485,7 +1485,7 @@ export class GraphView {
         const hidden = node.data('kind') === 'group' ? node.data('count') : node.data('hidden');
         if (!open && !hidden) return '';
         const title = open ? 'Fold what is under it' : `Show the ${hidden} under it`;
-        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i data-lucide="${open ? 'fold-horizontal' : 'unfold-horizontal'}" class="w-3.5 h-3.5"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
+        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i data-lucide="${open ? 'fold-horizontal' : 'unfold-horizontal'}" class="w-3.5 h-3.5"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
     }
 
     panelBody(details) {
@@ -1628,7 +1628,7 @@ export class GraphView {
         const mark = this.state.data.leads?.[d.id] || null;
         const lead = this.leadOf(d.id, d.lead);
         const small = (attrs, icon, text, on = false) =>
-            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-[#24283b] text-gray-300 hover:text-white hover:border-purple-500'}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i>${esc(text)}</button>`;
+            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-gray-800 text-gray-300 hover:text-white hover:border-purple-500'}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i>${esc(text)}</button>`;
         const says =
             lead === 'open'
                 ? `<span class="text-amber-300">${LEAD_NAMES.open}</span>${d.lead_why ? `<span class="text-gray-400"> · ${esc(d.lead_why)}</span>` : ''}`
@@ -1638,7 +1638,7 @@ export class GraphView {
                     ? `<span class="text-gray-300">${mark ? 'Checked' : 'Looked up'}</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'see what it found below'}</span>`
                     : '<span class="text-gray-500">No module looks this up</span>';
         return `
-            <div class="rounded-lg border border-[#24283b] bg-[#14151f] px-3 py-2 space-y-2">
+            <div class="rounded-lg border border-gray-800 bg-gray-900 px-3 py-2 space-y-2">
                 <div class="text-xs">${says}</div>
                 <div class="flex flex-wrap gap-1.5">
                     ${small('data-lead-lookup', 'search', 'Look up')}
@@ -1658,7 +1658,7 @@ export class GraphView {
                 <div class="${color} font-semibold">${esc(LINK_NAMES[link.level])}</div>
                 <p class="text-xs text-gray-400">${esc(link.why)}</p>
                 ${link.also?.length ? `<div><div class="text-xs text-gray-500 mb-1">The same records are also linked by</div>${link.also.map(nodeRow).join('')}</div>` : ''}
-                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i data-lucide="unlink" class="w-3.5 h-3.5"></i>Not the same person: leave it out</button>
+                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i data-lucide="unlink" class="w-3.5 h-3.5"></i>Not the same person: leave it out</button>
             </div>`
         );
     }

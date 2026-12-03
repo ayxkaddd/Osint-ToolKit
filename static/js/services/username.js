@@ -250,7 +250,7 @@ class OSINTSearch {
         const picture = safeUrl(details.picture);
         const aliases = result.aliases || [];
         return `
-            <div class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-[#293142]"${
+            <div class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-gray-800"${
                 details.note ? ` title="${escapeAttr(details.note)}"` : ''
             }>
                 ${

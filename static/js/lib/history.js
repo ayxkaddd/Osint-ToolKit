@@ -54,7 +54,7 @@ function showResultLoadNotification() {
     const notification = document.createElement('div');
     notification.id = 'resultLoadNotification';
     notification.className =
-        'fixed bottom-20 left-6 bg-[#1a1b26] border border-purple-500/40 text-white rounded-xl shadow-2xl z-40 max-w-sm w-full slide-in';
+        'fixed bottom-20 left-6 bg-gray-900 border border-purple-500/40 text-white rounded-xl shadow-2xl z-40 max-w-sm w-full slide-in';
     notification.innerHTML = `
         <div class="p-4">
             <div class="flex items-start gap-3">
@@ -123,7 +123,7 @@ function showLiveResultBanner() {
     const banner = document.createElement('div');
     banner.id = 'liveResultBanner';
     banner.className =
-        'mb-5 bg-[#1a1b26] border border-purple-500/40 rounded-xl px-4 py-2.5 flex items-center gap-3 text-sm';
+        'mb-5 bg-gray-900 border border-purple-500/40 rounded-xl px-4 py-2.5 flex items-center gap-3 text-sm';
     banner.innerHTML = `
         <span class="block w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse shrink-0"></span>
         <span class="flex-1 text-gray-200">This lookup is still running in the background - the page updates as results arrive.</span>
@@ -145,7 +145,7 @@ function showSavedResultBar(record, investigationId) {
     const bar = document.createElement('div');
     bar.id = 'savedResultBar';
     bar.className =
-        'mb-5 bg-[#1a1b26] border border-gray-700 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm';
+        'mb-5 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm';
     const method = typeof methodLabel === 'function' ? methodLabel(record.method_name) : record.method_name;
     const when = record.timestamp ? `${timeAgo(record.timestamp)} · ${fmtDateTime(record.timestamp)}` : '';
     const link = `/api/investigations/${encodeURIComponent(investigationId)}/view#result-${encodeURIComponent(record.result_id)}`;
@@ -284,7 +284,7 @@ export function showResultSelector() {
     modal.id = 'historyModal';
     modal.className = 'fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4';
     modal.innerHTML = `
-        <div class="bg-[#1a1b26] rounded-2xl border border-gray-700 w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh] slide-in">
+        <div class="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh] slide-in">
             <div class="p-5 border-b border-gray-800 flex justify-between items-center">
                 <div>
                     <h3 class="text-lg font-bold text-white">Saved results</h3>

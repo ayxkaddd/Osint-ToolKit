@@ -260,7 +260,7 @@ export const editing = {
         this.tray.innerHTML = empty
             ? '<p class="px-4 py-3 text-gray-500">Nothing hidden. Select a node and press H to hide it, Delete to take it off the graph.</p>'
             : `${section('Hidden', s.hidden, 'Hidden from view (H)')}${section('Taken off the graph', s.removed, 'Removed from this graph only; the results stay in the case')}
-               <div class="flex justify-end gap-2 px-3 py-2 mt-1 border-t border-[#24283b]">
+               <div class="flex justify-end gap-2 px-3 py-2 mt-1 border-t border-gray-800">
                    <button type="button" data-tray-all class="text-xs text-purple-300 hover:text-white">Show all</button>
                </div>`;
     },
