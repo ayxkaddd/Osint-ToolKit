@@ -50,14 +50,16 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 BSSID_RE = re.compile(r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
 PHONE_TEXT_RE = re.compile(r"\+\d[\d\s().-]{7,18}\d")
 # A link to pay someone that says who is paid (services/payment_links.py reads it): Stripe
-# checkout (with the #... part that holds the key) and payment links, SumUp, Revolut, Lydia
+# checkout (with the #... part that holds the key) and payment links, SumUp, Revolut (a profile,
+# pocket, transfer link, money request or split bill), Lydia, a monobank jar
 PAYMENT_LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:"
     r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
     r"|(?:buy|donate|book)\.stripe\.com/[A-Za-z0-9_]{6,}"
-    r"|pay\.sumup\.com/b2c/[A-Za-z0-9]{4,}"
-    r"|revolut\.me/@?[A-Za-z0-9_.-]*[A-Za-z0-9_]"
-    r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_]"
+    r"|pay\.sumup\.com/(?:b2c|r/s|r)/[A-Za-z0-9]{4,}"
+    r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,}|@?[A-Za-z0-9_.-]*[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]+)?)"
+    r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
+    r"|send\.monobank\.ua/(?:jar/)?[A-Za-z0-9]{8,12}(?![A-Za-z0-9])"
     r")", re.I)
 # IDs that tie websites to one owner: a Stripe account, Google Analytics (the account, not
 # the property: UA-123-1 and UA-123-2 are one owner's), GA4, Tag Manager, AdSense, Meta pixel,

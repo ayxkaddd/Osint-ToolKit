@@ -5,7 +5,6 @@ window.currentService = 'payment_link';
 const paymentEls = {
     form: document.getElementById('paymentForm'),
     input: document.getElementById('paymentInput'),
-    sumupEmail: document.getElementById('paymentSumupEmail'),
     submit: document.getElementById('paymentSubmit'),
     loading: document.getElementById('paymentLoading'),
     result: document.getElementById('paymentResult'),
@@ -23,7 +22,6 @@ async function lookupPayment() {
     paymentEls.submit.disabled = true;
     try {
         const params = new URLSearchParams({ link });
-        if (paymentEls.sumupEmail.checked) params.set('sumup_email', 'true');
         const response = await fetch(`/api/payment/link?${params}`);
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
