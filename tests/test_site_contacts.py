@@ -163,7 +163,8 @@ def test_a_stripe_checkout_link_says_who_is_paid():
     merchant = asyncio.run(payment_links.resolve(link, client))
     assert merchant["name"] == "Jdoe Trading" and merchant["email"] == "help@jdoe-shop.de"
     assert merchant["phone"] == "+4930901820" and merchant["statement_descriptor"] == "JDOE SHOP"
-    assert merchant["product"] == "Gift card" and merchant["currency"] == "EUR"
+    # the currency is the one Stripe shows the visitor, not the merchant's
+    assert merchant["product"] == "Gift card" and "currency" not in merchant
     method, _, sent = client.asked[0]
     assert method == "POST" and sent["key"] == "pk_live_51ABCDEFGHIJKLMNOPxyz123456"
     entities = payment_links.merchant_entities(merchant)
@@ -197,42 +198,129 @@ def test_a_stripe_checkout_that_ended_or_lost_its_key_says_so():
 
 
 def test_a_stripe_payment_link_opens_a_session_like_a_visitor():
-    page = '<script>window.__ = {"key": "pk_live_51ABCDEFGHIJKLMNOPxyz123456", "id": "plink_1Abc23"}</script>'
-    client = FakeClient({
-        "https://buy.stripe.com/abc123def": Answer(200, page, "https://buy.stripe.com/abc123def"),
-        "https://api.stripe.com/v1/payment_pages/for_plink": Answer(200, {"session_id": "cs_live_new1"}),
-        "https://api.stripe.com/v1/payment_pages/cs_live_new1/init": Answer(200, {"account_settings": ACCOUNT}),
-    })
+    # what the link's page asks: the link's key and account, then a session (as for any visitor)
+    client = FakeClient({"https://merchant-ui-api.stripe.com/payment-links/abc123def": lambda method, url: (
+        Answer(200, {"key": "pk_live_51ABCDEFGHIJKLMNOPxyz123456", "id": "plink_1Abc23", "stripe_account": None,
+                     "merchant": "acct_1ABCDEFGHIJKLMNO"}) if method == "GET" else
+        Answer(200, {"session_id": "cs_live_new1", "account_settings": ACCOUNT, "currency": "uah"}))})
     merchant = asyncio.run(payment_links.resolve("buy.stripe.com/abc123def", client))
     assert merchant["email"] == "help@jdoe-shop.de" and merchant["account_id"] == "acct_1ABCDEFGHIJKLMNO"
-    assert client.asked[1][2]["payment_link"] == "plink_1Abc23"
+    assert [m for m, _, _ in client.asked] == ["GET", "POST"]
+    # the currency is the visitor's (Stripe converts prices), not the merchant's
+    assert "currency" not in merchant
+    gone = FakeClient({})
+    with pytest.raises(payment_links.PaymentLinkError, match="no such payment link"):
+        asyncio.run(payment_links.resolve("https://buy.stripe.com/abc123def", gone))
 
 
-def test_sumup_reads_the_email_only_when_allowed():
-    page = '{"merchant_name": "Jdoe Bakery", "merchant_code": "MC123", "amount": 12.5, "currency": "EUR", ' \
-           '"checkout_id": "0f8fad5b-d9cb-469f-a165-70867728950e"}'
-    answers = {"https://pay.sumup.com/b2c/QXYZ1234": Answer(200, page),
-               "https://api.sumup.com/v0.1/checkouts/": Answer(200, {"pay_to_email": "bakery@jdoe.test", "merchant_country": "DE"})}
-    quiet = FakeClient(answers)
-    merchant = asyncio.run(payment_links.resolve("pay.sumup.com/b2c/QXYZ1234", quiet))
+def sumup_page(props: dict) -> str:
+    return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps({"props": {"pageProps": props}})}</script></html>'
+
+
+def test_sumup_reads_the_merchant_from_the_page():
+    # the page names the merchant; the lookup only reads it (one GET, nothing started)
+    reusable = FakeClient({"https://pay.sumup.com/b2c/QXYZ1234": Answer(200, sumup_page({"token": {
+        "code": "QXYZ1234", "type": "VARIABLE_AMOUNT", "active": True, "merchantName": "Jdoe Bakery",
+        "merchantCode": "MC123", "description": "Donate here", "currency": "EUR", "country": "DE", "minAmount": 100}}))})
+    merchant = asyncio.run(payment_links.resolve("pay.sumup.com/b2c/QXYZ1234", reusable))
+    assert merchant["name"] == "Jdoe Bakery" and merchant["merchant_code"] == "MC123" and merchant["country"] == "DE"
+    assert merchant["link_type"] == "reusable, any amount" and "amount" not in merchant
+    assert "note" not in merchant and [m for m, _, _ in reusable.asked] == ["GET"]
+    # a one-checkout link: its amount, read from the page
+    bread = FakeClient({"https://pay.sumup.com/b2c/QCHK5678": Answer(200, sumup_page({
+        "checkout": {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "amount": 12.5, "currency": "EUR",
+                     "description": "Bread"},
+        "merchant": {"merchant_name": "Jdoe Bakery", "merchant_code": "MC123"}}))})
+    merchant = asyncio.run(payment_links.resolve("pay.sumup.com/b2c/QCHK5678", bread))
     assert merchant["name"] == "Jdoe Bakery" and merchant["amount"] == "12.5" and "email" not in merchant
-    assert "failed payment attempt" in merchant["note"]
-    assert [m for m, _, _ in quiet.asked] == ["GET"]           # nothing was started
-    allowed = FakeClient(answers)
-    merchant = asyncio.run(payment_links.resolve("pay.sumup.com/b2c/QXYZ1234", allowed, sumup_email=True))
-    assert merchant["email"] == "bakery@jdoe.test" and [m for m, _, _ in allowed.asked] == ["GET", "PUT"]
+    assert [m for m, _, _ in bread.asked] == ["GET"]
+    # a fixed-amount reusable link: the amount is in pence on the page (400 is 4.00)
+    fixed = FakeClient({"https://pay.sumup.com/b2c/QFIX0000": Answer(200, sumup_page({"token": {
+        "type": "FIXED_AMOUNT", "active": True, "merchantName": "Jdoe School", "amount": 400, "currency": "GBP"}}))})
+    ticket = asyncio.run(payment_links.resolve("https://pay.sumup.com/r/s/QFIX0000", fixed))
+    assert ticket["amount"] == "4.00" and ticket["link_type"] == "reusable, fixed amount"
+    # an inactive link says so
+    closed = FakeClient({"https://pay.sumup.com/b2c/QOLD0000": Answer(200, sumup_page({
+        "flow": "inactive", "token": {"active": False, "merchantName": "Jdoe Bakery", "type": "FIXED_AMOUNT"}}))})
+    assert asyncio.run(payment_links.resolve("pay.sumup.com/b2c/QOLD0000", closed))["closed"] is True
 
 
-def test_revolut_and_lydia():
+REVOLUT_PROFILE = {"firstName": "John", "lastName": "Doe", "country": "LT", "username": "jdoe", "baseCurrency": "EUR",
+                   "plan": "METAL", "paymentMethods": ["revolut", "card", "bank_transfer"]}
+
+
+def test_a_revolut_profile_gives_the_person_and_the_bank_details_a_payer_gets():
     client = FakeClient({
-        "https://revolut.me/api/web-profile/jdoe": Answer(200, {"firstName": "John", "lastName": "Doe", "country": "LT",
-                                                                 "baseCurrency": "EUR"}),
-        "https://pots.lydia.me/collect/moneypotdata?slug=jdoe-pot": Answer(200, {
-            "collector_name": "John Doe", "title": "Birthday", "collectIban": "FR76 3000 6000 0112 3456 7890 189",
-            "collectBic": "AGRIFRPP", "total_collected": 120})})
-    revolut = asyncio.run(payment_links.resolve("https://revolut.me/jdoe", client))
+        "https://revolut.me/api/web-profile/jdoe/profile-type": Answer(200, {"profileType": "INDIVIDUAL"}),
+        "https://revolut.me/api/web-profile/jdoe/bank-transfer/details?currency=EUR": Answer(200, {
+            "beneficiaryName": "John Doe", "reference": "ABC123",
+            "local": {"type": "LOCAL", "currency": "EUR", "fields": [{"title": "IBAN", "value": "LT12 3250 0123 4567 8901"},
+                                                                     {"title": "BIC", "value": "REVOLT21"}]}}),
+        "https://revolut.me/api/web-profile/jdoe": Answer(200, REVOLUT_PROFILE),
+    })
+    revolut = asyncio.run(payment_links.lookup("https://revolut.me/@jdoe", client))
     assert revolut["name"] == "John Doe" and revolut["country"] == "LT" and revolut["username"] == "jdoe"
-    lydia = asyncio.run(payment_links.resolve("pots.lydia.me/collect/jdoe-pot", client))
+    assert revolut["account_type"] == "personal" and revolut["plan"] == "METAL" and revolut["kind"] == "person"
+    assert revolut["account_holder"] == "John Doe" and revolut["iban"] == "LT1232500123456789 01".replace(" ", "")
+    assert revolut["bank_accounts"][0]["fields"][1] == ["BIC", "REVOLT21"]
+    assert revolut["entities"]["name"] == ["John Doe"] and revolut["entities"]["username"] == ["jdoe"]
+    # every call was a read
+    assert {m for m, _, _ in client.asked} == {"GET"}
+
+
+def test_a_revolut_business_and_the_links_people_make():
+    business = FakeClient({
+        "https://revolut.me/api/web-profile/jdoeshop/profile-type": Answer(200, {"profileType": "BUSINESS"}),
+        "https://revolut.me/api/web-profile/jdoeshop": Answer(200, {**REVOLUT_PROFILE, "paymentMethods": ["card"]})})
+    shop = asyncio.run(payment_links.lookup("revolut.me/jdoeshop", business))
+    # a business's name isn't a person's, and no bank details were asked for (not offered)
+    assert shop["kind"] == "business" and "name" not in shop["entities"]
+    assert not any("bank-transfer" in url for _, url, _ in business.asked)
+    request = FakeClient({"https://revolut.me/api/money-request/AbC123": Answer(200, {
+        "id": "1", "state": "ACTIVE", "amount": 2550, "currency": "EUR", "comment": "Concert tickets",
+        "requester": {"id": "9", "country": "LT", "firstName": "Jane", "lastName": "Roe", "referralCode": "x"}})})
+    asked = asyncio.run(payment_links.lookup("https://revolut.me/r/AbC123", request))
+    assert asked["name"] == "Jane Roe" and asked["amount"] == "25.50 EUR" and asked["link_type"] == "money request"
+    assert asked["description"] == "Concert tickets" and asked["status"] == "active"
+    transfer = FakeClient({
+        "https://revolut.me/api/transfer-link/XyZ987": Answer(200, {
+            "id": "2", "state": "ACTIVE", "code": "XyZ987", "receiveUrl": "", "amount": 1000, "currency": "GBP",
+            "owner": {"id": "3", "firstName": "John", "lastName": "Doe", "country": "GB", "username": "jdoe"}}),
+        "https://revolut.me/api/web-profile/jdoe/profile-type": Answer(200, {"profileType": "INDIVIDUAL"}),
+        "https://revolut.me/api/web-profile/jdoe": Answer(200, {**REVOLUT_PROFILE, "paymentMethods": []})})
+    sent = asyncio.run(payment_links.lookup("revolut.me/p/XyZ987", transfer))
+    assert sent["name"] == "John Doe" and sent["username"] == "jdoe" and sent["link_type"] == "transfer link"
+    with pytest.raises(payment_links.PaymentLinkError, match="No Revolut profile"):
+        asyncio.run(payment_links.resolve("revolut.me/nobody", FakeClient({})))
+
+
+def test_a_monobank_jar_gives_its_owner():
+    client = FakeClient({
+        "https://send.monobank.ua/api/handler": Answer(200, {
+            "clientType": "jar", "name": "На дрон", "ownerName": "Іван Петренко", "description": "Збираємо на дрон",
+            "jarAmount": 1234550, "jarGoal": 5000000, "currency": "980", "jarStatus": "ACTIVE",
+            "extJarId": "LongJarId123", "avatar": "https://icons.monobank.com.ua/x.png"}),
+        "https://api.monobank.ua/bank/jar/LongJarId123": Answer(200, {"jarId": "Jr7Kx9Qm21", "closed": False})})
+    jar = asyncio.run(payment_links.lookup("https://send.monobank.ua/jar/Jr7Kx9Qm21", client))
+    assert jar["name"] == "Іван Петренко" and jar["product"] == "На дрон" and jar["currency"] == "UAH"
+    assert jar["amount"] == "12 345.50" and jar["goal"] == "50 000.00" and "closed" not in jar
+    assert jar["kind"] == "person" and jar["entities"]["name"] == ["Іван Петренко"]
+    assert client.asked[0][2] == {"c": "hello", "clientId": "Jr7Kx9Qm21", "Pc": "random"}
+    # a charity's jar is the charity's, not a person's
+    charity = FakeClient({"https://send.monobank.ua/api/handler": Answer(200, {
+        "name": "Медевак", "ownerName": "Благодійний фонд", "blago": True, "jarStatus": "CLOSED", "currency": "980"})})
+    fund = asyncio.run(payment_links.lookup("send.monobank.ua/jar/44tvM9EUr5", charity))
+    assert fund["kind"] == "business" and fund["account_type"] == "charity" and fund["closed"] is True
+    with pytest.raises(payment_links.PaymentLinkError, match="no jar"):
+        asyncio.run(payment_links.resolve("send.monobank.ua/jar/zzqNotReal1", FakeClient({
+            "https://send.monobank.ua/api/handler": Answer(200, {"errCode": "FIND_NOT_FOUND", "errText": "Not found"})})))
+
+
+def test_lydia():
+    client = FakeClient({"https://pots.lydia.me/collect/moneypotdata?slug=jdoe-pot": Answer(200, {
+        "collector_name": "John Doe", "title": "Birthday", "collectIban": "FR76 3000 6000 0112 3456 7890 189",
+        "collectBic": "AGRIFRPP", "total_collected": 120})})
+    lydia = asyncio.run(payment_links.resolve("https://pots.lydia.me/collect/pots?id=jdoe-pot", client))
     assert lydia["iban"] == "FR7630006000011234567890189" and lydia["country"] == "FR" and lydia["amount"] == "120"
     # a person, named as an identifier (a business's name is not a person's)
     assert payment_links.merchant_entities(lydia)["name"] == ["John Doe"]
@@ -264,6 +352,14 @@ def test_payment_links_are_found_wherever_they_are_written():
     assert found["https://stripe.com/docs"] == "url"
     assert [(e.type, e.value) for e in detect("UA-1234567-2")] == [("site_id", "UA-1234567")]
     assert detect("buy.stripe.com/abc123def")[0].type == "payment_link"
+    # Revolut's other links, monobank jars; a jar's help page is not one
+    for link in ("https://pay.sumup.com/r/s/QZX8KD4M", "pay.sumup.com/r/QZX8KD4M",
+                 "https://pots.lydia.me/collect/pots?id=12345-example", "https://revolut.me/r/AbC123", "revolut.me/p/XyZ987", "revolut.me/splitbill/abc123",
+                 "revolut.me/jdoe/pocket/x1y2", "https://send.monobank.ua/jar/Jr7Kx9Qm21", "send.monobank.ua/Jr7Kx9Qm21"):
+        assert detect(link)[0].type == "payment_link", link
+    assert all(e.type != "payment_link" for e in detect("send.monobank.ua/owner.html"))
+    text = {e.value: e.type for e, _ in extract_entities({"text": "Банка: https://send.monobank.ua/jar/Kp3Mn7Rx92 дякую"}, "telegram")}
+    assert text["https://send.monobank.ua/jar/Kp3Mn7Rx92"] == "payment_link"
 
 
 STRIPE_SESSION = Answer(200, {"account_id": "acct_1JDOESHOP0000000", "business_name": "Jdoe Trading",
@@ -273,14 +369,14 @@ STRIPE_SESSION = Answer(200, {"account_id": "acct_1JDOESHOP0000000", "business_n
 def test_the_lookup_is_saved_as_the_site_its_accounts_and_payments():
     profile = '<script type="application/ld+json">{"@type": "ProfilePage", "mainEntity": {"@type": "Person", ' \
               '"name": "Jdoe Shop", "description": "Handmade in Berlin"}}</script>'
-    plink = '<script>{"key": "pk_live_51ABCDEFGHIJKLMNOPxyz123456", "id": "plink_1Abc23"}</script>'
     client = FakeClient({
         "https://jdoe-shop.de/static/app.js": Answer(200, "Stripe('pk_live_51JDOESHOP0000000TestKeyOnly123')"),
         "https://jdoe-shop.de/": Answer(200, SHOP.replace("{cf}", "00"), "https://jdoe-shop.de/"),
         "https://api.stripe.com/v1/elements/sessions": STRIPE_SESSION,
         "https://instagram.com/jdoeshop": Answer(200, profile),
-        "https://buy.stripe.com/test_00g5kX1aB2cD": Answer(200, plink),
-        "https://api.stripe.com/v1/payment_pages/for_plink": Answer(200, {"account_settings": ACCOUNT}),
+        "https://merchant-ui-api.stripe.com/payment-links/test_00g5kX1aB2cD": lambda method, url: (
+            Answer(200, {"key": "pk_live_51ABCDEFGHIJKLMNOPxyz123456", "id": "plink_1Abc23"}) if method == "GET"
+            else Answer(200, {"account_settings": ACCOUNT})),
     })
     result = asyncio.run(site_contacts.lookup("jdoe-shop.de", client))
     assert result["host"] == "jdoe-shop.de" and result["pages"][0] == "/"
@@ -348,7 +444,7 @@ def test_the_modules_pages_and_their_answers(client, investigation, monkeypatch)
     async def site(domain, client):
         return _site(domain, []) if domain == "jdoe-shop.de" else {"domain": domain, "pages": [], "problems": ["HTTP 503"]}
 
-    async def ended(link, client, sumup_email=False):
+    async def ended(link, client):
         raise payment_links.PaymentLinkError("This checkout has ended")
     monkeypatch.setattr(site_contacts, "lookup", site)
     monkeypatch.setattr(payment_links, "lookup", ended)

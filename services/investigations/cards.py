@@ -662,7 +662,7 @@ def read_cavalier(result: dict, method: str, subject: list[str]) -> list[dict[st
 
 
 def _merchant_card(m: dict, path: str) -> dict[str, Any]:
-    """Who a payment link pays: a person (Revolut, Lydia) or a business. A Stripe merchant is
+    """Who a payment link pays: a person (Revolut, Lydia, a monobank jar) or a business. A Stripe merchant is
     one card per Stripe account, whichever link or site it was found by."""
     kind = "person" if m.get("kind") == "person" else "registration"
     provider = _text(m.get("provider"), 40) or "Payment"
@@ -670,14 +670,17 @@ def _merchant_card(m: dict, path: str) -> dict[str, Any]:
     return card(kind, [path], m.get("name") or f"{provider} merchant",
                 key=f"registration:stripe:{m['account_id']}" if m.get("account_id")
                 else f"{kind}:{site_id(provider)}:{m.get('link')}",
-                subtitle=f"{provider} · payment link", site=host(m.get("link")), url=_text(m.get("link"), 2000) or None,
+                subtitle=f"{provider} · {m.get('link_type') or 'payment link'}", site=host(m.get("link")), url=_text(m.get("link"), 2000) or None,
                 relation="paid through", category="payments", own=[("payment_link", m.get("link"))],
                 facts=facts_from([("Name", m.get("name")), ("Email", m.get("email")), ("Phone", m.get("phone")),
                                   ("Website", m.get("website")), ("Country", m.get("country")),
                                   ("Statement descriptor", m.get("statement_descriptor")), ("Product", m.get("product")),
-                                  ("Amount", amount), ("IBAN", m.get("iban")), ("BIC", m.get("bic")),
-                                  ("Revtag", m.get("username")), ("Stripe account", m.get("account_id")),
-                                  ("Merchant code", m.get("merchant_code")), ("Note", m.get("note"))]))
+                                  ("Amount", amount), ("Goal", m.get("goal")), ("Link", m.get("link_type")),
+                                  ("Account holder", m.get("account_holder")), ("IBAN", m.get("iban")),
+                                  ("BIC", m.get("bic")), ("Revtag", m.get("username")),
+                                  ("Account", m.get("account_type")), ("Plan", m.get("plan")),
+                                  ("Stripe account", m.get("account_id")), ("Merchant code", m.get("merchant_code")),
+                                  ("Status", "closed" if m.get("closed") else m.get("status")), ("Note", m.get("note"))]))
 
 
 def read_payment_link(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:

@@ -290,7 +290,7 @@
         },
         {
             "name": "Payment link",
-            "description": "Who a Stripe, SumUp, Revolut or Lydia payment link pays",
+            "description": "Who a Stripe, SumUp, Revolut, Lydia or monobank jar link pays",
             "endpoint": "/payment",
             "icon": "credit-card",
             "icon_color": "green",

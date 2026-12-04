@@ -339,7 +339,20 @@ const webChips = (type, values) => (values || []).map((v) => pivotChip(type, v))
 // Who a payment link pays (payment_links.lookup), as a card
 function renderPaymentLink(m) {
     if (!m || !m.provider) return renderValue(m);
-    const amount = m.amount ? [m.amount, m.currency].filter(Boolean).join(' ') : '';
+    const withCurrency = (value) =>
+        value ? [value, /[A-Z]{3}$/.test(value) ? '' : m.currency].filter(Boolean).join(' ') : '';
+    // a jar or a pot shows what it collected, a link what it asks for
+    const collected = m.link_type === 'jar' || m.provider === 'Lydia';
+    const who = m.kind === 'person' ? 'person' : m.account_type === 'charity' ? 'charity' : 'merchant';
+    // a Revolut account's bank details, as the page gives them to a payer who chooses a transfer
+    const banks = (m.bank_accounts || [])
+        .map(
+            (
+                b
+            ) => `<div class="mb-1"><span class="text-xs text-gray-500">${escapeHtml(b.type === 'local' ? 'Local' : 'International')}${b.currency ? ` · ${escapeHtml(b.currency)}` : ''}</span>
+                ${(b.fields || []).map(([title, value]) => `<div><span class="text-gray-400">${escapeHtml(title)}:</span> <span class="font-mono">${escapeHtml(value)}</span></div>`).join('')}</div>`
+        )
+        .join('');
     const pages = [
         ['Support', m.support_url],
         ['Privacy policy', m.privacy_url],
@@ -353,7 +366,7 @@ function renderPaymentLink(m) {
             <div class="flex items-start gap-3 mb-3">
                 ${m.logo ? `<img src="${escapeAttr(safeUrl(m.logo))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-lg object-cover border border-gray-700">` : `<div class="w-12 h-12 rounded-lg bg-gray-800 flex items-center justify-center"><i class="fas ${m.kind === 'person' ? 'fa-user' : 'fa-store'} text-gray-400"></i></div>`}
                 <div class="min-w-0">
-                    <div class="text-xs uppercase tracking-wider text-gray-500">${escapeHtml(m.provider)} · ${m.kind === 'person' ? 'person' : 'merchant'}</div>
+                    <div class="text-xs uppercase tracking-wider text-gray-500">${escapeHtml(m.provider)} · ${who}${m.link_type ? ` · ${escapeHtml(m.link_type)}` : ''}</div>
                     <div class="text-lg font-bold text-white break-words">${m.name ? (m.kind === 'person' ? pivotText('name', m.name) : escapeHtml(m.name)) : 'No name given'}</div>
                 </div>
             </div>
@@ -362,17 +375,23 @@ function renderPaymentLink(m) {
             ${webRow('Website', m.website ? `${webLink(m.website)}` : '')}
             ${webRow('Country', escapeHtml(m.country || ''))}
             ${webRow('Statement descriptor', escapeHtml(m.statement_descriptor || ''))}
-            ${webRow('Product', escapeHtml(m.product || ''))}
-            ${webRow('Amount', escapeHtml(amount))}
-            ${webRow('IBAN', m.iban ? `<span class="font-mono">${escapeHtml(m.iban)}</span>` : '')}
-            ${webRow('BIC', escapeHtml(m.bic || ''))}
+            ${webRow(m.link_type === 'jar' ? 'Jar' : 'Product', escapeHtml(m.product || ''))}
+            ${webRow(collected ? 'Collected' : 'Amount', escapeHtml(withCurrency(m.amount)))}
+            ${webRow('Goal', escapeHtml(withCurrency(m.goal)))}
+            ${webRow('Paid back', escapeHtml(m.paid || ''))}
+            ${webRow('Account holder', m.account_holder ? pivotText('name', m.account_holder) : '')}
+            ${webRow('IBAN', m.iban && !banks ? `<span class="font-mono">${escapeHtml(m.iban)}</span>` : '')}
+            ${webRow('BIC', m.bic && !banks ? escapeHtml(m.bic) : '')}
+            ${webRow('Bank details', banks)}
             ${webRow('Revtag', m.username ? pivotChip('username', m.username) : '')}
+            ${webRow('Account', m.account_type !== 'charity' ? escapeHtml(m.account_type || '') : '')}
+            ${webRow('Plan', escapeHtml(m.plan ? m.plan.toLowerCase() : ''))}
             ${webRow('Payment methods', escapeHtml(m.payment_methods || ''))}
             ${webRow('Description', escapeHtml(m.description || ''))}
             ${webRow('Merchant code', escapeHtml(m.merchant_code || ''))}
             ${webRow('Stripe account', m.account_id ? pivotChip('site_id', m.account_id) : '')}
             ${webRow('Pages', pages)}
-            ${webRow('Status', m.closed ? 'closed' : '')}
+            ${webRow('Status', escapeHtml(m.closed ? 'closed' : m.status || ''))}
             ${webRow('Link', m.link ? webLink(m.link, m.link.length > 70 ? `${m.link.slice(0, 69)}…` : m.link) : '')}
             ${m.note ? `<p class="mt-3 text-xs text-yellow-200/90 bg-yellow-900/20 border border-yellow-800/50 rounded-lg px-3 py-2">${escapeHtml(m.note)}</p>` : ''}
         </section>`;

@@ -160,7 +160,7 @@ const PIVOT_SHAPES = {
     name: /^(?=.*\p{L}{2}.*\s.*\p{L}{2})[\p{L}][\p{L}'’ʼ.-]*(?:\s+[\p{L}][\p{L}'’ʼ.-]*){1,3}$/u,
     // as services/entities.py PAYMENT_LINK_RE and SITE_ID_RE
     payment_link:
-        /^(?:https?:\/\/)?(?:www\.)?(?:checkout\.stripe\.com\/[a-z]\/pay\/cs_(?:live|test)_\w+(?:#\S+)?|(?:buy|donate|book)\.stripe\.com\/\w{6,}|pay\.sumup\.com\/b2c\/\w{4,}|revolut\.me\/@?[\w.-]*\w|pots\.lydia\.me\/collect\/[\w.-]*\w)$/i,
+        /^(?:https?:\/\/)?(?:www\.)?(?:checkout\.stripe\.com\/[a-z]\/pay\/cs_(?:live|test)_\w+(?:#\S+)?|(?:buy|donate|book)\.stripe\.com\/\w{6,}|pay\.sumup\.com\/(?:b2c|r\/s|r)\/\w{4,}|revolut\.me\/(?:(?:p|r|splitbill)\/[\w-]{3,}|@?[\w.-]*\w(?:\/pocket\/[\w-]+)?)|pots\.lydia\.me\/collect\/[\w.-]*\w(?:\?id=[\w.-]*\w)?|send\.monobank\.ua\/(?:jar\/)?[A-Za-z0-9]{8,12})$/i,
     site_id:
         /^(?:acct_[A-Za-z0-9]{16}|UA-\d{4,10}|G-[A-Z0-9]{6,12}|GTM-[A-Z0-9]{4,9}|ca-pub-\d{10,20}|fb-pixel-\d{10,20}|ym-\d{5,10})$/,
 };

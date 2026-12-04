@@ -3,20 +3,26 @@
 The method is the one ShopOSINT (github.com/redsecurityfr/ShopOSINT, roso.info/shoposint)
 showed: ask each provider's own API what its payment page asks it, without paying.
 
-- Stripe: a checkout link (checkout.stripe.com/c/pay/cs_...#..., also /g/pay/...) carries the merchant's
-  publishable key in its #... part (base64, each byte XOR 5); the page then asks
-  ``POST /v1/payment_pages/<session>/init``, whose answer has the business name, support
-  email and phone, website and country. When a platform takes the payment for another
-  business (Stripe Connect), the key is the platform's and the #... part also names the
-  business's account, sent along as ``_stripe_account``. A payment link (buy.stripe.com/...) makes a new
-  session for each visitor: its page names the key and the link, and
-  ``POST /v1/payment_pages/for_plink`` opens the session. Sessions end within a day.
-- SumUp: the payment page (pay.sumup.com/b2c/...) names the merchant and the amount. The
-  merchant's email is only in the answer to starting a card payment, which leaves a failed
-  payment attempt the merchant sees and uses up one of the link's few attempts: only when
-  asked (``sumup_email``).
-- Revolut (revolut.me/<tag>) and Lydia (pots.lydia.me/collect/<pot>): the public profile
-  and the pot's page data: the name, country, the pot's IBAN.
+- Stripe checkout (checkout.stripe.com/c/pay/cs_...#..., also /g/pay/...): the #... part holds
+  the merchant's publishable key (base64, each byte XOR 5); the page then asks
+  ``POST /v1/payment_pages/<session>/init``, whose answer has the business name, support email
+  and phone, website and country. When a platform takes the payment for another business
+  (Stripe Connect), the key is the platform's and the #... part also names the business's
+  account, sent along as ``_stripe_account``. Sessions end within a day.
+- Stripe payment link (buy.stripe.com/<id>, also donate. and book.): the page asks
+  merchant-ui-api.stripe.com for the link's key and account (``GET payment-links/<id>``),
+  then opens a session for the visitor (``POST payment-links/<id>``), whose answer is a
+  checkout's. Links don't expire.
+- SumUp (pay.sumup.com/b2c/<code>, /r/<code>, /r/s/<code>): the page's own data names the
+  merchant, its merchant code, country and currency.
+- Revolut (revolut.me/<tag>, /<tag>/pocket/<code>, /p/<code>, /r/<code>, /splitbill/<code>):
+  the profile (first and last name, country, plan, personal or business), the bank details
+  it gives payers who choose a bank transfer (the account holder's name, IBAN), and who made
+  a money request, a transfer link, a split bill or a pocket.
+- Lydia (pots.lydia.me/collect/<pot>, /collect/pots?id=<pot>): the pot's organiser, its IBAN and what it collected.
+- monobank jar (send.monobank.ua/jar/<id>): the owner's name, the jar's title, description,
+  what it collected and its goal (``POST send.monobank.ua/api/handler``, then
+  ``GET api.monobank.ua/bank/jar/<long id>``).
 
 A Stripe publishable key on a site's pages (pk_live_...) names the account it belongs to;
 ``stripe_account`` asks what Stripe's payment form asks when it loads (no payment, no
@@ -35,14 +41,17 @@ from services.entities import norm_payment_link
 from utils.browser_client import BrowserClient, RequestError
 
 STRIPE_API = "https://api.stripe.com/v1"
+STRIPE_UI_API = "https://merchant-ui-api.stripe.com"
 STRIPE_KEY_RE = re.compile(r"pk_live_[A-Za-z0-9]{20,}")
 STRIPE_SESSION_RE = re.compile(r"cs_(?:live|test)_[A-Za-z0-9]+")
-STRIPE_PLINK_RE = re.compile(r"plink_[A-Za-z0-9]+")
 STRIPE_ACCOUNT_RE = re.compile(r"acct_[A-Za-z0-9]{16}")
-SUMUP_CHECKOUT_RE = re.compile(r'"checkout_id"\s*:\s*"([0-9a-f-]{36})"', re.I)
+NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+REVOLUT_API = "https://revolut.me/api"
 PROVIDERS = {"checkout.stripe.com": "Stripe", "buy.stripe.com": "Stripe", "donate.stripe.com": "Stripe",
              "book.stripe.com": "Stripe", "pay.sumup.com": "SumUp", "revolut.me": "Revolut",
-             "pots.lydia.me": "Lydia"}
+             "pots.lydia.me": "Lydia", "send.monobank.ua": "monobank"}
+# ISO 4217 numbers monobank answers with
+CURRENCIES = {980: "UAH", 840: "USD", 978: "EUR", 826: "GBP", 985: "PLN", 203: "CZK", 348: "HUF"}
 # Merchant category codes Stripe answers with, the ones shops behind fraud reports use most
 MCC = {"5734": "Computer software stores", "5817": "Digital goods: software and apps",
        "5815": "Digital goods: media", "5816": "Digital goods: games", "5818": "Digital goods: large merchant",
@@ -135,7 +144,6 @@ def _stripe_merchant(page: dict, session: Optional[str]) -> dict[str, Any]:
         "terms_url": _clean(account.get("terms_of_service_url")),
         "account_id": _clean(account.get("account_id")),
         "product": ", ".join(products[:5]) or None,
-        "currency": (_clean(page.get("currency")) or "").upper() or None,
         "session": session,
         "test": page.get("livemode") is False,
     }
@@ -148,6 +156,11 @@ async def _stripe_post(client: BrowserClient, path: str, data: dict) -> dict:
                                                  "Referer": "https://checkout.stripe.com/"})
     except RequestError as e:
         raise PaymentLinkError(f"Stripe did not answer ({e})") from None
+    return _stripe_answer(response)
+
+
+def _stripe_answer(response) -> dict:
+    """A Stripe answer, or the reason it isn't one in words."""
     body = _json(response)
     if response.status_code != 200 or not isinstance(body, dict):
         message = str(((body or {}).get("error") or {}).get("message") or "") if isinstance(body, dict) else ""
@@ -185,31 +198,33 @@ async def _stripe_checkout(link: str, client: BrowserClient) -> dict[str, Any]:
 
 
 async def _stripe_payment_link(link: str, client: BrowserClient) -> dict[str, Any]:
-    """buy.stripe.com/...: its page names the key and the link (plink_...); a session is
-    opened for it as for any visitor."""
+    """buy.stripe.com/<id> (also donate. and book.): what the link's page asks Stripe, a session
+    opened for the visitor as for anyone who opens the link."""
+    parts = urlsplit(link)
+    exposed = parts.path.strip("/").rsplit("/", 1)[-1]
+    origin = f"https://{parts.hostname}"
+    headers = {"Origin": origin, "Referer": f"{origin}/"}
     try:
-        response = await client.get(link)
+        response = await client.get(f"{STRIPE_UI_API}/payment-links/{exposed}", headers=headers)
     except RequestError as e:
-        raise PaymentLinkError(f"The payment link did not open ({e})") from None
+        raise PaymentLinkError(f"Stripe did not answer ({e})") from None
     if response.status_code == 404:
         raise PaymentLinkError("Stripe has no such payment link (deactivated or mistyped)")
-    # sometimes the visitor is sent straight on to a checkout
-    final = str(response.url or "")
-    if STRIPE_SESSION_RE.search(final) and urlsplit(final).fragment:
-        return await _stripe_checkout(final, client)
-    key = STRIPE_KEY_RE.search(response.text)
-    plink = STRIPE_PLINK_RE.search(response.text)
-    if not key or not plink:
-        raise PaymentLinkError("The payment link's page has changed: its key or link ID wasn't found")
-    page = await _stripe_post(client, "payment_pages/for_plink",
-                              {"key": key.group(0), "payment_link": plink.group(0), **INIT})
-    session = page.get("session_id") or (page.get("id") if str(page.get("id", "")).startswith("cs_") else None)
-    if not page.get("account_settings") and session:
-        page = await _stripe_post(client, f"payment_pages/{session}/init", {"key": key.group(0), **INIT})
+    info = _stripe_answer(response)
+    try:
+        response = await client.request("POST", f"{STRIPE_UI_API}/payment-links/{exposed}", headers=headers,
+                                        data={"eid": "NA", "browser_locale": "en-US", "browser_timezone": "UTC",
+                                              "referrer_origin": ""})
+    except RequestError as e:
+        raise PaymentLinkError(f"Stripe did not answer ({e})") from None
+    page = _stripe_answer(response)
     if not page.get("account_settings"):
         raise PaymentLinkError("Stripe answered without the merchant's details")
+    session = page.get("session_id") or (page.get("id") if str(page.get("id", "")).startswith("cs_") else None)
     merchant = _stripe_merchant(page, session)
-    merchant["account_id"] = merchant["account_id"] or stripe_account_id(key.group(0))
+    connected = info.get("stripe_account") if STRIPE_ACCOUNT_RE.fullmatch(str(info.get("stripe_account"))) else None
+    merchant["account_id"] = merchant["account_id"] or connected or _clean(info.get("merchant")) \
+        or stripe_account_id(str(info.get("key") or ""))
     return merchant
 
 
@@ -244,67 +259,189 @@ async def stripe_account(key: str, client: BrowserClient, origin: Optional[str] 
 # ---------------------------------------------------------------------------
 # SumUp, Revolut, Lydia
 # ---------------------------------------------------------------------------
-async def _sumup(link: str, client: BrowserClient, email: bool) -> dict[str, Any]:
+def _next_data(text: str) -> dict:
+    """A Next.js page's own data (its props), or {}."""
+    found = NEXT_DATA_RE.search(text)
+    try:
+        props = (json.loads(found.group(1)).get("props") or {}).get("pageProps") if found else None
+    except ValueError:
+        return {}
+    return props if isinstance(props, dict) else {}
+
+
+def _pick(sources: list, *keys: str) -> Optional[str]:
+    for source in sources:
+        for key in keys:
+            value = _clean(source.get(key)) if isinstance(source, dict) else None
+            if value:
+                return value
+    return None
+
+
+SUMUP_LINK_TYPES = {"VARIABLE_AMOUNT": "reusable, any amount", "FIXED_AMOUNT": "reusable, fixed amount"}
+
+
+async def _sumup(link: str, client: BrowserClient) -> dict[str, Any]:
     code = link.rstrip("/").rsplit("/", 1)[-1]
     try:
         page = await client.get(f"https://pay.sumup.com/b2c/{code}")
     except RequestError as e:
         raise PaymentLinkError(f"The SumUp page did not open ({e})") from None
+    if page.status_code == 404:
+        raise PaymentLinkError("SumUp has no such payment link")
     if page.status_code != 200:
-        raise PaymentLinkError(f"SumUp has no such payment page (HTTP {page.status_code})")
-    text = page.text
+        raise PaymentLinkError(f"SumUp answered HTTP {page.status_code}")
+    props = _next_data(page.text)
+    token = props.get("token") if isinstance(props.get("token"), dict) else {}
+    checkout = props.get("checkout") if isinstance(props.get("checkout"), dict) else {}
+    seller = props.get("merchant") if isinstance(props.get("merchant"), dict) else {}
+    profile = props.get("businessProfile") if isinstance(props.get("businessProfile"), dict) else {}
+    sources = [profile, token, seller, checkout]
+    name = _pick(sources, "name", "merchantName", "merchant_name", "business_name", "businessName")
+    if not (name or token or checkout):
+        raise PaymentLinkError("The SumUp page has changed: the merchant wasn't found on it")
+    amount = checkout.get("amount") if checkout else None
+    if not checkout and token.get("type") == "FIXED_AMOUNT" and isinstance(token.get("amount"), (int, float)):
+        amount = f"{token['amount'] / 100:.2f}"     # the page's amounts are in cents
+    active = token.get("active") if token else None
+    return {"provider": "SumUp", "name": name,
+            "merchant_code": _pick(sources, "merchantCode", "merchant_code"),
+            "country": _pick(sources, "country", "merchant_country"),
+            "currency": _pick(sources, "currency"),
+            "amount": str(amount) if amount not in (None, "") else None,
+            "product": _pick([token, checkout], "description"),
+            "website": _pick([profile], "website", "websiteUrl"),
+            "email": _pick([profile], "email"), "phone": _pick([profile], "phone", "phoneNumber"),
+            "link_type": SUMUP_LINK_TYPES.get(token.get("type")) if token else "one checkout",
+            "closed": active is False or props.get("flow") == "inactive" or bool(props.get("expired"))}
 
-    def field(name: str) -> Optional[str]:
-        found = re.search(rf'"{name}"\s*:\s*"([^"]+)"', text)
-        return _clean(found.group(1)) if found else None
 
-    amount = re.search(r'"amount"\s*:\s*([0-9]+(?:\.[0-9]+)?)', text)
-    merchant = {"provider": "SumUp", "name": field("merchant_name"), "merchant_code": field("merchant_code"),
-                "amount": amount.group(1) if amount else None, "currency": field("currency"),
-                "product": field("description"), "email": None,
-                "note": "The merchant's email is only read when allowed in Settings (Payment link): reading it "
-                        "leaves a failed payment attempt the merchant can see"}
-    checkout = SUMUP_CHECKOUT_RE.search(text)
-    if not email or not checkout:
-        if not checkout:
-            merchant["note"] = "This payment page has no open checkout (paid, expired or cancelled)"
-        return merchant
-    try:
-        response = await client.request("PUT", f"https://api.sumup.com/v0.1/checkouts/{checkout.group(1)}",
-                                        json={"payment_type": "card"},
-                                        headers={"Origin": "https://pay.sumup.com",
-                                                 "Referer": f"https://pay.sumup.com/b2c/{code}"})
-    except RequestError as e:
-        merchant["note"] = f"SumUp did not answer for the email ({e})"
-        return merchant
-    body = _json(response)
-    if response.status_code == 200 and isinstance(body, dict):
-        merchant.update(email=_clean(body.get("pay_to_email")), country=_clean(body.get("merchant_country")),
-                        name=_clean(body.get("merchant_name")) or merchant["name"],
-                        product=_clean(body.get("description")) or merchant["product"], note=None)
-    else:
-        code_ = (body or {}).get("error_code") if isinstance(body, dict) else None
-        merchant["note"] = {"CHECKOUT_ATTEMPTS_EXCEEDED": "SumUp won't say the email any more: this link's attempts are used up",
-                            "CHECKOUT_NOT_FOUND": "The checkout has ended"}.get(code_ or "", f"SumUp answered HTTP {response.status_code}")
-    return merchant
+# What a revolut.me link is, by its path
+REVOLUT_PATHS = [
+    (re.compile(r"r/([A-Za-z0-9_-]+)"), "request"),
+    (re.compile(r"p/([A-Za-z0-9_-]+)"), "transfer"),
+    (re.compile(r"splitbill/([A-Za-z0-9_-]+)"), "splitbill"),
+    (re.compile(r"@?([A-Za-z0-9_.-]+)/pocket/([A-Za-z0-9_-]+)"), "pocket"),
+    (re.compile(r"@?([A-Za-z0-9_.-]+)"), "profile"),
+]
+REVOLUT_KINDS = {"request": "money request", "transfer": "transfer link", "splitbill": "split bill",
+                 "pocket": "pocket"}
+
+
+def _revolut_money(value: Any) -> Optional[str]:
+    """{amount, currency} in minor units (cents) -> "12.50 EUR"."""
+    if not isinstance(value, dict) or not isinstance(value.get("amount"), (int, float)):
+        return None
+    return f"{value['amount'] / 100:.2f} {_clean(value.get('currency')) or ''}".strip()
+
+
+def _person(first: Any, last: Any) -> Optional[str]:
+    return " ".join(x for x in (_clean(first), _clean(last)) if x) or None
 
 
 async def _revolut(link: str, client: BrowserClient) -> dict[str, Any]:
-    tag = urlsplit(link).path.strip("/").lstrip("@")
-    try:
-        response = await client.get(f"https://revolut.me/api/web-profile/{tag}",
-                                    headers={"Accept": "application/json", "Referer": f"https://revolut.me/{tag}"})
-    except RequestError as e:
-        raise PaymentLinkError(f"Revolut did not answer ({e})") from None
-    body = _json(response)
-    if response.status_code == 404:
-        raise PaymentLinkError("No Revolut profile with this name")
-    if response.status_code != 200 or not isinstance(body, dict):
-        raise PaymentLinkError(f"Revolut answered HTTP {response.status_code}")
-    name = " ".join(x for x in (_clean(body.get("firstName")), _clean(body.get("lastName"))) if x)
-    return {"provider": "Revolut", "name": name or None, "username": tag, "country": _clean(body.get("country")),
-            "currency": _clean(body.get("baseCurrency")),
-            "payment_methods": ", ".join(str(m) for m in body.get("paymentMethods") or []) or None}
+    path = urlsplit(link).path.strip("/")
+    kind, groups = next(((kind, m.groups()) for pattern, kind in REVOLUT_PATHS
+                         if (m := pattern.fullmatch(path))), (None, ()))
+    if not kind:
+        raise PaymentLinkError("Not a revolut.me link this can read")
+    headers = {"Accept": "application/json", "Referer": link}
+
+    async def get(api_path: str) -> Any:
+        try:
+            response = await client.get(f"{REVOLUT_API}/{api_path}", headers=headers)
+        except RequestError as e:
+            raise PaymentLinkError(f"Revolut did not answer ({e})") from None
+        if response.status_code == 404:
+            return None
+        body = _json(response)
+        if response.status_code != 200 or not isinstance(body, dict):
+            raise PaymentLinkError(f"Revolut answered HTTP {response.status_code}")
+        return body
+
+    found: dict[str, Any] = {"provider": "Revolut"}
+    tag = None
+    if kind == "profile":
+        tag = groups[0]
+    elif kind == "pocket":
+        tag = groups[0]
+        pocket = await get(f"pocket-profile/{groups[0]}/{groups[1]}")
+        if pocket is None:
+            raise PaymentLinkError("No Revolut pocket with this link")
+        found.update(product=_clean(pocket.get("title")), name=_person(pocket.get("firstName"), pocket.get("lastName")),
+                     country=_clean(pocket.get("country")))
+        tag = _clean(pocket.get("username")) or tag
+    elif kind == "request":
+        request = await get(f"money-request/{groups[0]}")
+        if request is None:
+            raise PaymentLinkError("No Revolut money request with this link (paid, cancelled or mistyped)")
+        requester = request.get("requester") if isinstance(request.get("requester"), dict) else {}
+        found.update(name=_person(requester.get("firstName"), requester.get("lastName")),
+                     country=_clean(requester.get("country")), description=_clean(request.get("comment")),
+                     amount=_revolut_money({"amount": request.get("amount"), "currency": request.get("currency")}),
+                     status=(_clean(request.get("state")) or "").lower() or None)
+    elif kind == "transfer":
+        transfer = await get(f"transfer-link/{groups[0]}")
+        if transfer is None:
+            raise PaymentLinkError("No Revolut transfer link with this code")
+        owner = transfer.get("owner") if isinstance(transfer.get("owner"), dict) else {}
+        found.update(name=_person(owner.get("firstName"), owner.get("lastName")), country=_clean(owner.get("country")),
+                     description=_clean(transfer.get("comment")),
+                     amount=_revolut_money({"amount": transfer.get("amount"), "currency": transfer.get("currency")}),
+                     status=(_clean(transfer.get("state")) or "").lower() or None)
+        tag = _clean(owner.get("username"))
+    elif kind == "splitbill":
+        bill = await get(f"split-bill-links/{groups[0]}")
+        if bill is None:
+            raise PaymentLinkError("No Revolut split bill with this link")
+        found.update(product=_clean(bill.get("title")), amount=_revolut_money(bill.get("totalAmount")),
+                     paid=_revolut_money(bill.get("paidAmount")))
+        tag = _clean(bill.get("username"))
+    if kind != "profile":
+        found["link_type"] = REVOLUT_KINDS[kind]
+
+    if tag:
+        tag = tag.lstrip("@")
+        profile = await get(f"web-profile/{tag}")
+        if profile is None and kind == "profile":
+            raise PaymentLinkError("No Revolut profile with this name")
+        if profile:
+            found.update(username=tag, name=found.get("name") or _person(profile.get("firstName"), profile.get("lastName")),
+                         country=found.get("country") or _clean(profile.get("country")),
+                         currency=_clean(profile.get("baseCurrency")), plan=_clean(profile.get("plan")),
+                         payment_methods=", ".join(str(m) for m in profile.get("paymentMethods") or []) or None)
+            kind_of = await get(f"web-profile/{tag}/profile-type")
+            if kind_of and kind_of.get("profileType") == "BUSINESS":
+                found["account_type"] = "business"
+            elif kind_of and kind_of.get("profileType") == "INDIVIDUAL":
+                found["account_type"] = "personal"
+            # what the page shows a payer who chooses a bank transfer
+            if "bank_transfer" in (profile.get("paymentMethods") or []) and found.get("currency"):
+                bank = await get(f"web-profile/{tag}/bank-transfer/details?currency={found['currency']}")
+                if bank:
+                    found.update(_revolut_bank(bank))
+    return found
+
+
+def _revolut_bank(bank: dict) -> dict[str, Any]:
+    """The account holder and the account's fields, local and international."""
+    accounts, out = [], {"account_holder": _clean(bank.get("beneficiaryName"))}
+    for scope in ("local", "international"):
+        details = bank.get(scope)
+        if not isinstance(details, dict):
+            continue
+        fields = [[_clean(f.get("title")), _clean(f.get("value"))] for f in details.get("fields") or []
+                  if isinstance(f, dict) and _clean(f.get("title")) and _clean(f.get("value"))]
+        if fields:
+            accounts.append({"type": scope, "currency": _clean(details.get("currency")), "fields": fields})
+        for title, value in fields:
+            low = title.lower()
+            if "iban" in low and not out.get("iban"):
+                out["iban"] = value.replace(" ", "")
+            elif ("bic" in low or "swift" in low) and not out.get("bic"):
+                out["bic"] = value
+    out["bank_accounts"] = accounts or None
+    return out
 
 
 async def _lydia(link: str, client: BrowserClient) -> dict[str, Any]:
@@ -321,15 +458,67 @@ async def _lydia(link: str, client: BrowserClient) -> dict[str, Any]:
     iban = (_clean(body.get("collectIban")) or "").replace(" ", "") or None
     total = body.get("total_collected")
     return {"provider": "Lydia", "name": _clean(body.get("collector_name")), "product": _clean(body.get("title")),
+            "logo": _clean(body.get("image_src")),
             "iban": iban, "bic": _clean(body.get("collectBic")),
             "country": iban[:2].upper() if iban and iban[:2].isalpha() else None,
             "amount": str(total) if total else None, "currency": "EUR" if total else None,
             "description": (_clean(body.get("description")) or "")[:300] or None,
-            "closed": bool(body.get("archived")), "account_type": _clean(body.get("owner_type"))}
+            "closed": bool(body.get("archived")),
+            "account_type": {"p2p": "personal"}.get(body.get("owner_type"), _clean(body.get("owner_type")))}
 
 
-# Kinds of merchant: a person (Revolut, a Lydia pot's organiser), else a business
-PEOPLE = ("Revolut", "Lydia")
+async def _monobank(link: str, client: BrowserClient) -> dict[str, Any]:
+    jar = urlsplit(link).path.strip("/").rsplit("/", 1)[-1]
+    try:
+        response = await client.request("POST", "https://send.monobank.ua/api/handler",
+                                        json={"c": "hello", "clientId": jar, "Pc": "random"},
+                                        headers={"Origin": "https://send.monobank.ua",
+                                                 "Referer": f"https://send.monobank.ua/jar/{jar}",
+                                                 "Accept": "application/json"})
+    except RequestError as e:
+        raise PaymentLinkError(f"monobank did not answer ({e})") from None
+    body = _json(response)
+    if response.status_code == 404 or (isinstance(body, dict) and body.get("errCode") and body.get("errText")):
+        raise PaymentLinkError("monobank has no jar with this link")
+    if response.status_code != 200 or not isinstance(body, dict):
+        raise PaymentLinkError(f"monobank answered HTTP {response.status_code}")
+    # the jar by its long id has the owner and whether it is closed (the first answer may not)
+    long_id = _clean(body.get("extJarId")) or _clean(body.get("longJarId"))
+    jar_info: dict = {}
+    if long_id:
+        try:
+            response = await client.get(f"https://api.monobank.ua/bank/jar/{long_id}",
+                                        headers={"Accept": "application/json"})
+            jar_info = _json(response) if response.status_code == 200 else {}
+        except RequestError:
+            jar_info = {}
+        jar_info = jar_info if isinstance(jar_info, dict) else {}
+    try:
+        currency = CURRENCIES.get(int(body.get("currency") or jar_info.get("currency") or 0))
+    except (TypeError, ValueError):
+        currency = None
+
+    def money(value: Any) -> Optional[str]:
+        return f"{value / 100:,.2f}".replace(",", " ") if isinstance(value, (int, float)) and value else None
+
+    charity = bool(body.get("blago") or jar_info.get("blago"))
+    return {"provider": "monobank", "name": _clean(body.get("ownerName")) or _clean(jar_info.get("ownerName")),
+            "product": _clean(body.get("name")) or _clean(jar_info.get("title")),
+            "description": (_clean(body.get("description")) or _clean(jar_info.get("description")) or "")[:500] or None,
+            "amount": money(body.get("jarAmount") if body.get("jarAmount") is not None else jar_info.get("amount")),
+            "goal": money(body.get("jarGoal") or jar_info.get("goal")), "currency": currency,
+            "logo": _clean(body.get("avatar")) or _clean(jar_info.get("ownerIcon")),
+            "account_type": "charity" if charity else None, "link_type": "jar",
+            "closed": bool(jar_info.get("closed")) or (_clean(body.get("jarStatus")) or "ACTIVE") != "ACTIVE"}
+
+
+# Kinds of merchant: a person (Revolut, a Lydia pot's organiser, a monobank jar's owner), else a
+# business; a Revolut business profile and a charity's jar are businesses
+PEOPLE = ("Revolut", "Lydia", "monobank")
+
+
+def is_person(m: dict[str, Any]) -> bool:
+    return m.get("provider") in PEOPLE and m.get("account_type") not in ("business", "charity")
 
 
 def merchant_entities(m: dict[str, Any]) -> dict[str, list[str]]:
@@ -338,18 +527,22 @@ def merchant_entities(m: dict[str, Any]) -> dict[str, list[str]]:
     host = urlsplit(website if "//" in str(website) else f"https://{website}").hostname if website else None
     found = {"email": m.get("email"), "phone": m.get("phone"), "url": website, "domain": host,
              "payment_link": m.get("link"), "site_id": m.get("account_id"), "username": m.get("username"),
-             "name": m.get("name") if m.get("provider") in PEOPLE else None}
-    return {kind: [value] for kind, value in found.items() if value}
+             "name": m.get("name") if is_person(m) else None}
+    entities = {kind: [value] for kind, value in found.items() if value}
+    holder = m.get("account_holder")
+    if holder and is_person(m) and holder not in entities.get("name", []):
+        entities.setdefault("name", []).append(holder)
+    return entities
 
 
-async def lookup(link: str, client: BrowserClient, sumup_email: bool = False) -> dict[str, Any]:
+async def lookup(link: str, client: BrowserClient) -> dict[str, Any]:
     """The saved result of a lookup: the merchant (``resolve``) and its identifiers."""
-    merchant = await resolve(link, client, sumup_email)
-    return {**merchant, "kind": "person" if merchant.get("provider") in PEOPLE else "business",
+    merchant = await resolve(link, client)
+    return {**merchant, "kind": "person" if is_person(merchant) else "business",
             "entities": merchant_entities(merchant)}
 
 
-async def resolve(link: str, client: BrowserClient, sumup_email: bool = False) -> dict[str, Any]:
+async def resolve(link: str, client: BrowserClient) -> dict[str, Any]:
     """The merchant behind a payment link (see the module's notes). Raises PaymentLinkError."""
     link = norm_payment_link(link) or ""
     host = (urlsplit(link).hostname or "").lower()
@@ -358,11 +551,13 @@ async def resolve(link: str, client: BrowserClient, sumup_email: bool = False) -
     elif host.endswith("stripe.com"):
         merchant = await _stripe_payment_link(link, client)
     elif host == "pay.sumup.com":
-        merchant = await _sumup(link, client, sumup_email)
+        merchant = await _sumup(link, client)
     elif host == "revolut.me":
         merchant = await _revolut(link, client)
     elif host == "pots.lydia.me":
         merchant = await _lydia(link, client)
+    elif host == "send.monobank.ua":
+        merchant = await _monobank(link, client)
     else:
-        raise PaymentLinkError("Not a payment link this can read (Stripe, SumUp, Revolut or Lydia)")
+        raise PaymentLinkError("Not a payment link this can read (Stripe, SumUp, Revolut, Lydia or a monobank jar)")
     return {"link": link, **{k: v for k, v in merchant.items() if v not in (None, "", False)}}

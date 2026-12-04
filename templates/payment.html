@@ -5,27 +5,30 @@
 {% block content %}
 <div class="page max-w-3xl">
     <h1 class="page-title">Payment link</h1>
-    <p class="page-lead">Who a Stripe, SumUp, Revolut or Lydia payment link pays, without paying.</p>
+    <p class="page-lead">Who a payment link pays, without paying: Stripe, SumUp, Revolut, Lydia and monobank jars.</p>
 
-    <form id="paymentForm" class="space-y-3">
-        <div class="flex gap-3">
-            <input id="paymentInput" type="text" autocomplete="off" class="field flex-1"
-                placeholder="https://checkout.stripe.com/c/pay/cs_live_...#...">
-            <button type="submit" id="paymentSubmit" class="btn-primary">Look up</button>
-        </div>
-        <label class="flex items-start gap-2 text-sm text-gray-400 cursor-pointer">
-            <input type="checkbox" id="paymentSumupEmail" class="pick-box mt-0.5">
-            <span>Also read a SumUp merchant's email. SumUp only says it when a card payment starts: this leaves a
-                failed payment attempt the merchant can see, and uses up one of the link's few attempts.</span>
-        </label>
+    <form id="paymentForm" class="flex gap-3">
+        <input id="paymentInput" type="text" autocomplete="off" class="field flex-1"
+            placeholder="https://buy.stripe.com/…, revolut.me/…, send.monobank.ua/jar/…">
+        <button type="submit" id="paymentSubmit" class="btn-primary">Look up</button>
     </form>
 
     <details class="mt-4 text-sm text-gray-400">
-        <summary class="cursor-pointer text-gray-300">Where to get a Stripe link</summary>
-        <p class="mt-2">Most shops make a new checkout for each order, so there is no link on the site itself. Open the
-            shop's checkout (log in if it asks), then copy the whole address from the browser's address bar, including
-            the part after <span class="font-mono">#</span>: it holds the shop's key. A checkout lasts at most a day.
-            Payment links (<span class="font-mono">buy.stripe.com/…</span>) don't expire.</p>
+        <summary class="cursor-pointer text-gray-300">What each link gives</summary>
+        <dl class="mt-2 space-y-2">
+            <div><dt class="text-gray-300">Stripe payment link <span class="font-mono text-gray-500">buy.stripe.com/…</span></dt>
+                <dd>The business name, support email and phone, website, country, card statement name and Stripe account. These links don't expire.</dd></div>
+            <div><dt class="text-gray-300">Stripe checkout <span class="font-mono text-gray-500">checkout.stripe.com/c/pay/cs_…#…</span></dt>
+                <dd>The same. Most shops make a checkout per order, so there is none on the site: open the shop's checkout and copy the whole address, with the part after <span class="font-mono">#</span>, which holds the shop's key. A checkout lasts at most a day.</dd></div>
+            <div><dt class="text-gray-300">SumUp <span class="font-mono text-gray-500">pay.sumup.com/b2c/…</span></dt>
+                <dd>The merchant's name, merchant code and country.</dd></div>
+            <div><dt class="text-gray-300">Revolut <span class="font-mono text-gray-500">revolut.me/name, /p/…, /r/…, /splitbill/…</span></dt>
+                <dd>The person's first and last name, country, plan, whether the account is personal or business, and the bank details a payer gets for a transfer (account holder, IBAN). For a money request or transfer link, who made it.</dd></div>
+            <div><dt class="text-gray-300">Lydia pot <span class="font-mono text-gray-500">pots.lydia.me/collect/…</span></dt>
+                <dd>The organiser, the pot's IBAN and what it collected.</dd></div>
+            <div><dt class="text-gray-300">monobank jar <span class="font-mono text-gray-500">send.monobank.ua/jar/…</span></dt>
+                <dd>The owner's name, the jar's title and description, what it collected and its goal.</dd></div>
+        </dl>
     </details>
 
     <div id="paymentLoading" class="hidden loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Asking the payment page…</div>

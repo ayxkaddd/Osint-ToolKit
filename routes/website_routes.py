@@ -31,15 +31,15 @@ async def website_contacts(domain: str = Query(..., min_length=3, max_length=500
 
 @payment_router.get("/link")
 @save_investigation(service_name="payment_link", method_name="lookup_payment_link")
-async def payment_link(link: str = Query(..., min_length=8, max_length=3000), sumup_email: bool = False) -> dict:
-    """Who a payment link pays, without paying. ``sumup_email``: also SumUp's merchant email,
-    which leaves a failed payment attempt the merchant can see."""
+async def payment_link(link: str = Query(..., min_length=8, max_length=3000)) -> dict:
+    """Who a payment link pays, without paying: reads only what each payment page shows."""
     found = norm_payment_link(link)
     if not found:
         raise HTTPException(status_code=422, detail="Not a payment link this can read: a Stripe checkout or payment "
-                                                    "link, a SumUp payment page, revolut.me or a Lydia pot")
+                                                    "link, a SumUp payment page, revolut.me, a Lydia pot or a "
+                                                    "monobank jar")
     async with BrowserClient(timeout=20) as client:
         try:
-            return await payment_links.lookup(found, client, sumup_email=sumup_email)
+            return await payment_links.lookup(found, client)
         except payment_links.PaymentLinkError as e:
             raise HTTPException(status_code=422, detail=str(e)) from None
