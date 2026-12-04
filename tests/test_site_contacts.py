@@ -3,6 +3,7 @@ payment link pays. No network: pages are written here, the providers answered by
 import asyncio
 import base64
 import json
+from urllib.parse import quote
 from uuid import UUID
 
 import pytest
@@ -167,6 +168,23 @@ def test_a_stripe_checkout_link_says_who_is_paid():
     assert method == "POST" and sent["key"] == "pk_live_51ABCDEFGHIJKLMNOPxyz123456"
     entities = payment_links.merchant_entities(merchant)
     assert entities["email"] == ["help@jdoe-shop.de"] and entities["domain"] == ["jdoe-shop.de"]
+
+
+def test_a_stripe_checkout_a_platform_takes_for_a_business_says_which_business():
+    # Stripe Connect: the key is the platform's; without the business's account Stripe
+    # answers that the checkout doesn't exist
+    key = "pk_live_51ABCDEFGHIJKLMNOPxyz123456"
+    raw = bytes(b ^ 5 for b in json.dumps({"apiKey": key, "stripeAccount": "acct_1JDOESHOP0000000"}).encode())
+    link = f"https://checkout.stripe.com/c/pay/cs_live_a1B2c3#{quote(base64.b64encode(raw).decode())}"
+    client = FakeClient({"https://api.stripe.com/v1/payment_pages/cs_live_a1B2c3/init": Answer(200, {
+        "account_settings": {k: v for k, v in ACCOUNT.items() if k != "account_id"}})})
+    merchant = asyncio.run(payment_links.resolve(link, client))
+    sent = client.asked[0][2]
+    assert sent["key"] == key and sent["_stripe_account"] == "acct_1JDOESHOP0000000"
+    assert merchant["email"] == "help@jdoe-shop.de" and merchant["account_id"] == "acct_1JDOESHOP0000000"
+    # a shop's own checkout sends no account
+    asyncio.run(payment_links.resolve(f"https://checkout.stripe.com/c/pay/cs_live_a1B2c3#{stripe_fragment(key)}", client))
+    assert "_stripe_account" not in client.asked[1][2]
 
 
 def test_a_stripe_checkout_that_ended_or_lost_its_key_says_so():

@@ -6,7 +6,9 @@ showed: ask each provider's own API what its payment page asks it, without payin
 - Stripe: a checkout link (checkout.stripe.com/c/pay/cs_...#..., also /g/pay/...) carries the merchant's
   publishable key in its #... part (base64, each byte XOR 5); the page then asks
   ``POST /v1/payment_pages/<session>/init``, whose answer has the business name, support
-  email and phone, website and country. A payment link (buy.stripe.com/...) makes a new
+  email and phone, website and country. When a platform takes the payment for another
+  business (Stripe Connect), the key is the platform's and the #... part also names the
+  business's account, sent along as ``_stripe_account``. A payment link (buy.stripe.com/...) makes a new
   session for each visitor: its page names the key and the link, and
   ``POST /v1/payment_pages/for_plink`` opens the session. Sessions end within a day.
 - SumUp: the payment page (pay.sumup.com/b2c/...) names the merchant and the amount. The
@@ -36,6 +38,7 @@ STRIPE_API = "https://api.stripe.com/v1"
 STRIPE_KEY_RE = re.compile(r"pk_live_[A-Za-z0-9]{20,}")
 STRIPE_SESSION_RE = re.compile(r"cs_(?:live|test)_[A-Za-z0-9]+")
 STRIPE_PLINK_RE = re.compile(r"plink_[A-Za-z0-9]+")
+STRIPE_ACCOUNT_RE = re.compile(r"acct_[A-Za-z0-9]{16}")
 SUMUP_CHECKOUT_RE = re.compile(r'"checkout_id"\s*:\s*"([0-9a-f-]{36})"', re.I)
 PROVIDERS = {"checkout.stripe.com": "Stripe", "buy.stripe.com": "Stripe", "donate.stripe.com": "Stripe",
              "book.stripe.com": "Stripe", "pay.sumup.com": "SumUp", "revolut.me": "Revolut",
@@ -81,17 +84,24 @@ def _json(response) -> Any:
 # ---------------------------------------------------------------------------
 # Stripe
 # ---------------------------------------------------------------------------
-def stripe_key_from_fragment(fragment: str) -> Optional[str]:
-    """The publishable key in a checkout link's #... part (URL-encoded base64, XOR 5)."""
+def stripe_fragment(fragment: str) -> dict[str, Any]:
+    """What a checkout link's #... part holds (URL-encoded base64, XOR 5): the publishable key
+    (``apiKey``) and, when a platform takes the payment for another business (Stripe Connect),
+    that business's account (``stripeAccount``)."""
     text = unquote(fragment.lstrip("#"))
     if not text:
-        return None
+        return {}
     try:
         raw = base64.b64decode(text + "=" * (-len(text) % 4))
         data = json.loads(bytes(b ^ 5 for b in raw).decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        return None
-    return data.get("apiKey") if isinstance(data, dict) else None
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def stripe_key_from_fragment(fragment: str) -> Optional[str]:
+    """The publishable key in a checkout link's #... part."""
+    return stripe_fragment(fragment).get("apiKey")
 
 
 def _stripe_merchant(page: dict, session: Optional[str]) -> dict[str, Any]:
@@ -159,12 +169,19 @@ async def _stripe_checkout(link: str, client: BrowserClient) -> dict[str, Any]:
     session = STRIPE_SESSION_RE.search(parts.path)
     if not session:
         raise PaymentLinkError("No Stripe checkout in this link")
-    key = stripe_key_from_fragment(parts.fragment) if parts.fragment else None
+    data = stripe_fragment(parts.fragment) if parts.fragment else {}
+    key = data.get("apiKey")
     if not key:
         raise PaymentLinkError("The link has lost its #... part, which holds the shop's key: copy the whole "
                                "address from the browser's address bar")
-    page = await _stripe_post(client, f"payment_pages/{session.group(0)}/init", {"key": key, **INIT})
-    return _stripe_merchant(page, session.group(0))
+    # a platform's key: the session belongs to the business it charges for, which Stripe only
+    # finds when told, as Stripe.js does
+    account = data.get("stripeAccount")
+    connected = {"_stripe_account": account} if isinstance(account, str) and STRIPE_ACCOUNT_RE.fullmatch(account) else {}
+    page = await _stripe_post(client, f"payment_pages/{session.group(0)}/init", {"key": key, **INIT, **connected})
+    merchant = _stripe_merchant(page, session.group(0))
+    merchant["account_id"] = merchant["account_id"] or connected.get("_stripe_account")
+    return merchant
 
 
 async def _stripe_payment_link(link: str, client: BrowserClient) -> dict[str, Any]:
