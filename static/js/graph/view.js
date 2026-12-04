@@ -13,6 +13,7 @@ import {
     stylesheet,
     typeColor,
 } from './style.js';
+import { faIcon } from '../lib/icons.js';
 import { GRID, box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
 import { History, SavedView } from './state.js';
 import { editing } from './edit.js';
@@ -94,58 +95,58 @@ export class GraphView {
             <div class="graph-canvas absolute inset-0" role="application" aria-label="Investigation graph"></div>
             <canvas class="graph-over absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
             <canvas class="graph-guides absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
-            <div class="graph-toolbar absolute top-3 left-3 flex items-center gap-1 bg-[#1a1b26] border border-[#24283b] rounded-lg p-1 shadow-xl">
-                <button type="button" data-graph="fit" title="Fit to screen (0)"><i data-lucide="scan" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="zoomIn" title="Zoom in (+)"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="zoomOut" title="Zoom out (-)"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="toggleLayout" data-layout-button title="Web layout: shared identifiers pull branches together"><i data-lucide="share-2" class="w-4 h-4"></i></button>
-                <span class="w-px h-5 bg-[#24283b] mx-1"></span>
-                <button type="button" data-graph="toggleSummary" data-summary-button title="What we know (W)"><i data-lucide="clipboard-list" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="openSearch" title="Search (/ or Ctrl+F)"><i data-lucide="search" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="toggleFilters" data-filter-button title="Filters"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span data-filter-dot class="hidden ml-0.5 w-1.5 h-1.5 rounded-full bg-purple-400"></span></button>
-                <span class="w-px h-5 bg-[#24283b] mx-1"></span>
-                <button type="button" data-graph="toggleSnap" data-snap-button title="Snapping"><i data-lucide="magnet" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="tidy" title="Tidy up: put the nodes you moved back in their places (Ctrl+Z puts them back)"><i data-lucide="wand-sparkles" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="collapseAll" title="Fold everything"><i data-lucide="fold-horizontal" class="w-4 h-4"></i></button>
-                <span class="w-px h-5 bg-[#24283b] mx-1"></span>
-                <button type="button" data-graph="addNodeDialog" title="Add a node (N)"><i data-lucide="plus" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="startLink" title="Link two nodes (L)"><i data-lucide="spline" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="undo" title="Undo (Ctrl+Z)"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="redo" title="Redo (Ctrl+Shift+Z)"><i data-lucide="redo-2" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="toggleTray" data-tray-button title="Hidden and removed nodes"><i data-lucide="eye-off" class="w-4 h-4"></i><span data-tray-count class="ml-1 text-[11px]"></span></button>
-                <span class="w-px h-5 bg-[#24283b] mx-1"></span>
-                <button type="button" data-graph="exportMenu" title="Export"><i data-lucide="download" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="reload" title="Reload the graph"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
-                <button type="button" data-graph="showKeys" title="Keys (?)"><i data-lucide="keyboard" class="w-4 h-4"></i></button>
+            <div class="graph-toolbar absolute top-3 left-3 flex items-center gap-1 bg-gray-900 border border-gray-800 rounded-lg p-1 shadow-lg shadow-black/40">
+                <button type="button" data-graph="fit" title="Fit to screen (0)"><i class="fas fa-expand w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="zoomIn" title="Zoom in (+)"><i class="fas fa-magnifying-glass-plus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="zoomOut" title="Zoom out (-)"><i class="fas fa-magnifying-glass-minus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="toggleLayout" data-layout-button title="Web layout: shared identifiers pull branches together"><i class="fas fa-share-nodes w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <span class="w-px h-5 bg-gray-800 mx-1"></span>
+                <button type="button" data-graph="toggleSummary" data-summary-button title="What we know (W)"><i class="fas fa-clipboard-list w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="openSearch" title="Search (/ or Ctrl+F)"><i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="toggleFilters" data-filter-button title="Filters"><i class="fas fa-sliders w-4 text-[14px] text-center" aria-hidden="true"></i><span data-filter-dot class="hidden ml-0.5 w-1.5 h-1.5 rounded-full bg-purple-400"></span></button>
+                <span class="w-px h-5 bg-gray-800 mx-1"></span>
+                <button type="button" data-graph="toggleSnap" data-snap-button title="Snapping"><i class="fas fa-magnet w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="tidy" title="Tidy up: put the nodes you moved back in their places (Ctrl+Z puts them back)"><i class="fas fa-wand-sparkles w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="collapseAll" title="Fold everything"><i class="fas fa-compress w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <span class="w-px h-5 bg-gray-800 mx-1"></span>
+                <button type="button" data-graph="addNodeDialog" title="Add a node (N)"><i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="startLink" title="Link two nodes (L)"><i class="fas fa-bezier-curve w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="undo" title="Undo (Ctrl+Z)"><i class="fas fa-rotate-left w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="redo" title="Redo (Ctrl+Shift+Z)"><i class="fas fa-rotate-right w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="toggleTray" data-tray-button title="Hidden and removed nodes"><i class="fas fa-eye-slash w-4 text-[14px] text-center" aria-hidden="true"></i><span data-tray-count class="ml-1 text-[11px]"></span></button>
+                <span class="w-px h-5 bg-gray-800 mx-1"></span>
+                <button type="button" data-graph="exportMenu" title="Export"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="reload" title="Reload the graph"><i class="fas fa-arrows-rotate w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="showKeys" title="Keys (?)"><i class="fas fa-keyboard w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 ${
                     this.fullscreen
-                        ? `<a href="/api/investigations/${esc(this.investigationId)}/view#graph" title="Back to the investigation"><i data-lucide="minimize-2" class="w-4 h-4"></i></a>`
-                        : `<a href="/investigations/${esc(this.investigationId)}/graph" title="Full screen"><i data-lucide="maximize-2" class="w-4 h-4"></i></a>`
+                        ? `<a href="/api/investigations/${esc(this.investigationId)}/view#graph" title="Back to the investigation"><i class="fas fa-compress w-4 text-[14px] text-center" aria-hidden="true"></i></a>`
+                        : `<a href="/investigations/${esc(this.investigationId)}/graph" title="Full screen"><i class="fas fa-expand w-4 text-[14px] text-center" aria-hidden="true"></i></a>`
                 }
             </div>
-            <div class="graph-tray hidden absolute top-14 left-3 z-20 w-80 max-h-[60%] overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm"></div>
+            <div class="graph-tray hidden absolute top-14 left-3 z-20 w-80 max-h-[60%] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm"></div>
             <div class="graph-mode hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-purple-950/90 border border-purple-700 text-purple-100 text-xs rounded-lg px-3 py-2"></div>
-            <div class="graph-search hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 w-96 max-w-[90%] bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm">
+            <div class="graph-search hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 w-96 max-w-[90%] bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm">
                 <div class="flex items-center gap-2 px-3 py-2">
-                    <i data-lucide="search" class="w-4 h-4 text-gray-500 shrink-0"></i>
+                    <i class="fas fa-magnifying-glass w-4 text-gray-500 shrink-0 text-[14px] text-center" aria-hidden="true"></i>
                     <input type="search" aria-label="Search the graph" placeholder="Find an identifier… (Enter: next)" class="flex-1 min-w-0 bg-transparent text-white placeholder-gray-500 focus:outline-none">
                     <span data-search-count class="text-[11px] text-gray-500 shrink-0"></span>
-                    <button type="button" data-search-close class="text-gray-500 hover:text-white" aria-label="Close the search"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <button type="button" data-search-close class="text-gray-500 hover:text-white" aria-label="Close the search"><i class="fas fa-xmark w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 </div>
-                <div data-search-more class="max-h-64 overflow-y-auto custom-scrollbar border-t border-[#24283b] empty:border-0"></div>
+                <div data-search-more class="max-h-64 overflow-y-auto custom-scrollbar border-t border-gray-800 empty:border-0"></div>
             </div>
-            <div class="graph-filters hidden absolute top-14 left-3 z-20 w-80 max-h-[70%] overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm"></div>
-            <div class="graph-legend absolute bottom-10 left-3 z-10 w-52 bg-[#1a1b26]/95 border border-[#24283b] rounded-lg text-[11px] text-gray-300">
-                <button type="button" data-legend-toggle class="w-full flex items-center justify-between px-3 py-1.5 text-gray-400 hover:text-white">Legend<i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i></button>
+            <div class="graph-filters hidden absolute top-14 left-3 z-20 w-80 max-h-[70%] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm"></div>
+            <div class="graph-legend absolute bottom-10 left-3 z-10 w-52 bg-gray-900/95 border border-gray-800 rounded-lg text-[11px] text-gray-300">
+                <button type="button" data-legend-toggle class="w-full flex items-center justify-between px-3 py-1.5 text-gray-400 hover:text-white">Legend<i class="fas fa-sort w-3.5 text-[12px] text-center" aria-hidden="true"></i></button>
                 <div data-legend-body class="px-3 pb-2 space-y-1 max-h-64 overflow-y-auto custom-scrollbar"></div>
             </div>
-            <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-[#0f1017]/90 border border-[#24283b] rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
+            <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-gray-950/90 border border-gray-800 rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
             <div class="graph-stats absolute bottom-3 left-3 text-[11px] text-gray-500 bg-black/60 rounded px-2 py-1 pointer-events-none"></div>
-            <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-[#0f1017] border border-[#24283b] rounded-lg px-3 py-2 text-xs text-gray-200 shadow-2xl"></div>
+            <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 shadow-lg shadow-black/40"></div>
             <div class="graph-message hidden absolute inset-0 flex items-center justify-center text-sm text-gray-400"></div>
-            <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-[#1a1b26] border border-[#24283b] rounded-lg shadow-2xl text-sm" aria-label="What we know"></aside>
-            <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-[#1a1b26] border border-[#24283b] rounded-lg p-0.5 shadow-xl" role="toolbar" aria-label="The selected node"></div>
-            <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-[#1a1b26] border-l border-[#24283b] shadow-2xl z-30 flex flex-col" aria-label="Selected node"></aside>`;
+            <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm" aria-label="What we know"></aside>
+            <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-gray-900 border border-gray-800 rounded-lg p-0.5 shadow-lg shadow-black/40" role="toolbar" aria-label="The selected node"></div>
+            <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-gray-900 border-l border-gray-800 shadow-lg shadow-black/40 z-30 flex flex-col" aria-label="Selected node"></aside>`;
         this.canvas = this.root.querySelector('.graph-canvas');
         this.tooltip = this.root.querySelector('.graph-tooltip');
         this.panel = this.root.querySelector('.graph-panel');
@@ -215,7 +216,6 @@ export class GraphView {
             if (lookUp && shown?.length) this.lookUp(shown, lookUp);
             if (e.target.closest('[data-leave-out]') && shown?.length) this.leaveOut(shown.id());
         });
-        window.refreshIcons?.();
     }
 
     show(text) {
@@ -1429,7 +1429,6 @@ export class GraphView {
             }
         if (this.panelNode !== id) return;
         this.panel.innerHTML = this.panelFrame(details.node, this.panelBody(details));
-        window.refreshIcons?.();
     }
 
     panelFrame(d, body) {
@@ -1463,15 +1462,15 @@ export class GraphView {
                     ? cardColor(d.card)
                     : '#a78bfa';
         return `
-            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#24283b]">
+            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-800">
                 <div class="min-w-0">
                     <div class="text-[11px] uppercase tracking-wider" style="color:${esc(color)}">${esc(kind)}</div>
                     <div class="text-white font-semibold break-all mt-0.5">${esc(title)}</div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     ${this.panelToggle(d)}
-                    ${d.kind === 'identifier' ? '<button type="button" data-panel-menu class="text-gray-400 hover:text-white" aria-label="More" title="Look up, assess, note"><i data-lucide="ellipsis" class="w-5 h-5"></i></button>' : ''}
-                    <button type="button" data-panel-close class="text-gray-400 hover:text-white" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    ${d.kind === 'identifier' ? '<button type="button" data-panel-menu class="text-gray-400 hover:text-white" aria-label="More" title="Look up, assess, note"><i class="fas fa-ellipsis w-5 text-[17px] text-center" aria-hidden="true"></i></button>' : ''}
+                    <button type="button" data-panel-close class="text-gray-400 hover:text-white" aria-label="Close"><i class="fas fa-xmark w-5 text-[17px] text-center" aria-hidden="true"></i></button>
                 </div>
             </div>
             <div class="flex-1 overflow-y-auto custom-scrollbar px-5 py-4 space-y-5 text-sm">${body}</div>`;
@@ -1485,7 +1484,7 @@ export class GraphView {
         const hidden = node.data('kind') === 'group' ? node.data('count') : node.data('hidden');
         if (!open && !hidden) return '';
         const title = open ? 'Fold what is under it' : `Show the ${hidden} under it`;
-        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i data-lucide="${open ? 'fold-horizontal' : 'unfold-horizontal'}" class="w-3.5 h-3.5"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
+        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i class="${faIcon(open ? 'compress' : 'expand')} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
     }
 
     panelBody(details) {
@@ -1501,12 +1500,12 @@ export class GraphView {
         const nodeRow = (x) => {
             const isCard = x.kind === 'card';
             const color = isCard ? cardColor(x.card) : typeColor(x.type);
-            const icon = isCard ? CARD_KINDS[x.card]?.icon || 'file-text' : 'circle';
+            const icon = isCard ? CARD_KINDS[x.card]?.icon || 'file-lines' : 'circle';
             const main = isCard ? x.title : x.display || x.value;
             const sub = isCard ? [x.subtitle, x.date].filter(Boolean).join(' · ') : typeName(x.type);
             return `
             <button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="w-full flex items-center gap-2 py-1 text-left hover:text-purple-300">
-                <i data-lucide="${window.escapeAttr(icon)}" class="w-4 h-4 shrink-0" style="color:${esc(color)}"></i>
+                <i class="${faIcon(window.escapeAttr(icon))} w-4 shrink-0 text-[14px] text-center" style="color:${esc(color)}" aria-hidden="true"></i>
                 <span class="min-w-0 flex-1">
                     <span class="block truncate text-gray-200">${esc(main)}${isCard && x.flags?.includes('password') ? ' <span class="text-red-300 text-xs">password</span>' : ''}</span>
                     ${sub ? `<span class="block truncate text-xs text-gray-500">${esc(sub)}</span>` : ''}
@@ -1519,7 +1518,7 @@ export class GraphView {
                     <span class="block truncate text-gray-200">${esc(lookupTitle(lookup))}${lookup.rerun ? ` <span class="text-amber-300 text-xs">×${lookup.runs.length}</span>` : ''}</span>
                     <span class="block truncate text-xs text-gray-500">${esc(lookup.target || '')} · ${esc(window.fmtDateTime?.(lookup.timestamp) || lookup.timestamp || '')}</span>
                 </button>
-                <a href="${window.escapeAttr(resultHref(lookup))}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Open the result"><i data-lucide="external-link" class="w-4 h-4"></i></a>
+                <a href="${window.escapeAttr(resultHref(lookup))}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Open the result"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></a>
             </div>`;
 
         if (d.kind === 'identifier') {
@@ -1559,7 +1558,7 @@ export class GraphView {
                     (run, i) => `
                 <div class="flex items-center justify-between gap-2 py-1">
                     <span class="text-gray-300">${esc(window.fmtDateTime?.(run.timestamp) || run.timestamp || '')}${i === 0 ? ' <span class="text-xs text-gray-500">latest</span>' : ''}${run.partial ? ' <span class="text-xs text-amber-300">incomplete</span>' : ''}</span>
-                    <a href="${window.escapeAttr(resultHref(run))}" class="text-gray-500 hover:text-purple-300" title="Open this run"><i data-lucide="external-link" class="w-4 h-4"></i></a>
+                    <a href="${window.escapeAttr(resultHref(run))}" class="text-gray-500 hover:text-purple-300" title="Open this run"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></a>
                 </div>`
                 )
                 .join('');
@@ -1628,7 +1627,7 @@ export class GraphView {
         const mark = this.state.data.leads?.[d.id] || null;
         const lead = this.leadOf(d.id, d.lead);
         const small = (attrs, icon, text, on = false) =>
-            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-[#24283b] text-gray-300 hover:text-white hover:border-purple-500'}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i>${esc(text)}</button>`;
+            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-gray-800 text-gray-300 hover:text-white hover:border-purple-500'}"><i class="${faIcon(icon)} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${esc(text)}</button>`;
         const says =
             lead === 'open'
                 ? `<span class="text-amber-300">${LEAD_NAMES.open}</span>${d.lead_why ? `<span class="text-gray-400"> · ${esc(d.lead_why)}</span>` : ''}`
@@ -1638,11 +1637,11 @@ export class GraphView {
                     ? `<span class="text-gray-300">${mark ? 'Checked' : 'Looked up'}</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'see what it found below'}</span>`
                     : '<span class="text-gray-500">No module looks this up</span>';
         return `
-            <div class="rounded-lg border border-[#24283b] bg-[#14151f] px-3 py-2 space-y-2">
+            <div class="rounded-lg border border-gray-800 bg-gray-900 px-3 py-2 space-y-2">
                 <div class="text-xs">${says}</div>
                 <div class="flex flex-wrap gap-1.5">
                     ${small('data-lead-lookup', 'search', 'Look up')}
-                    ${small(`data-lead-mark="${mark === 'done' ? '' : 'done'}"`, 'check-check', 'Checked', mark === 'done')}
+                    ${small(`data-lead-mark="${mark === 'done' ? '' : 'done'}"`, 'check-double', 'Checked', mark === 'done')}
                     ${small(`data-lead-mark="${mark === 'dead_end' ? '' : 'dead_end'}"`, 'ban', 'Dead end', lead === 'dead_end')}
                 </div>
             </div>`;
@@ -1658,7 +1657,7 @@ export class GraphView {
                 <div class="${color} font-semibold">${esc(LINK_NAMES[link.level])}</div>
                 <p class="text-xs text-gray-400">${esc(link.why)}</p>
                 ${link.also?.length ? `<div><div class="text-xs text-gray-500 mb-1">The same records are also linked by</div>${link.also.map(nodeRow).join('')}</div>` : ''}
-                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#24283b] text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i data-lucide="unlink" class="w-3.5 h-3.5"></i>Not the same person: leave it out</button>
+                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i class="fas fa-link-slash w-3.5 text-[12px] text-center" aria-hidden="true"></i>Not the same person: leave it out</button>
             </div>`
         );
     }
@@ -1691,7 +1690,7 @@ export class GraphView {
             </div>`;
         const leaked =
             d.card === 'breach' && d.flags.length
-                ? `<div class="flex items-center gap-2 text-red-300"><i data-lucide="key-round" class="w-4 h-4"></i>Leaked: ${esc(flagText(d.flags))}</div>`
+                ? `<div class="flex items-center gap-2 text-red-300"><i class="fas fa-key w-4 text-[14px] text-center" aria-hidden="true"></i>Leaked: ${esc(flagText(d.flags))}</div>`
                 : '';
         const facts = d.facts.length
             ? `<dl class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-xs">${d.facts
@@ -1706,7 +1705,7 @@ export class GraphView {
                 (x) => `
                 <div class="flex items-center gap-2 py-0.5">
                     <span class="min-w-0 flex-1">${attach(window.pivotChip(x.type, x.value, x.display))}</span>
-                    <button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph"><i data-lucide="crosshair" class="w-4 h-4"></i></button>
+                    <button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph"><i class="fas fa-crosshairs w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 </div>`
             )
             .join('');
@@ -1721,7 +1720,7 @@ export class GraphView {
             .map(
                 (t) => `
                 <button type="button" data-reveal-node="${window.escapeAttr(t.id)}" class="w-full flex items-center gap-2 py-1 text-left hover:text-purple-300">
-                    <i data-lucide="${window.escapeAttr(FACT_KINDS[t.kind]?.icon || 'link')}" class="w-4 h-4 shrink-0" style="color:${esc(FACT_KINDS[t.kind]?.color || '#fbbf24')}"></i>
+                    <i class="${faIcon(window.escapeAttr(FACT_KINDS[t.kind]?.icon || 'link'))} w-4 shrink-0 text-[14px] text-center" style="color:${esc(FACT_KINDS[t.kind]?.color || '#fbbf24')}" aria-hidden="true"></i>
                     <span class="truncate text-gray-200">${esc(FACT_KINDS[t.kind]?.label || t.kind)} · ${esc(t.shown)}</span>
                 </button>`
             )

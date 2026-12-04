@@ -5,13 +5,12 @@
 {% block content %}
 <div class="page">
     <h1 class="page-title">Phone Lookup</h1>
-    <p class="page-lead">Free offline analysis first (country, carrier, line type, formats, messenger links); an HLR request (paid)
-        asks the network whether the number is live and which network it is on now.</p>
+    <p class="page-lead">Free offline analysis of a number; a paid HLR request asks the network whether it is live.</p>
 
     <div class="flex flex-col md:flex-row gap-3">
         <div class="relative flex-1">
             <input type="text" id="phoneInput" autocomplete="off" placeholder="+380 50 123 4567 (several: separate with commas)" class="field pl-11">
-            <div class="field-icon"><i data-lucide="phone" class="w-4 h-4"></i></div>
+            <div class="field-icon"><i class="fas fa-phone w-4 text-[14px] text-center" aria-hidden="true"></i></div>
         </div>
         <button id="analyzeButton" type="button" class="btn-primary">Analyze <span class="text-xs font-normal opacity-75">free</span></button>
         <button id="searchButton" type="button" class="btn-secondary md:py-3">HLR lookup <span class="text-xs text-yellow-300">paid</span></button>

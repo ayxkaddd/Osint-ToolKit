@@ -6,60 +6,26 @@
 <div class="page max-w-6xl">
     <!-- Header Section -->
     <h1 class="page-title">Investigations</h1>
-    <p class="page-lead">Every case and what was looked up in it. The active one (red dot in the header) records every module lookup.</p>
-
-    <!-- Stats Overview -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-purple-900/50 p-3 rounded-lg">
-                    <i data-lucide="folder-open" class="w-6 h-6 text-purple-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Total Investigations</div>
-                    <div class="text-2xl font-bold" id="dashboardTotalInvestigations">0</div>
-                </div>
-            </div>
-        </div>
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-green-900/50 p-3 rounded-lg">
-                    <i data-lucide="activity" class="w-6 h-6 text-green-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Active Investigations</div>
-                    <div class="text-2xl font-bold" id="dashboardActiveInvestigations">0</div>
-                </div>
-            </div>
-        </div>
-        <div class="card">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-900/50 p-3 rounded-lg">
-                    <i data-lucide="file-text" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <div>
-                    <div class="text-sm text-gray-400">Total Results</div>
-                    <div class="text-2xl font-bold" id="dashboardTotalResults">0</div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <p class="page-lead">Every case and what was looked up in it. The active one (shown in the header) records every module lookup.</p>
 
     <!-- Actions Bar -->
     <div class="flex justify-between items-center gap-3 flex-wrap mb-6">
         <div class="flex items-center gap-3 flex-wrap">
             <div class="relative">
-                <input type="text" id="dashboardSearchInput" placeholder="Search investigations..."
+                <input type="text" id="dashboardSearchInput" placeholder="Search investigations…"
                     class="field field-sm w-64 pl-10">
                 <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                    <i data-lucide="search" class="w-4 h-4 text-gray-500"></i>
+                    <i class="fas fa-magnifying-glass w-4 text-gray-500 text-[14px] text-center" aria-hidden="true"></i>
                 </div>
             </div>
+            <span class="text-sm text-gray-500"><span id="dashboardTotalInvestigations">0</span> investigations,
+                <span id="dashboardActiveInvestigations">0</span> active,
+                <span id="dashboardTotalResults">0</span> results</span>
         </div>
         <button data-click="openCreateInvestigationModal"
             class="btn-primary !py-2">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            Create Investigation
+            <i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i>
+            New investigation
         </button>
     </div>
 
@@ -84,14 +50,14 @@
         <!-- Empty state -->
         <div id="dashboardEmptyState" class="hidden flex-col items-center justify-center py-16">
             <div class="bg-gray-900/50 p-8 rounded-full mb-4">
-                <i data-lucide="folder-open" class="w-16 h-16 text-gray-600"></i>
+                <i class="fas fa-folder-open w-16 text-gray-600 text-[52px] text-center" aria-hidden="true"></i>
             </div>
-            <h3 id="dashboardEmptyTitle" class="text-xl font-semibold mb-2">No Investigations Found</h3>
+            <h3 id="dashboardEmptyTitle" class="text-xl font-semibold mb-2">No investigations found</h3>
             <p id="dashboardEmptyText" class="page-lead">Get started by creating your first investigation</p>
             <button data-click="openCreateInvestigationModal"
                 class="btn-primary">
-                <i data-lucide="plus" class="w-5 h-5"></i>
-                Create Your First Investigation
+                <i class="fas fa-plus w-5 text-[17px] text-center" aria-hidden="true"></i>
+                Create your first investigation
             </button>
         </div>
 
@@ -104,25 +70,25 @@
 
 <!-- Investigation Details Modal -->
 <div id="dashboardInvestigationDetailsModal"
-    class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
-    <div class="bg-gray-900 rounded-xl p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto border border-gray-800">
+    class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+    <div class="bg-gray-900 rounded-lg p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto border border-gray-800">
         <div class="flex justify-between items-start mb-6">
             <div class="flex items-center gap-4">
                 <div id="dashboardModalInvestigationPicture"
                     class="w-16 h-16 bg-gray-800 rounded-lg flex items-center justify-center overflow-hidden">
-                    <i data-lucide="folder-open" class="w-8 h-8 text-gray-600"></i>
+                    <i class="fas fa-folder-open w-8 text-gray-600 text-[28px] text-center" aria-hidden="true"></i>
                 </div>
                 <div>
                     <h2 id="dashboardModalInvestigationName" class="text-2xl font-bold"></h2>
                     <div class="flex items-center gap-3 mt-1">
-                        <span id="dashboardModalInvestigationStatus" class="text-xs px-2 py-1 rounded-full"></span>
+                        <span id="dashboardModalInvestigationStatus" class="text-xs px-2 py-1 rounded"></span>
                         <span id="dashboardModalInvestigationDate" class="text-sm text-gray-400"></span>
                     </div>
                 </div>
             </div>
             <button data-click="closeDashboardInvestigationDetailsModal"
                 class="text-gray-400 hover:text-white transition-colors">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
 
@@ -137,22 +103,22 @@
             <div class="grid grid-cols-3 gap-4">
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="file-text" class="w-4 h-4 text-blue-400"></i>
+                        <i class="fas fa-file-lines w-4 text-blue-400 text-[14px] text-center" aria-hidden="true"></i>
                         <span class="text-xs text-gray-400">Results</span>
                     </div>
                     <span id="dashboardModalResultsCount" class="text-2xl font-bold">0</span>
                 </div>
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="calendar" class="w-4 h-4 text-green-400"></i>
+                        <i class="fas fa-calendar w-4 text-green-400 text-[14px] text-center" aria-hidden="true"></i>
                         <span class="text-xs text-gray-400">Created</span>
                     </div>
                     <span id="dashboardModalCreatedDate" class="text-sm font-semibold"></span>
                 </div>
                 <div class="bg-gray-800/50 rounded-lg p-4">
                     <div class="flex items-center gap-2 mb-2">
-                        <i data-lucide="clock" class="w-4 h-4 text-yellow-400"></i>
-                        <span class="text-xs text-gray-400">Last Updated</span>
+                        <i class="fas fa-clock w-4 text-yellow-400 text-[14px] text-center" aria-hidden="true"></i>
+                        <span class="text-xs text-gray-400">Last updated</span>
                     </div>
                     <span id="dashboardModalUpdatedDate" class="text-sm font-semibold"></span>
                 </div>
@@ -163,22 +129,22 @@
                 <button data-click="setDashboardInvestigationAsActive"
                     id="dashboardModalSetActiveBtn"
                     class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-lg transition-colors font-medium">
-                    <i data-lucide="radio" class="w-5 h-5"></i>
+                    <i class="fas fa-tower-broadcast w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Record here
                 </button>
                 <button data-click="viewDashboardInvestigationResults"
                     class="flex-1 flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-4 py-3 rounded-lg transition-colors font-medium">
-                    <i data-lucide="eye" class="w-5 h-5"></i>
-                    View Results
+                    <i class="fas fa-eye w-5 text-[17px] text-center" aria-hidden="true"></i>
+                    View results
                 </button>
                 <button data-click="openEditDashboardInvestigationModal"
                     class="flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-4 py-3 rounded-lg transition-colors">
-                    <i data-lucide="edit" class="w-5 h-5"></i>
+                    <i class="fas fa-pen-to-square w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Edit
                 </button>
                 <button data-click="deleteDashboardInvestigation"
                     class="flex items-center justify-center gap-2 bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-800 px-4 py-3 rounded-lg transition-colors">
-                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    <i class="fas fa-trash-can w-5 text-[17px] text-center" aria-hidden="true"></i>
                     Delete
                 </button>
             </div>
@@ -186,21 +152,21 @@
     </div>
 </div>
 
-<!-- Edit Investigation Modal -->
+<!-- Edit investigation Modal -->
 <div id="dashboardEditInvestigationModal"
-    class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50">
-    <div class="bg-gray-900 rounded-xl p-6 max-w-lg w-full mx-4 border border-gray-800 shadow-2xl">
+    class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+    <div class="bg-gray-900 rounded-lg p-6 max-w-lg w-full mx-4 border border-gray-800">
         <div class="flex justify-between items-center mb-6">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i data-lucide="edit" class="w-5 h-5 text-purple-400"></i> Edit Investigation
+                <i class="fas fa-pen-to-square w-5 text-purple-400 text-[17px] text-center" aria-hidden="true"></i> Edit investigation
             </h2>
             <button data-click="closeEditDashboardInvestigationModal" class="text-gray-400 hover:text-white">
-                <i data-lucide="x" class="w-6 h-6"></i>
+                <i class="fas fa-xmark w-6 text-[20px] text-center" aria-hidden="true"></i>
             </button>
         </div>
         <form id="editInvestigationForm" data-submit="submitEditInvestigation" class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-gray-300 mb-1">Investigation Name</label>
+                <label class="block text-sm font-medium text-gray-300 mb-1">Investigation name</label>
                 <input type="text" id="editInvName" required
                     class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-purple-500">
             </div>
@@ -225,7 +191,7 @@
                 </button>
                 <button type="submit"
                     class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-lg transition-colors">
-                    Save Changes
+                    Save changes
                 </button>
             </div>
         </form>

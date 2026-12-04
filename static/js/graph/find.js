@@ -428,11 +428,11 @@ export const finding = {
         const box = (group, value, label, checked, extra = '') =>
             `<label class="flex items-center gap-2 py-0.5 text-gray-300 cursor-pointer"><input type="checkbox" class="pick-box" data-filter="${group}" value="${attr(value)}" ${checked ? 'checked' : ''}>${extra}<span class="truncate">${esc(label)}</span></label>`;
         const section = (title, inner) =>
-            `<div class="px-3 py-2 border-b border-[#24283b]"><div class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">${esc(title)}</div>${inner}</div>`;
+            `<div class="px-3 py-2 border-b border-gray-800"><div class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">${esc(title)}</div>${inner}</div>`;
         const dot = (type) =>
             `<span class="w-2 h-2 rounded-full shrink-0" style="background:${attr(typeColor(type))}"></span>`;
         this.filterPanel.innerHTML = `
-            <div class="flex items-center justify-between px-3 py-2 border-b border-[#24283b]">
+            <div class="flex items-center justify-between px-3 py-2 border-b border-gray-800">
                 <span class="text-white font-semibold">Show only</span>
                 <button type="button" data-filter-clear class="text-xs text-purple-300 hover:text-white">Show everything</button>
             </div>
@@ -574,7 +574,7 @@ export const finding = {
     onFindKey(e) {
         const key = e.key;
         const mod = e.ctrlKey || e.metaKey;
-        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return (this.openSearch(), true);
+        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return this.openSearch(), true;
         if (mod || e.altKey) return false;
         if (key.startsWith('Arrow')) {
             const direction = key.slice(5).toLowerCase();
@@ -582,9 +582,9 @@ export const finding = {
             else this.nudge(direction, e.shiftKey);
             return true;
         }
-        if (key === 'f' || key === 'F') return (this.toggleFocus(), true);
-        if (key === 'p' || key === 'P') return (this.showPath(), true);
-        if (key === '?') return (this.showKeys(), true);
+        if (key === 'f' || key === 'F') return this.toggleFocus(), true;
+        if (key === 'p' || key === 'P') return this.showPath(), true;
+        if (key === '?') return this.showKeys(), true;
         return false;
     },
 

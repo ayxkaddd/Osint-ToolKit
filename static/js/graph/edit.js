@@ -260,7 +260,7 @@ export const editing = {
         this.tray.innerHTML = empty
             ? '<p class="px-4 py-3 text-gray-500">Nothing hidden. Select a node and press H to hide it, Delete to take it off the graph.</p>'
             : `${section('Hidden', s.hidden, 'Hidden from view (H)')}${section('Taken off the graph', s.removed, 'Removed from this graph only; the results stay in the case')}
-               <div class="flex justify-end gap-2 px-3 py-2 mt-1 border-t border-[#24283b]">
+               <div class="flex justify-end gap-2 px-3 py-2 mt-1 border-t border-gray-800">
                    <button type="button" data-tray-all class="text-xs text-purple-300 hover:text-white">Show all</button>
                </div>`;
     },
@@ -788,7 +788,7 @@ export const editing = {
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.innerHTML = `
-            <form class="modal-panel bg-gray-900 rounded-xl p-6 max-w-lg w-full border border-gray-800 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar space-y-4">
+            <form class="modal-panel bg-gray-900 rounded-lg p-6 max-w-lg w-full border border-gray-800 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-4">
                 <div class="flex justify-between items-center">
                     <h2 class="text-lg font-bold text-white">${esc(title)}</h2>
                     <button type="button" data-dialog-close class="text-gray-400 hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button>

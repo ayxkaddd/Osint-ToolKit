@@ -72,7 +72,7 @@ def to_yaml(manifest: dict[str, Any]) -> str:
     unknown = [k for k in manifest if k not in order and k != "id"]
     clean = {k: _strip_empty(manifest[k]) for k in order + unknown if k in manifest}
     clean = {k: v for k, v in clean.items() if v not in (None, "", [], {})}
-    for key, default in (("icon", "puzzle"), ("cost", "free"), ("speed", "fast"), ("concurrency", 2)):
+    for key, default in (("icon", "puzzle-piece"), ("cost", "free"), ("speed", "fast"), ("concurrency", 2)):
         if clean.get(key) == default:
             clean.pop(key)
     body = yaml.safe_dump(clean, sort_keys=False, allow_unicode=True, default_flow_style=False, width=120)

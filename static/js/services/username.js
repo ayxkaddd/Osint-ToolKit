@@ -211,7 +211,7 @@ class OSINTSearch {
         const html = `
             <section class="username-category-section p-4 mb-4">
                 <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <h2 class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="mail" class="w-4 h-4 text-purple-300"></i>Email addresses</h2>
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-white"><i class="fas fa-envelope w-4 text-purple-300 text-[14px] text-center" aria-hidden="true"></i>Email addresses</h2>
                     <span class="text-xs text-gray-400">${status}</span>
                 </div>
                 ${
@@ -241,7 +241,6 @@ class OSINTSearch {
         if (html === this.mailboxHtml) return;
         this.mailboxHtml = html;
         replaceKeepingImages(container, html);
-        if (window.lucide) lucide.createIcons();
     }
 
     // A found address: provider, the address as a pivot chip, and what Gravatar or Google add
@@ -250,7 +249,7 @@ class OSINTSearch {
         const picture = safeUrl(details.picture);
         const aliases = result.aliases || [];
         return `
-            <div class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-[#293142]"${
+            <div class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-gray-800"${
                 details.note ? ` title="${escapeAttr(details.note)}"` : ''
             }>
                 ${
@@ -410,7 +409,7 @@ class OSINTSearch {
         this.errorReasons = {}; // site -> why it couldn't be checked
         this.showProgress();
         this.searchActive = true;
-        this.elements.searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Searching...';
+        this.elements.searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Searching…';
         this.elements.searchBtn.disabled = true;
         this.elements.stopBtn.classList.remove('hidden');
 
@@ -596,7 +595,6 @@ class OSINTSearch {
         this.overviewHtml = html;
         // The photos already shown stay as they are (rebuilding them made them blink)
         replaceKeepingImages(container, html);
-        if (window.lucide) lucide.createIcons();
     }
 
     getCategoryColor(category) {
@@ -985,7 +983,7 @@ class OSINTSearch {
         const currentValue = this.elements.categoryFilter.value;
 
         this.elements.categoryFilter.innerHTML =
-            '<option value="all">All Categories</option>' +
+            '<option value="all">All categories</option>' +
             categories
                 .map(
                     (category) =>
@@ -1096,7 +1094,7 @@ class OSINTSearch {
                 <div class="modal-header">
                     <div>
                         <h2 class="text-xl font-bold text-white">${escapeHtml(result.siteName)}</h2>
-                        <p class="text-sm text-gray-400 mt-1">Full Profile Data</p>
+                        <p class="text-sm text-gray-400 mt-1">Full profile data</p>
                     </div>
                     <button class="close-modal text-gray-400 hover:text-white transition-colors">
                         <i class="fas fa-times text-xl"></i>
@@ -1109,8 +1107,8 @@ class OSINTSearch {
                     <button class="copy-btn bg-purple-600 hover:bg-purple-700 text-white" data-format="json">
                         <i class="fas fa-copy mr-2"></i>Copy as JSON
                     </button>
-                    <button class="copy-btn bg-blue-600 hover:bg-blue-700 text-white" data-format="text">
-                        <i class="fas fa-copy mr-2"></i>Copy as Text
+                    <button class="copy-btn bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white" data-format="text">
+                        <i class="fas fa-copy mr-2"></i>Copy as text
                     </button>
                 </div>
             </div>
@@ -1774,7 +1772,7 @@ class OSINTSearch {
     renderFullProfileData(profileData) {
         if (!profileData || Object.keys(profileData).length === 0) return '';
 
-        let html = '<div class="text-xs text-gray-400 mb-2 font-semibold">Full Profile Data:</div>';
+        let html = '<div class="text-xs text-gray-400 mb-2 font-semibold">Full profile data:</div>';
 
         for (const [key, value] of Object.entries(profileData)) {
             if (value === null || value === undefined || value === '') continue;
@@ -2232,7 +2230,6 @@ class OSINTSearch {
                 <span><i class="username-tree-key"></i>same username</span>
                 <span><i class="username-tree-key is-clue"></i>found in a profile</span>
             </div>`;
-        if (window.lucide) lucide.createIcons();
     }
 
     treeBranch(name, seen) {
@@ -2334,7 +2331,7 @@ class OSINTSearch {
         });
         this.renderClues();
         this.elements.searchBtn.disabled = false;
-        this.elements.searchBtn.innerHTML = '<i class="fas fa-search mr-2"></i>Search Username';
+        this.elements.searchBtn.innerHTML = '<i class="fas fa-search mr-2"></i>Search username';
         this.elements.stopBtn.classList.add('hidden');
         this.elements.currentlyChecking.classList.add('hidden');
     }

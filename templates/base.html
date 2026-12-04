@@ -15,16 +15,15 @@
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="/static/css/services/username.css">
     <link rel="stylesheet" href="/static/css/notes.css">
-    <script src="/static/lucide.js"></script>
     {% block extra_head %}{% endblock %}
 </head>
 
 <body
     class="bg-black text-white font-mono min-h-screen flex flex-col bg-[linear-gradient(rgba(0,0,0,.9),rgba(0,0,0,.9)),repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(71,85,105,.1) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(71,85,105,.1) 40px)]">
-    <div class="m_2ce0de02 page-pattern" aria-hidden="true"></div>
+    <div class="page-pattern" aria-hidden="true"></div>
 
     <!-- Header -->
-    <header class="bg-[#0f1017] border-b border-[#24283b] sticky top-0 z-40">
+    <header class="bg-gray-950 border-b border-gray-800 sticky top-0 z-40">
         <div class="max-w-6xl mx-auto">
             <nav class="px-6 py-3">
                 <div class="flex items-center justify-between gap-4">
@@ -39,7 +38,7 @@
                             <input id="globalLookupInput" name="q" type="search" autocomplete="off" aria-label="Look up an identifier"
                                 placeholder="Look up an email, phone, @user, domain, IP…  ( / )"
                                 class="w-full bg-gray-900 border border-gray-700 rounded-lg py-2 pl-9 pr-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500">
-                            <div id="globalLookupMenu" class="hidden absolute left-0 top-full mt-2 w-full min-w-[min(22rem,calc(100vw-2rem))] bg-gray-900 border border-gray-700 rounded-xl shadow-2xl text-sm z-50"></div>
+                            <div id="globalLookupMenu" class="hidden absolute left-0 top-full mt-2 w-full min-w-[min(22rem,calc(100vw-2rem))] menu text-sm z-50"></div>
                         </form>
                     </div>
                     <div class="flex items-center gap-5 shrink-0">
@@ -50,7 +49,7 @@
                                 <i class="fas fa-th-large text-lg" aria-hidden="true"></i>
                             </button>
                             <div id="modulesMenu"
-                                class="absolute right-0 mt-3 w-72 max-h-[70vh] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-700 rounded-lg shadow-xl hidden z-50 py-1 text-sm"></div>
+                                class="absolute right-0 mt-3 w-72 max-h-[70vh] overflow-y-auto custom-scrollbar menu hidden z-50 py-1 text-sm"></div>
                         </div>
 
                         <!-- Investigations Dropdown -->
@@ -58,7 +57,6 @@
                             <button id="investigationsDropdown" type="button" data-click="toggleInvestigationsDropdown"
                                 aria-haspopup="true"
                                 class="flex items-center space-x-2 hover:text-purple-400 transition-colors bg-gray-800/50 px-3 py-2 rounded-lg max-w-xs">
-                                <span class="rec-indicator" aria-hidden="true"></span>
                                 <i class="fas fa-folder-open text-lg" aria-hidden="true"></i>
                                 <span id="currentInvestigationName" class="truncate">No investigation</span>
                                 <i class="fas fa-chevron-down text-sm transition-transform duration-200"
@@ -68,19 +66,19 @@
 
                             <!-- Dropdown Menu -->
                             <div id="investigationsDropdownMenu"
-                                class="absolute right-0 mt-2 w-80 bg-gray-900 border border-gray-700 rounded-lg shadow-xl hidden z-50">
+                                class="absolute right-0 mt-2 w-80 menu hidden z-50">
                                 <div class="p-3 border-b border-gray-700">
                                     <button data-click="openCreateInvestigationModal"
-                                        class="w-full flex items-center space-x-2 text-left hover:bg-gray-800 px-3 py-2 rounded-lg transition-colors text-green-400">
+                                        class="w-full flex items-center gap-2 text-left hover:bg-gray-800 px-3 py-2 rounded-md transition-colors text-purple-300 hover:text-white">
                                         <i class="fas fa-plus"></i>
-                                        <span>Create New Investigation</span>
+                                        <span>New investigation</span>
                                     </button>
                                 </div>
 
                                 <div class="max-h-72 overflow-y-auto custom-scrollbar" id="investigationsList">
                                     <div class="p-3 text-center text-gray-500 text-sm">
                                         <i class="fas fa-spinner fa-spin"></i>
-                                        <span class="ml-2">Loading investigations...</span>
+                                        <span class="ml-2">Loading investigations…</span>
                                     </div>
                                 </div>
                                 <a href="/investigations"
@@ -98,7 +96,7 @@
                                 <span id="jobsTrayCount" class="history-count hidden">0</span>
                             </button>
                             <div id="jobsTrayMenu"
-                                class="absolute right-0 mt-3 w-96 bg-gray-900 border border-gray-700 rounded-lg shadow-xl hidden z-50">
+                                class="absolute right-0 mt-3 w-96 menu hidden z-50">
                                 <div class="px-4 py-2.5 border-b border-gray-700 text-sm font-semibold flex justify-between">
                                     <span>Background lookups</span>
                                     <a href="/lookup" class="text-purple-300 hover:text-white font-normal">New lookup</a>
@@ -141,14 +139,14 @@
 
     <!-- Notes sidebar (static/js/notes.js) -->
     <div id="noteSidebarBackdrop"
-         class="fixed inset-0 bg-black/50 hidden z-40 transition-all duration-300 opacity-0"
+         class="fixed inset-0 bg-black/50 hidden z-40 transition duration-300 opacity-0"
          data-click="closeNoteSidebar">
     </div>
 
     <div id="noteSidebar"
-        class="fixed top-0 right-0 h-full w-full md:w-[560px] bg-[#1a1b26] border-l border-[#24283b] shadow-2xl z-50 transform translate-x-full transition-transform duration-300">
+        class="fixed top-0 right-0 h-full w-full md:w-[560px] bg-gray-900 border-l border-gray-800 shadow-lg shadow-black/40 z-50 transform translate-x-full transition-transform duration-300">
         <div class="h-full flex flex-col">
-            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#24283b]">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-800">
                 <div class="flex items-center gap-3 min-w-0">
                     <i class="fas fa-sticky-note text-purple-400 text-lg"></i>
                     <h2 class="text-lg font-bold">Notes</h2>
@@ -166,7 +164,7 @@
 
             <div id="noteEditorHost" class="note-editor flex-1 min-h-0"></div>
 
-            <div class="border-t border-[#24283b] bg-gray-900/50 px-3 pt-2 pb-3">
+            <div class="border-t border-gray-800 bg-gray-900/50 px-3 pt-2 pb-3">
                 <div class="flex items-center justify-between mb-2 text-xs text-gray-500">
                     <span><i class="fas fa-bookmark mr-1.5"></i>Notes in this investigation</span>
                     <span title="[[ links a note, result or identifier, ![[ attaches a snapshot, Ctrl+B / Ctrl+I bold and italic">[[ link · ![[ attach</span>
@@ -178,13 +176,13 @@
         </div>
     </div>
 
-    <!-- Create Investigation Modal -->
+    <!-- Create investigation Modal -->
     <div id="createInvestigationModal"
         class="modal fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
         data-click="closeCreateInvestigationModal" data-backdrop>
-        <div class="modal-panel bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md w-full mx-4">
+        <div class="modal-panel bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold">Create New Investigation</h2>
+                <h2 class="text-xl font-bold">New investigation</h2>
                 <button type="button" data-click="closeCreateInvestigationModal" aria-label="Close"
                     class="text-gray-400 hover:text-white transition-colors">
                     <i class="fas fa-times"></i>
@@ -192,7 +190,7 @@
             </div>
             <form id="createInvestigationForm" class="space-y-4">
                 <div>
-                    <label for="investigationName" class="block text-sm font-medium text-gray-400 mb-2">Investigation Name</label>
+                    <label for="investigationName" class="block text-sm font-medium text-gray-400 mb-2">Investigation name</label>
                     <input type="text" id="investigationName" required maxlength="120"
                         class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white focus:outline-none focus:border-purple-500"
                         placeholder="Enter investigation name">
@@ -215,7 +213,7 @@
                     </button>
                     <button type="submit"
                         class="px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 transition-colors">
-                        Create Investigation
+                        Create investigation
                     </button>
                 </div>
             </form>
@@ -226,9 +224,9 @@
     <div id="updateModal"
         class="modal fixed inset-0 bg-black/70 hidden items-center justify-center z-50"
         data-click="closeUpdateModal" data-backdrop>
-        <div class="modal-panel bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md w-full mx-4">
+        <div class="modal-panel bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-md w-full mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold">Update Available!</h2>
+                <h2 class="text-xl font-bold">Update available</h2>
                 <button type="button" data-click="closeUpdateModal" aria-label="Close" class="text-gray-400 hover:text-white transition-colors">
                     <i class="fas fa-times"></i>
                 </button>
@@ -273,7 +271,7 @@
                                 <div class="flex-1 mx-2">
                                     <div class="h-2 rounded-full bg-gray-700">
                                         <div id="updateAdditionsBar"
-                                            class="h-2 rounded-full bg-green-400 transition-all duration-500"></div>
+                                            class="h-2 rounded-full bg-green-400 transition duration-500"></div>
                                     </div>
                                 </div>
                                 <span id="updateAdditions" class="text-green-400 w-10 text-right"></span>
@@ -285,7 +283,7 @@
                                 <div class="flex-1 mx-2">
                                     <div class="h-2 rounded-full bg-gray-700">
                                         <div id="updateDeletionsBar"
-                                            class="h-2 rounded-full bg-red-400 transition-all duration-500"></div>
+                                            class="h-2 rounded-full bg-red-400 transition duration-500"></div>
                                     </div>
                                 </div>
                                 <span id="updateDeletions" class="text-red-400 w-10 text-right"></span>

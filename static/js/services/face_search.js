@@ -1,9 +1,6 @@
 window.currentService = 'face_search';
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Initialize Lucide icons
-    lucide.createIcons();
-
     const uploadArea = document.getElementById('uploadArea');
     const fileInput = document.getElementById('fileInput');
     const previewSection = document.getElementById('previewSection');
@@ -140,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        setLoading(true, 'Searching for matches...');
+        setLoading(true, 'Searching for matches…');
         resultsSection.classList.add('hidden');
         resultsGrid.innerHTML = '';
 
@@ -324,14 +321,14 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'result-card relative group';
             card.innerHTML = `
                 <div class="relative aspect-square overflow-hidden">
-                    ${faceImageHtml(image, result.name, 'w-full h-full', 'object-cover group-hover:scale-105 transition-transform duration-300')}
+                    ${faceImageHtml(image, result.name, 'w-full h-full', 'object-cover')}
                     <div class="similarity-badge ${similarityClass}">${escapeHtml(result.similarity_rate)}% match</div>
                 </div>
                 <div class="p-4">
                     <h3 class="font-bold text-lg text-white mb-1 truncate">${escapeHtml(result.name || 'Unknown')}</h3>
                     <div class="space-y-2 text-sm text-gray-400">
                         <div class="flex items-center">
-                            <i data-lucide="map-pin" class="w-4 h-4 mr-2"></i>
+                            <i class="fas fa-location-dot w-4 mr-2 text-[14px] text-center" aria-hidden="true"></i>
                             <span class="truncate">${escapeHtml(result.city || 'Unknown city')}</span>
                         </div>
                         ${
@@ -346,7 +343,5 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>`;
             resultsGrid.appendChild(card);
         });
-
-        lucide.createIcons();
     }
 });

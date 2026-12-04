@@ -1,6 +1,3 @@
-// Initialize Lucide icons
-lucide.createIcons();
-
 // Enable result loading
 window.currentService = 'hlr';
 window.loadResultIntoView = function (data, record) {
@@ -10,7 +7,6 @@ window.loadResultIntoView = function (data, record) {
         hlrResults.classList.add('hidden');
         phoneInput.value = data.input || data.e164 || '';
         phoneInfoResults.innerHTML = phoneInfoCard(data);
-        lucide.createIcons();
         return;
     }
     displayResults(data);
@@ -66,10 +62,10 @@ async function performHLRLookup() {
                 <div class="p-4 border-b border-gray-800">
                     <div class="flex items-center gap-3">
                         <div class="bg-gray-800 p-2 rounded">
-                            <i data-lucide="alert-triangle" class="w-5 h-5 text-yellow-500"></i>
+                            <i class="fas fa-triangle-exclamation w-5 text-yellow-500 text-[17px] text-center" aria-hidden="true"></i>
                         </div>
                         <div>
-                            <span class="text-lg font-semibold">Request Failed</span>
+                            <span class="text-lg font-semibold">Request failed</span>
                             <div class="text-sm text-gray-400 mt-1">${escapeHtml(errorData.message || error.message)}</div>
                         </div>
                     </div>
@@ -79,9 +75,9 @@ async function performHLRLookup() {
                         ? `
                 <div class="p-4 bg-gray-900/50">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm text-gray-400">Raw SMSC Response:</span>
+                        <span class="text-sm text-gray-400">Raw SMSC response:</span>
                         <button data-copy="${escapeAttr(errorData.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors">
-                            <i data-lucide="copy" class="w-3 h-3 inline-block mr-1"></i>Copy
+                            <i class="fas fa-copy w-3 inline-block mr-1 text-[11px] text-center" aria-hidden="true"></i>Copy
                         </button>
                     </div>
                     <div class="font-mono text-sm bg-gray-800 p-3 rounded">${escapeHtml(errorData.raw_response)}</div>
@@ -91,7 +87,6 @@ async function performHLRLookup() {
                 }
             </div>
         `;
-        lucide.createIcons();
     } finally {
         loadingIndicator.classList.add('hidden');
     }
@@ -109,18 +104,18 @@ function displayResults(data) {
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
                         <div class="bg-gray-800 p-2 rounded">
-                            <i data-lucide="phone" class="w-5 h-5 text-blue-500"></i>
+                            <i class="fas fa-phone w-5 text-blue-500 text-[17px] text-center" aria-hidden="true"></i>
                         </div>
                         <div>
                             <span class="text-lg font-semibold">${pivotText('phone', /^\d/.test(String(result.phone || '')) ? '+' + result.phone : result.phone, result.phone)}</span>
-                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(result.operator || 'Unknown Operator')} • ${escapeHtml(result.region || 'Unknown Region')}</div>
+                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(result.operator || 'Unknown operator')} • ${escapeHtml(result.region || 'Unknown region')}</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
                         <button data-raw="${escapeAttr(result.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors mr-2">
-                            <i data-lucide="code" class="w-3 h-3 inline-block mr-1"></i>Raw
+                            <i class="fas fa-code w-3 inline-block mr-1 text-[11px] text-center" aria-hidden="true"></i>Raw
                         </button>
-                        <span class="text-sm px-3 py-1 rounded-full ${result.status === 'OK' ? 'bg-green-900/50 text-green-200' : 'bg-yellow-900/50 text-yellow-200'}">
+                        <span class="text-sm px-3 py-1 rounded ${result.status === 'OK' ? 'bg-green-900/50 text-green-200' : 'bg-yellow-900/50 text-yellow-200'}">
                             ${escapeHtml(result.status)}
                         </span>
                     </div>
@@ -132,21 +127,21 @@ function displayResults(data) {
                 <div class="grid grid-cols-3 gap-4">
                     <div class="bg-gray-800 p-3 rounded-lg">
                         <div class="flex items-center gap-2 mb-2">
-                            <i data-lucide="globe" class="w-4 h-4 text-gray-400"></i>
+                            <i class="fas fa-globe w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                             <span class="text-xs text-gray-400">MCC</span>
                         </div>
                         <span class="text-sm font-semibold">${escapeHtml(result.mcc || 'N/A')}</span>
                     </div>
                     <div class="bg-gray-800 p-3 rounded-lg">
                         <div class="flex items-center gap-2 mb-2">
-                            <i data-lucide="network" class="w-4 h-4 text-gray-400"></i>
+                            <i class="fas fa-network-wired w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                             <span class="text-xs text-gray-400">MNC</span>
                         </div>
                         <span class="text-sm font-semibold">${escapeHtml(result.mnc || 'N/A')}</span>
                     </div>
                     <div class="bg-gray-800 p-3 rounded-lg">
                         <div class="flex items-center gap-2 mb-2">
-                            <i data-lucide="fingerprint" class="w-4 h-4 text-gray-400"></i>
+                            <i class="fas fa-fingerprint w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                             <span class="text-xs text-gray-400">IMSI</span>
                         </div>
                         <span class="text-sm font-semibold">${escapeHtml(result.imsi || 'N/A')}</span>
@@ -157,8 +152,6 @@ function displayResults(data) {
     `
         )
         .join('');
-
-    lucide.createIcons();
 }
 
 function showRawResponse(rawResponse) {
@@ -168,21 +161,20 @@ function showRawResponse(rawResponse) {
     modal.innerHTML = `
         <div class="bg-gray-900 rounded-lg p-6 max-w-2xl w-full mx-4">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Raw SMSC Response</h3>
+                <h3 class="text-lg font-semibold">Raw SMSC response</h3>
                 <button type="button" data-click="removeClosest" data-args='[".fixed"]' class="text-gray-400 hover:text-white">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+                    <i class="fas fa-xmark w-5 text-[17px] text-center" aria-hidden="true"></i>
                 </button>
             </div>
             <div class="bg-gray-800 p-4 rounded font-mono text-sm mb-4">${escapeHtml(rawResponse)}</div>
             <div class="flex justify-end">
                 <button data-copy="${escapeAttr(rawResponse)}" class="text-sm px-3 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors">
-                    <i data-lucide="copy" class="w-4 h-4 inline-block mr-1"></i>Copy
+                    <i class="fas fa-copy w-4 inline-block mr-1 text-[14px] text-center" aria-hidden="true"></i>Copy
                 </button>
             </div>
         </div>
     `;
     document.body.appendChild(modal);
-    lucide.createIcons();
 }
 
 // Open the raw-response modal (delegated from data-raw buttons)
@@ -206,7 +198,7 @@ function phoneInfoCard(info) {
         <div class="bg-gray-900 rounded-lg p-5 border ${info.valid ? 'border-gray-800' : 'border-yellow-700/60'}">
             <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
                 <div>${pivotChip('phone', info.e164, info.international)}</div>
-                <span class="text-xs px-2 py-0.5 rounded-full ${info.valid ? 'bg-emerald-900/50 text-emerald-300' : 'bg-yellow-900/50 text-yellow-300'}">${info.valid ? 'valid number' : 'not a valid number'}</span>
+                <span class="text-xs px-2 py-0.5 rounded ${info.valid ? 'bg-emerald-900/50 text-emerald-300' : 'bg-yellow-900/50 text-yellow-300'}">${info.valid ? 'valid number' : 'not a valid number'}</span>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 ${field('Country / region', [info.location, info.region].filter(Boolean).join(' · '))}

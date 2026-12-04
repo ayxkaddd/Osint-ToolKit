@@ -29,8 +29,7 @@ export function openContextMenu(at, items, title = '', owner = null) {
     const menu = document.createElement('div');
     menu.id = 'contextMenu';
     menu.setAttribute('role', 'menu');
-    menu.className =
-        'fixed z-[80] min-w-[13rem] max-w-xs bg-gray-900 border border-gray-700 rounded-lg shadow-2xl py-1 text-sm';
+    menu.className = 'fixed z-[80] min-w-[13rem] max-w-xs menu py-1 text-sm';
     const actions = [];
     menu.innerHTML =
         (title

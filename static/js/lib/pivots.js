@@ -1,5 +1,5 @@
 // Pivot chips and the pivot menu: any identifier can be looked up with another module.
-import { escapeAttr, escapeHtml, refreshIcons, timeAgo } from './dom.js';
+import { escapeAttr, escapeHtml, timeAgo } from './dom.js';
 import { ENTITY_LABELS, checkExistingResults, getModules, loadResult, moduleBadges } from './history.js';
 import { earlierLookups, externalSitesHtml, sharedCache, sharedExclude } from './identifiers.js';
 import { currentInvestigationId, loadInvestigations, syncCurrentInvestigation } from './investigations.js';
@@ -46,7 +46,7 @@ export async function openPivotMenu(type, value, anchor, options = {}) {
     };
     const menu = document.createElement('div');
     menu.id = 'pivotMenu';
-    menu.className = 'fixed z-[70] w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl text-sm slide-in';
+    menu.className = 'fixed z-[70] w-80 menu text-sm slide-in';
     const rows = modules.length
         ? modules
               .map(
@@ -452,9 +452,6 @@ document.addEventListener('keydown', (event) => {
 // Boot
 // ---------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', async () => {
-    // Static data-lucide icons in templates: render them on every page, so a
-    // page whose script never calls createIcons() still shows its icons
-    refreshIcons();
     await syncCurrentInvestigation();
     await loadInvestigations();
 

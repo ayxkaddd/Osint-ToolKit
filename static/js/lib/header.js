@@ -179,7 +179,7 @@ function nameUnlabelledControls(root = document) {
         if (name) el.setAttribute('aria-label', name.trim());
     });
     // decorative icons are skipped by screen readers
-    root.querySelectorAll('i[class*="fa-"]:not([aria-hidden]), i[data-lucide]:not([aria-hidden])').forEach((icon) =>
+    root.querySelectorAll('i[class*="fa-"]:not([aria-hidden])').forEach((icon) =>
         icon.setAttribute('aria-hidden', 'true')
     );
 }

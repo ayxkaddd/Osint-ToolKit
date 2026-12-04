@@ -283,7 +283,7 @@ function closeHistoryModal() {
     modal.classList.remove('flex');
 }
 
-// NEW: Get Username History
+// NEW: Get username history
 // Name history per user id, so reopening the modal doesn't refetch it
 const nameHistoryCache = new Map();
 
@@ -297,7 +297,7 @@ async function getUsernameHistory() {
     const btn = document.getElementById('getUsernameHistoryBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/user_names_history`, funstatUserResultId);
@@ -497,7 +497,7 @@ async function getMessageContext(chatUsername, messageId, contextSize = 5) {
         return;
     }
 
-    showLoading('Fetching conversation context...');
+    showLoading('Fetching conversation context…');
 
     try {
         const params = new URLSearchParams({
@@ -546,7 +546,7 @@ function displayContextModal(context, chatUsername) {
             typeLabel = '<span class="text-xs bg-purple-600 text-white px-2 py-0.5 rounded ml-2">Target</span>';
         } else if (type === 'reply') {
             typeClass = 'reply-chain';
-            typeLabel = '<span class="text-xs bg-amber-600 text-white px-2 py-0.5 rounded ml-2">Reply Chain</span>';
+            typeLabel = '<span class="text-xs bg-amber-600 text-white px-2 py-0.5 rounded ml-2">Reply chain</span>';
         }
 
         return `
@@ -597,7 +597,7 @@ function displayContextModal(context, chatUsername) {
 
     // Reply chain section (if any)
     if (context.reply_chain && context.reply_chain.length > 0) {
-        html += `<div class="context-section-header"><i class="fas fa-reply mr-1"></i> Reply Chain (${escapeHtml(context.reply_chain.length)})</div>`;
+        html += `<div class="context-section-header"><i class="fas fa-reply mr-1"></i> Reply chain (${escapeHtml(context.reply_chain.length)})</div>`;
         context.reply_chain.forEach((msg) => {
             html += formatContextMessage(msg, 'reply');
         });
@@ -613,7 +613,7 @@ function displayContextModal(context, chatUsername) {
 
     // Target message
     if (context.target_message) {
-        html += `<div class="context-section-header"><i class="fas fa-bullseye mr-1"></i> Target Message</div>`;
+        html += `<div class="context-section-header"><i class="fas fa-bullseye mr-1"></i> Target message</div>`;
         html += formatContextMessage(context.target_message, 'target');
     }
 
@@ -632,10 +632,7 @@ function displayContextModal(context, chatUsername) {
         (!context.next_messages || context.next_messages.length === 0)
     ) {
         html += `
-            <div class="text-center py-8">
-                <i class="fas fa-inbox text-4xl text-gray-600 mb-3"></i>
-                <p class="text-gray-500">No context messages found</p>
-            </div>
+            <p class="text-gray-500 py-4">No messages around it.</p>
         `;
     }
 
@@ -793,7 +790,7 @@ function renderEnrichedCard(result) {
 
 function renderTikTokCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url
@@ -801,7 +798,7 @@ function renderTikTokCard(data) {
                     <img src="${escapeAttr(safeUrl(data.avatar_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
                 `
                         : `
-                    <div class="enriched-avatar bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center text-2xl">
+                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
                         <i class="fab fa-tiktok"></i>
                     </div>
                 `
@@ -809,7 +806,7 @@ function renderTikTokCard(data) {
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 mb-1">
                         <h6 class="font-bold text-white truncate">${escapeHtml(data.nickname || data.username || 'Unknown')}</h6>
-                        ${data.private_account ? '<i class="fas fa-lock text-gray-500 text-xs" title="Private Account"></i>' : ''}
+                        ${data.private_account ? '<i class="fas fa-lock text-gray-500 text-xs" title="Private account"></i>' : ''}
                     </div>
                     <span class="text-sm text-purple-400 hover:text-purple-300">${data.username ? pivotText('username', data.username, '@' + data.username) : '@unknown'}</span>
                         <a href="${escapeAttr(safeUrl(data.profile || '#'))}" target="_blank" rel="noopener noreferrer" class="text-sm text-purple-400 hover:text-purple-300 ml-1" title="Open profile"><i class="fas fa-external-link-alt text-[10px]"></i></a>
@@ -870,8 +867,8 @@ function renderTikTokCard(data) {
                 <div class="mt-2 text-xs">
                     ${
                         data.dm_available
-                            ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs Open</span>'
-                            : '<span class="text-gray-500"><i class="fas fa-envelope-slash mr-1"></i>DMs Closed</span>'
+                            ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs open</span>'
+                            : '<span class="text-gray-500"><i class="fas fa-comment-slash mr-1"></i>DMs closed</span>'
                     }
                 </div>
             `
@@ -883,7 +880,7 @@ function renderTikTokCard(data) {
 
 function renderInstagramCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.profile_pic_url
@@ -891,7 +888,7 @@ function renderInstagramCard(data) {
                     <img src="${escapeAttr(safeUrl(data.avatar_url || data.profile_pic_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
                 `
                         : `
-                    <div class="enriched-avatar bg-gradient-to-br from-pink-500 via-red-500 to-yellow-500 flex items-center justify-center text-2xl">
+                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
                         <i class="fab fa-instagram"></i>
                     </div>
                 `
@@ -948,7 +945,7 @@ function renderInstagramCard(data) {
 
 function renderDiscordCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.icon_url || data.avatar_url
@@ -962,7 +959,7 @@ function renderDiscordCard(data) {
                 `
                 }
                 <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${escapeHtml(data.name || data.guild_name || 'Unknown Server')}</h6>
+                    <h6 class="font-bold text-white truncate">${escapeHtml(data.name || data.guild_name || 'Unknown server')}</h6>
                     ${
                         data.description
                             ? `
@@ -1001,7 +998,7 @@ function renderDiscordCard(data) {
 
 function renderTelegramCard(data) {
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.photo_url
@@ -1056,7 +1053,7 @@ function renderGenericCard(data, platform) {
     const url = data.url || data.profile || data.link || '#';
 
     return `
-        <div class="enriched-link-card rounded-xl p-4">
+        <div class="enriched-link-card rounded-lg p-4">
             <div class="flex items-start gap-4">
                 ${
                     data.avatar_url || data.icon_url || data.image_url
@@ -1210,7 +1207,7 @@ async function searchUser() {
         return;
     }
 
-    showLoading('Searching user...');
+    showLoading('Searching user…');
 
     try {
         let endpoint;
@@ -1267,7 +1264,7 @@ async function getUserStats() {
     const btn = document.getElementById('getStatsBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/stats`, funstatUserResultId);
@@ -1290,7 +1287,7 @@ async function getUserGroups() {
     const btn = document.getElementById('getGroupsBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/groups`, funstatUserResultId);
@@ -1313,7 +1310,7 @@ async function getUserMessages(page = 1) {
     const btn = document.getElementById('getMessagesBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
 
     try {
         const response = await funstatFetch(
@@ -1349,7 +1346,7 @@ async function getAllUserMessages() {
     const btn = document.getElementById('getAllMessagesBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Fetching...</span>';
+    btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Fetching…</span>';
 
     try {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/messages/all`, funstatUserResultId);
@@ -1398,7 +1395,7 @@ async function searchGroup() {
         return;
     }
 
-    showLoading('Searching group...');
+    showLoading('Searching group…');
 
     try {
         const response = await fetch(`/funstat/groups/${encodeURIComponent(groupId)}`);
@@ -1446,7 +1443,7 @@ async function searchText(page = 1) {
         return;
     }
 
-    showLoading('Searching text...');
+    showLoading('Searching text…');
 
     try {
         const response = await fetch(
@@ -1472,7 +1469,7 @@ async function searchUsernameUsage() {
         return;
     }
 
-    showLoading('Looking up username...');
+    showLoading('Looking up username…');
 
     try {
         const response = await fetch(`/funstat/users/username_usage?username=${encodeURIComponent(username)}`);
@@ -1498,11 +1495,11 @@ function enableUserActions() {
 
 function displayUserBasicInfo(user, savedTmeProfile = null) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 card-hover fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 card-hover fade-in">
             <div class="flex items-start justify-between mb-4">
                 <div class="flex items-center space-x-4">
-                    <div id="tmeAvatar" class="bg-purple-600 rounded-full w-16 h-16 shrink-0 overflow-hidden flex items-center justify-center text-2xl">
-                        ${escapeHtml(user.is_bot ? '🤖' : '👤')}
+                    <div id="tmeAvatar" class="bg-gray-800 text-gray-400 rounded-full w-16 h-16 shrink-0 overflow-hidden flex items-center justify-center text-2xl">
+                        <i class="fas ${user.is_bot ? 'fa-robot' : 'fa-user'}"></i>
                     </div>
                     <div>
                         <h3 class="text-2xl font-bold text-white">
@@ -1519,9 +1516,9 @@ function displayUserBasicInfo(user, savedTmeProfile = null) {
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    ${user.is_active ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-green-400">Active</span>' : '<span class="stat-badge px-3 py-1 rounded-full text-xs text-red-400">Inactive</span>'}
-                    ${user.has_premium ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-yellow-400">Premium</span>' : ''}
-                    ${user.is_bot ? '<span class="stat-badge px-3 py-1 rounded-full text-xs text-blue-400">Bot</span>' : ''}
+                    ${user.is_active ? '<span class="stat-badge px-3 py-1 rounded text-xs text-green-400">Active</span>' : '<span class="stat-badge px-3 py-1 rounded text-xs text-red-400">Inactive</span>'}
+                    ${user.has_premium ? '<span class="stat-badge px-3 py-1 rounded text-xs text-yellow-400">Premium</span>' : ''}
+                    ${user.is_bot ? '<span class="stat-badge px-3 py-1 rounded text-xs text-blue-400">Bot</span>' : ''}
                 </div>
             </div>
         </div>
@@ -1570,28 +1567,28 @@ function displayUserStats(stats, full = false) {
     const existingCard = document.querySelector('#userResults .result-card');
 
     const statsHtml = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6 fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-chart-bar text-purple-400 mr-2"></i>
-                ${full ? 'Full Statistics' : 'Basic Statistics'}
+                ${full ? 'Full statistics' : 'Basic statistics'}
             </h4>
 
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-purple-400">${escapeHtml(stats.total_msg_count || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Total messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-blue-400">${escapeHtml(stats.total_groups || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Groups</div>
+                    <div class="text-xs text-gray-400 mt-1">Total groups</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-green-400">${escapeHtml(stats.adm_in_groups || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Admin Groups</div>
+                    <div class="text-xs text-gray-400 mt-1">Admin groups</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-yellow-400">${escapeHtml(stats.usernames_count || 0)}</div>
-                    <div class="text-xs text-gray-400 mt-1">Usernames Used</div>
+                    <div class="text-xs text-gray-400 mt-1">Usernames used</div>
                 </div>
             </div>
 
@@ -1599,7 +1596,7 @@ function displayUserStats(stats, full = false) {
                 full && stats.favorite_chat
                     ? `
                 <div class="mt-6 p-4 bg-gray-800/50 rounded-lg">
-                    <p class="text-sm text-gray-400 mb-2">Favorite Chat:</p>
+                    <p class="text-sm text-gray-400 mb-2">Favorite chat:</p>
                     <p class="text-white font-medium">${escapeHtml(stats.favorite_chat.title)}</p>
                 </div>
             `
@@ -1611,11 +1608,11 @@ function displayUserStats(stats, full = false) {
                     ? `
                 <div class="mt-4 grid grid-cols-2 gap-4">
                     <div class="text-sm">
-                        <span class="text-gray-400">First Message:</span>
+                        <span class="text-gray-400">First message:</span>
                         <span class="ml-2 text-white">${fmtDate(stats.first_msg_date)}</span>
                     </div>
                     <div class="text-sm">
-                        <span class="text-gray-400">Last Message:</span>
+                        <span class="text-gray-400">Last message:</span>
                         <span class="ml-2 text-white">${fmtDate(stats.last_msg_date)}</span>
                     </div>
                 </div>
@@ -1634,7 +1631,7 @@ function displayUserStats(stats, full = false) {
 
 function displayUserGroups(groups) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6 fade-in">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-users text-purple-400 mr-2"></i>
                 User Groups (${groups.length})
@@ -1644,7 +1641,7 @@ function displayUserGroups(groups) {
                 ${groups
                     .map(
                         (g) => `
-                    <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition-all">
+                    <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition">
                         <div class="flex justify-between items-start">
                             <div class="flex-1">
                                 <p class="font-semibold text-white">${escapeHtml(g.chat.title)}</p>
@@ -1681,7 +1678,7 @@ function displayUserMessages(data) {
     const totalPages = paging.totalPages || Math.ceil((paging.total || 0) / (paging.pageSize || 20)) || 1;
 
     const html = `
-        <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-comments text-purple-400 mr-2"></i>
                 Messages (${paging.total || messages.length})
@@ -1833,7 +1830,7 @@ function messageRowHtml(msg) {
                         ? `
                     <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.messageId)}"
                         class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
-                        <i class="fas fa-comments mr-1"></i>Get Context
+                        <i class="fas fa-comments mr-1"></i>Get context
                     </button>
                 `
                         : `
@@ -1971,9 +1968,9 @@ function displayAllMessagesWithFilters(messages) {
     const groups = window.currentUserGroups || [];
 
     const html = `
-        <div id="allMessagesCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="allMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center justify-between gap-3">
-                <span><i class="fas fa-comments text-purple-400 mr-2"></i>All Messages</span>
+                <span><i class="fas fa-comments text-purple-400 mr-2"></i>All messages</span>
                 <span id="messageListCount" class="text-sm font-normal text-gray-400"></span>
             </h4>
 
@@ -2130,11 +2127,11 @@ function analysisMessageHtml(msg, riskClass, formatDataType) {
         // Not what the text below already shows as a chip
         .filter((chip) => !textHtml.includes(chip.match(/data-pivot-value="[^"]*"/)[0]));
     return `
-        <div class="bg-gray-800/50 p-3 rounded-lg sensitive-message-card hover:bg-gray-800 transition-all">
+        <div class="bg-gray-800/50 p-3 rounded-lg sensitive-message-card hover:bg-gray-800 transition">
             <div class="flex justify-between items-start mb-2">
                 <div class="flex-1">
                     <a href="${escapeAttr(chatLink)}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-purple-400 hover:text-purple-300">
-                        ${escapeHtml(msg.group?.title || 'Unknown Group')}
+                        ${escapeHtml(msg.group?.title || 'Unknown group')}
                     </a>
                     <div class="flex items-center gap-2 mt-1">
                         <span class="px-2 py-0.5 rounded text-xs ${riskClass(msg.risk_level)}">
@@ -2191,38 +2188,38 @@ function displayMessagesAnalysis(analysis) {
     };
 
     const html = `
-        <div id="messagesAnalysisCard" class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div id="messagesAnalysisCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-shield-alt text-purple-400 mr-2"></i>
                 Messages Analysis
-                ${analysis.has_sensitive_data ? '<span class="ml-2 px-2 py-1 text-xs rounded bg-yellow-900/30 text-yellow-400 border border-yellow-700">Contains Sensitive Data</span>' : '<span class="ml-2 px-2 py-1 text-xs rounded bg-green-900/30 text-green-400 border border-green-700">No Sensitive Data</span>'}
+                ${analysis.has_sensitive_data ? '<span class="ml-2 px-2 py-1 text-xs rounded bg-yellow-900/30 text-yellow-400 border border-yellow-700">Contains sensitive data</span>' : '<span class="ml-2 px-2 py-1 text-xs rounded bg-green-900/30 text-green-400 border border-green-700">No sensitive data</span>'}
             </h4>
 
             <!-- Summary Stats -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-white">${analysis.total_messages || 0}</div>
-                    <div class="text-xs text-gray-400 mt-1">Total Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Total messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-yellow-400">${analysis.messages_with_sensitive_data || 0}</div>
-                    <div class="text-xs text-gray-400 mt-1">With Sensitive Data</div>
+                    <div class="text-xs text-gray-400 mt-1">With sensitive data</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-green-400">${(((analysis.total_messages - analysis.messages_with_sensitive_data) / analysis.total_messages) * 100).toFixed(1)}%</div>
-                    <div class="text-xs text-gray-400 mt-1">Clean Messages</div>
+                    <div class="text-xs text-gray-400 mt-1">Clean messages</div>
                 </div>
                 <div class="stat-badge p-4 rounded-lg text-center">
                     <div class="text-3xl font-bold text-purple-400">${Object.keys(dataTypeFreq).length}</div>
-                    <div class="text-xs text-gray-400 mt-1">Data Types Found</div>
+                    <div class="text-xs text-gray-400 mt-1">Data types found</div>
                 </div>
             </div>
 
-            <!-- Risk Summary -->
+            <!-- Risk summary -->
             <div class="mb-6">
                 <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                     <i class="fas fa-exclamation-triangle mr-2 text-yellow-500"></i>
-                    Risk Summary
+                    Risk summary
                 </h5>
                 <div class="grid grid-cols-4 gap-3">
                     <div class="p-3 rounded-lg bg-red-900/20 border border-red-900/50 text-center">
@@ -2251,7 +2248,7 @@ function displayMessagesAnalysis(analysis) {
                 <div class="mb-6">
                     <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                         <i class="fas fa-tags mr-2 text-blue-500"></i>
-                        Data Types Found
+                        Data types found
                     </h5>
                     <div class="flex flex-wrap gap-2">
                         ${Object.entries(dataTypeFreq)
@@ -2276,7 +2273,7 @@ function displayMessagesAnalysis(analysis) {
                 <div class="mb-6">
                     <h5 class="text-sm font-semibold text-gray-300 mb-3 flex items-center">
                         <i class="fas fa-database mr-2 text-green-500"></i>
-                        Extracted Data Summary
+                        Extracted data summary
                     </h5>
                     <div class="space-y-3">
                         ${Object.entries(aggregatedData)
@@ -2346,14 +2343,14 @@ function displayGroupInfo(group) {
     const data = group.data || group;
 
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <div class="flex items-start justify-between mb-4">
                 <div class="flex items-center space-x-4">
-                    <div class="bg-blue-600 rounded-full w-16 h-16 flex items-center justify-center text-2xl">
-                        👥
+                    <div class="bg-gray-800 text-gray-400 rounded-full w-16 h-16 flex items-center justify-center text-2xl">
+                        <i class="fas fa-users"></i>
                     </div>
                     <div>
-                        <h3 class="text-2xl font-bold text-white">${escapeHtml(data.title || 'Unknown Group')}</h3>
+                        <h3 class="text-2xl font-bold text-white">${escapeHtml(data.title || 'Unknown group')}</h3>
                         ${
                             data.username
                                 ? `
@@ -2387,11 +2384,11 @@ function displayGroupInfo(group) {
                     </div>
                     <div class="stat-badge p-3 rounded-lg text-center">
                         <div class="text-2xl font-bold text-blue-400">${escapeHtml(data.stats.today_messages || 0)}</div>
-                        <div class="text-xs text-gray-400">Today's Messages</div>
+                        <div class="text-xs text-gray-400">Today's messages</div>
                     </div>
                     <div class="stat-badge p-3 rounded-lg text-center">
                         <div class="text-2xl font-bold text-green-400">${escapeHtml(data.stats.active_members || 0)}</div>
-                        <div class="text-xs text-gray-400">Active Members</div>
+                        <div class="text-xs text-gray-400">Active members</div>
                     </div>
                 </div>
             `
@@ -2405,7 +2402,7 @@ function displayGroupInfo(group) {
 
 function displayGroupMembers(members) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6 mt-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6 mt-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-user-friends text-purple-400 mr-2"></i>
                 Group Members (${members.length})
@@ -2415,10 +2412,10 @@ function displayGroupMembers(members) {
                 ${members
                     .map(
                         (member) => `
-                    <div class="bg-gray-800/50 p-3 rounded-lg hover:bg-gray-800 transition-all flex justify-between items-center">
+                    <div class="bg-gray-800/50 p-3 rounded-lg hover:bg-gray-800 transition flex justify-between items-center">
                         <div class="flex items-center space-x-3">
-                            <div class="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center">
-                                ${escapeHtml(member.is_admin ? '👑' : '👤')}
+                            <div class="w-10 h-10 bg-gray-800 text-gray-400 rounded-full flex items-center justify-center" title="${member.is_admin ? 'Admin' : 'Member'}">
+                                <i class="fas ${member.is_admin ? 'fa-crown text-amber-300' : 'fa-user'}"></i>
                             </div>
                             <div>
                                 <p class="font-medium text-white">
@@ -2454,7 +2451,7 @@ function displayTextResults(data) {
     const results = data.results || [];
 
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-file-alt text-purple-400 mr-2"></i>
                 Search Results (${escapeHtml(data.total || results.length)})
@@ -2471,7 +2468,7 @@ function displayTextResults(data) {
                             : '#';
 
                         return `
-                        <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition-all">
+                        <div class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-800 transition">
                             <div class="flex justify-between items-start mb-2">
                                 <div class="flex items-center gap-2">
                                     ${result.username ? `<span class="text-purple-400">${pivotText('telegram_username', result.username, '@' + result.username)}</span>` : ''}
@@ -2507,7 +2504,7 @@ function displayTextResults(data) {
                                             ? `
                                         <button type="button" data-click="getMessageContext" data-args="${clickArgs(result.group.username, Number(result.message_id))}"
                                             class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
-                                            <i class="fas fa-comments mr-1"></i>Get Context
+                                            <i class="fas fa-comments mr-1"></i>Get context
                                         </button>
                                     `
                                             : `
@@ -2549,17 +2546,17 @@ function displayTextResults(data) {
 
 function displayUsernameResults(data) {
     const html = `
-        <div class="result-card border border-gray-800 rounded-xl p-6">
+        <div class="result-card border border-gray-800 rounded-lg p-6">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-at text-purple-400 mr-2"></i>
-                Username Usage Results
+                Username usage results
             </h4>
 
             ${
                 data.actual_users && data.actual_users.length > 0
                     ? `
                 <div class="mb-6">
-                    <h5 class="text-lg font-semibold mb-3 text-green-400">Current Users</h5>
+                    <h5 class="text-lg font-semibold mb-3 text-green-400">Current users</h5>
                     <div class="space-y-2">
                         ${data.actual_users
                             .map(
@@ -2584,7 +2581,7 @@ function displayUsernameResults(data) {
                 data.usage_by_users_in_the_past && data.usage_by_users_in_the_past.length > 0
                     ? `
                 <div class="mb-6">
-                    <h5 class="text-lg font-semibold mb-3 text-yellow-400">Previously Used By</h5>
+                    <h5 class="text-lg font-semibold mb-3 text-yellow-400">Previously used by</h5>
                     <div class="space-y-2">
                         ${data.usage_by_users_in_the_past
                             .map(
@@ -2643,10 +2640,7 @@ function displayUsernameResults(data) {
 
 function displayNoResults(containerId, message) {
     document.getElementById(containerId).innerHTML = `
-        <div class="card !p-12 text-center">
-            <i class="fas fa-search text-6xl text-gray-700 mb-4"></i>
-            <p class="text-gray-500">${escapeHtml(message)}</p>
-        </div>
+        <p class="card text-gray-400">${escapeHtml(message)}</p>
     `;
 }
 
@@ -2660,10 +2654,7 @@ function appendResultCard(containerId, html) {
 
 function displayError(containerId, message) {
     document.getElementById(containerId).innerHTML = `
-        <div class="bg-red-900/20 border border-red-800 rounded-xl p-12 text-center">
-            <i class="fas fa-exclamation-triangle text-6xl text-red-400 mb-4"></i>
-            <p class="text-red-400 break-words">${escapeHtml(message)}</p>
-        </div>
+        <p class="bg-red-900/20 border border-red-800 rounded-lg px-4 py-3 text-red-300 break-words">${escapeHtml(message)}</p>
     `;
 }
 

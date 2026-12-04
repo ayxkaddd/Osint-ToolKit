@@ -2,6 +2,7 @@
 // as a lead, assess it, focus, hide, copy. It follows the node while the graph moves (only
 // its place changes: the buttons are drawn again when the node or what it can do changes).
 // Methods of GraphView (view.js).
+import { faIcon } from '../lib/icons.js';
 import { OFF } from './style.js';
 import { TRIAGE } from './pivot.js';
 
@@ -53,7 +54,6 @@ export const acting = {
         if (html !== this.actionsFor) {
             this.actionsFor = html;
             this.actions.innerHTML = html;
-            window.refreshIcons?.();
         }
         this.actions.classList.remove('hidden');
         this.placeActions();
@@ -84,8 +84,8 @@ export const acting = {
         const d = node.data();
         const button = (action, icon, title, { on = false, text = '' } = {}) =>
             `<button type="button" data-action="${attr(action)}" title="${attr(title)}" aria-label="${attr(title)}" aria-pressed="${on}"
-                class="h-7 min-w-7 px-1.5 inline-flex items-center justify-center gap-1 rounded-md text-xs ${on ? 'bg-purple-900/60 text-purple-200' : 'text-gray-300 hover:text-white hover:bg-gray-800'}"><i data-lucide="${attr(icon)}" class="w-3.5 h-3.5"></i>${text ? esc(text) : ''}</button>`;
-        const divider = '<span class="w-px h-4 bg-[#24283b] mx-0.5"></span>';
+                class="h-7 min-w-7 px-1.5 inline-flex items-center justify-center gap-1 rounded-md text-xs ${on ? 'bg-purple-900/60 text-purple-200' : 'text-gray-300 hover:text-white hover:bg-gray-800'}"><i class="${faIcon(attr(icon))} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${text ? esc(text) : ''}</button>`;
+        const divider = '<span class="w-px h-4 bg-gray-800 mx-0.5"></span>';
         const parts = [];
         if (d.kind === 'identifier')
             parts.push(button('lookUp', 'search', 'Look it up with a module (Enter)', { text: 'Look up' }));
@@ -94,11 +94,9 @@ export const acting = {
         if (['identifier', 'card', 'lookup', 'group'].includes(d.kind)) {
             const open = d.open && node.outgoers('node').length;
             const hidden = d.kind === 'group' ? d.count : d.hidden;
-            if (open) parts.push(button('toggle', 'fold-horizontal', 'Fold what is under it (Space)'));
+            if (open) parts.push(button('toggle', 'compress', 'Fold what is under it (Space)'));
             else if (hidden)
-                parts.push(
-                    button('toggle', 'unfold-horizontal', `Show the ${hidden} under it (Space)`, { text: `+${hidden}` })
-                );
+                parts.push(button('toggle', 'expand', `Show the ${hidden} under it (Space)`, { text: `+${hidden}` }));
         }
         if (d.kind === 'identifier') {
             const mark = this.state.data.leads?.[d.id];
@@ -106,7 +104,7 @@ export const acting = {
                 divider,
                 button(
                     'checked',
-                    'check-check',
+                    'check-double',
                     mark === 'done' ? 'Checked (click to undo)' : 'Checked some other way: not a lead any more',
                     {
                         on: mark === 'done',
@@ -134,7 +132,11 @@ export const acting = {
             );
         }
         if (d.kind === 'manual') parts.push(button('edit', 'pencil', 'Edit'));
-        parts.push(divider, button('focus', 'crosshair', 'Focus on it (F)'), button('hide', 'eye-off', 'Hide it (H)'));
+        parts.push(
+            divider,
+            button('focus', 'crosshairs', 'Focus on it (F)'),
+            button('hide', 'eye-slash', 'Hide it (H)')
+        );
         if (d.kind === 'identifier') parts.push(button('copy', 'copy', 'Copy'));
         // no divider at either end or two in a row
         return parts
@@ -172,4 +174,4 @@ export const acting = {
     },
 };
 
-const TRIAGE_ICONS = { confirmed: 'circle-check', important: 'star', false_positive: 'circle-x' };
+const TRIAGE_ICONS = { confirmed: 'circle-check', important: 'star', false_positive: 'circle-xmark' };

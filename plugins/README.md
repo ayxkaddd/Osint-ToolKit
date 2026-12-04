@@ -53,7 +53,7 @@ investigations), so only enable code you have read or that comes from someone yo
 ```yaml
 name: Hunter.io email verifier         # required
 description: Whether an email exists and where it was seen online.
-icon: mail-check                       # https://lucide.dev/icons name (default: puzzle)
+icon: envelope-open                    # a free Font Awesome icon, fontawesome.com/icons (default: puzzle-piece; older Lucide names still work)
 site: hunter.io                        # card icon: this site's favicon
 placeholder: someone@company.com       # input box hint
 accepts: [email]                       # required - what it looks up (types below)

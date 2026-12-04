@@ -1,4 +1,3 @@
-lucide.createIcons();
 let currentPhoneNumber = null;
 
 function showStatus(message, isError = false) {
@@ -7,11 +6,10 @@ function showStatus(message, isError = false) {
     statusEl.classList.add(isError ? 'bg-red-800' : 'bg-gray-800');
     statusEl.innerHTML = `
         <div class="flex items-center justify-center gap-2">
-            ${isError ? '<i data-lucide="alert-circle"></i>' : '<i data-lucide="info"></i>'}
+            ${isError ? '<i class="fas fa-circle-exclamation" aria-hidden="true"></i>' : '<i class="fas fa-circle-info" aria-hidden="true"></i>'}
             <span>${message}</span>
         </div>
     `;
-    lucide.createIcons();
 }
 
 function showError(message) {
@@ -32,11 +30,11 @@ async function checkAuth() {
             );
             document.getElementById('phoneForm').classList.add('hidden');
         } else if (authorized) {
-            showStatus('✅ Authenticated successfully!');
+            showStatus('Logged in to Telegram.');
             document.getElementById('phoneForm').classList.add('hidden');
             document.getElementById('codeForm').classList.add('hidden');
         } else {
-            showStatus('🔒 Please authenticate with Telegram');
+            showStatus('Not logged in to Telegram yet.');
             document.getElementById('phoneForm').classList.remove('hidden');
         }
     } catch (error) {
@@ -58,7 +56,7 @@ async function handlePhoneSubmit(e) {
         if (response.ok) {
             document.getElementById('phoneForm').classList.add('hidden');
             document.getElementById('codeForm').classList.remove('hidden');
-            showStatus('📲 Verification code sent to your Telegram');
+            showStatus('Telegram sent you a code.');
         } else {
             const error = await response.json();
             showError(error.detail);

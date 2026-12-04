@@ -318,7 +318,7 @@
         for (const key of ['id', 'request', 'response', 'requests', 'request_by_type', 'accepts']) delete m[key];
         m.name = val('fName');
         m.description = val('fDescription');
-        m.icon = val('fIcon') || 'puzzle';
+        m.icon = val('fIcon') || 'puzzle-piece';
         m.site = val('fSite');
         m.cost = $('fCost').value;
         m.cost_note = val('fCostNote');
@@ -413,7 +413,7 @@
         $('fName').value = m.name || '';
         $('fId').value = id;
         $('fDescription').value = m.description || '';
-        $('fIcon').value = m.icon && m.icon !== 'puzzle' ? m.icon : '';
+        $('fIcon').value = m.icon && !['puzzle', 'puzzle-piece'].includes(m.icon) ? m.icon : '';
         $('fSite').value = m.site || '';
         $('fCost').value = m.cost || 'free';
         $('fCostNote').value = m.cost_note || '';
@@ -524,8 +524,7 @@
         $('fKeyBox').classList.toggle('hidden', !$('fNeedsKey').checked);
         $('fBodyBox').classList.toggle('hidden', $('fMethod').value !== 'POST');
         $('fIconPreview').outerHTML =
-            `<i id="fIconPreview" data-lucide="${escapeAttr(val('fIcon') || 'puzzle')}" class="w-5 h-5 text-purple-300 shrink-0"></i>`;
-        if (window.lucide) lucide.createIcons();
+            `<i class="${faIcon(val('fIcon') || 'puzzle-piece')} w-5 text-purple-300 shrink-0 text-[17px] text-center" id="fIconPreview" aria-hidden="true"></i>`;
         schedule();
     }
 
@@ -594,7 +593,6 @@
             ? pluginCardsHtml(items.slice(0, 30))
             : '<p class="text-sm text-gray-400">No results to show. If the answer on the right has results, click the list they are in and choose "One card for each".</p>';
         masonryPackAll($('previewCards'));
-        if (window.lucide) lucide.createIcons();
     }
 
     // ------------------------------------------------------------------ the answer

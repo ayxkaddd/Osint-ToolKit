@@ -71,10 +71,7 @@ function updateInvestigationsList() {
 
     if (shown.length === 0) {
         listContainer.innerHTML = `
-            <div class="p-4 text-center text-gray-500 text-sm">
-                <i class="fas fa-folder-open"></i>
-                <span class="ml-2">${investigations.length ? 'No active investigations' : 'No investigations yet'}</span>
-            </div>${closedLink}
+            <p class="px-4 py-3 text-gray-500 text-sm">${investigations.length ? 'No active investigations' : 'No investigations yet'}</p>${closedLink}
         `;
         return;
     }
@@ -101,12 +98,11 @@ function updateInvestigationsList() {
                     ${
                         investigation.picture_url
                             ? `<img src="${escapeAttr(investigation.picture_url)}" alt="" loading="lazy" class="w-8 h-8 rounded-md object-cover shrink-0">`
-                            : `<div class="w-8 h-8 rounded-md bg-gray-800 flex items-center justify-center shrink-0 text-gray-500"><i class="fas fa-folder"></i></div>`
+                            : ''
                     }
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2">
                             <span class="font-medium text-white truncate text-sm">${escapeHtml(investigation.name)}</span>
-                            ${active ? '<span class="rec-dot" title="Recording"></span>' : ''}
                             ${status !== 'active' ? `<span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">${escapeHtml(status)}</span>` : ''}
                         </div>
                         <div class="text-xs text-gray-500 truncate">
@@ -118,6 +114,8 @@ function updateInvestigationsList() {
             <div class="flex items-center gap-0.5 pr-2 opacity-60 group-hover:opacity-100 focus-within:opacity-100">
                 <a href="/api/investigations/${encodeURIComponent(investigation.investigation_id)}/view" title="Open its results"
                    class="w-7 h-7 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700"><i class="fas fa-layer-group text-xs"></i></a>
+                <a href="/investigations/${encodeURIComponent(investigation.investigation_id)}/graph" title="Open its graph"
+                   class="w-7 h-7 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700"><i class="fas fa-project-diagram text-xs"></i></a>
                 <button type="button" data-investigation-menu="${id}" title="More"
                    class="w-7 h-7 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700"><i class="fas fa-ellipsis-h text-xs"></i></button>
             </div>

@@ -37,7 +37,7 @@ function updateRunBar() {
 
 function renderInvestigationBanner(investigationId) {
     if (investigationId) {
-        lookupEls.investigation.innerHTML = `<span class="text-gray-400"><span class="rec-dot mr-1.5"></span>Results are saved to the current investigation.</span>
+        lookupEls.investigation.innerHTML = `<span class="text-gray-400">Results are saved to the current investigation.</span>
       <a href="/api/investigations/${escapeAttr(investigationId)}/view" class="text-purple-300 hover:text-white ml-2">Open it</a>`;
     } else {
         lookupEls.investigation.innerHTML = `
@@ -79,7 +79,7 @@ function renderCandidates(data) {
     renderInvestigationBanner(data.investigation_id);
     const suggestions = phoneSuggestionsHtml(data.suggestions);
     const suggestionsCard = suggestions
-        ? `<section class="bg-[#14151f] border border-purple-500/30 rounded-xl p-5">${suggestions}</section>`
+        ? `<section class="bg-gray-900 border border-purple-500/30 rounded-lg p-5">${suggestions}</section>`
         : '';
     if (!data.candidates.length) {
         lookupEls.candidates.innerHTML =
@@ -92,7 +92,7 @@ function renderCandidates(data) {
         data.candidates
             .map(
                 (c, i) => `
-    <section class="bg-[#14151f] border border-[#24283b] rounded-xl p-5">
+    <section class="bg-gray-900 border border-gray-800 rounded-lg p-5">
         <div class="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
             <div>
                 <span class="text-xs uppercase tracking-wider text-gray-500">${i === 0 ? 'Looks like' : 'Could also be'} · ${escapeHtml(c.label)}</span>

@@ -24,8 +24,8 @@
 
 <!-- Review before enabling a plugin from another source -->
 <div id="reviewModal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
-    <div class="bg-[#14151f] border border-[#24283b] rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-        <div class="px-5 py-4 border-b border-[#24283b] flex items-center justify-between gap-3">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-gray-800 flex items-center justify-between gap-3">
             <h2 class="text-lg font-semibold text-white">Review <span id="reviewName"></span></h2>
             <button type="button" data-review-close class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
         </div>
@@ -41,7 +41,7 @@
             </div>
             <div id="reviewFiles" class="space-y-3"></div>
         </div>
-        <div class="px-5 py-4 border-t border-[#24283b] flex flex-wrap justify-end gap-3">
+        <div class="px-5 py-4 border-t border-gray-800 flex flex-wrap justify-end gap-3">
             <button type="button" data-review-close class="btn-secondary">Cancel</button>
             <button type="button" id="reviewMine" class="btn-secondary" title="Your own plugin: stays enabled when you edit it">It's my plugin</button>
             <button type="button" id="reviewEnable" class="btn-primary" title="Enabled while its files stay as they are now">I reviewed it - enable</button>

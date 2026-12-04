@@ -218,7 +218,6 @@ function renderNoteEmbed(investigationId, results, link, el) {
             body.dataset.filled = '1';
             body.innerHTML = renderSnapshotBody(snapshot);
             if (typeof masonryPackAll === 'function') masonryPackAll(body);
-            if (window.lucide) lucide.createIcons();
         };
         if (open) requestAnimationFrame(fill);
         el.querySelector('[data-embed-toggle]').addEventListener('click', (event) => {
@@ -723,7 +722,7 @@ async function loadSavedNotes() {
               <div class="text-xs text-gray-500">${escapeHtml(noteDate(note.updated_at))}</div>
             </div>
             <button type="button" data-click="deleteNote" data-args="${clickArgs(note.note_id)}" title="Delete note"
-                    class="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-300 transition-all ml-2">
+                    class="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-300 transition ml-2">
               <i class="fas fa-trash text-xs"></i>
             </button>
           </div>`

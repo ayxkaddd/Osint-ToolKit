@@ -2,6 +2,9 @@
 // nodes, and the Cytoscape stylesheet. Labels are drawn on the canvas as text,
 // so nothing from results is ever parsed as HTML here.
 
+import { faName } from '../lib/icons.js';
+import { FA_ALIASES, FA_PATHS } from './fa_paths.js';
+
 export const TYPE_COLORS = {
     username: '#a78bfa',
     email: '#38bdf8',
@@ -22,57 +25,57 @@ export const TYPE_COLORS = {
     text: '#9ca3af',
 };
 
-// Lucide icon names (static/lucide.js)
+// Font Awesome icon names (fa_paths.js has their shapes)
 export const TYPE_ICONS = {
     username: 'user',
-    email: 'mail',
+    email: 'envelope',
     phone: 'phone',
     domain: 'globe',
     ip: 'server',
     url: 'link',
-    telegram_id: 'send',
-    telegram_username: 'send',
-    vk: 'user-round',
-    gaia_id: 'key-round',
+    telegram_id: 'paper-plane',
+    telegram_username: 'paper-plane',
+    vk: 'user',
+    gaia_id: 'key',
     crypto_btc: 'bitcoin',
     crypto_eth: 'coins',
     bssid: 'wifi',
     name: 'id-card',
     payment_link: 'credit-card',
     site_id: 'fingerprint',
-    text: 'type',
+    text: 'font',
 };
 
 // What the analyst adds besides identifiers
 export const MANUAL_TYPES = {
-    person: { label: 'Person', color: '#f472b6', icon: 'user-round' },
-    organisation: { label: 'Organisation', color: '#c084fc', icon: 'building-2' },
-    location: { label: 'Location', color: '#4ade80', icon: 'map-pin' },
+    person: { label: 'Person', color: '#f472b6', icon: 'user' },
+    organisation: { label: 'Organisation', color: '#c084fc', icon: 'building' },
+    location: { label: 'Location', color: '#4ade80', icon: 'location-dot' },
     event: { label: 'Event', color: '#facc15', icon: 'calendar' },
-    note: { label: 'Note', color: '#9ca3af', icon: 'sticky-note' },
+    note: { label: 'Note', color: '#9ca3af', icon: 'note-sticky' },
     image: { label: 'Image', color: '#94a3b8', icon: 'image' },
 };
 
 // Cards: what a lookup said about one thing (services/investigations/cards.py)
 export const CARD_KINDS = {
-    account: { label: 'Account', plural: 'Accounts', color: '#a78bfa', icon: 'circle-user-round' },
+    account: { label: 'Account', plural: 'Accounts', color: '#a78bfa', icon: 'circle-user' },
     person: { label: 'Person', plural: 'People', color: '#f472b6', icon: 'users' },
-    breach: { label: 'Breach', plural: 'Breaches', color: '#f87171', icon: 'shield-alert' },
-    registration: { label: 'Registration', plural: 'Registrations', color: '#fbbf24', icon: 'file-badge' },
-    network: { label: 'Network', plural: 'Networks', color: '#22d3ee', icon: 'network' },
-    place: { label: 'Place', plural: 'Places', color: '#4ade80', icon: 'map-pin' },
-    mention: { label: 'Mention', plural: 'Mentions', color: '#94a3b8', icon: 'message-square-quote' },
-    document: { label: 'Document', plural: 'Documents', color: '#9ca3af', icon: 'file-text' },
-    record: { label: 'Record', plural: 'Records', color: '#9ca3af', icon: 'file-text' },
+    breach: { label: 'Breach', plural: 'Breaches', color: '#f87171', icon: 'shield' },
+    registration: { label: 'Registration', plural: 'Registrations', color: '#fbbf24', icon: 'certificate' },
+    network: { label: 'Network', plural: 'Networks', color: '#22d3ee', icon: 'network-wired' },
+    place: { label: 'Place', plural: 'Places', color: '#4ade80', icon: 'location-dot' },
+    mention: { label: 'Mention', plural: 'Mentions', color: '#94a3b8', icon: 'comment-dots' },
+    document: { label: 'Document', plural: 'Documents', color: '#9ca3af', icon: 'file-lines' },
+    record: { label: 'Record', plural: 'Records', color: '#9ca3af', icon: 'file-lines' },
 };
 
 // Facts two cards share: a node that links them
 export const FACT_KINDS = {
-    password: { label: 'Password', color: '#f87171', icon: 'key-round' },
-    hash: { label: 'Password hash', color: '#fb923c', icon: 'hash' },
+    password: { label: 'Password', color: '#f87171', icon: 'key' },
+    hash: { label: 'Password hash', color: '#fb923c', icon: 'hashtag' },
     address: { label: 'Address', color: '#4ade80', icon: 'house' },
-    dob: { label: 'Birth date', color: '#f472b6', icon: 'cake' },
-    city: { label: 'City', color: '#4ade80', icon: 'building-2' },
+    dob: { label: 'Birth date', color: '#f472b6', icon: 'cake-candles' },
+    city: { label: 'City', color: '#4ade80', icon: 'building' },
 };
 
 // What a card's badge says about a breach
@@ -107,15 +110,11 @@ function svgUri(svg) {
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 
-function lucideChildren(name) {
-    const pascal = name.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-    const icon = window.lucide?.icons?.[pascal] || window.lucide?.icons?.Circle;
-    const draw = ([tag, attrs, children = []]) =>
-        `<${tag} ${Object.entries(attrs)
-            .map(([k, v]) => `${k}="${String(v).replace(/"/g, '&quot;')}"`)
-            .join(' ')}>${children.map(draw).join('')}</${tag}>`;
-    // [svg, attrs, children]: only the children, the svg element is ours
-    return icon ? (icon[2] || []).map(draw).join('') : '';
+// A Font Awesome icon drawn in the box x, y, size (centred: icons are not all square)
+function faGlyph(name, x, y, size, color, opacity = 1) {
+    const n = faName(name);
+    const [w, h, d] = FA_PATHS[FA_ALIASES[n] || n] || FA_PATHS.circle;
+    return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${w} ${h}"><path fill="${color}" fill-opacity="${opacity}" d="${d}"/></svg>`;
 }
 
 export function iconUri(name, color = '#ffffff', opacity = 0.6) {
@@ -124,7 +123,7 @@ export function iconUri(name, color = '#ffffff', opacity = 0.6) {
         uriCache.set(
             key,
             svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lucideChildren(name)}</svg>`
+                `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${faGlyph(name, 4, 4, 16, color, opacity)}</svg>`
             )
         );
     return uriCache.get(key);
@@ -153,7 +152,7 @@ function sharedBadge(count) {
         uriCache.set(
             key,
             svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16" viewBox="0 0 ${width} 16"><rect x="0.5" y="0.5" width="${width - 1}" height="15" rx="7.5" fill="#312e81" stroke="#000" stroke-opacity=".6"/><g transform="translate(3 3) scale(.42)" fill="none" stroke="#c4b5fd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${lucideChildren('link')}</g><text x="${15 + (text.length * 6.2) / 2}" y="11.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#c4b5fd">${text}</text></svg>`
+                `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16" viewBox="0 0 ${width} 16"><rect x="0.5" y="0.5" width="${width - 1}" height="15" rx="7.5" fill="#312e81" stroke="#000" stroke-opacity=".6"/>${faGlyph('link', 4, 4, 8, '#c4b5fd')}<text x="${15 + (text.length * 6.2) / 2}" y="11.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#c4b5fd">${text}</text></svg>`
             )
         );
     return { uri: uriCache.get(key), w: width, h: 16 };
@@ -166,7 +165,7 @@ function iconBadge(name, fill, color = '#ffffff') {
         uriCache.set(
             key,
             svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="${fill}" stroke="#000" stroke-opacity=".6"/><g transform="translate(3.5 3.5) scale(.375)" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${lucideChildren(name)}</g></svg>`
+                `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="${fill}" stroke="#000" stroke-opacity=".6"/>${faGlyph(name, 4, 4, 8, color)}</svg>`
             )
         );
     return { uri: uriCache.get(key), w: 16, h: 16 };
@@ -220,15 +219,15 @@ export function decorate(data) {
     } else if (data.kind === 'card') {
         // the picture (or the kind's icon) on the left, the text beside it (stylesheet)
         const side = { w: '34px', h: '34px', x: '0%', ox: 9 };
-        add(iconUri(CARD_KINDS[data.card]?.icon || 'file-text', data.color, 0.85), {
+        add(iconUri(CARD_KINDS[data.card]?.icon || 'file-lines', data.color, 0.85), {
             ...side,
             w: '20px',
             h: '20px',
             ox: 16,
         });
         if (data.picture) add(data.picture, { ...side, fit: 'cover' });
-        if (data.flags?.includes('password')) badge(iconBadge('key-round', '#b91c1c'), 'top-right');
-        else if (data.flags?.length && data.card === 'breach') badge(iconBadge('shield-alert', '#9a3412'), 'top-right');
+        if (data.flags?.includes('password')) badge(iconBadge('key', '#b91c1c'), 'top-right');
+        else if (data.flags?.length && data.card === 'breach') badge(iconBadge('shield', '#9a3412'), 'top-right');
         if (data.found_by > 1) badge(pillBadge(`×${data.found_by}`, '#4c1d95'), 'top-left');
         foldBadge();
     } else if (data.kind === 'fact') {
@@ -246,12 +245,12 @@ export function decorate(data) {
     } else if (data.kind === 'group') {
         // a group of accounts shows one of their pictures
         if (data.pictures?.length) add(data.pictures[0], { w: '100%', h: '100%', fit: 'cover' });
-        else add(iconUri(CARD_KINDS[data.card]?.icon || 'layers', data.color, 0.75));
+        else add(iconUri(CARD_KINDS[data.card]?.icon || 'layer-group', data.color, 0.75));
         badge(pillBadge(data.open ? '−' : String(data.count), data.open ? '#1f2937' : '#6d28d9'), 'top-right', true);
     } else if (data.kind === 'pending') {
         add(
             iconUri(
-                data.status === 'failed' ? 'triangle-alert' : 'search',
+                data.status === 'failed' ? 'triangle-exclamation' : 'search',
                 data.status === 'failed' ? '#fca5a5' : '#c4b5fd',
                 0.9
             ),

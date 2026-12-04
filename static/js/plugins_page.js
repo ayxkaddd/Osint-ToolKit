@@ -33,8 +33,7 @@
             <div class="card" id="plugin-${escapeAttr(p.id)}">
                 <div class="flex items-start justify-between gap-4 flex-wrap">
                     <div class="flex items-start gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center shrink-0">
-                            <i data-lucide="${escapeAttr(p.icon || 'puzzle')}" class="w-5 h-5 text-purple-300"></i></div>
+                        <i class="${faIcon(escapeAttr(p.icon || 'puzzle-piece'))} w-5 text-purple-300 shrink-0 mt-1.5 text-[17px] text-center" aria-hidden="true"></i>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 ${
@@ -93,7 +92,6 @@
             return;
         }
         list.innerHTML = plugins.map(card).join('');
-        if (window.lucide) lucide.createIcons();
         if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ block: 'center' });
     }
 
