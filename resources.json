@@ -88,7 +88,7 @@
         },
         {
             "name": "Email finder",
-            "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 25 more providers",
+            "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 20 more providers (66 addresses)",
             "endpoint": "/email-finder",
             "icon": "envelope-open-text",
             "icon_color": "purple",
