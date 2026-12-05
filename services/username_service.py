@@ -19,6 +19,7 @@ import uuid
 
 from services.mailbox_service import FOUND as MAILBOX_FOUND, PROVIDERS as MAILBOX_PROVIDERS
 from services.mailbox_service import check_mailboxes as run_mailbox_checks
+from services.mailbox_service import find_providers as find_mailbox_providers
 from services.username_clues import SiteLinks, find_clues
 from services.proxy_pool import pool as proxy_pool
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -813,13 +814,15 @@ class StreamingUsernameSearchService:
                           "profile_data": profile_data, "checked_at": result.checked_at, "searched": username,
                           **({"clues": [c.to_dict() for c in clues]} if clues else {})}))
 
-    async def stream_mailboxes(self, username: str, queue_event) -> None:
-        """Whether the username is a mailbox at the email providers, as each one answers."""
+    async def stream_mailboxes(self, username: str, queue_event, providers: Optional[list[str]] = None) -> None:
+        """Whether the username is a mailbox at the email providers, as each one answers.
+        ``providers``: only these (ids or names: a re-check of the ones that couldn't tell)."""
+        chosen = MAILBOX_PROVIDERS if providers is None else find_mailbox_providers(providers)
         await queue_event(StreamEvent(event_type=EventType.MAILBOX_STARTED,
-                                      data={"providers": [p.name for p in MAILBOX_PROVIDERS]}))
+                                      data={"providers": [p.name for p in chosen]}))
         found = 0
         try:
-            async for result in run_mailbox_checks(username):
+            async for result in run_mailbox_checks(username, [p.id for p in chosen]):
                 found += result.status == MAILBOX_FOUND
                 await queue_event(StreamEvent(event_type=EventType.MAILBOX_RESULT, data=result.to_dict()))
         except Exception as e:  # noqa: BLE001 - the site checks go on regardless
@@ -835,11 +838,14 @@ class StreamingUsernameSearchService:
                            priority_sites: Optional[list[str]] = None,
                            only_sites: Optional[list[str]] = None,
                            check_mailboxes: bool = False,
+                           mailbox_providers: Optional[list[str]] = None,
                            follow_clues: bool = False,
                            max_depth: int = FOLLOW_MAX_DEPTH,
                            max_followed: int = FOLLOW_MAX_USERNAMES) -> AsyncGenerator[StreamEvent, None]:
         """Stream search results as they become available. ``check_mailboxes``: also ask the
         email providers whether the username is a mailbox there (services/mailbox_service.py).
+        ``mailbox_providers``: ask only these again (the ones that couldn't tell), without the
+        sites unless ``only_sites`` names some.
 
         ``follow_clues`` (needs ``extract_profile``): a found profile that links to an account
         elsewhere or names its owner's username on a service leads to that username, which is
@@ -850,6 +856,10 @@ class StreamingUsernameSearchService:
         start_time = time.time()
         metadata = await asyncio.to_thread(self.get_metadata)
         sites = self._select_sites(metadata.get("sites", []), categories, only_sites, priority_sites)
+        if mailbox_providers:
+            check_mailboxes = True
+            if not only_sites:
+                sites = []
         links = self.site_links(metadata.get("sites", [])) if extract_profile else None
         follow_clues = follow_clues and extract_profile
 
@@ -923,7 +933,7 @@ class StreamingUsernameSearchService:
                     if not depth and include_duckduckgo:
                         tasks.append(spawn(self.stream_duckduckgo_search(client, name, queue_event)))
                     if not depth and check_mailboxes:
-                        tasks.append(spawn(self.stream_mailboxes(name, queue_event)))
+                        tasks.append(spawn(self.stream_mailboxes(name, queue_event, mailbox_providers or None)))
 
                     while any(not task.done() for task in tasks) or not result_queue.empty():
                         try:

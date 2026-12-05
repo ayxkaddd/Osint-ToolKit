@@ -34,6 +34,8 @@ async def stream_search_sse(
     priority_sites: Optional[list[str]] = Query(None, description="Priority sites to check first"),
     only_sites: Optional[list[str]] = Query(None, description="Check only these sites (retry errors)"),
     check_mailboxes: bool = Query(False, description="Also check whether the username is a mailbox at email providers"),
+    mailbox_providers: Optional[list[str]] = Query(None, description="Check only these email providers again "
+                                                                     "(ids or names); no sites unless only_sites"),
     follow_clues: bool = Query(False, description="Also search the usernames that found profiles link to or name "
                                                   "(needs extract_profile)"),
     max_depth: int = Query(FOLLOW_MAX_DEPTH, ge=1, le=3, description="Steps from the typed username when following"),
@@ -62,6 +64,7 @@ async def stream_search_sse(
                 priority_sites=priority_sites,
                 only_sites=only_sites,
                 check_mailboxes=check_mailboxes,
+                mailbox_providers=mailbox_providers,
                 follow_clues=follow_clues,
                 max_depth=max_depth,
                 max_followed=max_followed,

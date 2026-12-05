@@ -234,6 +234,48 @@ def card(kind: str, paths: list[str], title: Any, **fields) -> dict[str, Any]:
 # Readers: one per module. (result, method, subject keys) -> [card]
 # ---------------------------------------------------------------------------
 
+def mailbox_cards(result: dict) -> list[dict[str, Any]]:
+    """The mailboxes a username has (username search's email check, Email finder): one
+    account card per address, the same card from either."""
+    cards = []
+    for i, box in enumerate(result.get("mailboxes") or []):
+        if not isinstance(box, dict) or not box.get("email"):
+            continue
+        details = box.get("details") if isinstance(box.get("details"), dict) else {}
+        cards.append(card(
+            "account", [f"mailboxes[{i}]"], box.get("provider") or host(box["email"].rsplit("@", 1)[-1]),
+            key=f"account:{site_id(box['email'].rsplit('@', 1)[-1])}:{box['email'].casefold()}",
+            subtitle=_text(box["email"], 80), site=box["email"].rsplit("@", 1)[-1].lower(), category="email",
+            picture=_text(details.get("picture"), 2000) or None,
+            facts=facts_from([("Mailbox", "exists"), ("Name", details.get("name")),
+                              ("Location", details.get("location")), ("Aliases", box.get("aliases"))])))
+    return cards
+
+
+def read_email_finder(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    cards = mailbox_cards(result)
+    ya = result.get("yandex") if isinstance(result.get("yandex"), dict) else {}
+    login = str(ya.get("login") or "")
+    read = [s for s in ya.get("sources") or [] if isinstance(s, dict) and s.get("status") == "read"]
+    if login and read:
+        music = ya.get("music") if isinstance(ya.get("music"), dict) else {}
+        pages = ya.get("pages") if isinstance(ya.get("pages"), dict) else {}
+        url = ya.get("url") or f"https://music.yandex.ru/users/{login}/playlists"
+        cards.append(card(
+            "account", ["yandex"], "Yandex", key=f"account:{site_id('yandex.ru')}:{login.casefold()}",
+            subtitle=_text(ya.get("name"), 80) or login, site="yandex.ru", url=url, category="email",
+            picture=_text(ya.get("picture"), 2000) or None, own=[("url", url)],
+            facts=facts_from([
+                ("Name", ya.get("name")), ("UID", ya.get("uid")), ("Public ID", ya.get("public_id")),
+                ("Verified", "yes" if ya.get("verified") else None), ("Gender", ya.get("gender")),
+                ("Playlists", len(ya.get("playlists") or []) or None),
+                ("Liked artists", music.get("liked_artists")),
+                ("Reviews", (pages.get("reviews") or {}).get("reviews")),
+                ("Read from", ", ".join(s.get("name", "") for s in read)),
+            ])))
+    return cards
+
+
 def read_username(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
     from services.investigations.graph import profile_picture   # graph imports this module
 
@@ -256,17 +298,7 @@ def read_username(result: dict, method: str, subject: list[str]) -> list[dict[st
         if searched and searched.casefold() != root.casefold():
             found["under"] = ("username", searched)
         cards.append(card("account", [f"results[{i}]"], site.get("site_name") or host(site["url"]), **found))
-    for i, box in enumerate(result.get("mailboxes") or []):
-        if not isinstance(box, dict) or not box.get("email"):
-            continue
-        details = box.get("details") if isinstance(box.get("details"), dict) else {}
-        cards.append(card(
-            "account", [f"mailboxes[{i}]"], box.get("provider") or host(box["email"].rsplit("@", 1)[-1]),
-            key=f"account:{site_id(box['email'].rsplit('@', 1)[-1])}:{box['email'].casefold()}",
-            subtitle=_text(box["email"], 80), site=box["email"].rsplit("@", 1)[-1].lower(), category="email",
-            picture=_text(details.get("picture"), 2000) or None,
-            facts=facts_from([("Mailbox", "exists"), ("Name", details.get("name")),
-                              ("Location", details.get("location")), ("Aliases", box.get("aliases"))])))
+    cards += mailbox_cards(result)
     for i, mention in enumerate(result.get("web_mentions") or []):
         if isinstance(mention, dict) and mention.get("url"):
             cards.append(card("mention", [f"web_mentions[{i}]"], mention.get("title") or host(mention["url"]),
@@ -906,7 +938,7 @@ READERS = {
     "vk_profile": read_vk_profile, "face_search": read_face_search, "whois": read_whois, "ns": read_ns,
     "dns_recon": read_dns_recon, "ip": read_ip, "phone": read_phone, "hlr": read_hlr, "cavalier": read_cavalier,
     "web_search": read_web_search, "sharetrace": read_sharetrace, "doxbin": read_doxbin, "manual": read_manual,
-    "website": read_website, "payment_link": read_payment_link,
+    "website": read_website, "payment_link": read_payment_link, "email_finder": read_email_finder,
 }
 
 

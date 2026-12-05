@@ -666,6 +666,8 @@ SERVICE_SKIP_KEYS = {
     "phone": {"links"},
     # the providers where no mailbox (or no answer) was found: not the target's
     "username": {"mailbox_checks"},
+    # the same, Yandex's pictures, and the Yandex services asked (yandex.ru/chat is everyone's)
+    "email_finder": {"mailbox_checks", "picture", "sources"},
     # the whole record as text (its contacts are read from their fields) and the registry's server
     "whois": {"cleanText", "whoisServer"},
     # a site's address is its domain again ("final_url", where it leads, is kept)
@@ -832,6 +834,9 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
     if service == "username" and isinstance(result, dict):
         result = username_clues_read(result)
         site_noise = username_site_noise(result)
+    if service == "email_finder":
+        def site_noise(entity, path):
+            return path.startswith("mailboxes[") and entity.type == "domain"    # the mail provider's
     if service == "ns" and isinstance(result, list):
         result = {"domains": result}     # the domains on both name servers
     if isinstance(result, dict) and result.get("kind") == "plugin_result":

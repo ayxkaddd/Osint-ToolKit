@@ -169,3 +169,71 @@ def test_post_is_resent_only_when_nothing_was_sent(code, retried):
         with pytest.raises(RequestError):
             _drive("POST", _raise(code))
     assert pool._by_url["http://p:1"].fails == 1
+
+
+# ---------------------------------------------------------------------------
+# DNS: resolved here (short tries, one question per host, cached), handed to curl
+# ---------------------------------------------------------------------------
+
+class _Answer:
+    def __init__(self, address):
+        self.address = address
+        self.rrset = type("RRset", (), {"ttl": 60})()
+
+    def __getitem__(self, i):
+        return self.address
+
+
+@pytest.fixture
+def fake_dns(monkeypatch):
+    """Resolver.resolve answers from ``replies`` (an address, or an exception to raise), in order."""
+    import dns.asyncresolver
+    from utils import browser_client as bc
+    bc._dns_cache.clear()
+    state = {"replies": [], "asked": []}
+
+    async def resolve(self, host, rtype, lifetime=None):
+        state["asked"].append(host)
+        await asyncio.sleep(0.05)   # long enough for concurrent requests to pile up
+        reply = state["replies"].pop(0) if len(state["replies"]) > 1 else state["replies"][0]
+        if isinstance(reply, BaseException):
+            raise reply
+        return _Answer(reply)
+    monkeypatch.setattr(dns.asyncresolver.Resolver, "resolve", resolve)
+    yield state
+    bc._dns_cache.clear()
+
+
+def test_a_host_is_resolved_once_and_curl_connects_to_that_address(echo, fake_dns):
+    fake_dns["replies"] = ["127.0.0.1"]
+    port = echo.rsplit(":", 1)[1]
+
+    async def run():
+        async with BrowserClient(timeout=5, connect_timeout=2) as client:
+            return await asyncio.gather(*(client.get(f"http://pinned.test:{port}/x") for _ in range(5)))
+    answers = asyncio.run(run())
+    assert [a.text.split("|")[0] for a in answers] == ["direct"] * 5   # pinned.test exists only here
+    assert fake_dns["asked"] == ["pinned.test"]
+    asyncio.run(run())
+    assert fake_dns["asked"] == ["pinned.test"]   # cached
+
+
+def test_a_dropped_dns_question_is_asked_again_quickly(fake_dns):
+    import dns.exception
+    from utils import browser_client as bc
+    fake_dns["replies"] = [dns.exception.Timeout(), "192.0.2.7"]
+    assert asyncio.run(bc.resolve_host("slow.test")) == "192.0.2.7"
+    assert fake_dns["asked"] == ["slow.test", "slow.test"]
+
+
+def test_when_dns_here_fails_curl_resolves_itself(fake_dns):
+    import dns.exception
+    import dns.resolver
+    from utils import browser_client as bc
+    fake_dns["replies"] = [dns.exception.Timeout()]
+    assert asyncio.run(bc.resolve_host("down.test")) is None
+    assert len(fake_dns["asked"]) == bc.DNS_TRIES
+    fake_dns["asked"].clear()
+    fake_dns["replies"] = [dns.resolver.NXDOMAIN()]
+    assert asyncio.run(bc.resolve_host("nope.test")) is None and fake_dns["asked"] == ["nope.test"]
+    assert asyncio.run(bc._pinned("https://192.0.2.1/x")) is None   # an address needs no DNS

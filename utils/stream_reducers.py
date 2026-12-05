@@ -64,6 +64,43 @@ def _clue_outcome(clue: dict[str, Any], actions: dict[str, tuple[str, Optional[s
     return {**clue, **({"action": action} if action else {}), **({"reason": reason} if reason else {})}
 
 
+def _keep_mailbox(data: dict[str, Any], mailboxes: list[dict[str, Any]], checks: dict[str, Any]) -> None:
+    """Found addresses keep their "email" key (they become investigation entities); the
+    rest are kept by domain only, so an address that doesn't exist isn't one."""
+    if data.get("status") == "found":
+        mailboxes.append(data)
+        return
+    domain = str(data.get("email", "")).rpartition("@")[2]
+    entry = {"provider": data.get("provider"), "domain": domain}
+    if data.get("reason"):
+        entry["reason"] = data["reason"]
+    checks.setdefault(data.get("status") or "error", []).append(entry)
+
+
+def reduce_email_finder(events: list[Any]) -> dict[str, Any]:
+    """Email finder (services/email_finder.py): the found addresses, the other answers by
+    provider and domain, and the Yandex profile."""
+    out: dict[str, Any] = {"username": None, "mailboxes": [], "mailbox_checks": {}}
+    stats: dict[str, Any] = {"completed": False}
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        kind, data = event.get("event_type"), event.get("data") or {}
+        if kind == "started":
+            out["username"] = data.get("username")
+            stats["providers"] = len(data.get("providers") or [])
+        elif kind == "mailbox_result":
+            _keep_mailbox(data, out["mailboxes"], out["mailbox_checks"])
+        elif kind == "yandex_profile":
+            out["yandex"] = data
+        elif kind == "completed":
+            stats.update({k: data.get(k) for k in ("duration",)}, completed=True)
+    stats["found"] = len(out["mailboxes"])
+    stats["errors"] = len(out["mailbox_checks"].get("error") or [])
+    out["stats"] = stats
+    return out
+
+
 def reduce_username_search(events: list[Any]) -> dict[str, Any]:
     """Keep only found profiles (with extracted profile data) and the summary."""
     username = None
@@ -115,16 +152,7 @@ def reduce_username_search(events: list[Any]) -> dict[str, Any]:
         elif kind == "duckduckgo_result":
             web_mentions.append(data)
         elif kind == "mailbox_result":
-            # Found addresses keep their "email" key (they become investigation entities);
-            # the rest are kept by domain only, so an address that doesn't exist isn't one
-            if data.get("status") == "found":
-                mailboxes.append(data)
-            else:
-                domain = str(data.get("email", "")).rpartition("@")[2]
-                entry = {"provider": data.get("provider"), "domain": domain}
-                if data.get("reason"):
-                    entry["reason"] = data["reason"]
-                mailbox_checks.setdefault(data.get("status") or "error", []).append(entry)
+            _keep_mailbox(data, mailboxes, mailbox_checks)
         elif kind == "search_completed":
             completed = data
             username = data.get("username", username)

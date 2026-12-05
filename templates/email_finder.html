@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Email finder - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-5xl">
+    <h1 class="page-title">Email finder</h1>
+    <p class="page-lead">The email addresses a username has at Gmail, Outlook, Yahoo, Proton, Yandex, Mail.ru and more, asked the way each provider's own signup or sign-in page asks: nothing reaches the owner.</p>
+
+    <form id="emailFinderForm" class="flex gap-3" autocomplete="off">
+        <input id="emailFinderInput" type="search" name="osint-search-target" autocomplete="off" placeholder="someuser" class="field flex-1">
+        <button type="submit" id="emailFinderSubmit" class="btn-primary"><i class="fas fa-envelope-open-text"></i><span>Find emails</span></button>
+    </form>
+
+    <div class="mt-3 space-y-1 text-sm text-gray-400">
+        <label class="flex items-center gap-2 w-fit cursor-pointer">
+            <input type="checkbox" id="emailFinderYandexSession" class="accent-purple-500">
+            Use my Yandex session for the Yandex profile
+            <a id="emailFinderYandexSettings" href="/settings#YANDEX_SESSION_COOKIES" class="hidden text-xs text-purple-400 hover:text-purple-300 underline">set it up in Settings</a>
+        </label>
+        <p class="text-xs text-gray-500">Without your session, a found Yandex account's profile comes from Yandex Music, which only answers from Russia and the other CIS countries: through a VPN or from anywhere else it shows nothing.</p>
+    </div>
+
+    <div id="emailFinderResult" class="mt-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="/static/js/services/email_finder.js"></script>
+{% endblock %}
