@@ -92,7 +92,9 @@ MODULES: list[Module] = [
             "domain": RunSpec("GET", "/api/ghunt/spiderdal", _q("domain"))},
            speed="medium", concurrency=1, prefill={"input": "#searchInput"}),
     Module("oi", "OSINT Industries", "/oi", "shield",
-           {t: RunSpec("GET", "/api/oi/query", (lambda kind: lambda v: {"params": {"type": kind, "query": v}})(t))
+           # the stream the page uses: saved the same way (modules, no second raw copy)
+           {t: RunSpec("GET", "/api/oi/stream", (lambda kind: lambda v: {"params": {"type": kind, "query": v}})(t),
+                       stream=True)
             for t in ("email", "phone", "username")},
            cost=PAID, cost_note="OSINT Industries credits", speed="medium", keys=["OSINT_INDUSTRIES_API_KEY"],
            prefill={"input": "#queryInput", "type_select": "#queryType"}),

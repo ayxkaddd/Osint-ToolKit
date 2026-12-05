@@ -5,6 +5,8 @@ import re
 import uuid
 import codecs
 import time
+from pathlib import Path
+from typing import Optional
 
 import httpx
 from fastapi.responses import JSONResponse
@@ -48,9 +50,11 @@ class OiService:
         premium: bool = False,
         premium_modules_only: bool = False,
         format: str = "json",
+        save_pdf_to: Optional[Path] = None,
     ) -> JSONResponse:
         """format=json: results shown on the page, saved and searchable (default);
-        format=pdf: OSINT Industries' own PDF report, saved as a file link."""
+        format=pdf: OSINT Industries' own PDF report, saved as a file link: into
+        ``save_pdf_to`` (the investigation's files) when given, else reports/."""
         query = query.strip()
         type = type.lower()
         premium = bool(premium or premium_modules_only)
@@ -77,10 +81,14 @@ class OiService:
 
             resp = await client.post('https://api.osint.industries/v2/request', headers=headers, json=params)
             content_type = resp.headers.get('Content-Type', '')
+            if resp.status_code in (401, 403):
+                # not the app's own login: the browser would read a 401 as "log in again"
+                return JSONResponse({"detail": "OSINT Industries rejected the API key - check it in Settings"},
+                                    status_code=502)
             if resp.status_code >= 400:
                 return JSONResponse(
-                    {"detail": resp.text or "OSINT Industries request failed"},
-                    status_code=resp.status_code,
+                    {"detail": _error_text(resp.text) or "OSINT Industries request failed"},
+                    status_code=resp.status_code if resp.status_code < 500 else 502,
                 )
 
             if 'application/pdf' not in content_type:
@@ -96,6 +104,12 @@ class OiService:
                     "raw": data,
                 })
 
+            if save_pdf_to is not None:
+                # with the case: it goes to the trash, the export and an import with it
+                name = f"{uuid.uuid4().hex}.pdf"
+                save_pdf_to.mkdir(parents=True, exist_ok=True)
+                (save_pdf_to / name).write_bytes(resp.content)
+                return JSONResponse({"url": f"/api/investigations/{save_pdf_to.parent.name}/files/{name}"})
             os.makedirs('reports', exist_ok=True)
             filename = f'reports/{uuid.uuid4()}.pdf'
             with open(filename, 'wb') as f:

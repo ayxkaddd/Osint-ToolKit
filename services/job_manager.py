@@ -187,7 +187,7 @@ class JobManager:
                     job.progress.update(done=data.get("done"), total=data.get("total"))
                 elif kind == "search_completed":
                     job.progress.update(done=data.get("total_checked", checked))
-                elif event.get("event") in ("item", "entry"):   # plugins, VK history snapshots
+                elif event.get("event") in ("item", "entry", "module"):   # plugins, VK history, OSINT Industries
                     found += 1
                     job.progress.update(found=found)
                 elif event.get("event") == "notice":
@@ -197,6 +197,13 @@ class JobManager:
         if plugin_error:
             job.status = "failed"
             job.error = f"{plugin_error} (partial results, if any, were saved)" if found else plugin_error
+            return
+        if last_event and last_event.get("event") == "done" and "modules" in last_event:   # OSINT Industries
+            job.status = "done"
+            job.summary = (f"{found} site{'' if found == 1 else 's'} with an account or record" if found
+                           else "Nothing found")
+            if last_event.get("completed") is False:
+                job.summary += " (stopped early)"
             return
         if last_event and last_event.get("event") == "done" and "count" in last_event:
             job.status = "done"

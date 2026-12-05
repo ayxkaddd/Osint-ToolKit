@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from services import site_icon_service
 from services.oi_service import OiService
-from utils.investigation_decorator import save_investigation
+from services.investigation_service import investigation_service
+from utils.investigation_decorator import _resolve_investigation, save_investigation
 from utils.stream_reducers import reduce_oi_stream
 from utils.errors import fail
 
@@ -12,12 +13,17 @@ oi_service = OiService()
 @router.get("/query")
 @save_investigation(service_name="oi", method_name="lookup_oi")
 async def get_oi(
+    request: Request,
     type: str,
     query: str,
     premium: bool = False,
     premium_modules_only: bool = False,
     format: str = Query("json", pattern="^(json|pdf)$"),
 ) -> JSONResponse:
+    save_to = None
+    if format == "pdf":
+        investigation = _resolve_investigation(request, {})
+        save_to = investigation_service._files_dir(investigation) if investigation else None
     try:
         return await oi_service.query_oi_api(
             type,
@@ -25,6 +31,7 @@ async def get_oi(
             premium=premium,
             premium_modules_only=premium_modules_only,
             format=format,
+            save_pdf_to=save_to,
         )
     except HTTPException:
         raise

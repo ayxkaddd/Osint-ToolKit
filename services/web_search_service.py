@@ -251,6 +251,18 @@ class DorkGeneratorFactory:
         return cls._generators[input_type]
 
 
+class SerpApiError(Exception):
+    """SerpAPI said why it refused ("Your account has run out of searches"): that text
+    has no key in it, unlike httpx's errors, so it can be shown."""
+
+    def __init__(self, response: httpx.Response):
+        try:
+            reason = response.json().get("error")
+        except (ValueError, AttributeError):
+            reason = None
+        super().__init__(f"SerpAPI: {str(reason)[:200]}" if reason else f"SerpAPI answered HTTP {response.status_code}")
+
+
 class SearchExecutor:
     """Executes searches via SerpAPI"""
 
@@ -285,7 +297,7 @@ class SearchExecutor:
             if response.status_code == 200:
                 return response.json()
             logger.error("SerpAPI error %s: %s", response.status_code, response.text)
-            raise Exception(f"SerpAPI error {response.status_code}: {response.text}")
+            raise SerpApiError(response)
         finally:
             if own_client:
                 await client.aclose()
@@ -310,7 +322,8 @@ class SearchExecutor:
                 except Exception as e:
                     # the error's text has the request URL, with the SerpAPI key in it
                     logger.warning("Search failed for dork '%s'", dork, exc_info=True)
-                    results.append({"dork": dork, "engine": engine.value, "error": describe(e)})
+                    reason = str(e) if isinstance(e, SerpApiError) else describe(e)
+                    results.append({"dork": dork, "engine": engine.value, "error": reason})
 
         return results
 

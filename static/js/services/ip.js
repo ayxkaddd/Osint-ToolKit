@@ -40,7 +40,7 @@ function renderIp(data) {
         shodan && !shodan.error
             ? `
         <section class="bg-gray-900 rounded-lg p-5 border border-gray-800">
-            <h2 class="font-bold mb-3"><i class="fas fa-server text-blue-400 mr-2"></i>Exposed services (Shodan)</h2>
+            <h2 class="font-bold mb-3"><i class="fas fa-server text-blue-400 mr-2"></i>Exposed services (${shodan.source === 'InternetDB' ? 'Shodan InternetDB, free' : 'Shodan'})</h2>
             ${
                 shodan.note
                     ? `<p class="text-sm text-gray-400">${escapeHtml(shodan.note)}</p>`
@@ -51,6 +51,7 @@ function renderIp(data) {
                 ${ipField('Last scanned', escapeHtml(shodan.last_update))}
                 ${ipField('Known CVEs', (shodan.vulns || []).length ? `<span class="text-red-300">${escapeHtml(shodan.vulns.join(', '))}</span>` : '')}
                 ${ipField('Tags', escapeHtml((shodan.tags || []).join(', ')))}
+                ${ipField('Software', escapeHtml((shodan.cpes || []).join(', ')))}
             </div>
             ${(shodan.hostnames || []).length || (shodan.domains || []).length ? `<div class="mt-3 flex flex-wrap gap-1.5">${[...(shodan.hostnames || []), ...(shodan.domains || [])].map((h) => pivotChip('domain', h)).join('')}</div>` : ''}`
             }

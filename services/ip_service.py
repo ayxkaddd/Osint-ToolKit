@@ -43,7 +43,7 @@ class IPService:
                 self._reverse_dns(str(address)),
             )
         result.update(basic_info=basic, abuse_info=abuse, shodan_info=shodan, reverse_dns=rdns)
-        for name, data in (("ipinfo", basic), ("AbuseIPDB", abuse), ("Shodan", shodan)):
+        for name, data in (("ipinfo", basic), ("AbuseIPDB", abuse), ((shodan or {}).get("source") or "Shodan", shodan)):
             if isinstance(data, dict) and data.get("error"):
                 result["warnings"].append(f"{name}: {data['error']}")
         return result
@@ -83,7 +83,7 @@ class IPService:
     async def _shodan(self, client: httpx.AsyncClient, ip: str) -> Optional[dict[str, Any]]:
         key = get_setting("SHODAN_API_KEY")
         if not key:
-            return None
+            return await self._internetdb(client, ip)
         try:
             response = await client.get(f"https://api.shodan.io/shodan/host/{ip}", params={"key": key, "minify": "true"})
             if response.status_code == 404:
@@ -94,6 +94,22 @@ class IPService:
                                               "vulns", "last_update", "country_name", "city")}
         except (httpx.HTTPError, ValueError) as e:
             return {"error": describe(e)}
+
+    @staticmethod
+    async def _internetdb(client: httpx.AsyncClient, ip: str) -> dict[str, Any]:
+        """Shodan's free InternetDB (no key, refreshed weekly): open ports, host names,
+        software (CPE), known vulnerabilities and tags."""
+        try:
+            response = await client.get(f"https://internetdb.shodan.io/{ip}")
+            if response.status_code == 404:
+                return {"ports": [], "source": "InternetDB", "note": "InternetDB has no data for this address"}
+            response.raise_for_status()
+            data = response.json()
+        except (httpx.HTTPError, ValueError) as e:
+            return {"error": describe(e), "source": "InternetDB"}
+        return {"ports": data.get("ports") or [], "hostnames": data.get("hostnames") or [],
+                "cpes": data.get("cpes") or [], "vulns": data.get("vulns") or [], "tags": data.get("tags") or [],
+                "source": "InternetDB"}
 
     @staticmethod
     async def _reverse_dns(ip: str) -> Optional[str]:
