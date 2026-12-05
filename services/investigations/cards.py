@@ -1070,7 +1070,8 @@ class CardsMixin:
         return self._inv_dir(investigation_id) / "cards.json"
 
     def _load_cards(self, investigation_id) -> dict[str, list[dict[str, Any]]]:
-        cards = _read_json(self._cards_file(investigation_id), {})
+        cards = _read_json(self._cards_file(investigation_id), {},
+                           rebuild=lambda: self._rebuild_cards(investigation_id))
         return cards if isinstance(cards, dict) else {}
 
     def _save_cards(self, investigation_id, cards: dict[str, list[dict[str, Any]]]) -> None:

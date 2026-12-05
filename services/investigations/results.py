@@ -114,6 +114,43 @@ class ResultsMixin:
             self._save_entities(investigation_id, entities)
             self._update_cards(investigation_id, [record])
 
+    def _records(self, investigation_id) -> list[dict[str, Any]]:
+        """Every result file of a case, read from disk."""
+        folder = self._inv_dir(investigation_id) / "results"
+        records = []
+        for path in sorted(folder.glob("*.json.gz")) if folder.exists() else []:
+            record = _read_gz(path)
+            if isinstance(record, dict) and record.get("result_id"):
+                records.append(record)
+        return records
+
+    def _rebuild_index(self, investigation_id) -> dict[str, Any]:
+        """index.json again from the result files (it couldn't be read)."""
+        with _STORE_LOCK:
+            index = {}
+            for record in self._records(investigation_id):
+                path = self._result_file(investigation_id, record["result_id"])
+                index[record["result_id"]] = self._index_entry(record, path.stat().st_size)
+            self._save_index(investigation_id, index)
+            return index
+
+    def _rebuild_entities(self, investigation_id) -> dict[str, Any]:
+        """entities.json again from the result files (it couldn't be read; the marks
+        set on identifiers are in the copy kept aside)."""
+        with _STORE_LOCK:
+            entities: dict[str, Any] = {}
+            for record in self._records(investigation_id):
+                self._apply_record_entities(entities, record)
+            self._save_entities(investigation_id, entities)
+            return entities
+
+    def _rebuild_cards(self, investigation_id) -> dict[str, Any]:
+        """cards.json again from the result files (it couldn't be read)."""
+        with _STORE_LOCK:
+            self._save_cards(investigation_id, {})
+            self._update_cards(investigation_id, self._records(investigation_id))
+            return self._load_cards(investigation_id)
+
     def _rebuild_indexes_if_needed(self) -> None:
         """Rebuild every index.json from the result files when the summary
         format changes (INDEX_VERSION), so listings never show stale summaries."""

@@ -3,6 +3,7 @@ import gzip
 import json
 import logging
 import os
+import shutil
 import threading
 from collections import OrderedDict
 from datetime import datetime
@@ -32,12 +33,44 @@ _GRAPH_CACHE: OrderedDict = OrderedDict()
 _MIGRATED_DIRS: set = set()
 
 
-def _read_json(path: Path, default):
+def _quarantine(path: Path) -> None:
+    """Keep a copy of a file that can't be read (cut short by a power cut, say) before
+    anything is written over it. One copy per broken version of the file."""
+    try:
+        target = path.with_name(f"{path.name}.corrupt-{path.stat().st_mtime_ns}")
+        if not target.exists():
+            shutil.copy2(path, target)
+        logger.error("%s could not be read; it was kept as %s", path, target.name)
+    except OSError:
+        logger.exception("%s could not be read, nor copied aside", path)
+
+
+def _read_json(path: Path, default, rebuild=None):
+    """The file's data; ``default`` if there is no file. A file that can't be read is
+    copied aside first, then ``rebuild()`` makes its data again from what it was made
+    of (the result files, the case folders), or ``default`` stands in for it."""
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         return default
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        _quarantine(path)
+        return rebuild() if rebuild is not None else default
+
+
+def _fsync_dir(folder: Path) -> None:
+    """Make a rename in ``folder`` survive a power cut (not possible on Windows)."""
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 def _write_json_atomic(path: Path, data, compact: bool = False) -> None:
@@ -51,16 +84,24 @@ def _write_json_atomic(path: Path, data, compact: bool = False) -> None:
         text = json.dumps(data, indent=2, default=str)
     with open(tmp, 'w', encoding="utf-8") as f:
         f.write(text)
+        # On disk before the rename: otherwise a power cut can leave an empty file
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
 
 
 def _write_gz_atomic(path: Path, data) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = json.dumps(data, separators=(",", ":"), default=str, ensure_ascii=False).encode("utf-8")
     tmp = path.with_suffix(path.suffix + ".tmp")
-    with gzip.open(tmp, 'wb', compresslevel=6) as f:
-        f.write(raw)
+    with open(tmp, 'wb') as out:
+        with gzip.GzipFile(fileobj=out, mode='wb', compresslevel=6) as f:
+            f.write(raw)
+        out.flush()
+        os.fsync(out.fileno())
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
     return path.stat().st_size
 
 

@@ -39,13 +39,52 @@ class CaseStore:
         return self._inv_dir(investigation_id) / "picture.webp"
 
     def _load_investigations(self) -> dict[str, Any]:
-        return _read_json(self.investigations_file, {})
+        return _read_json(self.investigations_file, {}, rebuild=self._recover_investigations)
 
     def _save_investigations(self, investigations: dict[str, Any]) -> None:
+        # The version before this one, to recover names and descriptions from
+        if self.investigations_file.exists():
+            try:
+                shutil.copy2(self.investigations_file, self._investigations_backup())
+            except OSError:
+                logger.warning("Could not keep a copy of %s", self.investigations_file, exc_info=True)
         _write_json_atomic(self.investigations_file, investigations)
 
+    def _investigations_backup(self) -> Path:
+        return self.investigations_file.with_name(self.investigations_file.name + ".bak")
+
+    def _recover_investigations(self) -> dict[str, Any]:
+        """investigations.json couldn't be read: the list again, from its previous
+        version and the case folders, so no case drops out of it."""
+        with _STORE_LOCK:
+            previous = _read_json(self._investigations_backup(), {})
+            investigations = previous if isinstance(previous, dict) else {}
+            for folder in sorted(self.results_dir.iterdir()):
+                try:
+                    inv_id = str(UUID(folder.name))
+                except ValueError:
+                    continue
+                if inv_id in investigations or not folder.is_dir():
+                    continue
+                made = datetime.fromtimestamp(folder.stat().st_mtime).isoformat()
+                investigations[inv_id] = {
+                    "investigation_id": inv_id, "name": f"Recovered case {inv_id[:8]}",
+                    "description": "Its name was lost when investigations.json could not be read.",
+                    "has_picture": (folder / "picture.webp").exists(), "picture_version": made,
+                    "created_at": made, "updated_at": made, "results_count": 0, "notes_count": 0,
+                    "status": "active",
+                }
+            for inv_id in [i for i in investigations if not self._inv_dir(i).is_dir()]:
+                del investigations[inv_id]   # in the old copy, deleted since
+            for inv_id in investigations:
+                investigations[inv_id]["results_count"] = len(self._load_index(inv_id))
+            _write_json_atomic(self.investigations_file, investigations)
+            logger.error("Recovered the list of investigations: %d cases", len(investigations))
+            return investigations
+
     def _load_index(self, investigation_id) -> dict[str, Any]:
-        return _read_json(self._index_file(investigation_id), {})
+        return _read_json(self._index_file(investigation_id), {},
+                          rebuild=lambda: self._rebuild_index(investigation_id))
 
     def _save_index(self, investigation_id, index: dict[str, Any]) -> None:
         _write_json_atomic(self._index_file(investigation_id), index, compact=True)
