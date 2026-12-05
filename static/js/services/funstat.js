@@ -7,10 +7,10 @@
         try {
             const t = await nativeFetch('/funstat/bot/balance').then((r) => r.json());
             if (t.balance === null || t.balance === undefined) return;
-            document.getElementById('apiBalance').textContent = Number(t.balance).toLocaleString(undefined, {
+            document.getElementById('apiBalance').textContent = `${Number(t.balance).toLocaleString(undefined, {
                 maximumFractionDigits: 2,
-            });
-            document.getElementById('apiLastCost').textContent = t.last_cost ? `last request: ${t.last_cost}` : '';
+            })} credits`;
+            document.getElementById('apiLastCost').textContent = t.last_cost ? `· last request ${t.last_cost}` : '';
         } catch (e) {
             /* badge is informational */
         }
