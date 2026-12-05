@@ -87,6 +87,26 @@
             ]
         },
         {
+            "name": "Email finder",
+            "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 25 more providers",
+            "endpoint": "/email-finder",
+            "icon": "envelope-open-text",
+            "icon_color": "purple",
+            "icon_type": "fas",
+            "tags": [
+                "Username",
+                "Email",
+                "OSINT"
+            ],
+            "settings": {
+                "YANDEX_SESSION_COOKIES": {
+                    "type": "password",
+                    "label": "Yandex session cookies (optional)",
+                    "help": "For the full Yandex profile: Messenger, Reviews, Market and Zen. Sign in at yandex.ru, copy the Cookie header of any yandex.ru request (Session_id, sessionid2, yandexuid...) and paste it here. It is used only when you tick \"Use my Yandex session\" on the Email finder page, never through a proxy. Without it the profile comes from Yandex Music, which answers only from Russia and the other CIS countries."
+                }
+            }
+        },
+        {
             "name": "Funstat",
             "description": "Telegram users and groups: name history, groups, messages and members",
             "endpoint": "/funstat",

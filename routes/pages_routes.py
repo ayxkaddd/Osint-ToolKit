@@ -48,6 +48,10 @@ def cavalier_page(request: Request):
 def website_page(request: Request):
     return templates.TemplateResponse(request=request, name="website.html")
 
+@router.get('/email-finder')
+def email_finder_page(request: Request):
+    return templates.TemplateResponse(request=request, name="email_finder.html")
+
 @router.get('/payment')
 def payment_page(request: Request):
     return templates.TemplateResponse(request=request, name="payment.html")

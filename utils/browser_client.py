@@ -180,16 +180,18 @@ class BrowserClient:
     def __init__(self, *, timeout: float = 10.0, connect_timeout: float = 5.0, max_clients: int = 30,
                  verify: bool = True, follow_redirects: bool = True, max_body: Optional[int] = None,
                  retries: int = PROXY_RETRIES, attempt_timeout: Optional[float] = None,
-                 impersonate: str = BROWSER, sticky: bool = False):
+                 impersonate: str = BROWSER, sticky: bool = False, direct: bool = False):
         """``sticky``: every request of this client goes through the same proxy (or
         direct), for checks in several steps - a token, then the question - that a
-        site ties to one address."""
+        site ties to one address. ``direct``: never through the proxy pool (requests
+        that carry the operator's own session cookies)."""
         self._timeout = timeout
         self._connect_timeout = connect_timeout
         self._max_body = max_body
         self._retries = retries
         self._attempt_timeout = attempt_timeout
         self._sticky = sticky
+        self._direct = direct
         self._sticky_proxy: Optional[str] = None
         self._sticky_chosen = False
         # max_clients is curl's own concurrency cap (default 10): keep it at the caller's width
@@ -220,6 +222,8 @@ class BrowserClient:
             return await self._send(method, url, headers, json, data if data is not None else content, proxy)
 
         try:
+            if self._direct:
+                return await send(None)
             if self._sticky:
                 return await self._send_sticky(send, method)
             return await send_rotating(send, replayable=method in REPLAYABLE_METHODS,

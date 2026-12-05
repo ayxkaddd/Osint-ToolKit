@@ -20,6 +20,7 @@ const MODULES = {
     ip: { name: 'IP Lookup', icon: 'location-dot', page: '/ip' },
     website: { name: 'Website contacts', icon: 'address-book', page: '/website' },
     payment_link: { name: 'Payment link', icon: 'credit-card', page: '/payment' },
+    email_finder: { name: 'Email finder', icon: 'envelope-open-text', page: '/email-finder' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
 };
@@ -68,6 +69,7 @@ const METHOD_LABELS = {
     ip_lookup: 'IP info',
     lookup_website: 'Contacts',
     lookup_payment_link: 'Merchant',
+    find_emails: 'Email addresses',
     phone_info: 'Offline analysis',
     enrich_links: 'Link enrichment',
     run: 'Lookup', // plugins
@@ -156,6 +158,7 @@ const RENDERERS = {
     'phone.phone_info': renderPhoneInfo,
     ip: renderIpInfo,
     website: renderWebsiteContacts,
+    email_finder: renderEmailFinder,
     payment_link: renderPaymentLink,
     manual: renderManual,
 };
@@ -905,6 +908,161 @@ function usernameTrailHtml(data) {
             })
             .join('')}</div>
     </div>`;
+}
+
+// Email finder (/email-finder): the addresses a username has at the email providers, and
+// the Yandex profile. Also the module page's view: opts.retry offers a re-check of the
+// providers that couldn't tell, opts.running shows they are still being asked.
+function renderEmailFinder(data, opts = {}) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.mailboxes)) return renderValue(data);
+    const checks = data.mailbox_checks || {};
+    const user = data.username || '';
+    const failed = checks.error || [];
+    const asAddress = (entry) => `${user}@${entry.domain || ''}`;
+    const list = (title, items, withReason) =>
+        items.length
+            ? `<details class="text-xs text-gray-400">
+                <summary class="cursor-pointer w-fit hover:text-gray-200">${escapeHtml(title)} (${items.length})</summary>
+                <div class="mt-1.5 space-y-0.5">${items
+                    .map(
+                        (entry) =>
+                            `<div class="flex items-center gap-1.5 flex-wrap">${mailboxIcon(entry.provider, asAddress(entry), 'w-3.5 h-3.5')}<span class="text-gray-300">${escapeHtml(asAddress(entry))}</span>${
+                                withReason && entry.reason
+                                    ? ` <span class="text-gray-500">- ${escapeHtml(entry.reason)}</span>`
+                                    : ''
+                            }</div>`
+                    )
+                    .join('')}</div>
+            </details>`
+            : '';
+    const stats = data.stats || {};
+    return `
+        <div class="space-y-5">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                ${stat('Username', user)}
+                ${stat('Addresses found', data.mailboxes.length, 'text-emerald-400')}
+                ${stat("Couldn't check", failed.length, failed.length ? 'text-amber-300' : 'text-white')}
+                ${stat('Duration', opts.running ? '…' : stats.duration != null ? `${stats.duration}s` : '—')}
+            </div>
+            ${
+                data.mailboxes.length
+                    ? `<div class="flex flex-wrap gap-2">${data.mailboxes.map(emailFinderChip).join('')}</div>`
+                    : opts.running
+                      ? ''
+                      : '<p class="text-sm text-gray-500">No mailbox with this name at the providers that answered.</p>'
+            }
+            ${data.yandex ? emailFinderYandexHtml(data.yandex) : ''}
+            ${
+                opts.retry && failed.length && !opts.running
+                    ? `<div class="flex items-center justify-between gap-3 flex-wrap bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-2 text-sm text-yellow-100">
+                <span>${failed.length} address${failed.length === 1 ? '' : 'es'} couldn't be checked (timeouts, blocks or rate limits) - that isn't proof they don't exist.</span>
+                <button type="button" data-click="emailFinderRetry" class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Retry ${failed.length}</button>
+            </div>`
+                    : ''
+            }
+            <div class="space-y-2">
+                ${list("Couldn't check", failed, true)}
+                ${list('Not registered', checks.not_found || [], false)}
+                ${list('Not checked', checks.skipped || [], true)}
+            </div>
+        </div>`;
+}
+
+// A found address: Gravatar's picture and name, the provider, the address as a pivot
+function emailFinderChip(box) {
+    const details = box.details || {};
+    const picture = safeUrl(details.picture);
+    const aliases = box.aliases || [];
+    return `
+        <div class="inline-flex items-center gap-2 max-w-full px-2.5 py-1.5 rounded-lg bg-gray-800/40 border border-gray-800"${details.note ? ` title="${escapeAttr(details.note)}"` : ''}>
+            ${picture ? `<img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-6 h-6 rounded-md object-cover" data-img-error="removeImage">` : ''}
+            ${mailboxIcon(box.provider, box.email)}
+            ${pivotText('email', box.email)}
+            ${details.name ? `<span class="text-xs text-gray-300 truncate">${escapeHtml(details.name)}</span>` : ''}
+            ${details.gaia_id ? pivotText('gaia_id', details.gaia_id, 'Gaia ID') : ''}
+            ${aliases.length ? `<span class="text-xs text-gray-500 shrink-0" title="${escapeAttr(aliases.join(', '))}">+${aliases.length} alias${aliases.length === 1 ? '' : 'es'}</span>` : ''}
+        </div>`;
+}
+
+const YANDEX_SOURCE_STATUS = {
+    read: ['read', 'text-emerald-300'],
+    empty: ['nothing there', 'text-gray-400'],
+    blocked: ['blocked here', 'text-amber-300'],
+    error: ["couldn't read", 'text-red-300'],
+};
+
+// The Yandex profile of login@yandex.ru, with what each Yandex service said
+function emailFinderYandexHtml(ya) {
+    const picture = safeUrl(ya.picture);
+    const url = safeUrl(ya.url);
+    const music = ya.music || {};
+    const pages = ya.pages || {};
+    const facts = [
+        ['UID', ya.uid],
+        ['Public ID', ya.public_id],
+        ['Messenger', ya.messenger_guid],
+        ['Verified', ya.verified ? 'yes' : null],
+        ['Gender', ya.gender],
+        ['Liked artists', music.liked_artists],
+        ['Liked albums', music.liked_albums],
+        ['Own tracks', music.own_tracks],
+        ['Music statistics', music.private ? 'private' : null],
+        ...Object.entries(pages).map(([name, page]) => [
+            name.charAt(0).toUpperCase() + name.slice(1),
+            [
+                page.reviews != null && `${page.reviews} reviews`,
+                page.followers != null && `${page.followers} followers`,
+                page.following != null && `${page.following} following`,
+            ]
+                .filter(Boolean)
+                .join(' · ') || 'profile',
+        ]),
+    ].filter(([, value]) => value !== undefined && value !== null && value !== '');
+    const read = (ya.sources || []).some((source) => source.status === 'read');
+    return `
+        <div class="panel space-y-3">
+            <div class="flex items-center gap-3 flex-wrap">
+                ${picture ? `<img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-12 h-12 rounded-md object-cover" data-img-error="removeImage">` : '<i class="fab fa-yandex text-2xl text-red-400 w-12 text-center" aria-hidden="true"></i>'}
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-semibold text-white">${escapeHtml(ya.name || 'Yandex profile')}</span>
+                        ${pivotText('username', ya.login, '@' + ya.login)}
+                        ${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300" title="Open the profile"><i class="fas fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i></a>` : ''}
+                    </div>
+                    <div class="text-xs text-gray-500">${ya.session ? 'Read with your Yandex session' : 'Read without logging in'}</div>
+                </div>
+            </div>
+            ${
+                facts.length
+                    ? `<dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">${facts
+                          .map(
+                              ([label, value]) =>
+                                  `<div class="flex gap-2 min-w-0"><dt class="text-gray-500 shrink-0">${escapeHtml(label)}</dt><dd class="text-gray-200 truncate">${escapeHtml(value)}</dd></div>`
+                          )
+                          .join('')}</dl>`
+                    : read
+                      ? ''
+                      : '<p class="text-sm text-gray-500">Nothing could be read about this account.</p>'
+            }
+            ${
+                (ya.links || []).length
+                    ? `<div class="flex flex-wrap gap-2 text-sm"><span class="text-gray-500">Links</span>${ya.links.map((link) => pivotField('url', link)).join('')}</div>`
+                    : ''
+            }
+            ${
+                (ya.playlists || []).length
+                    ? `<details class="text-sm"><summary class="cursor-pointer text-gray-400 hover:text-gray-200">Playlists (${ya.playlists.length})</summary><div class="mt-1 text-gray-300">${ya.playlists.map((title) => escapeHtml(title)).join(' · ')}</div></details>`
+                    : ''
+            }
+            <div class="space-y-0.5 text-xs">${(ya.sources || [])
+                .map((source) => {
+                    const [label, color] = YANDEX_SOURCE_STATUS[source.status] || [source.status, 'text-gray-400'];
+                    return `<div class="flex items-center gap-2 flex-wrap"><span class="text-gray-300">${escapeHtml(source.name)}</span><span class="tag ${color}">${escapeHtml(label)}</span>${source.note ? `<span class="text-gray-500">${escapeHtml(source.note)}</span>` : ''}</div>`;
+                })
+                .join(
+                    ''
+                )}${(ya.problems || []).map((problem) => `<div class="text-amber-300">${escapeHtml(problem)}</div>`).join('')}</div>
+        </div>`;
 }
 
 function renderUsernameSearch(data) {
