@@ -70,3 +70,17 @@ def test_admin_setup_error_keeps_details_in_the_log(app, monkeypatch, caplog):
     assert response.status_code == 500
     assert "/srv/secret" not in response.text and "server log" in response.json()["detail"]
     assert "/srv/secret" in caplog.text
+
+
+def test_setup_saves_the_keys_under_the_names_the_modules_read(monkeypatch):
+    from routes import setup_routes
+    from services.module_registry import MODULES_BY_ID
+    saved = {}
+    monkeypatch.setattr(setup_routes, "CONFIG_PATH", setup_routes.Path("no-such-env-file"))
+    monkeypatch.setattr(setup_routes, "save_env_config", saved.update)
+    monkeypatch.setattr(setup_routes, "save_setup_state", lambda state: None)
+    setup_routes.setup_apis(hacker_target=None, osint_industries=None, whois_history="wx-key", securitytrails=None,
+                            virustotal=None, seven="seven-key", gitfive_venv=None, gitfive_script=None)
+    assert saved["WHOIS_XML_API_KEY"] == "wx-key"        # what WHOIS history reads
+    assert set(MODULES_BY_ID["whois_history"].keys) <= set(saved)
+    assert set(MODULES_BY_ID["hlr"].keys) <= set(saved)

@@ -742,7 +742,7 @@ def setup_apis(
     if osint_industries:
         api_config["OSINT_INDUSTRIES_API_KEY"] = osint_industries.strip()
     if whois_history:
-        api_config["WHOIS_HISTORY_API_KEY"] = whois_history.strip()
+        api_config["WHOIS_XML_API_KEY"] = whois_history.strip()
     if securitytrails:
         api_config["SECURITYTRAILS_API_KEY"] = securitytrails.strip()
     if virustotal:
