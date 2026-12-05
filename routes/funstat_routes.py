@@ -10,7 +10,6 @@ from models.funstat_models import (
     MessageContext,
     ResolvedUser,
     ThumbnailResult,
-    UserNamesHistory,
     UserStatsMin,
     UserStats,
     UsrChatInfo,
@@ -155,12 +154,6 @@ async def get_all_user_messages(
         max_messages=max_messages
     )
 
-@user_router.get("/{user_id}/names")
-@save_investigation(service_name="funstat", method_name="names_history")
-async def get_user_names_history(user_id: int) -> list[UserNamesHistory]:
-    """Get user's name history (COST: 3)"""
-    return await funstat_service.get_user_names_history(user_id)
-
 @user_router.get("/{user_id}/user_names_history")
 @save_investigation(service_name="funstat", method_name="names_and_usernames_history")
 async def get_user_names_and_usernames_history(
@@ -188,12 +181,6 @@ async def get_user_names_and_usernames_history(
     ]
 
     return sorted(combined_history, key=lambda x: x.date_time)
-
-@user_router.get("/{user_id}/usernames")
-@save_investigation(service_name="funstat", method_name="usernames_history")
-async def get_user_usernames_history(user_id: int) -> list[UserNamesHistory]:
-    """Get user's @username history (COST: 3)"""
-    return await funstat_service.get_user_usernames_history(user_id)
 
 @user_router.get("/{user_id}/common_groups_stat")
 @save_investigation(service_name="funstat", method_name="common_groups_stat")
@@ -301,27 +288,6 @@ def get_media_file(filename: str):
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
 
-@media_router.post("/thumbnail/create")
-async def create_thumbnail(
-    chat_identifier: str = Query(..., description="Chat username (without @) or chat ID"),
-    message_id: int = Query(...),
-    save_original: bool = Query(False)
-) -> dict:
-    """Create thumbnail from message media (supports username or ID)"""
-    result = await telethon_service.download_and_create_thumbnail(
-        chat_identifier,
-        message_id,
-        save_original
-    )
-
-    if not result:
-        raise HTTPException(
-            status_code=404,
-            detail="No media found in the specified message"
-        )
-
-    return result
-
 @media_router.post("/thumbnail/batch")
 async def create_thumbnails_batch(
     chat_identifier: str = Query(..., description="Chat username (without @) or chat ID"),
@@ -330,146 +296,6 @@ async def create_thumbnails_batch(
     """Create thumbnails for multiple messages (supports username or ID)"""
     result = await telethon_service.batch_create_thumbnails(chat_identifier, message_ids)
     return result
-
-@media_router.get("/messages/media")
-async def get_chat_media_messages(
-    chat_identifier: str = Query(..., description="Chat username (without @) or chat ID"),
-    limit: int = Query(100, ge=1, le=1000),
-    offset_id: int = Query(0, ge=0)
-) -> list[dict]:
-    """Get all messages with media from a chat (supports username or ID)"""
-    return await telethon_service.get_chat_media_messages(
-        chat_identifier=chat_identifier,
-        limit=limit,
-        offset_id=offset_id
-    )
-
-@media_router.get("/process/user_messages")
-async def process_user_messages_media(
-    user_id: int = Query(...),
-    group_id: Optional[int] = None,
-    page: int = Query(1, ge=1),
-    pageSize: int = Query(20, ge=1, le=100),
-    create_thumbnails: bool = Query(True),
-    fetch_all: bool = Query(False, description="Fetch all messages instead of paginated")
-) -> dict:
-    """
-    Get user messages and optionally create thumbnails for media
-    Combines Funstat API with Telethon media processing
-    """
-    # Get messages from Funstat API
-    if fetch_all:
-        messages_data = await funstat_service.get_all_user_messages(
-            user_id=user_id,
-            group_id=group_id
-        )
-        paging = None
-    else:
-        messages_data = await funstat_service.get_user_messages(
-            user_id=user_id,
-            page=page,
-            page_size=pageSize,
-            group_id=group_id
-        )
-        paging = messages_data.get("paging")
-
-    # Filter messages with media
-    media_messages = [
-        msg for msg in messages_data["messages"]
-        if msg.mediaCode is not None
-    ]
-
-    # Create thumbnails if requested
-    thumbnails = []
-    if create_thumbnails and media_messages:
-        for msg in media_messages[:10]:  # Limit to first 10 for performance
-            try:
-                # Use username if available, otherwise use ID
-                chat_identifier = msg.group.username if msg.group.username else str(msg.group.id)
-
-                thumbnail = await telethon_service.download_and_create_thumbnail(
-                    chat_identifier=chat_identifier,
-                    message_id=msg.messageId
-                )
-                if thumbnail:
-                    thumbnails.append(thumbnail)
-            except Exception as e:
-                logger.warning("Thumbnail for message %s failed: %s", msg.messageId, e)
-
-    return {
-        "messages": messages_data["messages"],
-        "media_count": len(media_messages),
-        "thumbnails": thumbnails,
-        "paging": paging,
-        "tech": messages_data.get("tech")
-    }
-
-# ==================== BOT ROUTES ====================
-
-@bot_router.get("/random")
-async def get_random_bot() -> dict:
-    """Get random bot information"""
-    return await funstat_service.get_random_bot()
-
-# ==================== COMBINED ANALYSIS ROUTES ====================
-
-analysis_router = APIRouter(prefix="/api/analysis", tags=["Analysis"])
-
-@analysis_router.get("/user/complete_profile")
-async def get_complete_user_profile(user_id: int, fetch_all_messages: bool = False) -> dict:
-    """
-    Get complete user profile including stats, groups, and recent media
-    Combines multiple API calls for comprehensive analysis
-    """
-    # Gather all user data
-    stats = await funstat_service.get_user_stats(user_id)
-    groups = await funstat_service.get_user_groups(user_id)
-
-    if fetch_all_messages:
-        messages_data = await funstat_service.get_all_user_messages(
-            user_id=user_id
-        )
-    else:
-        messages_data = await funstat_service.get_user_messages(
-            user_id=user_id,
-            page=1,
-            page_size=50
-        )
-
-    # Get messages with media
-    media_messages = [
-        msg for msg in messages_data["messages"]
-        if msg.mediaCode is not None
-    ][:10]  # Limit to 10 most recent
-
-    # Create thumbnails for recent media
-    thumbnails = []
-    for msg in media_messages:
-        try:
-            chat_identifier = msg.group.username if msg.group.username else str(msg.group.id)
-
-            thumbnail = await telethon_service.download_and_create_thumbnail(
-                chat_identifier=chat_identifier,
-                message_id=msg.messageId
-            )
-            if thumbnail:
-                thumbnails.append(thumbnail)
-        except Exception as e:
-            logger.warning("Thumbnail for message %s failed: %s", msg.messageId, e)
-            continue
-
-    return {
-        "user_id": user_id,
-        "stats": stats,
-        "total_groups": len(groups),
-        "top_groups": groups[:5],
-        "recent_messages_count": len(messages_data["messages"]),
-        "media_messages_count": len(media_messages),
-        "recent_thumbnails": thumbnails
-    }
-
-
-# Add these new endpoints to your media_router in routes/funstat_routes.py
 
 @media_router.get("/context/message")
 async def get_message_context(
@@ -501,165 +327,3 @@ async def get_message_context(
         )
 
     return context
-
-
-@media_router.get("/context/batch")
-async def get_batch_message_contexts(
-    chat_identifier: str = Query(..., description="Chat username (without @) or chat ID"),
-    message_ids: list[int] = Query(..., description="List of message IDs"),
-    context_size: int = Query(5, ge=1, le=20, description="Number of messages before and after"),
-    fetch_replies: bool = Query(True, description="Fetch reply chains")
-) -> list[dict]:
-    """
-    Get conversation contexts for multiple messages
-    Useful for analyzing multiple conversations at once
-    """
-    contexts = await telethon_service.get_batch_message_contexts(
-        chat_identifier=chat_identifier,
-        message_ids=message_ids,
-        context_size=context_size,
-        fetch_replies=fetch_replies
-    )
-
-    return contexts
-
-
-@media_router.get("/context/thread")
-async def get_conversation_thread(
-    chat_identifier: str = Query(..., description="Chat username (without @) or chat ID"),
-    message_id: int = Query(..., description="Target message ID"),
-    include_context: bool = Query(True, description="Include surrounding messages"),
-    context_size: int = Query(5, ge=1, le=20, description="Number of messages before/after if include_context=True")
-) -> dict:
-    """
-    Get a complete conversation thread including reply chain and context
-
-    This is a comprehensive endpoint that combines:
-    - The target message
-    - All messages it replies to (reply chain)
-    - Surrounding messages for context
-    """
-    thread = await telethon_service.get_conversation_thread(
-        chat_identifier=chat_identifier,
-        message_id=message_id,
-        include_context=include_context,
-        context_size=context_size
-    )
-
-    if not thread:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Message {message_id} not found in chat {chat_identifier}"
-        )
-
-    return thread
-
-
-@media_router.get("/context/user_messages_with_context")
-async def get_user_messages_with_context(
-    user_id: int = Query(...),
-    group_id: Optional[int] = None,
-    page: int = Query(1, ge=1),
-    pageSize: int = Query(20, ge=1, le=100),
-    context_size: int = Query(5, ge=1, le=20),
-    fetch_replies: bool = Query(True)
-) -> dict:
-    """
-    Get user messages from Funstat API and enrich them with conversation context
-
-    This combines:
-    1. Funstat API to find user messages
-    2. Telethon to fetch context around each message
-
-    Perfect for analyzing user behavior in conversations
-    """
-    # Get messages from Funstat API
-    messages_data = await funstat_service.get_user_messages(
-        user_id=user_id,
-        page=page,
-        page_size=pageSize,
-        group_id=group_id
-    )
-
-    # Enrich with context for each message
-    enriched_messages = []
-    for msg in messages_data["messages"][:10]:  # Limit to first 10 for performance
-        try:
-            # Use username if available, otherwise use ID
-            chat_identifier = msg.group.username if msg.group.username else str(msg.group.id)
-
-            context = await telethon_service.get_message_context(
-                chat_identifier=chat_identifier,
-                message_id=msg.messageId,
-                context_size=context_size,
-                fetch_replies=fetch_replies
-            )
-
-            enriched_messages.append({
-                "funstat_data": msg.model_dump(),
-                "context": context
-            })
-        except Exception as e:
-            logger.warning("Context for message %s failed: %s", msg.messageId, e)
-            enriched_messages.append({
-                "funstat_data": msg.model_dump(),
-                "context": None,
-                "error": str(e)
-            })
-
-    return {
-        "enriched_messages": enriched_messages,
-        "total_messages": len(messages_data["messages"]),
-        "enriched_count": len([m for m in enriched_messages if m.get("context")]),
-        "paging": messages_data.get("paging"),
-        "tech": messages_data.get("tech")
-    }
-
-
-# Example usage endpoint that demonstrates the feature
-@media_router.get("/context/example")
-def context_example() -> dict:
-    """
-    Example demonstrating how to use the context API
-
-    This shows what you'd get for a message in a group
-    """
-    return {
-        "description": "Conversation context scraper for Telegram messages",
-        "endpoints": {
-            "/context/message": {
-                "description": "Get context around a single message",
-                "example": {
-                    "chat_identifier": "group123",
-                    "message_id": 123,
-                    "context_size": 5,
-                    "fetch_replies": True
-                },
-                "returns": {
-                    "target_message": "Message 123",
-                    "previous_messages": "Messages 118-122",
-                    "next_messages": "Messages 124-128",
-                    "reply_chain": "Messages that 123 replies to (if any)"
-                }
-            },
-            "/context/batch": {
-                "description": "Get contexts for multiple messages",
-                "use_case": "Analyze multiple conversations at once"
-            },
-            "/context/thread": {
-                "description": "Get complete conversation thread",
-                "use_case": "Deep dive into a specific discussion"
-            },
-            "/context/user_messages_with_context": {
-                "description": "Combine Funstat user messages with conversation context",
-                "use_case": "Analyze user behavior in conversations"
-            }
-        },
-        "features": [
-            "Fetches N messages before and after target",
-            "Recursively fetches reply chains",
-            "Handles reply-to relationships",
-            "Supports batch processing",
-            "Works with usernames or chat IDs"
-        ]
-    }

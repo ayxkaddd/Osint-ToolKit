@@ -358,11 +358,3 @@ class FunstatService:
         }
 
     # ==================== BOT ENDPOINTS ====================
-
-    async def get_random_bot(self) -> dict[str, Any]:
-        """Get random bot"""
-        response = await self._make_request(
-            "GET",
-            "/api/v1/bot/random"
-        )
-        return response
