@@ -24,6 +24,16 @@ class _Site(BaseHTTPRequestHandler):
             return self._send(200, f"{user} Followers")
         if self.path.startswith("/anyname/"):                          # one that says yes to any name
             return self._send(200, f"{user} Followers")
+        if self.path.startswith("/availability/"):   # the check: an API that only says "taken"
+            return self._send(200, '{"taken": true}')
+        if self.path.startswith("/profile/"):        # the profile page, with its metadata
+            return self._send(200, f'<meta property="og:title" content="Some Person (@{user})">'
+                                   f'<meta property="og:description" content="Painter in Lviv">'
+                                   f'<meta property="og:image" content="https://img.test/{user}.jpg">')
+        if self.path.startswith("/wall/"):           # a login wall instead of the profile
+            return self._send(200, '<meta property="og:title" content="Log in to Site">')
+        if self.path.startswith("/api/"):            # a data endpoint socid_extractor knows
+            return self._send(200, f'{{"login": "{user}", "name": "API Person", "bio": "From the API"}}')
         if self.path.startswith("/slow/"):
             import time
             time.sleep(0.5)
@@ -92,6 +102,44 @@ def test_a_found_account_is_reported_at_once_not_after_the_other_sites(server):
         return [e async for e in service.stream_search("someuser")]
     results = [e.data for e in asyncio.run(run()) if e.event_type.value == "site_result"]
     assert results[0]["site_name"] == "Found" and results[0]["status"] == "found"
+
+
+def test_a_found_profile_is_read_from_its_page_and_api_not_only_from_the_check(server, monkeypatch):
+    """Checked through an availability API (X), the profile is on the profile page; a data
+    endpoint socid_extractor knows for the address (GitHub's API) comes first."""
+    from services import username_service as us
+    service = us.StreamingUsernameSearchService(timeout_seconds=3, connect_timeout_seconds=1, stream_delay=0)
+
+    async def read(profile_url, api=None):
+        monkeypatch.setattr(us, "mutate_url", lambda url: [(api, {})] if api else [])
+        from utils.browser_client import BrowserClient
+        async with BrowserClient(timeout=3) as client:
+            return await service.read_found_profile(client, "someuser", profile_url, server + "/availability/someuser",
+                                                    '{"taken": true}', "application/json")
+    profile, raw = asyncio.run(read(server + "/profile/someuser"))
+    assert profile["title"] == "Some Person (@someuser)" and profile["description"] == "Painter in Lviv"
+    assert "the profile page" in profile["extracted_from"]
+
+    profile, _ = asyncio.run(read(server + "/wall/someuser"))   # doesn't name the user: not the profile
+    assert profile is None or "Log in" not in str(profile.get("title"))
+
+    profile, raw = asyncio.run(read(server + "/profile/someuser", api=server + "/api/someuser"))
+    assert profile["name"] == "API Person" and profile["title"] == "Some Person (@someuser)"   # both, API first
+    assert profile["extracted_from"].startswith("the site's API")
+
+
+def test_merge_profiles_keeps_the_first_reading_of_each_field():
+    from services.username_service import merge_profiles
+    profile, raw = merge_profiles([
+        (None, None, "the site's API"),
+        ({"name": "A", "bio": "x", "extracted_from": "page metadata (OpenGraph)"}, {"name": "A", "links": ["l"]},
+         "the profile page"),
+        ({"name": "B", "followers": 3}, {"name": "B"}, "the check"),
+    ])
+    assert profile == {"name": "A", "bio": "x", "followers": 3,
+                       "extracted_from": "the profile page (page metadata (OpenGraph)), the check"}
+    assert raw == {"name": "A", "links": ["l"]}
+    assert merge_profiles([(None, None, "x")]) == (None, None)
 
 
 # ---- pages in other encodings, blocks, and profile data from pages socid_extractor doesn't know ----

@@ -72,9 +72,15 @@ PROFILE_SKIP_KEY = re.compile(r"(^|_)(css|style|html|script|token|csrf|nonce|has
 
 try:
     from socid_extractor import extract
+    from socid_extractor.main import mutate_url
 except ImportError:
-    extract = None
+    extract = mutate_url = None
     logger.warning("socid_extractor not installed. Profile extraction disabled.")
+
+# A found account's profile is read from up to this many of socid_extractor's data
+# endpoints for its address (GitHub's API, Bluesky's...), besides its page and the check
+PROFILE_API_MAX = 2
+PROFILE_MAX_CONCURRENT = 10
 
 
 def _plain(value) -> Optional[str]:
@@ -148,6 +154,35 @@ def _account_object(data, username: str):
             fallback = obj
         queue.extend(v for v in obj.values() if isinstance(v, (dict, list)))
     return fallback if fallback is not None else (data if isinstance(data, dict) else None)
+
+
+def _page_key(url: str) -> str:
+    parts = urlparse(url)
+    return f"{(parts.hostname or '').removeprefix('www.')}{parts.path.rstrip('/')}".casefold()
+
+
+def merge_profiles(parts: list[tuple[Optional[dict], Optional[dict], str]]) -> tuple[Optional[dict], Optional[dict]]:
+    """One profile from several readings of an account (its API, its page, the check's
+    answer), the richest first: each field from the first that has it, at most
+    PROFILE_MAX_FIELDS; ``extracted_from`` says which readings gave something."""
+    profile, raw, used = {}, {}, []
+    for tidy, fields, label in parts:
+        if not tidy:
+            continue
+        added = False
+        for key, value in tidy.items():
+            if key not in ("extracted_from", "_extractor") and key not in profile and len(profile) < PROFILE_MAX_FIELDS:
+                profile[key] = value
+                added = True
+        for key, value in (fields or {}).items():
+            raw.setdefault(key, value)
+        if added:
+            how = tidy.get("extracted_from")
+            used.append(f"{label} ({how})" if how else label)
+    if not profile:
+        return None, None
+    profile["extracted_from"] = ", ".join(used)
+    return profile, raw
 
 
 async def read_profile(text: str, url: str, content_type: str = "",
@@ -392,6 +427,8 @@ class StreamingUsernameSearchService:
         # The canaries' own slots: in the search's, a canary would wait behind every site
         # still queued, and the account it confirms would only show when the search ends
         self.canary_semaphore = asyncio.Semaphore(CANARY_MAX_CONCURRENT)
+        # Reading a found account's profile: its own slots too, for the same reason
+        self.profile_semaphore = asyncio.Semaphore(PROFILE_MAX_CONCURRENT)
         # At most this many requests to one host at a time (sites sharing a host)
         self.per_host_limit = 5
         self._host_slots: dict = defaultdict(lambda: asyncio.Semaphore(self.per_host_limit))
@@ -871,6 +908,43 @@ class StreamingUsernameSearchService:
         await asyncio.to_thread(site_health.health.save)
         return True
 
+    async def read_found_profile(self, client: BrowserClient, username: str, profile_url: str, check_url: str,
+                                 check_text: Optional[str], content_type: str = "") -> tuple[Optional[dict], Optional[dict]]:
+        """A found account's profile, read where it can be: socid_extractor's data endpoints
+        for the profile's address (GitHub's API...), the profile page itself when the site
+        was checked elsewhere (X's availability API, TikTok's oEmbed, a third-party site),
+        and the check's own answer. A page or API that doesn't name the username, or that
+        sent us to another site (a login wall), is left out: its title would be the site's."""
+        async def fetch(url: str, headers: Optional[dict] = None):
+            try:
+                async with self.profile_semaphore:
+                    r = await asyncio.wait_for(client.request("GET", url, headers=headers), self.timeout_seconds)
+            except Exception as e:  # noqa: BLE001 - one reading less
+                logger.debug("profile reading %s failed: %r", url, e)
+                return None, None
+            final = str(r.url or url)
+            ctype = r.headers.get("content-type", "")
+            text = self._decode_body(r.content, ctype)
+            if r.status_code != 200 or _page_key(final).split("/")[0] != _page_key(url).split("/")[0] \
+                    or username.casefold() not in text.casefold():
+                logger.debug("profile reading %s left out: HTTP %s, at %s, names the user: %s", url, r.status_code,
+                             final, username.casefold() in text.casefold())
+                return None, None
+            return await read_profile(text, url, ctype, username)
+
+        readings, labels = [], []
+        for api_url, headers in (mutate_url(profile_url) if mutate_url else [])[:PROFILE_API_MAX]:
+            readings.append(fetch(api_url, headers if isinstance(headers, dict) else None))
+            labels.append("the site's API")
+        if _page_key(profile_url) != _page_key(check_url):
+            readings.append(fetch(profile_url))
+            labels.append("the profile page")
+        if check_text:
+            readings.append(read_profile(check_text, profile_url, content_type, username))
+            labels.append("the check")
+        results = await asyncio.gather(*readings)
+        return merge_profiles([(tidy, fields, label) for (tidy, fields), label in zip(results, labels, strict=True)])
+
     async def _process_site(self, client: BrowserClient, site: dict, username: str,
                             extract_profile: bool, queue_event,
                             semaphore: Optional[asyncio.Semaphore] = None,
@@ -889,9 +963,10 @@ class StreamingUsernameSearchService:
             outcome.response_text = None
         await queue_event(StreamEvent(event_type=EventType.SITE_RESULT, data={**result.to_dict(), "searched": username}))
 
-        if extract_profile and result.status == CheckStatus.FOUND and outcome.response_text:
-            profile_data, raw = await self.extract_profile(outcome.response_text, result.url,
-                                                           outcome.content_type, username)
+        if extract_profile and result.status == CheckStatus.FOUND:
+            profile_data, raw = await self.read_found_profile(
+                client, username, result.url, self._build_request(site, username)[0],
+                outcome.response_text, outcome.content_type)
             if profile_data:
                 result.profile_data = profile_data
                 clues = find_clues(raw, result.site_name, username, links) if links else []
