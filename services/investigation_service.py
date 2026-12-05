@@ -30,6 +30,7 @@ from services.investigations.notes import NotesMixin
 from services.investigations.migration import MigrationMixin
 from services.investigations.graph import GraphMixin
 from services.investigations.cards import CardsMixin
+from services.investigations.transfer import TransferMixin
 # imported from here by routes and the saving decorator
 from services.investigations.constants import (  # noqa: F401
     INDEX_VERSION, MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD,
@@ -40,7 +41,7 @@ from services.investigations.images import process_note_image, process_picture  
 
 
 class InvestigationService(CaseStore, ResultsMixin, IdentifiersMixin, TimelineMixin, ManualResultsMixin, NotesMixin, MigrationMixin,
-                           GraphMixin, CardsMixin):
+                           GraphMixin, CardsMixin, TransferMixin):
     """Everything about investigations; each area is a mixin in services/investigations/."""
 
 

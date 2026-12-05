@@ -154,6 +154,30 @@ async function restoreDashboardInvestigation(trashId) {
     }
 }
 
+// Import: a case exported from this toolkit (.zip with its files, or the .json)
+function pickInvestigationImport() {
+    document.getElementById('investigationImportInput')?.click();
+}
+
+document.getElementById('investigationImportInput')?.addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    showDashboardNotification(`Importing ${file.name}…`, 'info');
+    try {
+        const form = new FormData();
+        form.append('file', file);
+        const response = await fetch('/api/investigations/import', { method: 'POST', body: form });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+        showDashboardNotification(`Imported as "${data.investigation.name}"`, 'success');
+        await loadDashboardInvestigations();
+        if (window.loadInvestigationsDropdown) window.loadInvestigationsDropdown();
+    } catch (error) {
+        showDashboardNotification(`Import failed: ${error.message}`, 'error');
+    }
+});
+
 function updateDashboardStatistics() {
     const total = dashboardInvestigations.length;
     const active = dashboardInvestigations.filter((inv) => inv.status === 'active').length;
@@ -565,4 +589,5 @@ registerActions({
     submitEditInvestigation,
     deleteDashboardInvestigation,
     restoreDashboardInvestigation,
+    pickInvestigationImport,
 });

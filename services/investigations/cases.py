@@ -384,7 +384,7 @@ class CaseStore:
                         # images and PDFs are compressed already
                         kind = zipfile.ZIP_STORED if path.suffix.lower() in STORED_SUFFIXES else zipfile.ZIP_DEFLATED
                         archive.write(path, f"{arc_folder}/{path.name}", compress_type=kind)
-            picture = inv_dir / "picture.webp"
-            if picture.is_file():
-                archive.write(picture, "picture.webp", compress_type=zipfile.ZIP_STORED)
+            for name in ("picture.webp", "graph.webp"):
+                if (inv_dir / name).is_file():
+                    archive.write(inv_dir / name, name, compress_type=zipfile.ZIP_STORED)
         return Path(tmp.name)

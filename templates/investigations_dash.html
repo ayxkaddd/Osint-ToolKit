@@ -22,11 +22,19 @@
                 <span id="dashboardActiveInvestigations">0</span> active,
                 <span id="dashboardTotalResults">0</span> results</span>
         </div>
-        <button data-click="openCreateInvestigationModal"
-            class="btn-primary !py-2">
-            <i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i>
-            New investigation
-        </button>
+        <div class="flex items-center gap-2">
+            <button type="button" data-click="pickInvestigationImport" class="btn-secondary !py-2"
+                title="A .zip or .json exported from this toolkit">
+                <i class="fas fa-file-import w-4 text-[14px] text-center" aria-hidden="true"></i>
+                Import
+            </button>
+            <input type="file" id="investigationImportInput" accept=".zip,.json,application/zip,application/json" class="hidden">
+            <button data-click="openCreateInvestigationModal"
+                class="btn-primary !py-2">
+                <i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i>
+                New investigation
+            </button>
+        </div>
     </div>
 
     <!-- Status tabs: active cases, and the ones that are done -->

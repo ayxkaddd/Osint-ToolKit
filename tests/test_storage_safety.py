@@ -139,3 +139,70 @@ def test_a_note_saved_in_another_tab_is_not_written_over(client, investigation):
     assert client.get(f"{base}/{note_id}").json()["note"]["content"] == "from tab B"
     # without a version (older pages, the CLI) a save still goes through
     assert client.put(f"{base}/{note_id}", json={"content": "plain"}).status_code == 200
+
+
+def test_export_then_import_keeps_the_case(client, investigation):
+    import io
+    import json
+    import zipfile
+    from uuid import UUID
+    from routes.investigation_routes import investigation_service as service
+
+    inv = UUID(investigation)
+    result_id = service.save_investigation_result(inv, "whois", "lookup", {"domain": "site.test"},
+                                                  {"email": "owner.name@gmail.com"})
+    service.set_result_triage(inv, result_id, "confirmed", "checked by hand")
+    key = next(e["key"] for e in service.get_entities(inv) if e["type"] == "email")
+    service.set_entity_triage(inv, key, "important", "the owner")
+    base = f"/api/investigations/{investigation}"
+    note = client.post(f"{base}/notes", json={"title": "n", "content": f"[[result:{result_id}|whois]]",
+                                              "note_type": "manual"}).json()
+    snapshot = client.post(f"{base}/snapshots", json={"result_id": result_id}).json()
+    client.put(f"{base}/graph/state", json={"leads": {f"e:{key}": "dead_end"}})
+    graph_before = service.get_graph_state(inv)
+
+    exported = client.get(f"{base}/export", params={"format": "zip"})
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as z:
+        data = json.loads(z.read("investigation.json"))
+    assert data["entities"] and data["graph_state"]
+
+    answer = client.post("/api/investigations/import",
+                         files={"file": ("case.zip", exported.content, "application/zip")})
+    assert answer.status_code == 201, answer.text
+    new = UUID(answer.json()["investigation"]["investigation_id"])
+    assert new != inv and answer.json()["investigation"]["name"].endswith("(imported)")
+
+    [summary] = service.get_investigation_results(new)
+    assert summary["result_id"] == result_id and summary["triage"]["status"] == "confirmed"
+    marked = next(e for e in service.get_entities(new) if e["key"] == key)
+    assert (marked["status"], marked["note"]) == ("important", "the owner")
+    [copied_note] = service.get_investigation_notes(new)
+    assert copied_note["note_id"] == note["note_id"] and result_id in copied_note["content"]
+    assert service.get_snapshot(new, snapshot["snapshot"]["snapshot_id"])
+    assert service.get_graph_state(new).get("leads") == graph_before.get("leads")
+
+    # the .json alone works too; anything else is refused
+    plain = client.get(f"{base}/export").content
+    assert client.post("/api/investigations/import", files={"file": ("c.json", plain)}).status_code == 201
+    refused = client.post("/api/investigations/import", files={"file": ("x.json", b'{"no": 1}')})
+    assert refused.status_code == 400
+
+
+def test_import_takes_only_the_files_an_export_holds(client):
+    import io
+    import json
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("investigation.json", json.dumps({"investigation": {"name": "Odd"}, "results": []}))
+        z.writestr("../../escape.txt", "x")
+        z.writestr("files/../../../escape2.txt", "x")
+        z.writestr("files/" + "a" * 32 + ".txt", "kept")
+    answer = client.post("/api/investigations/import", files={"file": ("odd.zip", buffer.getvalue())})
+    assert answer.status_code == 201
+    from routes.investigation_routes import investigation_service as service
+    from uuid import UUID
+    new = UUID(answer.json()["investigation"]["investigation_id"])
+    assert [p.name for p in service._files_dir(new).iterdir()] == ["a" * 32 + ".txt"]
+    assert not list(service.results_dir.parent.glob("escape*"))

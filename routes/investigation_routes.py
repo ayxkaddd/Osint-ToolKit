@@ -12,6 +12,7 @@ from utils.investigation_decorator import live_result
 from services.entities import browser_regions, extract_entities, phone_suggestions
 from services.investigations.constants import TRASH_DAYS
 from services.investigations.notes import NoteConflict
+from services.investigations.transfer import CaseImportError
 from services.investigations.graph import GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
@@ -28,6 +29,7 @@ GRAPH_STATE_MAX_BYTES = 2 * 1024 * 1024
 
 # One "add manually" request: several files together
 MANUAL_UPLOAD_MAX = 200 * 1024 * 1024
+IMPORT_UPLOAD_MAX = 4 * 1024 * 1024 * 1024
 # Files added by hand that the browser may show; anything else is only downloaded
 INLINE_FILE_TYPES = {
     "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
@@ -154,6 +156,19 @@ def list_all_investigations() -> JSONResponse:
         "count": len(investigations),
         "investigations": investigations
     })
+
+
+@router.post("/import", status_code=201)
+def import_investigation(request: Request, file: UploadFile = File(...)) -> JSONResponse:
+    """A new investigation from an export of this toolkit (.zip, or its .json)."""
+    if int(request.headers.get("content-length") or 0) > IMPORT_UPLOAD_MAX:
+        raise HTTPException(status_code=413, detail="The file is larger than 4 GB")
+    try:
+        investigation_id = investigation_service.import_case(file.file)
+    except CaseImportError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return JSONResponse(status_code=201, content={
+        "investigation": investigation_service.get_investigation_info(investigation_id)})
 
 
 @router.get("/trash")
@@ -436,16 +451,7 @@ def export_investigation(investigation_id: UUID, format: Literal["json", "zip"] 
     with that JSON as investigation.json plus the files added manually, note images and
     the picture."""
     info = _require_investigation(investigation_id)
-    results = investigation_service.get_full_results(investigation_id)
-    notes = investigation_service.get_investigation_notes(investigation_id)
-    export_data = {
-        "investigation": info,
-        "results_count": len(results),
-        "results": results,
-        "notes_count": len(notes),
-        "notes": notes,
-        "note_snapshots": investigation_service.get_snapshots(investigation_id),
-    }
+    export_data = investigation_service.export_data(investigation_id)
     clean_name = "".join(c for c in info.get("name", "investigation") if c.isalnum() or c in (" ", "-", "_")).strip().replace(" ", "_")
     if format == "zip":
         archive = investigation_service.export_archive(investigation_id, export_data)
