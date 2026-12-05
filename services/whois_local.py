@@ -278,7 +278,7 @@ async def _whois_query(server: str, query: str, proxy: Optional[str]) -> str:
     async def ask() -> str:
         reader, writer = await open_tunnel(server, 43, proxy)
         try:
-            writer.write(f"{query}\r\n".encode("utf-8"))
+            writer.write(f"{query}\r\n".encode())
             await writer.drain()
             data = b""
             while len(data) < WHOIS_MAX_BYTES:
