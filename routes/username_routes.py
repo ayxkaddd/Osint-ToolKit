@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from services import mailbox_service as mailboxes
+from services import site_health, site_lists
 from services.username_service import (FOLLOW_MAX_DEPTH, FOLLOW_MAX_USERNAMES, EventType, StreamEvent,
                                        StreamingUsernameSearchService)
 import asyncio
@@ -40,6 +41,7 @@ async def stream_search_sse(
                                                   "(needs extract_profile)"),
     max_depth: int = Query(FOLLOW_MAX_DEPTH, ge=1, le=3, description="Steps from the typed username when following"),
     max_followed: int = Query(FOLLOW_MAX_USERNAMES, ge=1, le=10, description="How many more usernames to follow"),
+    deep: bool = Query(False, description="Also Maigret's long tail of small sites and forums (slower)"),
 ):
     """
     Server-Sent Events endpoint for streaming search results.
@@ -68,6 +70,7 @@ async def stream_search_sse(
                 follow_clues=follow_clues,
                 max_depth=max_depth,
                 max_followed=max_followed,
+                deep=deep,
             )) as events:
                 async for event in events:
                     yield event.to_sse()
@@ -120,6 +123,48 @@ async def check_mailbox_provider(
     if provider not in mailboxes.PROVIDERS_BY_ID:
         raise HTTPException(status_code=404, detail="Unknown email provider")
     return {"results": [r.to_dict() async for r in mailboxes.check_mailboxes(username, [provider])]}
+
+
+@router.get("/sites")
+async def sites_status():
+    """How many sites a search asks (WhatsMyName's, Maigret's that passed the self-test,
+    the Deep search ones), what was left out and why, and the self-test's progress."""
+    sites = await asyncio.to_thread(search_service.all_sites)
+    health = site_health.health
+    counts = defaultdict(int)
+    for site in sites:
+        source = site.get("source") or "wmn"
+        entry = health.get(site)
+        state = entry["status"] if entry and health.current(site, entry) else "untested"
+        usable = health.usable(site)
+        if source == "wmn":
+            counts["wmn" if usable else f"wmn_{state}"] += 1
+        else:
+            counts[f"maigret_{site.get('tier')}_{'ok' if usable else state}"] += 1
+    checked = [e.get("checked", 0) for e in health.data.values()]
+    return {
+        "counts": dict(counts),
+        "maigret": site_lists.enabled(), "maigret_list": site_lists.loaded_at() is not None,
+        "self_test": {"enabled": site_health.enabled(), "running": health.running, "progress": health.progress,
+                      "last_checked": max(checked) if checked else None},
+    }
+
+
+@router.post("/sites/self-test")
+async def run_self_test():
+    """Test the sites that are due now (in the background)."""
+    if site_health.health.running:
+        return {"started": False, "running": True}
+    sites = await asyncio.to_thread(search_service.all_sites)
+    due = len(site_health.health.due(sites))
+    if due:
+        task = asyncio.create_task(site_health.run_round(search_service, sites))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+    return {"started": bool(due), "due": due}
+
+
+_background: set = set()
 
 
 @router.get("/metadata")

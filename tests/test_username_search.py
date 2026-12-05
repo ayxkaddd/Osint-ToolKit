@@ -20,7 +20,9 @@ class _Site(BaseHTTPRequestHandler):
 
     def do_GET(self):
         user = self.path.rsplit("/", 1)[-1]
-        if self.path.startswith("/found/"):
+        if self.path.startswith("/found/") and user == "someuser":   # a real site: only real accounts
+            return self._send(200, f"{user} Followers")
+        if self.path.startswith("/anyname/"):                          # one that says yes to any name
             return self._send(200, f"{user} Followers")
         if self.path.startswith("/redir/"):
             self.send_response(302)
@@ -88,6 +90,8 @@ class _Pages(BaseHTTPRequestHandler):
     def do_GET(self):
         import json as _json
         kind, user = self.path.strip("/").split("/", 1)
+        if user != "someuser" and kind not in ("cf", "busy"):
+            return self._send(404, b"not found")   # like a real site: only the account it has
         if kind == "cp1251":   # charset in the header
             return self._send(200, f"<p>Профиль {user}</p>".encode("cp1251"), "text/html; charset=windows-1251")
         if kind == "cp1251meta":   # charset only in the page

@@ -56,6 +56,8 @@ class OSINTSearch {
             mailboxes: document.getElementById('usernameMailboxes'),
             checkMailboxes: document.getElementById('checkMailboxes'),
             followClues: document.getElementById('followClues'),
+            deepSearch: document.getElementById('deepSearch'),
+            sitesLine: document.getElementById('usernameSites'),
             clueBar: document.getElementById('usernameClues'),
             treeViewBtn: document.getElementById('treeViewBtn'),
             treeResults: document.getElementById('treeResults'),
@@ -95,6 +97,7 @@ class OSINTSearch {
             });
         }
         this.bindMailboxEvents();
+        this.bindSiteOptions();
         this.bindClueEvents();
     }
 
@@ -475,7 +478,10 @@ class OSINTSearch {
         if (mailboxes) this.loadMailboxStatus().then(() => this.queueMailboxes());
         // Following clues: not on a re-check either (the usernames were followed the first time)
         const follow = !retrySites && this.elements.followClues?.checked;
-        const url = `/api/username/search/stream?username=${encodeURIComponent(username)}&include_duckduckgo=false&extract_profile=true${mailboxes ? '&check_mailboxes=true' : ''}${follow ? '&follow_clues=true' : ''}${only}`;
+        // Deep search: a re-check keeps what the search it repeats had (its sites may be deep ones)
+        if (!retrySites) this.lastDeep = Boolean(this.elements.deepSearch?.checked);
+        const deep = this.lastDeep ? '&deep=true' : '';
+        const url = `/api/username/search/stream?username=${encodeURIComponent(username)}&include_duckduckgo=false&extract_profile=true${mailboxes ? '&check_mailboxes=true' : ''}${follow ? '&follow_clues=true' : ''}${deep}${only}`;
 
         this.eventSource = new EventSource(url);
 
@@ -498,6 +504,7 @@ class OSINTSearch {
         switch (event.event_type) {
             case 'search_started':
                 if (!this.retrying) this.stats.total = event.data.total_sites;
+                if (!this.retrying) this.showLeftOut(event.data.left_out, event.data.total_sites);
                 this.updateStats();
                 break;
 
@@ -2018,6 +2025,103 @@ class OSINTSearch {
     // account elsewhere leads to that username. The server follows the strong ones (up to
     // its limits) in the same search; the rest are suggested here with a Search button.
     // ---------------------------------------------------------------------------
+
+    // ---------------------------------------------------------------------------
+    // The sites: WhatsMyName's, and Maigret's once the self-test saw them work
+    // (services/site_health.py). The line under the options says what a search asks.
+    // ---------------------------------------------------------------------------
+
+    bindSiteOptions() {
+        const box = this.elements.deepSearch;
+        if (box) {
+            try {
+                box.checked = localStorage.getItem('username.deep') === '1';
+            } catch (error) {
+                // no storage: off
+            }
+            box.addEventListener('change', () => {
+                try {
+                    localStorage.setItem('username.deep', box.checked ? '1' : '0');
+                } catch (error) {
+                    // not remembered, still used for this search
+                }
+            });
+        }
+        this.elements.sitesLine?.addEventListener('click', async (event) => {
+            if (!event.target.closest('[data-sites-test]')) return;
+            try {
+                const response = await fetch('/api/username/sites/self-test', { method: 'POST' });
+                const data = await response.json();
+                showTemporaryNotification(
+                    data.started ? `Testing ${data.due} sites in the background` : 'Every site was tested recently',
+                    'info'
+                );
+            } catch (error) {
+                showTemporaryNotification("Couldn't start the test", 'error');
+            }
+            this.loadSites();
+        });
+        this.loadSites();
+    }
+
+    async loadSites() {
+        clearTimeout(this.sitesTimer);
+        let data;
+        try {
+            const response = await fetch('/api/username/sites');
+            if (!response.ok) return;
+            data = await response.json();
+        } catch (error) {
+            return;
+        }
+        const c = data.counts || {};
+        const n = (key) => c[key] || 0;
+        const fmt = (value) => Number(value).toLocaleString('en-US');
+        const deep = n('maigret_deep_ok');
+        const untested = n('maigret_top_untested') + n('maigret_deep_untested');
+        const failed = ['top', 'deep']
+            .flatMap((tier) => ['blocked', 'misses', 'yes_to_anything', 'stale'].map((s) => n(`maigret_${tier}_${s}`)))
+            .reduce((a, b) => a + b, 0);
+        const dropped = n('wmn_stale') + n('wmn_yes_to_anything');
+        const test = data.self_test || {};
+        const parts = [
+            `${fmt(n('wmn'))} WhatsMyName sites` +
+                (n('maigret_top_ok') ? ` + ${fmt(n('maigret_top_ok'))} from Maigret` : ''),
+            deep && `Deep search adds ${fmt(deep)}`,
+            dropped && `${fmt(dropped)} left out (their check no longer works or says yes to any name)`,
+            test.running
+                ? `testing sites: ${fmt(test.progress.done)} of ${fmt(test.progress.total)}`
+                : [
+                      untested && data.maigret && `${fmt(untested)} of Maigret's not tested yet`,
+                      failed && data.maigret && `${fmt(failed)} of Maigret's failed the test (blocked here, or wrong)`,
+                  ]
+                      .filter(Boolean)
+                      .join(' · '),
+            test.last_checked && !test.running && `tested ${timeAgo(test.last_checked * 1000)}`,
+        ].filter(Boolean);
+        const link =
+            !test.running && test.enabled !== false && (untested || dropped)
+                ? ` · <button type="button" data-sites-test class="underline hover:text-gray-300">Test sites now</button>`
+                : '';
+        this.elements.sitesLine.innerHTML = escapeHtml(parts.join(' · ')) + link;
+        if (test.running && !document.hidden) this.sitesTimer = setTimeout(() => this.loadSites(), 5000);
+    }
+
+    // What this search didn't ask, and why (the sites line says it in general)
+    showLeftOut(leftOut, asked) {
+        if (!leftOut || !this.elements.sitesLine) return;
+        const fmt = (value) => Number(value).toLocaleString('en-US');
+        const why = {
+            not_allowed: "that don't allow this name",
+            false_positive: 'that say yes to any name',
+            stale: 'whose check no longer works',
+            untested: 'not tested yet',
+            failed: 'that failed the test',
+            deep: 'small ones (Deep search)',
+        };
+        const parts = Object.entries(leftOut).map(([key, count]) => `${fmt(count)} ${why[key] || key}`);
+        this.elements.sitesLine.textContent = `This search asks ${fmt(asked)} sites; left out: ${parts.join(', ')}`;
+    }
 
     bindClueEvents() {
         const box = this.elements.followClues;
