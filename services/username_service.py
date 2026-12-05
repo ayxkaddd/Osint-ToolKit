@@ -1,6 +1,7 @@
 import asyncio
 from pathlib import Path
 import json
+import threading
 import time
 import os
 import logging
@@ -13,7 +14,7 @@ from enum import Enum
 from collections import defaultdict
 import re
 import httpx
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 from services.mailbox_service import FOUND as MAILBOX_FOUND, PROVIDERS as MAILBOX_PROVIDERS
@@ -300,7 +301,7 @@ class SiteResult:
 
     def __post_init__(self):
         if not self.checked_at:
-            self.checked_at = datetime.utcnow().isoformat()
+            self.checked_at = datetime.now(timezone.utc).isoformat()
 
     def to_dict(self) -> dict:
         """Convert to dict with serialized enum values"""
@@ -349,7 +350,6 @@ class StreamingUsernameSearchService:
                  max_concurrent_requests: int = 30,
                  timeout_seconds: int = 10,
                  connect_timeout_seconds: int = 5,
-                 max_retries: int = 1,
                  stream_delay: float = 0.05):
         """
         Initialize streaming service
@@ -357,7 +357,6 @@ class StreamingUsernameSearchService:
         Args:
             max_concurrent_requests: Maximum concurrent HTTP requests
             timeout_seconds: Timeout for each request
-            max_retries: Maximum retries per site
             stream_delay: Small delay between streaming events for smoother client experience
         """
         self.max_concurrent_requests = max_concurrent_requests
@@ -365,9 +364,9 @@ class StreamingUsernameSearchService:
         # early instead of holding a slot for the whole timeout
         self.timeout_seconds = timeout_seconds
         self.connect_timeout_seconds = connect_timeout_seconds
-        self.max_retries = max_retries
         self.stream_delay = stream_delay
         self._metadata_cache = None
+        self._refresh_lock = threading.Lock()
         self.rate_limiter = RateLimiter()
         self.semaphore = asyncio.Semaphore(max_concurrent_requests)
         self.proxy_semaphore = asyncio.Semaphore(PROXIED_MAX_CONCURRENT)
@@ -401,16 +400,15 @@ class StreamingUsernameSearchService:
     def get_metadata(self) -> dict:
         """WhatsMyName site list. The local copy in assets/ is used straight away
         (a search must not wait on GitHub, which can be slow or unreachable);
-        it is refreshed in the background when older than a day.
+        it is refreshed in the background when older than a day (checked on every
+        search, so a server that runs for days keeps it current).
         Blocking - call it via asyncio.to_thread from async code."""
-        if self._metadata_cache:
-            return self._metadata_cache
-
         if self.WMN_LOCAL.exists():
-            self._metadata_cache = json.loads(self.WMN_LOCAL.read_text(encoding="utf-8"))
-            if time.time() - self.WMN_LOCAL.stat().st_mtime > self.WMN_MAX_AGE:
-                import threading
-                threading.Thread(target=self._refresh_metadata, daemon=True).start()
+            if not self._metadata_cache:
+                self._metadata_cache = json.loads(self.WMN_LOCAL.read_text(encoding="utf-8"))
+            self._refresh_when_old()
+            return self._metadata_cache
+        if self._metadata_cache:
             return self._metadata_cache
 
         # No local copy yet: nothing to fall back on, so this one fetch must wait
@@ -419,6 +417,25 @@ class StreamingUsernameSearchService:
             return self._metadata_cache
         except Exception as e:
             fail("Failed to fetch the WhatsMyName site list", e)
+
+    def _refresh_when_old(self) -> None:
+        """Download the list again in the background when the local copy is over a day
+        old; one download at a time (a failed one touches the file, see below)."""
+        try:
+            if time.time() - self.WMN_LOCAL.stat().st_mtime <= self.WMN_MAX_AGE:
+                return
+        except OSError:
+            return
+        if not self._refresh_lock.acquire(blocking=False):
+            return
+
+        def refresh():
+            try:
+                self._refresh_metadata()
+            finally:
+                self._refresh_lock.release()
+
+        threading.Thread(target=refresh, daemon=True).start()
 
     def _refresh_metadata(self, raise_errors: bool = False):
         """Download the current WhatsMyName list and save it to assets/."""
@@ -654,33 +671,6 @@ class StreamingUsernameSearchService:
                 return self._error(site, url, str(e) or type(e).__name__, start_time)
             return self._outcome(site, username, url, response, time.time() - start_time, extract_profile)
 
-    async def check_site_with_retry(self,
-                                   client: BrowserClient,
-                                   site: dict,
-                                   username: str,
-                                   extract_profile: bool = False,
-                                   semaphore: Optional[asyncio.Semaphore] = None) -> SiteCheckOutcome:
-        """Check site with retry logic and exponential backoff"""
-        last_result = None
-
-        for attempt in range(max(1, self.max_retries)):
-            outcome = await self.check_single_site(client, site, username, extract_profile, semaphore)
-            result = outcome.result
-            if result.status in [CheckStatus.FOUND, CheckStatus.NOT_FOUND]:
-                return outcome
-
-            last_result = outcome
-
-            # Only retry on timeout or rate limit errors
-            if result.error_message and any(x in result.error_message.lower()
-                                           for x in ['timeout', 'rate limit', 'too many']):
-                if attempt < self.max_retries - 1:
-                    await asyncio.sleep(0.2 * (2 ** attempt))
-            else:
-                break
-
-        return last_result
-
     async def extract_profile_data(self, text: str, url: str, content_type: str = "",
                                    username: str = "") -> Optional[dict]:
         """Profile data from a found page, without blocking the event loop: socid_extractor
@@ -807,7 +797,7 @@ class StreamingUsernameSearchService:
             event_type=EventType.SITE_CHECKING,
             data={"site_name": site["name"], "category": site.get("cat", "unknown"),
                   "url": site["uri_check"].replace(ACCOUNT, username), "searched": username}))
-        outcome = await self.check_site_with_retry(client, site, username, extract_profile, semaphore)
+        outcome = await self.check_single_site(client, site, username, extract_profile, semaphore)
         result = outcome.result
         await queue_event(StreamEvent(event_type=EventType.SITE_RESULT, data={**result.to_dict(), "searched": username}))
 
@@ -907,76 +897,92 @@ class StreamingUsernameSearchService:
         async with BrowserClient(timeout=self.timeout_seconds, connect_timeout=self.connect_timeout_seconds,
                                  max_clients=width, verify=False, max_body=MAX_BODY_BYTES,
                                  attempt_timeout=PROXY_ATTEMPT_TIMEOUT) as client:
-            name, depth, via = username, 0, None
-            while True:
-                if depth:
-                    yield StreamEvent(event_type=EventType.USERNAME_STARTED,
-                                      data={"username": name, "depth": depth, "via": via,
-                                            "total_sites": len(sites)})
-                skip = checked_on.get(name.casefold(), set())
-                current = [site for site in sites if site["name"] not in skip]
-                if depth:
-                    total += len(current)
-                tasks = [asyncio.create_task(self._process_site(client, site, name, extract_profile,
-                                                                queue_event, semaphore, links))
-                         for site in current]
-                if not depth and include_duckduckgo:
-                    tasks.append(asyncio.create_task(self.stream_duckduckgo_search(client, name, queue_event)))
-                if not depth and check_mailboxes:
-                    tasks.append(asyncio.create_task(self.stream_mailboxes(name, queue_event)))
+            # Closing this generator (the page stopped, the client went away) must stop
+            # the checks too: they'd go on in the background, holding the shared slots
+            started: list[asyncio.Task] = []
 
-                while any(not task.done() for task in tasks) or not result_queue.empty():
-                    try:
-                        _, _, event = await asyncio.wait_for(result_queue.get(), timeout=1.0)
-                    except asyncio.TimeoutError:
-                        continue
-                    self._count_result(event, stats, total)
-                    if event.event_type == EventType.SITE_RESULT:
-                        counts = per_name.setdefault(event.data.get("searched", name).casefold(),
-                                                     {"found": 0, "checked": 0})
-                        counts["checked"] += 1
-                        counts["found"] += event.data.get("status") == CheckStatus.FOUND.value
-                    yield event
-                    if event.event_type == EventType.DUCKDUCKGO_RESULT and self.stream_delay > 0:
-                        await asyncio.sleep(self.stream_delay)
-                    if event.event_type != EventType.PROFILE_EXTRACTED:
-                        continue
-                    found_for = event.data.get("searched", name)
-                    level = searched.get(found_for.casefold(), depth)
-                    for clue in event.data.get("clues") or []:
-                        key = clue["value"].casefold()
-                        if clue.get("strength") != "strong":
-                            sites_naming = seen_on.setdefault(key, set())
-                            sites_naming.add(event.data["site_name"])
-                            if len(sites_naming) >= 2:
-                                clue = {**clue, "strength": "strong"}
-                        action, reason = decide(clue, level)
-                        clue_via = {"username": found_for, "site_name": event.data["site_name"],
-                                    "url": event.data["url"], "field": clue.get("field"),
-                                    **({"link": clue["link"]} if clue.get("link") else {})}
-                        if action == "follow":
-                            searched[key] = level + 1
-                            followed.append({"username": clue["value"], "depth": level + 1, "via": clue_via})
-                            pending.append((clue["value"], level + 1, clue_via))
-                            linked = links.site(clue.get("site")) if links else None
-                            if linked is not None and linked in sites:
-                                # the link names the account: check it now, not after the queue
-                                checked_on.setdefault(key, set()).add(linked["name"])
-                                total += 1
-                                tasks.append(asyncio.create_task(self._process_site(
-                                    client, linked, clue["value"], extract_profile, queue_event, semaphore, links)))
-                        yield StreamEvent(event_type=EventType.CLUE_FOUND,
-                                          data={"searched": found_for, "site_name": event.data["site_name"],
-                                                "url": event.data["url"], "clue": clue, "action": action,
-                                                **({"reason": reason} if reason else {})})
+            def spawn(coro) -> asyncio.Task:
+                task = asyncio.create_task(coro)
+                started.append(task)
+                return task
 
-                await asyncio.gather(*tasks, return_exceptions=True)
-                if depth:
-                    counts = per_name.get(name.casefold(), {"found": 0, "checked": 0})
-                    yield StreamEvent(event_type=EventType.USERNAME_COMPLETED, data={"username": name, **counts})
-                if not pending:
-                    break
-                name, depth, via = pending.pop(0)
+            try:
+                name, depth, via = username, 0, None
+                while True:
+                    if depth:
+                        yield StreamEvent(event_type=EventType.USERNAME_STARTED,
+                                          data={"username": name, "depth": depth, "via": via,
+                                                "total_sites": len(sites)})
+                    skip = checked_on.get(name.casefold(), set())
+                    current = [site for site in sites if site["name"] not in skip]
+                    if depth:
+                        total += len(current)
+                    tasks = [spawn(self._process_site(client, site, name, extract_profile,
+                                                                    queue_event, semaphore, links))
+                             for site in current]
+                    if not depth and include_duckduckgo:
+                        tasks.append(spawn(self.stream_duckduckgo_search(client, name, queue_event)))
+                    if not depth and check_mailboxes:
+                        tasks.append(spawn(self.stream_mailboxes(name, queue_event)))
+
+                    while any(not task.done() for task in tasks) or not result_queue.empty():
+                        try:
+                            _, _, event = await asyncio.wait_for(result_queue.get(), timeout=1.0)
+                        except asyncio.TimeoutError:
+                            continue
+                        self._count_result(event, stats, total)
+                        if event.event_type == EventType.SITE_RESULT:
+                            counts = per_name.setdefault(event.data.get("searched", name).casefold(),
+                                                         {"found": 0, "checked": 0})
+                            counts["checked"] += 1
+                            counts["found"] += event.data.get("status") == CheckStatus.FOUND.value
+                        yield event
+                        if event.event_type == EventType.DUCKDUCKGO_RESULT and self.stream_delay > 0:
+                            await asyncio.sleep(self.stream_delay)
+                        if event.event_type != EventType.PROFILE_EXTRACTED:
+                            continue
+                        found_for = event.data.get("searched", name)
+                        level = searched.get(found_for.casefold(), depth)
+                        for clue in event.data.get("clues") or []:
+                            key = clue["value"].casefold()
+                            if clue.get("strength") != "strong":
+                                sites_naming = seen_on.setdefault(key, set())
+                                sites_naming.add(event.data["site_name"])
+                                if len(sites_naming) >= 2:
+                                    clue = {**clue, "strength": "strong"}
+                            action, reason = decide(clue, level)
+                            clue_via = {"username": found_for, "site_name": event.data["site_name"],
+                                        "url": event.data["url"], "field": clue.get("field"),
+                                        **({"link": clue["link"]} if clue.get("link") else {})}
+                            if action == "follow":
+                                searched[key] = level + 1
+                                followed.append({"username": clue["value"], "depth": level + 1, "via": clue_via})
+                                pending.append((clue["value"], level + 1, clue_via))
+                                linked = links.site(clue.get("site")) if links else None
+                                if linked is not None and linked in sites:
+                                    # the link names the account: check it now, not after the queue
+                                    checked_on.setdefault(key, set()).add(linked["name"])
+                                    total += 1
+                                    tasks.append(spawn(self._process_site(
+                                        client, linked, clue["value"], extract_profile, queue_event, semaphore, links)))
+                            yield StreamEvent(event_type=EventType.CLUE_FOUND,
+                                              data={"searched": found_for, "site_name": event.data["site_name"],
+                                                    "url": event.data["url"], "clue": clue, "action": action,
+                                                    **({"reason": reason} if reason else {})})
+
+                    await asyncio.gather(*tasks, return_exceptions=True)
+                    if depth:
+                        counts = per_name.get(name.casefold(), {"found": 0, "checked": 0})
+                        yield StreamEvent(event_type=EventType.USERNAME_COMPLETED, data={"username": name, **counts})
+                    if not pending:
+                        break
+                    name, depth, via = pending.pop(0)
+            finally:
+                unfinished = [task for task in started if not task.done()]
+                for task in unfinished:
+                    task.cancel()
+                if unfinished:
+                    await asyncio.gather(*unfinished, return_exceptions=True)
 
         for item in followed:
             item.update(per_name.get(item["username"].casefold(), {"found": 0, "checked": 0}))
