@@ -17,6 +17,15 @@ def allowed_setting_keys() -> set[str]:
     return plugin_loader.builtin_setting_keys() | plugin_loader.setting_keys()
 
 
+def _module_fields() -> dict[str, dict]:
+    """KEY -> its declaration in resources.json (type, label, options, help)."""
+    try:
+        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {key.upper(): config for module in modules for key, config in (module.get("settings") or {}).items()}
+
+
 @router.post("/update")
 def update_settings(settings: dict[str, str]):
     allowed = allowed_setting_keys()
@@ -26,6 +35,13 @@ def update_settings(settings: dict[str, str]):
 
     # A blank field means "keep the current value", not "erase the key"
     updates = {key.upper(): value.strip() for key, value in settings.items() if value and value.strip()}
+    fields = _module_fields()
+    for key, value in updates.items():
+        config = fields.get(key) or {}
+        if config.get("type") == "select" and value not in [option[0] for option in config.get("options") or []]:
+            raise HTTPException(status_code=400, detail=f"{config.get('label', key)}: not one of the choices")
+        if config.get("type") == "checkbox" and value not in ("true", "false"):
+            raise HTTPException(status_code=400, detail=f"{config.get('label', key)}: true or false")
     if updates:
         try:
             update_env(updates)
@@ -53,13 +69,19 @@ def list_settings():
         fields = []
         for key, config in (module.get("settings") or {}).items():
             value = get_setting(key.upper()) or ""
-            secret = config.get("type") == "password"
+            kind = config.get("type", "text")
+            if kind == "select" and config.get("options"):
+                value = value if value in [o[0] for o in config["options"]] else config["options"][0][0]
+            elif kind == "checkbox":
+                value = "true" if value.lower() == "true" else "false"
             fields.append({
                 "key": key.upper(),
                 "label": config.get("label", key),
-                "type": config.get("type", "text"),
+                "type": kind,
                 "configured": bool(value),
-                "display": _mask(value) if secret else value,
+                "display": _mask(value) if kind == "password" else value,
+                **({"options": config["options"]} if config.get("options") else {}),
+                **({"help": config["help"]} if config.get("help") else {}),
             })
         if fields:
             out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "fields": fields})

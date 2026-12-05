@@ -17,8 +17,8 @@ from typing import Any, Optional
 
 from models.dnsrecon_models import ReconResults
 import httpx
+from fastapi import HTTPException
 import dns.resolver
-import whois
 
 from services.fingerprint_service import ACCOUNT_TRACKERS, TRACKERS, tracker_args, trackers_from_extracts
 from services.dns_intel import (analyze_records, cymru_query_name, parse_crtsh,
@@ -256,26 +256,29 @@ class DNSReconService:
         return dict(await asyncio.gather(*(one(n) for n in names)))
 
     async def get_whois_info(self, domain: str) -> dict[str, Any]:
-        """Get WHOIS information"""
+        """WHOIS as the rest of the toolkit gets it (Settings: on this computer or the
+        remote server, through proxies or not), in the fields this page has always had."""
+        from services.whois_service import WhoisService
         try:
-            w = await asyncio.to_thread(whois.whois, domain)
-            return {
-                'registrar': str(w.registrar) if w.registrar else None,
-                'creation_date': str(w.creation_date) if w.creation_date else None,
-                'expiration_date': str(w.expiration_date) if w.expiration_date else None,
-                'updated_date': str(w.updated_date) if w.updated_date else None,
-                'name_servers': w.name_servers if w.name_servers else [],
-                'status': w.status if w.status else [],
-                'emails': w.emails if w.emails else [],
-                'country': str(w.country) if w.country else None,
-                'org': str(w.org) if w.org else None,
-                'registrant': str(w.name) if w.name else None,
-                'admin_email': str(w.admin_email) if hasattr(w, 'admin_email') and w.admin_email else None
-            }
-        except Exception as e:
-            # python-whois says why ("No match for ..."); nothing secret in it
-            logger.warning("WHOIS for %s failed", domain, exc_info=True)
-            return {'error': str(e)}
+            w = await WhoisService().lookup_whois(domain)
+        except HTTPException as e:
+            return {'error': str(e.detail)}
+        emails = [e for e in (w.get('email'),) if e]
+        return {
+            'registrar': w.get('registrar'),
+            'creation_date': w.get('creation_date'),
+            'expiration_date': w.get('expiration_date'),
+            'updated_date': w.get('updated_date'),
+            'name_servers': w.get('nameservers') or [],
+            'status': w.get('statuses') or [],
+            'emails': emails,
+            'country': w.get('registrant_country'),
+            'org': w.get('registrant'),
+            'registrant': w.get('registrant'),
+            'admin_email': None,
+            'abuse_email': w.get('abuse_email'),
+            'source': w.get('source'),
+        }
 
     async def run_nmap_scan(self, domain: str, warnings: list[str]) -> list[dict[str, Any]]:
         """Port scan with nmap (XML output - nmap has no JSON output format).

@@ -38,6 +38,20 @@
                 "HACKER_TARGET_API_KEY": {
                     "type": "password",
                     "label": "Hacker Target API Key"
+                },
+                "WHOIS_SOURCE": {
+                    "type": "select",
+                    "label": "Where WHOIS lookups run",
+                    "options": [
+                        ["local", "On this computer (RDAP, or WHOIS where a domain has no RDAP)"],
+                        ["remote", "Remote server 78.46.239.70 (faster)"]
+                    ],
+                    "help": "The remote server is run by the toolkit's author. It answers faster, but every domain you look up is sent to it over plain, unencrypted HTTP."
+                },
+                "WHOIS_PROXY": {
+                    "type": "checkbox",
+                    "label": "Send WHOIS lookups through the proxy pool",
+                    "help": "Some WHOIS servers block whole networks. When no proxy answers, the lookup connects directly and says so."
                 }
             }
         },

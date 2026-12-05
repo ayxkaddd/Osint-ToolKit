@@ -17,6 +17,47 @@
             .join(' ');
     }
 
+    // One setting: a choice (select), an on/off switch (checkbox) or a value (key, path)
+    function settingField(f) {
+        const name = `<span>${escapeHtml(f.label)} <span class="text-xs text-gray-500 font-mono">${escapeHtml(f.key)}</span></span>`;
+        const help = f.help ? `<span class="block text-xs text-gray-500 mt-1">${escapeHtml(f.help)}</span>` : '';
+        if (f.type === 'checkbox')
+            return `
+                        <label class="flex items-start gap-2 text-sm text-gray-300">
+                            <input name="${escapeAttr(f.key)}" type="checkbox" class="mt-0.5" ${f.display === 'true' ? 'checked' : ''}>
+                            <span>${name}${help}</span>
+                        </label>`;
+        if (f.type === 'select')
+            return `
+                        <label class="block">
+                            <span class="flex items-center justify-between text-sm text-gray-300 mb-1">${name}</span>
+                            <select name="${escapeAttr(f.key)}" class="field field-sm">
+                                ${(f.options || [])
+                                    .map(
+                                        ([value, label]) =>
+                                            `<option value="${escapeAttr(value)}" ${value === f.display ? 'selected' : ''}>${escapeHtml(label)}</option>`
+                                    )
+                                    .join('')}
+                            </select>
+                            ${help}
+                        </label>`;
+        return `
+                        <label class="block">
+                            <span class="flex items-center justify-between text-sm text-gray-300 mb-1">
+                                ${name}
+                                ${
+                                    f.configured
+                                        ? `<span class="text-xs text-emerald-300"><i class="fas fa-check mr-1"></i>set ${f.display ? `<span class="font-mono text-gray-400">${escapeHtml(f.display)}</span>` : ''}</span>`
+                                        : '<span class="text-xs text-gray-500">not set</span>'
+                                }
+                            </span>
+                            <input name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
+                                placeholder="${f.configured ? 'Enter a new value to replace it' : 'Not set'}"
+                                class="field field-sm">
+                            ${help}
+                        </label>`;
+    }
+
     let openedAtField = false; // the #KEY field from the address has been focused
 
     async function load() {
@@ -44,28 +85,10 @@
                     <div class="flex flex-wrap gap-1.5">${readinessFor(group.endpoint, modules)}</div>
                 </div>
                 <div class="space-y-3">
-                    ${group.fields
-                        .map(
-                            (f) => `
-                        <label class="block">
-                            <span class="flex items-center justify-between text-sm text-gray-300 mb-1">
-                                <span>${escapeHtml(f.label)} <span class="text-xs text-gray-500 font-mono">${escapeHtml(f.key)}</span></span>
-                                ${
-                                    f.configured
-                                        ? `<span class="text-xs text-emerald-300"><i class="fas fa-check mr-1"></i>set ${f.display ? `<span class="font-mono text-gray-400">${escapeHtml(f.display)}</span>` : ''}</span>`
-                                        : '<span class="text-xs text-gray-500">not set</span>'
-                                }
-                            </span>
-                            <input name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
-                                placeholder="${f.configured ? 'Enter a new value to replace it' : 'Not set'}"
-                                class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-purple-500">
-                            ${f.help ? `<span class="block text-xs text-gray-500 mt-1">${escapeHtml(f.help)}</span>` : ''}
-                        </label>`
-                        )
-                        .join('')}
+                    ${group.fields.map(settingField).join('')}
                 </div>
                 <div class="flex justify-end mt-4">
-                    <button type="submit" class="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-lg text-sm font-medium">Save</button>
+                    <button type="submit" class="btn-primary !py-2 text-sm">Save</button>
                 </div>
             </form>`
             )
@@ -85,7 +108,7 @@
         } catch (e) {
             return; // a broken address (#%)
         }
-        const input = key && container.querySelector(`input[name="${CSS.escape(key)}"]`);
+        const input = key && container.querySelector(`[name="${CSS.escape(key)}"]`);
         if (!input) return;
         input.scrollIntoView({ block: 'center' });
         input.focus({ preventScroll: true });
@@ -98,6 +121,10 @@
         const values = {};
         new FormData(form).forEach((v, k) => {
             if (String(v).trim()) values[k] = String(v).trim();
+        });
+        // a switch that is off is sent too: blank means "keep" only for typed values
+        form.querySelectorAll('input[type="checkbox"][name]').forEach((box) => {
+            values[box.name] = box.checked ? 'true' : 'false';
         });
         if (!Object.keys(values).length) {
             showTemporaryNotification('Nothing to save - all fields are empty', 'info');
@@ -114,7 +141,7 @@
             return;
         }
         const saved = [...form.querySelectorAll('label')]
-            .filter((l) => data.updated.includes(l.querySelector('input')?.name))
+            .filter((l) => data.updated.includes(l.querySelector('input, select')?.name))
             .map((l) => l.querySelector('span > span')?.firstChild?.textContent.trim())
             .filter(Boolean);
         showTemporaryNotification(`Saved: ${(saved.length ? saved : data.updated).join(', ')}`, 'success');

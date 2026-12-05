@@ -8,7 +8,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from services.ns_service import NsLookupError, NsService
-from services.whois_service import WhoisService
+from services import whois_local
+from services.whois_service import REMOTE_WHOIS, WhoisService, whois_source
 from utils.investigation_decorator import save_investigation
 from services.fingerprint_service import FingerprintError, fingerprint_domains
 from utils.stream_reducers import reduce_fingerprints, reduce_whois_analysis
@@ -53,6 +54,12 @@ async def fingerprint(body: WhoisAnalysisRequest, parent_result_id: Optional[str
 
     return StreamingResponse(generate(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/whois-source")
+def get_whois_source():
+    """Where WHOIS lookups run (Settings), for the line next to the WHOIS button."""
+    return {"source": whois_source(), "proxy": whois_local.use_proxy(), "remote": REMOTE_WHOIS}
 
 
 @router.post("/whois-analysis")
