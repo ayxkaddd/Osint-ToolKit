@@ -348,27 +348,35 @@ async def check_mailde(local: str, http: BrowserClient) -> list[MailboxResult]:
     return [_missing("mail.de", email) if await available(email) else _found("mail.de", email)]
 
 
+RAMBLER_RETRY_PAUSE = 2.0
 RAMBLER_DOMAINS = ["rambler.ru", "lenta.ru", "autorambler.ru", "myrambler.ru", "ro.ru", "rambler.ua"]
 
 
 async def check_rambler(local: str, http: BrowserClient) -> list[MailboxResult]:
     async def one(email: str) -> bool:
         realm = email.split("@", 1)[1]
-        r = await http.request("POST", "https://id.rambler.ru/jsonrpc",
-                               json={"method": "Rambler::Id::login_available",
-                                     "params": [{"username": local, "realm": realm}], "rpc": "2.0"},
-                               headers={"Origin": "https://id.rambler.ru", "X-Client-Request-Id": _rand(20)})
-        d = _json(r, "Rambler")
-        result = d.get("result") if isinstance(d, dict) else None
-        if r.status_code != 200 or not isinstance(result, dict):
-            raise _unexpected(r, "Rambler")
-        if (result.get("profile") or {}).get("status") == "exist":
-            return True
-        # A free name comes back as an error: {"errno": -2000, "strerror": "user not exist"}
-        error = result.get("error") or {}
-        if error.get("errno") == -2000 or "not exist" in str(error.get("strerror", "")).lower():
-            return False
-        raise CheckError(f"Unexpected answer from Rambler ({str(error.get('strerror') or result)[:80]})")
+        for attempt in range(2):
+            r = await http.request("POST", "https://id.rambler.ru/jsonrpc",
+                                   json={"method": "Rambler::Id::login_available",
+                                         "params": [{"username": local, "realm": realm}], "rpc": "2.0"},
+                                   headers={"Origin": "https://id.rambler.ru", "X-Client-Request-Id": _rand(20)})
+            d = _json(r, "Rambler")
+            result = d.get("result") if isinstance(d, dict) else None
+            if r.status_code != 200 or not isinstance(result, dict):
+                raise _unexpected(r, "Rambler")
+            if (result.get("profile") or {}).get("status") == "exist":
+                return True
+            # A free name comes back as an error: {"errno": -2000, "strerror": "user not exist"}
+            error = result.get("error") or {}
+            text = str(error.get("strerror") or "")
+            if error.get("errno") == -2000 or "not exist" in text.lower():
+                return False
+            # "Rate limit exceed, at least `LoginAvailCheck` is overflowed": once more after a pause
+            if "overflowed" not in text:
+                raise CheckError(f"Unexpected answer from Rambler ({str(text or result)[:80]})")
+            if not attempt:
+                await asyncio.sleep(RAMBLER_RETRY_PAUSE)
+        raise CheckError("Rate limited by Rambler - try again later")
     # Rambler throttles bursts ("LoginAvailCheck is overflowed"): space the six realms out
     return await _each_domain("Rambler", local, RAMBLER_DOMAINS, one, gap=BURST_GAP)
 
@@ -441,7 +449,11 @@ async def check_ukrnet(local: str, http: BrowserClient) -> list[MailboxResult]:
     email = f"{local}@ukr.net"
     # Often unreachable from outside Ukraine: give up sooner than the other checks
     async with BrowserClient(timeout=8, connect_timeout=5, sticky=True) as sticky:
-        page = await sticky.request("GET", "https://accounts.ukr.net/registration")
+        try:
+            page = await sticky.request("GET", "https://accounts.ukr.net/registration")
+        except RequestTimeout:
+            raise CheckError("accounts.ukr.net doesn't answer from this network "
+                             "(it blocks many VPN and foreign addresses)") from None
         if page.status_code != 200:
             raise _unexpected(page, "Ukr.net")
         r = await sticky.request("POST", "https://accounts.ukr.net/api/v1/registration/reserve_login",
@@ -546,8 +558,10 @@ async def check_iua(local: str, http: BrowserClient) -> list[MailboxResult]:
                                content=f"login={email}".encode(), headers={"Content-Type": "application/octet-stream",
                                                                           "Referer": "https://passport.i.ua/registration/"})
         match = _IUA_ANSWER.search(r.text) if r.status_code == 200 else None
-        if not match or match.group(2) == "true":
+        if not match:
             raise _unexpected(r, "I.UA")
+        if match.group(2) == "true":  # 'free': false,'error': true for every name after a few checks
+            raise CheckError("I.UA refused the check (too many from this address) - try again later")
         return match.group(1) == "false"
     return await _each_domain("I.UA", local, IUA_DOMAINS, one, gap=BURST_GAP)
 
@@ -689,16 +703,27 @@ PROVIDERS_BY_ID = {p.id: p for p in PROVIDERS}
 # ---------------------------------------------------------------------------
 
 async def gravatar(email: str, http: BrowserClient) -> Optional[dict[str, Any]]:
+    """A Gravatar for the address: only its owner can make one. Without an API key the
+    profile API answers a few lookups and then HTTP 429 for a while, so the image server
+    (which always answers) is asked first, and the API only for an address with a picture."""
     digest = hashlib.md5(email.strip().lower().encode()).hexdigest()
     key = get_setting("GRAVATAR_API_KEY")
+    picture = f"https://gravatar.com/avatar/{digest}"
+    if not key:
+        try:
+            r = await http.request("GET", f"{picture}?d=404&s=8")
+        except RequestError:
+            return None
+        if r.status_code != 200:
+            return None
     try:
         r = await http.request("GET", f"https://api.gravatar.com/v3/profiles/{digest}",
                                headers={"Authorization": f"Bearer {key}"} if key else None)
         p = json.loads(r.content) if r.status_code == 200 else None
     except (RequestError, ValueError):
-        return None
+        p = None
     if not isinstance(p, dict):
-        return None
+        return None if key else {"picture": picture}
     info = {"name": p.get("display_name"), "picture": p.get("avatar_url"), "gravatar": p.get("profile_url"),
             "location": p.get("location")}
     return {k: v for k, v in info.items() if v}

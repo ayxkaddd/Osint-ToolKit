@@ -107,6 +107,29 @@ def test_rambler_free_name_comes_back_as_an_error_object(http):
     assert got["bob@rambler.ru"] == "found" and got["bob@lenta.ru"] == "not_found" and got["bob@ro.ru"] == "error"
 
 
+OVERFLOWED = {"result": {"error": {"strerror": "Rate limit exceed, at least `LoginAvailCheck` is overflowed"},
+                          "status": "ERROR"}}
+
+
+def test_rambler_asks_again_once_after_its_rate_limit(http, monkeypatch):
+    monkeypatch.setattr(m, "RAMBLER_RETRY_PAUSE", 0)
+    asked = {}
+
+    def answer(method, url, kwargs):
+        realm = kwargs["json"]["params"][0]["realm"]
+        asked[realm] = asked.get(realm, 0) + 1
+        if realm == "rambler.ru" and asked[realm] == 1:
+            return resp(body=OVERFLOWED)   # then an answer
+        if realm == "lenta.ru":
+            return resp(body=OVERFLOWED)   # every time
+        return resp(body={"result": {"profile": {"status": "exist"}, "status": "OK"}})
+    http.routes = [("jsonrpc", answer)]
+    results = {r.email: r for r in run(m.check_rambler("bob", http))}
+    assert results["bob@rambler.ru"].status == "found" and asked["rambler.ru"] == 2
+    assert results["bob@lenta.ru"].status == "error" and "Rate limited" in results["bob@lenta.ru"].reason
+    assert asked["lenta.ru"] == 2
+
+
 SIGNUP_PAGE = ('<input type="hidden" name="crumb" value="c1"><input name="acrumb" value="a1">'
                '<input type="hidden" name="sessionIndex" value="QQ--">')
 
@@ -184,6 +207,20 @@ def test_iua_reads_free_and_error(http):
                                                        "bob@email.ua": "error"}
 
 
+def test_iua_refusal_says_so(http):
+    http.routes = [("passport.i.ua/js/free.js", resp(200, "{ 'login': 'bob@i.ua','free': false,'error': true }", "text/plain"))]
+    results = run(m.check_iua("bob", http))
+    assert {r.status for r in results} == {"error"} and all("refused" in r.reason for r in results)
+
+
+def test_ukrnet_unreachable_says_why(http):
+    def timeout(method, url, kwargs):
+        raise m.RequestTimeout("Timeout")
+    http.routes = [("accounts.ukr.net", timeout)]
+    [result] = run(m._run_provider(m.PROVIDERS_BY_ID["ukrnet"], "bob", http))
+    assert result.status == "error" and "doesn't answer from this network" in result.reason
+
+
 def test_hushmail_reads_the_username_message(http):
     def form(message=None):
         validation = {"hush_tos": "<div>You must agree</div>"}
@@ -214,7 +251,7 @@ def test_hushmail_skips_short_names(http):
     ({"error": "Too many requests"}, "error"),
 ])
 def test_xmail(http, body, expected):
-    http.routes = [("xmail.net/app/signup/checkusername", resp(200, body)), ("api.gravatar.com", resp(404, ""))]
+    http.routes = [("xmail.net/app/signup/checkusername", resp(200, body)), ("gravatar.com", resp(404, ""))]
     assert run(m._run_provider(m.PROVIDERS_BY_ID["xmail"], "bob", http))[0].status == expected
 
 
@@ -249,12 +286,27 @@ def test_names_a_provider_does_not_allow_are_skipped(http):
 def test_gravatar_proves_an_address_apple_hides(http):
     digest = hashlib.md5(b"bob@icloud.com").hexdigest()
     http.routes = [(digest, resp(body={"display_name": "Bob", "avatar_url": "https://gravatar.test/a.png"})),
-                   ("api.gravatar.com", resp(404, ""))]
+                   ("gravatar.com", resp(404, ""))]
     results = run(m._run_provider(m.PROVIDERS_BY_ID["icloud"], "bob", http))
     icloud = next(r for r in results if r.email == "bob@icloud.com")
     assert icloud.status == "found" and icloud.details["name"] == "Bob" and "gravatar_only" not in icloud.details
     # me.com and mac.com have no Gravatar here: still "can't tell", never "not registered"
     assert {r.email: r.status for r in results if r is not icloud} == {"bob@me.com": "skipped", "bob@mac.com": "skipped"}
+
+
+def test_gravatar_asks_the_image_server_first(http, monkeypatch):
+    monkeypatch.setattr(m, "get_setting", lambda key: None)   # no API key
+    digest = hashlib.md5(b"bob@icloud.com").hexdigest()
+    http.routes = [(f"avatar/{digest}", resp(200, b"png", "image/png")),
+                   (f"profiles/{digest}", resp(429, "")),       # the API's anonymous limit
+                   ("gravatar.com/avatar/", resp(404, "", "text/html"))]
+    results = {r.email: r for r in run(m._run_provider(m.PROVIDERS_BY_ID["icloud"], "bob", http))}
+    # a picture proves the address even when the API says 429; the API is asked only for that one
+    assert results["bob@icloud.com"].status == "found"
+    assert results["bob@icloud.com"].details["picture"].endswith(digest)
+    assert results["bob@me.com"].status == "skipped"
+    assert [url for _, url, _ in http.calls if "api.gravatar.com" in url] == [
+        f"https://api.gravatar.com/v3/profiles/{digest}"]
 
 
 # ---------------------------------------------------------------------------
@@ -305,7 +357,7 @@ def test_proton_retired_app_version_is_an_error(http):
     (403, {"error": {"name": "forbidden", "message": "Access denied"}}, "error"),
 ])
 def test_yandex_reads_the_music_user_lookup(http, status, body, expected):
-    http.routes = [("api.music.yandex.net/users/bob", resp(status, body)), ("api.gravatar.com", resp(404, ""))]
+    http.routes = [("api.music.yandex.net/users/bob", resp(status, body)), ("gravatar.com", resp(404, ""))]
     [result] = run(m._run_provider(m.PROVIDERS_BY_ID["yandex"], "bob", http))
     assert result.status == expected
     if expected == "found":
@@ -318,7 +370,7 @@ def mailde(answers):
         address = base64.b64decode(url.rsplit("/", 1)[1]).decode()
         available, display = answers.get(address, (True, ""))
         return resp(200, {"email": address, "available": "true" if available else False, "display": display})
-    return [("signup.mail.de/de/availability/", answer), ("api.gravatar.com", resp(404, ""))]
+    return [("signup.mail.de/de/availability/", answer), ("gravatar.com", resp(404, ""))]
 
 
 TAKEN = "Diese E-Mail-Adresse ist leider bereits vergeben."
