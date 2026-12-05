@@ -475,7 +475,41 @@ def read_funstat(result: Any, method: str, subject: list[str]) -> list[dict[str,
         return [_telegram_user(u, f"[{i}]", "shares groups") for i, u in enumerate(result) if isinstance(u, dict)]
     if method == "group_members" and isinstance(result, list):
         return [_telegram_user(u, f"[{i}]", "member") for i, u in enumerate(result) if isinstance(u, dict)]
+    if method == "common_groups" and isinstance(result, list):
+        return [_telegram_chat(g, f"[{i}]", "shared group") for i, g in enumerate(result) if isinstance(g, dict)]
+    if method == "stickers" and isinstance(result, list):
+        return [card("record", [f"[{i}]"], p.get("title") or p.get("short_name") or "Sticker pack",
+                     key=f"record:telegram-stickers:{p.get('sticker_set_id') or p.get('short_name')}",
+                     subtitle="sticker pack they made", site="telegram.org", relation="made",
+                     url=f"https://t.me/addstickers/{p['short_name']}" if p.get("short_name") else None,
+                     date=day(p.get("min_seen")),
+                     facts=facts_from([("Stickers", p.get("stickers_count")), ("Short name", p.get("short_name")),
+                                       ("First seen", day(p.get("min_seen"))), ("Last seen", day(p.get("last_seen")))]))
+                for i, p in enumerate(result) if isinstance(p, dict)]
+    if method == "reputation" and isinstance(result, dict):
+        body = result.get("data") if isinstance(result.get("data"), dict) else result
+        facts = facts_from([(k, v) for k, v in body.items() if k != "tech" and not isinstance(v, (dict, list))])
+        return [card("account", [""], "Telegram", key="@parent", facts=facts)] if facts else []
+    if method == "username_usage" and isinstance(result, dict):
+        cards = [_telegram_user(u, f"actual_users[{i}]", "has this username")
+                 for i, u in enumerate(result.get("actual_users") or []) if isinstance(u, dict)]
+        cards += [_telegram_user(u, f"usage_by_users_in_the_past[{i}]", "had this username")
+                  for i, u in enumerate(result.get("usage_by_users_in_the_past") or []) if isinstance(u, dict)]
+        cards += [_telegram_chat(g, f"actual_groups_or_channels[{i}]", "has this username")
+                  for i, g in enumerate(result.get("actual_groups_or_channels") or []) if isinstance(g, dict)]
+        cards += [_telegram_chat(g, f"mention_by_channel_or_group_desc[{i}]", "mentions it")
+                  for i, g in enumerate(result.get("mention_by_channel_or_group_desc") or []) if isinstance(g, dict)]
+        return cards
     return []
+
+
+def _telegram_chat(chat: dict, path: str, relation: str) -> dict[str, Any]:
+    return card("mention", [path], chat.get("title") or "Telegram chat",
+                key=f"mention:telegram:{chat.get('id') or chat.get('title')}", subtitle=relation, site="telegram.org",
+                url=f"https://t.me/{chat['username']}" if chat.get("username") else None, relation=relation,
+                facts=facts_from([("Channel", chat.get("is_channel") or None),
+                                  ("Username", f"@{chat['username']}" if chat.get("username") else None),
+                                  ("ID", chat.get("id"))]))
 
 
 def read_vk_profile(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:

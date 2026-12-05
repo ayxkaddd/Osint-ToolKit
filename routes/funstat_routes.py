@@ -97,19 +97,6 @@ async def get_user_groups(user_id: int) -> list[UsrChatInfo]:
     """Get user's groups (COST: 5)"""
     return await funstat_service.get_user_groups(user_id)
 
-@user_router.get("/{user_id}/groups_count")
-async def get_user_groups_count(
-    user_id: int,
-    onlyMsg: bool = True
-) -> int:
-    """Get total count of user's groups (FREE)"""
-    return await funstat_service.get_user_groups_count(user_id, onlyMsg)
-
-@user_router.get("/{user_id}/messages_count")
-async def get_user_messages_count(user_id: int) -> int:
-    """Get total count of user's messages (FREE)"""
-    return await funstat_service.get_user_messages_count(user_id)
-
 @user_router.get("/{user_id}/messages")
 @save_investigation(service_name="funstat", method_name="messages")
 async def get_user_messages(
@@ -195,6 +182,7 @@ async def get_user_reputation(id: int = Query(...)) -> dict:
     return await funstat_service.get_user_reputation(id)
 
 @user_router.get("/{user_id}/stickers")
+@save_investigation(service_name="funstat", method_name="stickers")
 async def get_user_stickers(user_id: int) -> list[StickerInfo]:
     """Get sticker packs created by user (COST: 1 if found)"""
     return await funstat_service.get_user_stickers(user_id)

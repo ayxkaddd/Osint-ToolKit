@@ -82,9 +82,13 @@ class FunstatService:
 
         except httpx.HTTPStatusError as e:
             logger.error('HTTP error: %s - %s', e.response.status_code, e.response.text)
+            if e.response.status_code in (401, 403):
+                # not the app's own login: a 401 here would look like "log in again"
+                raise HTTPException(status_code=502,
+                                    detail="Funstat rejected the API key - check it in Settings") from e
             raise HTTPException(
-                status_code=e.response.status_code,
-                detail=f"Funstat API error: {e.response.text}"
+                status_code=502 if e.response.status_code >= 500 else e.response.status_code,
+                detail=f"Funstat API error: {e.response.text[:300]}"
             ) from e
         except httpx.RequestError as e:
             logger.error('Request error: %s', str(e))
@@ -138,23 +142,6 @@ class FunstatService:
             f"/api/v1/users/{user_id}/groups"
         )
         return [UsrChatInfo(**group) for group in response.get("data", [])]
-
-    async def get_user_groups_count(self, user_id: int, only_msg: bool = True) -> int:
-        """Total count user groups (FREE)"""
-        response = await self._make_request(
-            "GET",
-            f"/api/v1/users/{user_id}/groups_count",
-            params={"onlyMsg": only_msg}
-        )
-        return response
-
-    async def get_user_messages_count(self, user_id: int) -> int:
-        """Total count user messages (FREE)"""
-        response = await self._make_request(
-            "GET",
-            f"/api/v1/users/{user_id}/messages_count"
-        )
-        return response
 
     async def get_user_messages(
         self,

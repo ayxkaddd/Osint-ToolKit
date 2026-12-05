@@ -3,446 +3,10 @@
 {% block title %}Funstat - OSINT Toolkit{% endblock %}
 
 {% block extra_head %}
-<style>
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-        background: #1a1b26;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #414868;
-        border-radius: 4px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: #565f89;
-    }
-    .card-hover {
-        transition: all 0.3s ease;
-    }
-    .card-hover:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 30px rgba(139, 92, 246, 0.2);
-    }
-    .stat-badge {
-        background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%);
-        border: 1px solid rgba(139, 92, 246, 0.3);
-    }
-    .result-card {
-        background: linear-gradient(135deg, #1a1b26 0%, #16171f 100%);
-    }
-    @keyframes pulse-glow {
-        0%, 100% { box-shadow: 0 0 10px rgba(139, 92, 246, 0.3); }
-        50% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.5); }
-    }
-    .loading-pulse {
-        animation: pulse-glow 2s infinite;
-    }
-    #mediaModal.hidden { display: none; }
-    #mediaStage { flex: 1; min-height: 0; align-items: flex-start; }
-    #mediaVideo { max-height: calc(90vh - 6rem); }
-    #mediaImage.zoomed {
-        max-width: none;
-        max-height: none;
-        cursor: zoom-out;
-    }
-    .media-thumbnail {
-        max-width: 240px;
-        max-height: 240px;
-        border-radius: 8px;
-        object-fit: cover;
-        cursor: pointer;
-    }
-    .pagination-btn {
-        background: #gray-800;
-        border: 1px solid #gray-700;
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 0.5rem;
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-    .pagination-btn:hover:not(:disabled) {
-        background: #purple-600;
-        border-color: #purple-600;
-    }
-    .pagination-btn:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-    .message-link {
-        color: #8b5cf6;
-        text-decoration: none;
-        hover:text-decoration: underline;
-    }
-    .context-modal {
-        max-width: 800px;
-        max-height: 85vh;
-        overflow-y: auto;
-    }
-    .context-message {
-        border-left: 3px solid #414868;
-        padding-left: 12px;
-        margin: 8px 0;
-    }
-    .context-message.target {
-        border-left-color: #8b5cf6;
-        background: rgba(139, 92, 246, 0.1);
-        border-radius: 0 8px 8px 0;
-    }
-    .context-message.reply-chain {
-        border-left-color: #f59e0b;
-        background: rgba(245, 158, 11, 0.05);
-    }
-    .context-section-header {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #6b7280;
-        margin: 16px 0 8px 0;
-        padding-bottom: 4px;
-        border-bottom: 1px solid #374151;
-    }
-    .context-btn {
-        opacity: 0.7;
-        transition: opacity 0.2s;
-    }
-    .context-btn:hover {
-        opacity: 1;
-    }
-    .context-btn:disabled {
-        opacity: 0.3;
-        cursor: not-allowed;
-    }
-    .risk-badge-critical {
-        background: rgba(239, 68, 68, 0.2);
-        border: 1px solid rgba(239, 68, 68, 0.5);
-        color: #ef4444;
-    }
-    .risk-badge-high {
-        background: rgba(249, 115, 22, 0.2);
-        border: 1px solid rgba(249, 115, 22, 0.5);
-        color: #f97316;
-    }
-    .risk-badge-medium {
-        background: rgba(234, 179, 8, 0.2);
-        border: 1px solid rgba(234, 179, 8, 0.5);
-        color: #eab308;
-    }
-    .risk-badge-low {
-        background: rgba(34, 197, 94, 0.2);
-        border: 1px solid rgba(34, 197, 94, 0.5);
-        color: #22c55e;
-    }
-    .analysis-tag {
-        display: inline-block;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 0.75rem;
-        margin: 2px;
-        background: rgba(139, 92, 246, 0.15);
-        border: 1px solid rgba(139, 92, 246, 0.3);
-        color: #a78bfa;
-    }
-    .sensitive-message-card {
-        border-left: 3px solid #f59e0b;
-    }
-    .enriched-link-card {
-        background: linear-gradient(135deg, #1a1b26 0%, #16171f 100%);
-        border: 1px solid #2d2f3d;
-        transition: all 0.3s ease;
-    }
-    .enriched-link-card:hover {
-        border-color: #8b5cf6;
-        transform: translateY(-2px);
-    }
-    .platform-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 4px 10px;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: capitalize;
-    }
-    .platform-tiktok { background: rgba(0, 0, 0, 0.5); color: #ff0050; border: 1px solid #ff0050; }
-    .platform-instagram { background: rgba(225, 48, 108, 0.15); color: #e1306c; border: 1px solid #e1306c; }
-    .platform-discord { background: rgba(88, 101, 242, 0.15); color: #5865f2; border: 1px solid #5865f2; }
-    .platform-telegram { background: rgba(0, 136, 204, 0.15); color: #0088cc; border: 1px solid #0088cc; }
-    .platform-pinterest { background: rgba(230, 0, 35, 0.15); color: #e60023; border: 1px solid #e60023; }
-    .platform-chatgpt { background: rgba(16, 163, 127, 0.15); color: #10a37f; border: 1px solid #10a37f; }
-    .platform-perplexity { background: rgba(32, 178, 170, 0.15); color: #20b2aa; border: 1px solid #20b2aa; }
-    .platform-microsoft { background: rgba(0, 120, 212, 0.15); color: #0078d4; border: 1px solid #0078d4; }
-    .platform-substack { background: rgba(255, 102, 0, 0.15); color: #ff6600; border: 1px solid #ff6600; }
-    .platform-suno { background: rgba(139, 92, 246, 0.15); color: #8b5cf6; border: 1px solid #8b5cf6; }
-    .enriched-avatar {
-        width: 64px;
-        height: 64px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid #414868;
-    }
-    .enriched-stat {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 8px 12px;
-        background: rgba(139, 92, 246, 0.1);
-        border-radius: 8px;
-        min-width: 70px;
-    }
-    .enriched-stat-value {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: #a78bfa;
-    }
-    .enriched-stat-label {
-        font-size: 0.65rem;
-        color: #6b7280;
-        text-transform: uppercase;
-        margin-top: 2px;
-    }
-    .link-enrichment-section {
-        border-top: 1px solid #374151;
-        margin-top: 16px;
-        padding-top: 16px;
-    }
-    .enrichment-loading {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        padding: 24px;
-        color: #9ca3af;
-    }
-    .enrichment-loading .spinner {
-        width: 24px;
-        height: 24px;
-        border: 2px solid #374151;
-        border-top-color: #8b5cf6;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin {
-        to { transform: rotate(360deg); }
-    }
-
-    /* NEW STYLES - Toast notifications */
-    .toast-container {
-        position: fixed;
-        top: 1.5rem;
-        right: 1.5rem;
-        z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        pointer-events: none;
-    }
-    .toast {
-        pointer-events: auto;
-        background: linear-gradient(135deg, #1a1b26 0%, #16171f 100%);
-        border: 1px solid;
-        border-radius: 0.75rem;
-        padding: 1rem 1.25rem;
-        min-width: 300px;
-        max-width: 400px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        animation: slideInRight 0.3s ease;
-    }
-    .toast-success {
-        border-color: rgba(34, 197, 94, 0.5);
-    }
-    .toast-error {
-        border-color: rgba(239, 68, 68, 0.5);
-    }
-    .toast-info {
-        border-color: rgba(59, 130, 246, 0.5);
-    }
-    @keyframes slideInRight {
-        from {
-            transform: translateX(400px);
-            opacity: 0;
-        }
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-    @keyframes slideOutRight {
-        from {
-            transform: translateX(0);
-            opacity: 1;
-        }
-        to {
-            transform: translateX(400px);
-            opacity: 0;
-        }
-    }
-    .toast.removing {
-        animation: slideOutRight 0.3s ease forwards;
-    }
-
-    /* NEW STYLES - Timeline for History Modal */
-    .timeline-container {
-        position: relative;
-        padding-left: 2rem;
-    }
-    .timeline-container::before {
-        content: '';
-        position: absolute;
-        left: 0.375rem;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        background: linear-gradient(180deg, rgba(139, 92, 246, 0.5), rgba(59, 130, 246, 0.3));
-    }
-    .timeline-entry {
-        position: relative;
-        margin-bottom: 1.5rem;
-        padding: 1rem;
-        background: rgba(26, 27, 38, 0.5);
-        border: 1px solid rgba(65, 72, 104, 0.3);
-        border-radius: 0.75rem;
-        transition: all 0.3s ease;
-        animation: fadeInUp 0.4s ease backwards;
-    }
-    .timeline-entry:hover {
-        transform: translateX(4px);
-        border-color: rgba(139, 92, 246, 0.5);
-        box-shadow: 0 4px 16px rgba(139, 92, 246, 0.15);
-    }
-    .timeline-entry::before {
-        content: '';
-        position: absolute;
-        left: -2rem;
-        top: 1.5rem;
-        width: 12px;
-        height: 12px;
-        background: #8b5cf6;
-        border: 3px solid #1a1b26;
-        border-radius: 50%;
-        box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
-        transition: all 0.3s ease;
-    }
-    .timeline-entry:hover::before {
-        box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.3), 0 0 12px rgba(139, 92, 246, 0.5);
-    }
-    @keyframes fadeInUp {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* NEW STYLES - Inline Error Messages */
-    .inline-error {
-        color: #ef4444;
-        font-size: 0.875rem;
-        margin-top: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        animation: shake 0.3s ease;
-    }
-    .inline-error.hidden { display: none; }
-    @keyframes shake {
-        0%, 100% { transform: translateX(0); }
-        25% { transform: translateX(-8px); }
-        75% { transform: translateX(8px); }
-    }
-
-    /* NEW STYLES - Button Loading Spinner */
-    .btn-spinner {
-        display: inline-block;
-        width: 14px;
-        height: 14px;
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        border-top-color: white;
-        border-radius: 50%;
-        animation: spin 0.6s linear infinite;
-    }
-
-    /* NEW STYLES - Copy Success Animation */
-    .copy-success {
-        display: inline-block;
-        color: #22c55e;
-        animation: popIn 0.3s ease;
-    }
-    @keyframes popIn {
-        0% {
-            transform: scale(0);
-            opacity: 0;
-        }
-        50% {
-            transform: scale(1.2);
-        }
-        100% {
-            transform: scale(1);
-            opacity: 1;
-        }
-    }
-
-    /* NEW STYLES - Fade-in for result cards */
-    .fade-in {
-        animation: fadeIn 0.5s ease;
-    }
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* NEW STYLES - History Badge Styles */
-    .history-badge-name {
-        background: rgba(139, 92, 246, 0.15);
-        border: 1px solid rgba(139, 92, 246, 0.4);
-        color: #a78bfa;
-        padding: 0.25rem 0.75rem;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-    .history-badge-username {
-        background: rgba(59, 130, 246, 0.15);
-        border: 1px solid rgba(59, 130, 246, 0.4);
-        color: #60a5fa;
-        padding: 0.25rem 0.75rem;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-
-    /* NEW STYLES - Empty State */
-    .empty-state {
-        text-align: center;
-        padding: 4rem 2rem;
-        color: #6b7280;
-    }
-    .empty-state i {
-        font-size: 4rem;
-        margin-bottom: 1.5rem;
-        color: #374151;
-    }
-</style>
+<link rel="stylesheet" href="/static/css/services/funstat.css">
 {% endblock %}
 
 {% block content %}
-<!-- Toast Container -->
-<div id="toastContainer" class="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
-
 <div class="page max-w-7xl">
     <div class="flex items-start justify-between gap-4 flex-wrap">
         <div>
@@ -460,6 +24,7 @@
         <button type="button" data-click="switchTab" data-args='["user"]' id="userTab" class="funstat-tab active"><i class="fas fa-user"></i>User</button>
         <button type="button" data-click="switchTab" data-args='["group"]' id="groupTab" class="funstat-tab"><i class="fas fa-users"></i>Group</button>
         <button type="button" data-click="switchTab" data-args='["text"]' id="textTab" class="funstat-tab"><i class="fas fa-search"></i>Text</button>
+        <button type="button" data-click="switchTab" data-args='["username"]' id="usernameTab" class="funstat-tab"><i class="fas fa-at"></i>Username</button>
     </div>
 
     <!-- User Search Tab -->
@@ -499,30 +64,44 @@
                         </button>
 
                         <div class="border-t border-gray-800 pt-4 mt-4">
-                            <h4 class="text-sm font-medium text-gray-400 mb-3">Quick actions:</h4>
+                            <h4 class="text-sm font-medium text-gray-400 mb-1">More about this user</h4>
+                            <p class="text-xs text-gray-500 mb-3">Each costs Funstat credits; the counts next to them are from the free statistics.</p>
                             <div class="space-y-2">
                                 <button data-click="getUserStats" id="getStatsBtn" disabled
-                                    class="btn-secondary w-full !justify-start">
-                                    <i class="fas fa-chart-bar mr-2"></i>Get full stats (Cost: 1)
+                                    class="btn-secondary w-full !justify-start text-sm">
+                                    <i class="fas fa-chart-bar w-4"></i>Full statistics <span class="ml-auto text-xs text-gray-500">1 credit</span>
                                 </button>
                                 <button data-click="getUserGroups" id="getGroupsBtn" disabled
-                                    class="btn-secondary w-full !justify-start">
-                                    <i class="fas fa-users mr-2"></i>Get groups (Cost: 5)
+                                    class="btn-secondary w-full !justify-start text-sm">
+                                    <i class="fas fa-users w-4"></i>Groups <span data-known="groups" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500">5 credits</span>
                                 </button>
                                 <button data-click="getUserMessages" id="getMessagesBtn" disabled
-                                    class="btn-secondary w-full !justify-start">
-                                    <i class="fas fa-comments mr-2"></i>Get messages (Cost: 10)
+                                    class="btn-secondary w-full !justify-start text-sm">
+                                    <i class="fas fa-comments w-4"></i>Messages, a page <span data-known="messages" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500" title="Charged when the user wrote more than 100 messages">10 credits</span>
                                 </button>
-                                <!-- Added Get all messages button -->
                                 <button data-click="getAllUserMessages" id="getAllMessagesBtn" disabled
-                                    class="btn-secondary w-full !justify-start">
-                                    <i class="fas fa-download mr-2"></i>Get all messages (Cost: 10)
+                                    class="btn-secondary w-full !justify-start text-sm">
+                                    <i class="fas fa-download w-4"></i>All messages, analysed <span class="ml-auto text-xs text-gray-500" title="Charged when the user wrote more than 100 messages">10 credits</span>
                                 </button>
-                                <!-- NEW: Username/Name history button -->
                                 <button data-click="getUsernameHistory" id="getUsernameHistoryBtn" disabled
-                                    class="btn-secondary w-full !justify-start">
-                                    <i class="fas fa-history mr-2"></i>Get username / Name history (Cost: 1)
+                                    class="btn-secondary w-full !justify-start text-sm">
+                                    <i class="fas fa-history w-4"></i>Name and username history <span data-known="history" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500">6 credits</span>
                                 </button>
+                                <button data-click="getCommonGroupsStat" id="getCommonGroupsStatBtn" disabled
+                                    class="btn-secondary w-full !justify-start text-sm" title="Other users in the same groups, most shared groups first">
+                                    <i class="fas fa-user-group w-4"></i>People in the same groups <span class="ml-auto text-xs text-gray-500">5 credits</span>
+                                </button>
+                                <button data-click="getUserStickers" id="getStickersBtn" disabled
+                                    class="btn-secondary w-full !justify-start text-sm" title="Sticker packs this user made">
+                                    <i class="fas fa-note-sticky w-4"></i>Sticker packs made <span class="ml-auto text-xs text-gray-500" title="Charged only when there are some">1 credit</span>
+                                </button>
+                                <form data-submit="getSharedGroups" class="flex gap-2 pt-1">
+                                    <input type="text" id="sharedWithInput" inputmode="numeric" autocomplete="off" disabled
+                                        placeholder="Another user's ID" class="field field-sm flex-1 min-w-0">
+                                    <button type="submit" id="getSharedGroupsBtn" disabled class="btn-secondary text-sm shrink-0" title="Groups both users are in: 0.5 credits">
+                                        Shared groups
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     </div>
@@ -562,7 +141,7 @@
                         <div class="border-t border-gray-800 pt-4 mt-4">
                             <button data-click="getGroupMembers" id="getMembersBtn" disabled
                                 class="btn-secondary w-full !justify-start">
-                                <i class="fas fa-user-friends mr-2"></i>Get members (Cost: 15)
+                                <i class="fas fa-user-friends w-4"></i>Members <span class="ml-auto text-xs text-gray-500">15 credits</span>
                             </button>
                         </div>
                     </div>
@@ -592,19 +171,20 @@
                     <i class="fas fa-search mr-2"></i>Search
                 </button>
             </div>
-            <p class="text-xs text-gray-500 mt-2">Cost: 0.1 per request</p>
+            <p class="text-xs text-gray-500 mt-2">0.1 credits per search</p>
         </div>
 
         <div id="textResults" class="space-y-6"></div>
     </div>
 
-    <!-- Username Lookup Tab -->
-    <div id="usernameTab" class="tab-content hidden">
+    <!-- Username usage Tab -->
+    <div id="usernameSearchTab" class="tab-content hidden">
         <div class="card mb-6">
             <h3 class="card-title">
                 <i class="fas fa-at text-purple-400 mr-2"></i>
-                Username usage lookup
+                Who uses a username
             </h3>
+            <p class="text-sm text-gray-400 mb-3">The accounts that have it now or had it before, and the groups and channels that have it.</p>
 
             <div class="flex gap-4">
                 <input type="text" id="usernameSearchInput" placeholder="Enter username (without @)..."
@@ -614,7 +194,7 @@
                     <i class="fas fa-search mr-2"></i>Lookup
                 </button>
             </div>
-            <p class="text-xs text-gray-500 mt-2">Cost: 0.1 per request</p>
+            <p class="text-xs text-gray-500 mt-2">0.1 credits per lookup</p>
         </div>
 
         <div id="usernameResults" class="space-y-6"></div>
@@ -622,8 +202,8 @@
 
     <!-- Loading Indicator -->
     <div id="loadingIndicator" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-        <div class="bg-gray-900 border border-purple-500 rounded-lg p-8 text-center loading-pulse">
-            <div class="animate-spin rounded-full h-16 w-16 border-t-2 border-purple-500 border-r-2 mx-auto mb-4"></div>
+        <div class="card text-center">
+            <i class="fas fa-spinner fa-spin text-2xl text-purple-400 mb-3"></i>
             <p id="loadingText" class="text-gray-400 font-medium">Processing request...</p>
         </div>
     </div>
