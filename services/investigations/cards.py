@@ -445,7 +445,10 @@ def read_funstat(result: Any, method: str, subject: list[str]) -> list[dict[str,
             ("Messages", result.get("total_msg_count")), ("Groups", result.get("total_groups")),
             ("Admin in", result.get("adm_in_groups")), ("Names used", result.get("names_count")),
             ("Usernames used", result.get("usernames_count")), ("Language", result.get("lang_code")),
-            ("Favourite chat", chat.get("title"))]))]
+            ("Favourite chat", chat.get("title")), ("About", result.get("about")),
+            ("Birthday", ".".join(str(result.get(k) or "?") for k in ("birth_day", "birth_month", "birth_year"))
+             if any(result.get(k) for k in ("birth_day", "birth_month", "birth_year")) else None),
+            ("Personal channel ID", result.get("personal_channel_id"))]))]
     if method == "tme_profile" and isinstance(result, dict) and result.get("exists") is not False:
         return [card("account", [""], "Telegram", key="@parent", picture=_text(result.get("avatar_url"), 2000) or None,
                      facts=facts_from([("Bio", result.get("bio")), ("t.me name", result.get("name"))]))]

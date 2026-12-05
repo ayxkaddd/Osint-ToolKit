@@ -1318,7 +1318,7 @@ async function getUserMessages(page = 1) {
         messagesPaginationState = {
             page: page,
             pageSize: 20,
-            totalPages: data.paging?.totalPages || Math.ceil((data.paging?.total || 0) / 20) || 1,
+            totalPages: data.paging?.total_pages || Math.ceil((data.paging?.total || 0) / 20) || 1,
         };
 
         displayUserMessages(data);
@@ -1772,6 +1772,26 @@ function showTmeProfile(profile) {
         ${profile.bio ? `<div class="text-gray-300 whitespace-pre-wrap break-words max-w-xl"><span class="text-gray-500">Bio:</span> ${escapeHtml(profile.bio)}</div>` : ''}`;
 }
 
+// What the user put on their profile (full statistics): about, birthday, own channel
+function profileFactsHtml(stats) {
+    const birthday = [stats.birth_day, stats.birth_month, stats.birth_year].some(Boolean)
+        ? [stats.birth_day, stats.birth_month, stats.birth_year].map((v) => v || '?').join('.')
+        : '';
+    const facts = [
+        ['About', stats.about],
+        ['Birthday (day.month.year)', birthday],
+        ['Personal channel ID', stats.personal_channel_id],
+        ['Gifts', stats.gift_count],
+    ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+    if (!facts.length) return '';
+    return `<div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">${facts
+        .map(
+            ([k, v]) =>
+                `<div class="min-w-0"><div class="text-xs text-gray-500">${escapeHtml(k)}</div><div class="text-gray-200 whitespace-pre-wrap break-words">${k === 'About' ? pivotInText(String(v)) : escapeHtml(v)}</div></div>`
+        )
+        .join('')}</div>`;
+}
+
 function displayUserStats(stats, full = false) {
     const existingCard = document.querySelector('#userResults .result-card');
 
@@ -1800,6 +1820,8 @@ function displayUserStats(stats, full = false) {
                     <div class="text-xs text-gray-400 mt-1">Usernames used</div>
                 </div>
             </div>
+
+            ${full ? profileFactsHtml(stats) : ''}
 
             ${
                 full && stats.favorite_chat
@@ -1884,7 +1906,7 @@ function displayUserGroups(groups) {
 function displayUserMessages(data) {
     const messages = data.messages || [];
     const paging = data.paging || {};
-    const totalPages = paging.totalPages || Math.ceil((paging.total || 0) / (paging.pageSize || 20)) || 1;
+    const totalPages = paging.total_pages || Math.ceil((paging.total || 0) / (paging.page_size || 20)) || 1;
 
     const html = `
         <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
@@ -2002,18 +2024,18 @@ function viewMediaButton(chat, id) {
 
 function messageRowHtml(msg) {
     const group = msg.group || {};
-    const hasMedia = msg.mediaCode !== null && msg.mediaCode !== undefined;
-    const messageLink = buildTelegramLink(group.id, msg.messageId, group.username);
+    const hasMedia = msg.media_code !== null && msg.media_code !== undefined;
+    const messageLink = buildTelegramLink(group.id, msg.message_id, group.username);
     const chatLink = buildTelegramChatLink(group.id, group.username);
 
     let media = '';
     if (hasMedia) {
-        const cached = group.username && window.thumbnailCache[thumbKey(group.username, msg.messageId)];
-        const label = `<i class="fas fa-image text-blue-400"></i><span class="text-sm text-gray-400">${escapeHtml(msg.mediaName || 'Media')}</span>`;
+        const cached = group.username && window.thumbnailCache[thumbKey(group.username, msg.message_id)];
+        const label = `<i class="fas fa-image text-blue-400"></i><span class="text-sm text-gray-400">${escapeHtml(msg.media_name || 'Media')}</span>`;
         if (cached) {
-            media = `<div class="mb-3">${thumbnailImg(cached, group.username, msg.messageId)}</div>`;
+            media = `<div class="mb-3">${thumbnailImg(cached, group.username, msg.message_id)}</div>`;
         } else if (group.username) {
-            media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2" data-thumb-chat="${escapeAttr(group.username)}" data-thumb-id="${escapeAttr(msg.messageId)}">${label}</div></div>`;
+            media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2" data-thumb-chat="${escapeAttr(group.username)}" data-thumb-id="${escapeAttr(msg.message_id)}">${label}</div></div>`;
         } else {
             media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2">${label}</div></div>`;
         }
@@ -2037,7 +2059,7 @@ function messageRowHtml(msg) {
                 ${
                     group.username
                         ? `
-                    <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.messageId)}"
+                    <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.message_id)}"
                         class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
                         <i class="fas fa-comments mr-1"></i>Get context
                     </button>
@@ -2087,9 +2109,9 @@ function applyMessageFilters() {
     messageList.query = query;
     messageList.filtered = messageList.all.filter((msg) => {
         if (groupId && String(msg.group && msg.group.id) !== groupId) return false;
-        const hasMedia = msg.mediaCode !== null && msg.mediaCode !== undefined;
+        const hasMedia = msg.media_code !== null && msg.media_code !== undefined;
         if (mediaType === 'no-media' && hasMedia) return false;
-        if (mediaType && mediaType !== 'no-media' && String(msg.mediaCode) !== mediaType) return false;
+        if (mediaType && mediaType !== 'no-media' && String(msg.media_code) !== mediaType) return false;
         return !needle || messageSearchText.get(msg).includes(needle);
     });
 
@@ -2171,7 +2193,7 @@ function displayAllMessagesWithFilters(messages) {
         const group = msg.group || {};
         messageSearchText.set(
             msg,
-            `${msg.text || ''}\n${group.title || ''}\n${group.username || ''}\n${msg.mediaName || ''}`.toLowerCase()
+            `${msg.text || ''}\n${group.title || ''}\n${group.username || ''}\n${msg.media_name || ''}`.toLowerCase()
         );
     });
     const groups = window.currentUserGroups || [];
