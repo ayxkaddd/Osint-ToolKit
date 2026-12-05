@@ -482,7 +482,7 @@ def test_gmail_expired_session_and_no_session(ghunt_session, monkeypatch):
 def test_stream_search_checks_mailboxes_only_when_asked(monkeypatch):
     from services import username_service as us
 
-    async def fake_checks(username):
+    async def fake_checks(username, provider_ids=None):
         yield m.MailboxResult("Microsoft", f"{username}@outlook.com", m.FOUND)
         yield m.MailboxResult("Yahoo", f"{username}@yahoo.com", m.NOT_FOUND)
     monkeypatch.setattr(us, "run_mailbox_checks", fake_checks)
@@ -500,6 +500,40 @@ def test_stream_search_checks_mailboxes_only_when_asked(monkeypatch):
     plain = run(kinds())
     assert not [e for e in plain if e.event_type in (us.EventType.MAILBOX_RESULT, us.EventType.MAILBOX_STARTED)]
     assert "mailboxes_found" not in plain[-1].data
+
+
+def test_providers_that_could_not_tell_are_asked_again_without_the_sites(monkeypatch):
+    from services import username_service as us
+    asked = []
+
+    async def fake_checks(username, provider_ids=None):
+        asked.append(provider_ids)
+        yield m.MailboxResult("Rambler", f"{username}@rambler.ru", m.FOUND)
+    monkeypatch.setattr(us, "run_mailbox_checks", fake_checks)
+    checked_sites = []
+
+    async def fake_site(client, site, name, *args):
+        checked_sites.append(site["name"])
+    service = us.StreamingUsernameSearchService(timeout_seconds=2, connect_timeout_seconds=1, stream_delay=0)
+    service.get_metadata = lambda: {"sites": [{"name": "GitHub", "cat": "coding"}]}
+    monkeypatch.setattr(service, "_process_site", fake_site)
+
+    # names as the results show them, or ids; one the toolkit doesn't know is left out
+    events = run(_collect(service.stream_search("someuser", mailbox_providers=["Rambler", "ukrnet", "Nope"])))
+    assert asked == [["rambler", "ukrnet"]] and checked_sites == []
+    started = next(e for e in events if e.event_type == us.EventType.MAILBOX_STARTED)
+    assert started.data["providers"] == ["Rambler", "Ukr.net"]
+    assert [e.data["email"] for e in events if e.event_type == us.EventType.MAILBOX_RESULT] == ["someuser@rambler.ru"]
+    assert next(e for e in events if e.event_type == us.EventType.SEARCH_STARTED).data["total_sites"] == 0
+
+
+def test_find_providers_by_id_or_name():
+    assert [p.id for p in m.find_providers(["Mail.ru", "yahoo", "I.UA", "unknown"])] == ["yahoo", "mailru", "iua"]
+    assert m.find_providers([]) == []
+
+
+async def _collect(stream):
+    return [e async for e in stream]
 
 
 def test_saved_result_keeps_found_addresses_as_entities_only():

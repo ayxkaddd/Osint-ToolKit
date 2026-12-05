@@ -122,10 +122,13 @@ class OSINTSearch {
         this.elements.mailboxes?.addEventListener('click', (event) => {
             if (event.target.closest('[data-mailbox-gmail-allow]')) this.openGmailPermission();
             if (event.target.closest('[data-mailbox-gmail-off]')) this.setGmailPermission(false);
+            if (event.target.closest('[data-mailbox-retry]')) this.retryMailboxes();
         });
     }
 
     resetMailboxes(active = false) {
+        this.mailboxRetry?.close(); // a re-check of the previous search's providers
+        this.mailboxRetry = null;
         this.mailboxes = { active, running: active, results: [] };
         this.mailboxHtml = '';
         if (this.elements.mailboxes) this.elements.mailboxes.innerHTML = '';
@@ -145,6 +148,50 @@ class OSINTSearch {
         if (!this.mailboxes?.active || !this.mailboxes.running) return;
         this.mailboxes.running = false;
         this.queueMailboxes();
+    }
+
+    // Ask again only the providers that couldn't tell (timeouts, rate limits, blocks), as the
+    // sites' "Retry" does: the answers replace the earlier ones, and are saved like a search
+    retryMailboxes() {
+        if (!this.mailboxes?.active || this.mailboxes.running || !this.lastUsername) return;
+        const failed = this.mailboxes.results.filter((r) => r.status === 'error');
+        const providers = [...new Set(failed.map((r) => r.provider))];
+        if (!providers.length) return;
+        this.mailboxes.running = true;
+        this.queueMailboxes();
+        const query = providers.map((name) => `&mailbox_providers=${encodeURIComponent(name)}`).join('');
+        const source = new EventSource(
+            `/api/username/search/stream?username=${encodeURIComponent(this.lastUsername)}${query}`
+        );
+        this.mailboxRetry = source;
+        const finish = (problem) => {
+            source.close();
+            if (this.mailboxRetry !== source) return; // a new search took over
+            this.mailboxRetry = null;
+            this.finishMailboxes();
+            const still = this.mailboxes.results.filter((r) => r.status === 'error').length;
+            if (problem) showTemporaryNotification(problem, 'error');
+            else
+                showTemporaryNotification(
+                    still
+                        ? `Retried - ${still} address${still === 1 ? '' : 'es'} still couldn't be checked`
+                        : 'Retried - every address was checked this time',
+                    still ? 'info' : 'success'
+                );
+        };
+        source.onmessage = (message) => {
+            let event;
+            try {
+                event = JSON.parse(message.data);
+            } catch (error) {
+                return;
+            }
+            if (this.mailboxRetry !== source) return source.close();
+            if (event.event_type === 'mailbox_result') this.addMailboxResult(event.data);
+            else if (event.event_type === 'search_completed') finish();
+            else if (event.event_type === 'error') finish(event.data.message || "Couldn't check the providers again");
+        };
+        source.onerror = () => finish("Couldn't check the providers again");
     }
 
     foundMailboxes() {
@@ -226,6 +273,14 @@ class OSINTSearch {
                         ? `<div class="mt-3 flex items-center justify-between gap-3 flex-wrap bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-2 text-sm text-yellow-100">
                     <span>Gmail wasn't checked: it needs your permission to use your Google session.</span>
                     <button type="button" data-mailbox-gmail-allow class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Allow…</button>
+                </div>`
+                        : ''
+                }
+                ${
+                    failed.length && !running && this.lastUsername
+                        ? `<div class="mt-3 flex items-center justify-between gap-3 flex-wrap bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-2 text-sm text-yellow-100">
+                    <span>${failed.length} address${failed.length === 1 ? '' : 'es'} couldn't be checked (timeouts, blocks or rate limits) - that isn't proof they don't exist.</span>
+                    <button type="button" data-mailbox-retry class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Retry ${failed.length}</button>
                 </div>`
                         : ''
                 }

@@ -752,10 +752,17 @@ async def _run_provider(provider: Provider, local: str, http: BrowserClient) -> 
     return results
 
 
+def find_providers(names: list[str]) -> list[Provider]:
+    """The providers named by id ("mailru") or by name as results show it ("Mail.ru")."""
+    wanted = {str(n).strip().casefold() for n in names}
+    return [p for p in PROVIDERS if p.id.casefold() in wanted or p.name.casefold() in wanted]
+
+
 async def check_mailboxes(username: str, provider_ids: Optional[list[str]] = None) -> AsyncIterator[MailboxResult]:
-    """Results as each provider answers (all providers at once)."""
+    """Results as each provider answers (all providers at once). ``provider_ids``: only
+    these (ids or names, e.g. the ones that couldn't be checked); None for all."""
     local = username.strip().lstrip("@").lower()
-    providers = [PROVIDERS_BY_ID[i] for i in provider_ids or [] if i in PROVIDERS_BY_ID] or PROVIDERS
+    providers = PROVIDERS if provider_ids is None else find_providers(provider_ids)
     limit = asyncio.Semaphore(MAX_PARALLEL)
     queue: asyncio.Queue = asyncio.Queue()
     async with BrowserClient(timeout=REQUEST_TIMEOUT, max_clients=MAX_PARALLEL * 2) as http:
