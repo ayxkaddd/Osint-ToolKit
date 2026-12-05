@@ -62,16 +62,29 @@ class AuthHandler:
         )
 
     def decode_token(self, token):
+        return self.decode_payload(token)['sub']
+
+    def decode_payload(self, token) -> dict:
+        """The token's claims, once its signature, expiry and session epoch check out."""
         try:
             payload = jwt.decode(token, self.secret, algorithms=['HS256'])
             # Tokens from before epochs existed count as epoch 0
             if payload.get('epoch', 0) != session_epoch():
                 raise HTTPException(status_code=401, detail='Session ended')
-            return payload['sub']
+            if 'sub' not in payload:
+                raise KeyError('sub')
+            return payload
         except jwt.ExpiredSignatureError:
             raise HTTPException(status_code=401, detail='Signature has expired') from None
         except (jwt.InvalidTokenError, KeyError):
             raise HTTPException(status_code=401, detail='Invalid token') from None
+
+    @staticmethod
+    def needs_renewal(payload: dict) -> bool:
+        """Less than half its lifetime left: a new token is sent with the next answer,
+        so a session in use never runs out (one left alone still does, after TOKEN_TTL)."""
+        left = payload.get('exp', 0) - datetime.now(timezone.utc).timestamp()
+        return left < TOKEN_TTL.total_seconds() / 2
 
     @staticmethod
     def end_all_sessions() -> None:

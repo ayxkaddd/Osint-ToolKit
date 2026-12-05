@@ -10,6 +10,9 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile as FormUpload
 from utils.investigation_decorator import live_result
 from services.entities import browser_regions, extract_entities, phone_suggestions
+from services.investigations.constants import TRASH_DAYS
+from services.investigations.notes import NoteConflict
+from services.investigations.transfer import CaseImportError
 from services.investigations.graph import GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
@@ -26,6 +29,7 @@ GRAPH_STATE_MAX_BYTES = 2 * 1024 * 1024
 
 # One "add manually" request: several files together
 MANUAL_UPLOAD_MAX = 200 * 1024 * 1024
+IMPORT_UPLOAD_MAX = 4 * 1024 * 1024 * 1024
 # Files added by hand that the browser may show; anything else is only downloaded
 INLINE_FILE_TYPES = {
     "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
@@ -57,6 +61,8 @@ class NoteUpdate(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
     tags: Optional[list[str]] = None
+    # the version the editor loaded: a note saved since (another tab) is not written over
+    base_updated_at: Optional[str] = None
 
 
 def _require_investigation(investigation_id: UUID) -> dict:
@@ -150,6 +156,37 @@ def list_all_investigations() -> JSONResponse:
         "count": len(investigations),
         "investigations": investigations
     })
+
+
+@router.post("/import", status_code=201)
+def import_investigation(request: Request, file: UploadFile = File(...)) -> JSONResponse:
+    """A new investigation from an export of this toolkit (.zip, or its .json)."""
+    if int(request.headers.get("content-length") or 0) > IMPORT_UPLOAD_MAX:
+        raise HTTPException(status_code=413, detail="The file is larger than 4 GB")
+    try:
+        investigation_id = investigation_service.import_case(file.file)
+    except CaseImportError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return JSONResponse(status_code=201, content={
+        "investigation": investigation_service.get_investigation_info(investigation_id)})
+
+
+@router.get("/trash")
+def list_trash() -> JSONResponse:
+    """Deleted investigations that can still be restored."""
+    return JSONResponse(content={"items": investigation_service.list_trash(), "days": TRASH_DAYS})
+
+
+@router.post("/trash/{trash_id}/restore")
+def restore_from_trash(trash_id: str) -> JSONResponse:
+    try:
+        investigation_id = investigation_service.restore_investigation(trash_id)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    if investigation_id is None:
+        raise HTTPException(status_code=404, detail="Not in the trash (deleted for good after "
+                                                    f"{TRASH_DAYS} days)")
+    return JSONResponse(content={"investigation": investigation_service.get_investigation_info(investigation_id)})
 
 
 @router.get("/results/legacy")
@@ -414,16 +451,7 @@ def export_investigation(investigation_id: UUID, format: Literal["json", "zip"] 
     with that JSON as investigation.json plus the files added manually, note images and
     the picture."""
     info = _require_investigation(investigation_id)
-    results = investigation_service.get_full_results(investigation_id)
-    notes = investigation_service.get_investigation_notes(investigation_id)
-    export_data = {
-        "investigation": info,
-        "results_count": len(results),
-        "results": results,
-        "notes_count": len(notes),
-        "notes": notes,
-        "note_snapshots": investigation_service.get_snapshots(investigation_id),
-    }
+    export_data = investigation_service.export_data(investigation_id)
     clean_name = "".join(c for c in info.get("name", "investigation") if c.isalnum() or c in (" ", "-", "_")).strip().replace(" ", "_")
     if format == "zip":
         archive = investigation_service.export_archive(investigation_id, export_data)
@@ -485,12 +513,12 @@ async def update_investigation(investigation_id: UUID, request: Request) -> JSON
 
 @router.delete("/{investigation_id}")
 def delete_investigation(investigation_id: UUID) -> JSONResponse:
-    """Delete investigation and all its results"""
+    """Move an investigation and all its results to the trash (restorable for TRASH_DAYS)."""
     if not investigation_service.delete_investigation(investigation_id):
         raise HTTPException(status_code=404, detail=f"Investigation with ID {investigation_id} not found")
     return JSONResponse(content={
         "status": "success",
-        "message": f"Investigation {investigation_id} deleted successfully"
+        "message": f"Moved to the trash: it can be restored for {TRASH_DAYS} days"
     })
 
 
@@ -513,7 +541,8 @@ def create_note(investigation_id: UUID, note: NoteCreate) -> JSONResponse:
     return JSONResponse(content={
         "status": "success",
         "message": "Note created successfully",
-        "note_id": str(note_id)
+        "note_id": str(note_id),
+        "updated_at": (investigation_service.get_note(investigation_id, note_id) or {}).get("updated_at"),
     }, status_code=201)
 
 
@@ -684,16 +713,22 @@ def get_note(investigation_id: UUID, note_id: UUID) -> JSONResponse:
 
 @router.put("/{investigation_id}/notes/{note_id}")
 def update_note(investigation_id: UUID, note_id: UUID, note: NoteUpdate) -> JSONResponse:
-    success = investigation_service.update_note(
-        investigation_id=investigation_id,
-        note_id=note_id,
-        title=note.title,
-        content=note.content,
-        tags=note.tags
-    )
-    if not success:
+    try:
+        saved = investigation_service.update_note(
+            investigation_id=investigation_id,
+            note_id=note_id,
+            title=note.title,
+            content=note.content,
+            tags=note.tags,
+            base_updated_at=note.base_updated_at,
+        )
+    except NoteConflict as e:
+        return JSONResponse(status_code=409, content={
+            "detail": "This note was changed in another tab or window", "note": e.note})
+    if not saved:
         raise HTTPException(status_code=404, detail=f"Note with ID {note_id} not found")
-    return JSONResponse(content={"status": "success", "message": "Note updated successfully"})
+    return JSONResponse(content={"status": "success", "message": "Note updated successfully",
+                                 "updated_at": saved["updated_at"]})
 
 
 @router.delete("/{investigation_id}/notes/{note_id}")

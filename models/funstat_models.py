@@ -1,31 +1,37 @@
 from datetime import datetime
 from typing import Optional, Any, Literal
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-# Base class to allow populating by name (snake_case) or alias (camelCase)
+# Funstat's own names (camelCase in places) are read on the way in (validation_alias);
+# the toolkit's answers and saved results always use the snake_case field names, so the
+# page reads one shape whether a result is live or re-opened from an investigation.
+# (A plain alias= would also rename the fields in FastAPI's answers: the page read
+# snake_case and saw nothing - username usage was always "no usage found".)
 class BaseSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 class TechInfo(BaseSchema):
-    request_cost: float = Field(default=0, alias="requestCost")
-    current_balance: float = Field(default=0, alias="currentBalance")
-    request_duration: str = Field(default="", alias="requestDuration")
+    # the API's spelling is request_cost / current_ballance (sic)
+    request_cost: float = Field(default=0, validation_alias=AliasChoices("request_cost", "requestCost"))
+    current_balance: float = Field(default=0, validation_alias=AliasChoices(
+        "current_ballance", "current_balance", "currentBalance"))
+    request_duration: str = Field(default="", validation_alias=AliasChoices("request_duration", "requestDuration"))
 
 class ChatInfo(BaseSchema):
     id: int
     title: str
-    is_private: bool = Field(..., alias="isPrivate")
+    is_private: bool = Field(..., validation_alias="isPrivate")
     username: Optional[str] = None
 
 class ChatInfoExt(ChatInfo):
-    is_channel: bool = Field(..., alias="isChannel")
+    is_channel: bool = Field(..., validation_alias="isChannel")
     link: Optional[str] = None
 
 class Paging(BaseSchema):
     total: int
-    current_page: int = Field(..., alias="currentPage")
-    page_size: int = Field(..., alias="pageSize")
-    total_pages: int = Field(..., alias="totalPages")
+    current_page: int = Field(..., validation_alias="currentPage")
+    page_size: int = Field(..., validation_alias="pageSize")
+    total_pages: int = Field(..., validation_alias="totalPages")
 
 # User Models
 class ResolvedUser(BaseSchema):
@@ -63,24 +69,32 @@ class UserStats(UserStatsMin):
     link_percent: float
     favorite_chat: Optional[ChatInfo] = None
     media_usage: Optional[str] = None
+    # what the user put on their profile, when Funstat has it
+    about: Optional[str] = None
+    birth_day: Optional[int] = None
+    birth_month: Optional[int] = None
+    birth_year: Optional[int] = None
+    personal_channel_id: Optional[int] = None
+    gift_count: Optional[int] = None
+    stars_level: Optional[int] = None
 
 class UserMessage(BaseSchema):
     date: datetime
-    message_id: int = Field(..., alias="messageId")
-    reply_to_message_id: Optional[int] = Field(None, alias="replyToMessageId")
-    media_code: Optional[int] = Field(None, alias="mediaCode")
-    media_name: Optional[str] = Field(None, alias="mediaName")
+    message_id: int = Field(..., validation_alias="messageId")
+    reply_to_message_id: Optional[int] = Field(None, validation_alias="replyToMessageId")
+    media_code: Optional[int] = Field(None, validation_alias="mediaCode")
+    media_name: Optional[str] = Field(None, validation_alias="mediaName")
     text: Optional[str] = None
     group: Optional[ChatInfo] = None
 
 class UsrChatInfo(BaseSchema):
     chat: ChatInfo
-    last_message_id: Optional[int] = Field(None, alias="lastMessageId")
-    messages_count: Optional[int] = Field(None, alias="messagesCount")
-    last_message: Optional[datetime] = Field(None, alias="lastMessage")
-    first_message: Optional[datetime] = Field(None, alias="firstMessage")
-    is_admin: bool = Field(False, alias="isAdmin")
-    is_left: bool = Field(False, alias="isLeft")
+    last_message_id: Optional[int] = Field(None, validation_alias="lastMessageId")
+    messages_count: Optional[int] = Field(None, validation_alias="messagesCount")
+    last_message: Optional[datetime] = Field(None, validation_alias="lastMessage")
+    first_message: Optional[datetime] = Field(None, validation_alias="firstMessage")
+    is_admin: bool = Field(False, validation_alias="isAdmin")
+    is_left: bool = Field(False, validation_alias="isLeft")
 
 class UserNamesHistory(BaseSchema):
     name: str
@@ -136,10 +150,10 @@ class WhoWroteText(BaseSchema):
     text: Optional[str] = None
 
 class UsernameUsageModel(BaseSchema):
-    actual_users: Optional[list[ResolvedUser]] = Field(None, alias="actualUsers")
-    usage_by_users_in_the_past: Optional[list[ResolvedUser]] = Field(None, alias="usageByUsersInThePast")
-    actual_groups_or_channels: Optional[list[ChatInfoExt]] = Field(None, alias="actualGroupsOrChannels")
-    mention_by_channel_or_group_desc: Optional[list[ChatInfoExt]] = Field(None, alias="mentionByChannelOrGroupDesc")
+    actual_users: Optional[list[ResolvedUser]] = Field(None, validation_alias="actualUsers")
+    usage_by_users_in_the_past: Optional[list[ResolvedUser]] = Field(None, validation_alias="usageByUsersInThePast")
+    actual_groups_or_channels: Optional[list[ChatInfoExt]] = Field(None, validation_alias="actualGroupsOrChannels")
+    mention_by_channel_or_group_desc: Optional[list[ChatInfoExt]] = Field(None, validation_alias="mentionByChannelOrGroupDesc")
 
 # Response Models
 class ApiResponse(BaseSchema):

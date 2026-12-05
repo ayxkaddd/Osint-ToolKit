@@ -325,10 +325,12 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
     findings = results if include == "all" or not triaged else triaged
 
     key_entities = [e for e in entities if e.get("status") in ("confirmed", "important")]
-    searched = [e for e in entities if e["searched"] and e not in key_entities]
+    # by key: comparing the dicts themselves made this quadratic on large cases
+    key_set = {e["key"] for e in key_entities}
+    searched = [e for e in entities if e["searched"] and e["key"] not in key_set]
     by_type = defaultdict(list)
     for entity in entities:
-        if entity not in key_entities:
+        if entity["key"] not in key_set:
             by_type[type_label(entity["type"])].append(entity)
 
     module_names = {m.service: m.name for m in MODULES_BY_ID.values()}

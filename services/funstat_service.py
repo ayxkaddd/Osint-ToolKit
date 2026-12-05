@@ -75,16 +75,25 @@ class FunstatService:
                 response.raise_for_status()
                 data = response.json()
                 tech = data.get("tech") if isinstance(data, dict) else None
-                if isinstance(tech, dict) and "currentBalance" in tech:
-                    last_tech.update(balance=tech.get("currentBalance"), last_cost=tech.get("requestCost"),
-                                     endpoint=endpoint.split("?")[0])
+                if isinstance(tech, dict):
+                    # the API spells it current_ballance; the other spellings just in case
+                    balance = next((tech[k] for k in ("current_ballance", "current_balance", "currentBalance")
+                                    if tech.get(k) is not None), None)
+                    if balance is not None:
+                        last_tech.update(balance=balance,
+                                         last_cost=tech.get("request_cost", tech.get("requestCost")),
+                                         endpoint=endpoint.split("?")[0])
                 return data
 
         except httpx.HTTPStatusError as e:
             logger.error('HTTP error: %s - %s', e.response.status_code, e.response.text)
+            if e.response.status_code in (401, 403):
+                # not the app's own login: a 401 here would look like "log in again"
+                raise HTTPException(status_code=502,
+                                    detail="Funstat rejected the API key - check it in Settings") from e
             raise HTTPException(
-                status_code=e.response.status_code,
-                detail=f"Funstat API error: {e.response.text}"
+                status_code=502 if e.response.status_code >= 500 else e.response.status_code,
+                detail=f"Funstat API error: {e.response.text[:300]}"
             ) from e
         except httpx.RequestError as e:
             logger.error('Request error: %s', str(e))
@@ -121,7 +130,9 @@ class FunstatService:
             "GET",
             f"/api/v1/users/{user_id}/stats_min"
         )
-        return UserStatsMin(**response)
+        # in "data" like every answer (the spec); the stats at the top level are read too
+        data = response.get("data") if isinstance(response.get("data"), dict) else response
+        return UserStatsMin(**data)
 
     async def get_user_stats(self, user_id: int) -> UserStats:
         """Full user stats COST: 1"""
@@ -138,23 +149,6 @@ class FunstatService:
             f"/api/v1/users/{user_id}/groups"
         )
         return [UsrChatInfo(**group) for group in response.get("data", [])]
-
-    async def get_user_groups_count(self, user_id: int, only_msg: bool = True) -> int:
-        """Total count user groups (FREE)"""
-        response = await self._make_request(
-            "GET",
-            f"/api/v1/users/{user_id}/groups_count",
-            params={"onlyMsg": only_msg}
-        )
-        return response
-
-    async def get_user_messages_count(self, user_id: int) -> int:
-        """Total count user messages (FREE)"""
-        response = await self._make_request(
-            "GET",
-            f"/api/v1/users/{user_id}/messages_count"
-        )
-        return response
 
     async def get_user_messages(
         self,
@@ -185,7 +179,9 @@ class FunstatService:
 
 
         return {
-            "messages": [UserMessage(**msg) for msg in response.get("data", [])],
+            # documented as a list of lists of messages; a flat list is read too
+            "messages": [UserMessage(**msg) for item in response.get("data") or []
+                         for msg in (item if isinstance(item, list) else [item]) if isinstance(msg, dict)],
             "paging": Paging(**response.get("paging", {})),
             "tech": TechInfo(**response.get("tech", {}))
         }
@@ -239,7 +235,7 @@ class FunstatService:
         message_analyzer = MessageAnalyzer()
         message_analysis_result = await asyncio.to_thread(
             message_analyzer.analyze_conversation,
-            messages=[msg.model_dump(by_alias=True) if hasattr(msg, 'model_dump') else msg.dict(by_alias=True) for msg in all_messages],
+            messages=[msg.model_dump(mode='json') if hasattr(msg, 'model_dump') else msg for msg in all_messages],
             include_message_analysis=True,
         )
 
@@ -358,11 +354,3 @@ class FunstatService:
         }
 
     # ==================== BOT ENDPOINTS ====================
-
-    async def get_random_bot(self) -> dict[str, Any]:
-        """Get random bot"""
-        response = await self._make_request(
-            "GET",
-            "/api/v1/bot/random"
-        )
-        return response

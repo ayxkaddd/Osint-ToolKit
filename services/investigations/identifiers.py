@@ -14,7 +14,8 @@ class IdentifiersMixin:
         return self._inv_dir(investigation_id) / "entities.json"
 
     def _load_entities(self, investigation_id) -> dict[str, Any]:
-        return _read_json(self._entities_file(investigation_id), {})
+        return _read_json(self._entities_file(investigation_id), {},
+                          rebuild=lambda: self._rebuild_entities(investigation_id))
 
     def _save_entities(self, investigation_id, entities: dict[str, Any]) -> None:
         _write_json_atomic(self._entities_file(investigation_id), entities, compact=True)

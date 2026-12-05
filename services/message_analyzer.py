@@ -1171,7 +1171,7 @@ class MessageAnalyzer:
             "data_types_found": msg_analysis.get("data_types_found", []),
             "risk_score": msg_analysis.get("risk_score", 0),
             "risk_level": msg_analysis.get("risk_level", "low"),
-            "message_id": msg.get("messageId"),
+            "message_id": msg.get("message_id", msg.get("messageId")),
             "date": msg.get("date"),
             "text": text,
         }

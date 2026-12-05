@@ -216,3 +216,12 @@ whoisEls.form.addEventListener('submit', (e) => {
     e.preventDefault();
     checkHistory();
 });
+
+// Already looked up in this investigation (WhoisXML credits)
+watchEarlierLookups({
+    input: document.getElementById('domainInput'),
+    note: document.getElementById('earlierLookup'),
+    type: () => 'domain',
+    counts: (lookup) => lookup.service === 'whois' && lookup.method === 'lookup_whois_history',
+    page: '/whois',
+});

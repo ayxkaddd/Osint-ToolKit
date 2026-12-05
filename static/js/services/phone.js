@@ -10,7 +10,6 @@ window.loadResultIntoView = function (data, record) {
         return;
     }
     displayResults(data);
-    hlrResults.classList.remove('hidden');
 };
 
 const searchButton = document.getElementById('searchButton');
@@ -21,168 +20,35 @@ const balanceAmount = document.getElementById('balanceAmount');
 const resultsTimeline = document.getElementById('resultsTimeline');
 
 async function performHLRLookup() {
+    const phones = phoneInput.value.trim();
+    if (!phones) return;
+    loadingIndicator.classList.remove('hidden');
+    hlrResults.classList.add('hidden');
     try {
-        loadingIndicator.classList.remove('hidden');
-        hlrResults.classList.add('hidden');
-
-        const phones = phoneInput.value.trim();
         const response = await fetch('/api/hlr/lookup', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phones }),
         });
-
-        const data = await response.json();
-
-        // Check if response is an error
-        if (!response.ok) {
-            throw new Error(JSON.stringify(data.detail));
-        }
-
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
         displayResults(data);
-        hlrResults.classList.remove('hidden'); // Show results
     } catch (error) {
-        console.error('Error:', error);
-        // Show error in the results area
+        balanceAmount.textContent = '—';
+        resultsTimeline.innerHTML = `<div class="card text-sm text-red-300"><i class="fas fa-triangle-exclamation mr-2"></i>${escapeHtml(error.message)}</div>`;
         hlrResults.classList.remove('hidden');
-        balanceAmount.textContent = 'N/A';
-
-        // Parse error message if it's JSON
-        let errorData;
-        try {
-            errorData = JSON.parse(error.message);
-        } catch {
-            errorData = { message: error.message };
-        }
-
-        resultsTimeline.innerHTML = `
-            <div class="bg-gray-900 rounded-lg overflow-hidden">
-                <div class="p-4 border-b border-gray-800">
-                    <div class="flex items-center gap-3">
-                        <div class="bg-gray-800 p-2 rounded">
-                            <i class="fas fa-triangle-exclamation w-5 text-yellow-500 text-[17px] text-center" aria-hidden="true"></i>
-                        </div>
-                        <div>
-                            <span class="text-lg font-semibold">Request failed</span>
-                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(errorData.message || error.message)}</div>
-                        </div>
-                    </div>
-                </div>
-                ${
-                    errorData.raw_response
-                        ? `
-                <div class="p-4 bg-gray-900/50">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm text-gray-400">Raw SMSC response:</span>
-                        <button data-copy="${escapeAttr(errorData.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors">
-                            <i class="fas fa-copy w-3 inline-block mr-1 text-[11px] text-center" aria-hidden="true"></i>Copy
-                        </button>
-                    </div>
-                    <div class="font-mono text-sm bg-gray-800 p-3 rounded">${escapeHtml(errorData.raw_response)}</div>
-                </div>
-                `
-                        : ''
-                }
-            </div>
-        `;
     } finally {
         loadingIndicator.classList.add('hidden');
     }
 }
 
+// The same view as a saved HLR result (renderHlr, result_renderers.js), with the
+// balance in its own line above
 function displayResults(data) {
-    balanceAmount.textContent = data.balance;
-
-    resultsTimeline.innerHTML = data.results
-        .map(
-            (result) => `
-        <div class="bg-gray-900 rounded-lg overflow-hidden">
-            <!-- Header section -->
-            <div class="p-4 border-b border-gray-800">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="bg-gray-800 p-2 rounded">
-                            <i class="fas fa-phone w-5 text-blue-500 text-[17px] text-center" aria-hidden="true"></i>
-                        </div>
-                        <div>
-                            <span class="text-lg font-semibold">${pivotText('phone', /^\d/.test(String(result.phone || '')) ? '+' + result.phone : result.phone, result.phone)}</span>
-                            <div class="text-sm text-gray-400 mt-1">${escapeHtml(result.operator || 'Unknown operator')} • ${escapeHtml(result.region || 'Unknown region')}</div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button data-raw="${escapeAttr(result.raw_response)}" class="text-xs px-2 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors mr-2">
-                            <i class="fas fa-code w-3 inline-block mr-1 text-[11px] text-center" aria-hidden="true"></i>Raw
-                        </button>
-                        <span class="text-sm px-3 py-1 rounded ${result.status === 'OK' ? 'bg-green-900/50 text-green-200' : 'bg-yellow-900/50 text-yellow-200'}">
-                            ${escapeHtml(result.status)}
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Details section -->
-            <div class="p-4 bg-gray-900/50">
-                <div class="grid grid-cols-3 gap-4">
-                    <div class="bg-gray-800 p-3 rounded-lg">
-                        <div class="flex items-center gap-2 mb-2">
-                            <i class="fas fa-globe w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
-                            <span class="text-xs text-gray-400">MCC</span>
-                        </div>
-                        <span class="text-sm font-semibold">${escapeHtml(result.mcc || 'N/A')}</span>
-                    </div>
-                    <div class="bg-gray-800 p-3 rounded-lg">
-                        <div class="flex items-center gap-2 mb-2">
-                            <i class="fas fa-network-wired w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
-                            <span class="text-xs text-gray-400">MNC</span>
-                        </div>
-                        <span class="text-sm font-semibold">${escapeHtml(result.mnc || 'N/A')}</span>
-                    </div>
-                    <div class="bg-gray-800 p-3 rounded-lg">
-                        <div class="flex items-center gap-2 mb-2">
-                            <i class="fas fa-fingerprint w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
-                            <span class="text-xs text-gray-400">IMSI</span>
-                        </div>
-                        <span class="text-sm font-semibold">${escapeHtml(result.imsi || 'N/A')}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `
-        )
-        .join('');
+    balanceAmount.textContent = data.balance || '—';
+    resultsTimeline.innerHTML = renderHlr({ ...data, balance: null });
+    hlrResults.classList.remove('hidden');
 }
-
-function showRawResponse(rawResponse) {
-    // Create modal or dialog to show raw response
-    const modal = document.createElement('div');
-    modal.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
-    modal.innerHTML = `
-        <div class="bg-gray-900 rounded-lg p-6 max-w-2xl w-full mx-4">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Raw SMSC response</h3>
-                <button type="button" data-click="removeClosest" data-args='[".fixed"]' class="text-gray-400 hover:text-white">
-                    <i class="fas fa-xmark w-5 text-[17px] text-center" aria-hidden="true"></i>
-                </button>
-            </div>
-            <div class="bg-gray-800 p-4 rounded font-mono text-sm mb-4">${escapeHtml(rawResponse)}</div>
-            <div class="flex justify-end">
-                <button data-copy="${escapeAttr(rawResponse)}" class="text-sm px-3 py-1 bg-gray-800 rounded hover:bg-gray-700 transition-colors">
-                    <i class="fas fa-copy w-4 inline-block mr-1 text-[14px] text-center" aria-hidden="true"></i>Copy
-                </button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(modal);
-}
-
-// Open the raw-response modal (delegated from data-raw buttons)
-document.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-raw]');
-    if (!btn) return;
-    showRawResponse(btn.getAttribute('data-raw') || '');
-});
 
 // ---- Free offline analysis (libphonenumber) ----
 const phoneInfoResults = document.getElementById('phoneInfoResults');
@@ -271,4 +137,13 @@ searchButton.addEventListener('click', performHLRLookup);
 // Enter runs the free analysis; the paid HLR request needs an explicit click
 phoneInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') analyzePhones();
+});
+
+// Already looked up with HLR in this investigation (seven.io credit); one number at a time
+watchEarlierLookups({
+    input: phoneInput,
+    note: document.getElementById('earlierLookup'),
+    type: (value) => (/[,;\n]/.test(value) ? null : 'phone'),
+    counts: (lookup) => lookup.service === 'hlr',
+    page: '/phone',
 });

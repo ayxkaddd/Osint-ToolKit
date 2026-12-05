@@ -36,7 +36,7 @@ const els = {
 function parseWhois(whois) {
     if (!whois || whois.error) return { error: (whois && whois.error) || 'no data' };
     const rdap = NsAttribution.parseRdap(whois.domain_raw_text);
-    if (rdap) return { ...rdap, raw: whois.domain_raw_text };
+    if (rdap) return { ...rdap, raw: whois.domain_raw_text, via: whois.via };
     // Not RDAP: the fields the server already parsed
     const contact =
         whois.registrant || whois.email
@@ -57,7 +57,28 @@ function parseWhois(whois) {
         nameservers: whois.nameservers || [],
         contacts: contact,
         raw: whois.domain_raw_text,
+        via: whois.via,
     };
+}
+
+// Where WHOIS runs (Settings: on this computer or the remote server, through proxies or not)
+async function showWhoisSource() {
+    const line = document.getElementById('whoisSource');
+    let source;
+    try {
+        const response = await fetch('/api/ns/whois-source');
+        if (!response.ok) return;
+        source = await response.json();
+    } catch (error) {
+        return; // the line is information only
+    }
+    ns.whoisProxy = source.proxy;
+    const where =
+        source.source === 'remote'
+            ? `WHOIS: remote server ${escapeHtml(source.remote)} - every domain is sent to it over plain HTTP`
+            : 'WHOIS: from this computer (RDAP, or WHOIS where a domain has no RDAP)';
+    line.innerHTML = `<i class="fas ${source.source === 'remote' ? 'fa-triangle-exclamation text-amber-400' : 'fa-circle-info'} mr-1"></i>${where}${source.proxy ? ' · through proxies' : ''} · <a href="/settings#WHOIS_SOURCE" class="text-purple-300 hover:text-purple-200">Change</a>`;
+    line.classList.remove('hidden');
 }
 
 const nsDate = (v) => (v ? String(v).slice(0, 10) : '—');
@@ -294,6 +315,7 @@ function domainRow(domain) {
                 <span class="text-sm text-white break-all">${escapeHtml(domain)}</span>
                 ${cluster ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-purple-900/50 text-purple-200">group ${cluster}</span>` : ''}
                 ${realContact ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-300">real WHOIS contact</span>' : ''}
+                ${w && ns.whoisProxy && w.via === 'direct' ? '<span class="text-[11px] text-gray-500" title="No proxy answered: WHOIS for this domain connected directly">WHOIS direct</span>' : ''}
                 ${status ? `<span class="text-[11px] px-1.5 py-0.5 rounded ${statusCls}">${escapeHtml(status)}</span>` : ''}
                 <span class="text-xs text-gray-400 truncate flex-1 min-w-0">${escapeHtml((f && f.title) || '')}</span>
                 <span class="text-xs text-gray-500 shrink-0">${escapeHtml([w && w.registrar, w && w.created && nsDate(w.created)].filter(Boolean).join(' · '))}</span>
@@ -462,6 +484,7 @@ els.form.addEventListener('submit', (e) => {
     runLookup();
 });
 els.analyzeButton.addEventListener('click', runWhoisAnalysis);
+showWhoisSource();
 els.fingerprintButton.addEventListener('click', runFingerprint);
 els.domainFilter.addEventListener('input', () => {
     ns.showAll = false;

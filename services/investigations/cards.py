@@ -445,7 +445,10 @@ def read_funstat(result: Any, method: str, subject: list[str]) -> list[dict[str,
             ("Messages", result.get("total_msg_count")), ("Groups", result.get("total_groups")),
             ("Admin in", result.get("adm_in_groups")), ("Names used", result.get("names_count")),
             ("Usernames used", result.get("usernames_count")), ("Language", result.get("lang_code")),
-            ("Favourite chat", chat.get("title"))]))]
+            ("Favourite chat", chat.get("title")), ("About", result.get("about")),
+            ("Birthday", ".".join(str(result.get(k) or "?") for k in ("birth_day", "birth_month", "birth_year"))
+             if any(result.get(k) for k in ("birth_day", "birth_month", "birth_year")) else None),
+            ("Personal channel ID", result.get("personal_channel_id"))]))]
     if method == "tme_profile" and isinstance(result, dict) and result.get("exists") is not False:
         return [card("account", [""], "Telegram", key="@parent", picture=_text(result.get("avatar_url"), 2000) or None,
                      facts=facts_from([("Bio", result.get("bio")), ("t.me name", result.get("name"))]))]
@@ -475,7 +478,41 @@ def read_funstat(result: Any, method: str, subject: list[str]) -> list[dict[str,
         return [_telegram_user(u, f"[{i}]", "shares groups") for i, u in enumerate(result) if isinstance(u, dict)]
     if method == "group_members" and isinstance(result, list):
         return [_telegram_user(u, f"[{i}]", "member") for i, u in enumerate(result) if isinstance(u, dict)]
+    if method == "common_groups" and isinstance(result, list):
+        return [_telegram_chat(g, f"[{i}]", "shared group") for i, g in enumerate(result) if isinstance(g, dict)]
+    if method == "stickers" and isinstance(result, list):
+        return [card("record", [f"[{i}]"], p.get("title") or p.get("short_name") or "Sticker pack",
+                     key=f"record:telegram-stickers:{p.get('sticker_set_id') or p.get('short_name')}",
+                     subtitle="sticker pack they made", site="telegram.org", relation="made",
+                     url=f"https://t.me/addstickers/{p['short_name']}" if p.get("short_name") else None,
+                     date=day(p.get("min_seen")),
+                     facts=facts_from([("Stickers", p.get("stickers_count")), ("Short name", p.get("short_name")),
+                                       ("First seen", day(p.get("min_seen"))), ("Last seen", day(p.get("last_seen")))]))
+                for i, p in enumerate(result) if isinstance(p, dict)]
+    if method == "reputation" and isinstance(result, dict):
+        body = result.get("data") if isinstance(result.get("data"), dict) else result
+        facts = facts_from([(k, v) for k, v in body.items() if k != "tech" and not isinstance(v, (dict, list))])
+        return [card("account", [""], "Telegram", key="@parent", facts=facts)] if facts else []
+    if method == "username_usage" and isinstance(result, dict):
+        cards = [_telegram_user(u, f"actual_users[{i}]", "has this username")
+                 for i, u in enumerate(result.get("actual_users") or []) if isinstance(u, dict)]
+        cards += [_telegram_user(u, f"usage_by_users_in_the_past[{i}]", "had this username")
+                  for i, u in enumerate(result.get("usage_by_users_in_the_past") or []) if isinstance(u, dict)]
+        cards += [_telegram_chat(g, f"actual_groups_or_channels[{i}]", "has this username")
+                  for i, g in enumerate(result.get("actual_groups_or_channels") or []) if isinstance(g, dict)]
+        cards += [_telegram_chat(g, f"mention_by_channel_or_group_desc[{i}]", "mentions it")
+                  for i, g in enumerate(result.get("mention_by_channel_or_group_desc") or []) if isinstance(g, dict)]
+        return cards
     return []
+
+
+def _telegram_chat(chat: dict, path: str, relation: str) -> dict[str, Any]:
+    return card("mention", [path], chat.get("title") or "Telegram chat",
+                key=f"mention:telegram:{chat.get('id') or chat.get('title')}", subtitle=relation, site="telegram.org",
+                url=f"https://t.me/{chat['username']}" if chat.get("username") else None, relation=relation,
+                facts=facts_from([("Channel", chat.get("is_channel") or None),
+                                  ("Username", f"@{chat['username']}" if chat.get("username") else None),
+                                  ("ID", chat.get("id"))]))
 
 
 def read_vk_profile(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
@@ -627,10 +664,36 @@ def read_phone(result: dict, method: str, subject: list[str]) -> list[dict[str, 
                                    ("Note", result.get("note"))]))]
 
 
+def _hlr_words(value: Any) -> Optional[str]:
+    """seven.io's values ("assumed_not_ported", {"roaming_country_code": ...}) in words."""
+    if isinstance(value, dict):
+        value = ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in value.items() if v not in (None, ""))
+    if value is None or value == "":
+        return None
+    return _text(str(value).replace("_", " "), 80) or None
+
+
 def read_hlr(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
     cards = []
     for i, row in enumerate(result.get("results") or []):
-        if isinstance(row, dict) and row.get("status") == "OK":
+        if isinstance(row, dict) and "ok" in row:   # seven.io
+            current = row.get("current_carrier") or {}
+            original = row.get("original_carrier") or {}
+            if not row.get("ok") or not current.get("name"):
+                continue
+            found = card("network", [f"results[{i}]"], current["name"], relation="network now",
+                         key=f"network:hlr:{row.get('phone')}", subtitle=_text(row.get("country"), 60) or None,
+                         facts=facts_from([("Reachable", _hlr_words(row.get("reachable"))),
+                                           ("Ported", _hlr_words(row.get("ported"))),
+                                           ("Roaming", _hlr_words(row.get("roaming"))),
+                                           ("Network code", current.get("network_code")),
+                                           ("Network type", current.get("network_type")),
+                                           ("Original network", original.get("name")
+                                            if original.get("name") != current.get("name") else None)]))
+            if row.get("phone"):
+                found["under"] = ("phone", row["phone"])
+            cards.append(found)
+        elif isinstance(row, dict) and row.get("status") == "OK":   # smsc.ru, before seven.io
             found = card("network", [f"results[{i}]"], row.get("operator") or "Network", relation="network now",
                          key=f"network:hlr:{row.get('phone')}", subtitle=_text(row.get("region"), 60) or None,
                          facts=facts_from([("Operator", row.get("operator")), ("Region", row.get("region")),
@@ -1044,7 +1107,8 @@ class CardsMixin:
         return self._inv_dir(investigation_id) / "cards.json"
 
     def _load_cards(self, investigation_id) -> dict[str, list[dict[str, Any]]]:
-        cards = _read_json(self._cards_file(investigation_id), {})
+        cards = _read_json(self._cards_file(investigation_id), {},
+                           rebuild=lambda: self._rebuild_cards(investigation_id))
         return cards if isinstance(cards, dict) else {}
 
     def _save_cards(self, investigation_id, cards: dict[str, list[dict[str, Any]]]) -> None:

@@ -50,3 +50,49 @@ def test_a_failing_lookup_does_not_show_the_key(client, monkeypatch):
     assert response.status_code == 500
     assert "SECRET" not in response.text and "api.example.test" not in response.text
     assert response.json()["detail"] == "WHOIS lookup failed: the service answered HTTP 401"
+
+
+def test_request_urls_are_not_logged(app):
+    import logging
+    # httpx logs each request's URL, query string and its key included, at INFO
+    assert logging.getLogger("httpx").getEffectiveLevel() > logging.INFO
+    assert logging.getLogger("httpcore").getEffectiveLevel() > logging.INFO
+
+
+def test_ip_lookup_errors_do_not_carry_keys(monkeypatch):
+    import asyncio
+    from services import ip_service
+
+    seen = []
+
+    def answer(request):
+        seen.append(request)
+        return httpx.Response(403, request=request)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(ip_service.httpx, "AsyncClient",
+                        lambda **kw: real_client(transport=httpx.MockTransport(answer), **kw))
+    keys = {"SHODAN_API_KEY": "SHODAN-SECRET", "IPINFO_API_TOKEN": "IPINFO-SECRET",
+            "ABUSEIPDB_API_KEY": "ABUSE-SECRET"}
+    monkeypatch.setattr(ip_service, "get_setting", lambda key, default=None: keys.get(key, default))
+    monkeypatch.setattr(ip_service.IPService, "_reverse_dns", staticmethod(lambda ip: asyncio.sleep(0)))
+
+    result = asyncio.run(ip_service.IPService().lookup_ip("8.8.8.8"))
+    assert "SECRET" not in str(result)
+    assert result["basic_info"]["error"] == "the service answered HTTP 403"
+    ipinfo = next(r for r in seen if r.url.host == "ipinfo.io")
+    assert "token" not in str(ipinfo.url) and ipinfo.headers["authorization"] == "Bearer IPINFO-SECRET"
+
+
+def test_checking_the_whoisxml_key_spends_nothing(monkeypatch):
+    from routes import setup_routes
+    calls = []
+
+    def fake_get(url, params=None, **kw):
+        calls.append((url, params))
+        raise httpx.ConnectError("down " + url + "?apiKey=" + params["apiKey"], request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(setup_routes.httpx, "get", fake_get)
+    answer = setup_routes.validate_whois_history_api("WX-SECRET")
+    assert calls[0][1]["mode"] == "preview"   # "purchase" would buy a record set on every check
+    assert "WX-SECRET" not in answer["message"]

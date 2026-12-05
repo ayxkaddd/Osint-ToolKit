@@ -7,10 +7,10 @@
         try {
             const t = await nativeFetch('/funstat/bot/balance').then((r) => r.json());
             if (t.balance === null || t.balance === undefined) return;
-            document.getElementById('apiBalance').textContent = Number(t.balance).toLocaleString(undefined, {
+            document.getElementById('apiBalance').textContent = `${Number(t.balance).toLocaleString(undefined, {
                 maximumFractionDigits: 2,
-            });
-            document.getElementById('apiLastCost').textContent = t.last_cost ? `last request: ${t.last_cost}` : '';
+            })} credits`;
+            document.getElementById('apiLastCost').textContent = t.last_cost ? `· last request ${t.last_cost}` : '';
         } catch (e) {
             /* badge is informational */
         }
@@ -45,6 +45,10 @@ window.loadResultIntoView = function (data, record) {
         enableUserActions();
         const stats = child('stats') || child('stats_min');
         if (stats) displayUserStats(stats.result, stats.method_name === 'stats');
+        const minimal = child('stats_min');
+        if (minimal) showKnownCounts(minimal.result);
+        const reputation = child('reputation');
+        if (reputation) showReputation(reputation.result);
         const groups = child('groups');
         if (groups) displayUserGroups(groups.result);
         const all = child('all_messages');
@@ -59,6 +63,16 @@ window.loadResultIntoView = function (data, record) {
         }
         const history = child('names_and_usernames_history');
         if (history) renderUserHistoryModal(history.result);
+        const people = child('common_groups_stat');
+        if (people) displayCommonGroupsStat(people.result);
+        children
+            .filter((c) => c.method_name === 'common_groups')
+            .forEach((c) => {
+                const ids = ((c.parameters || {}).kwargs || {}).id || [];
+                displaySharedGroups(c.result, ids.find((i) => String(i) !== String(currentUserId)) || '?');
+            });
+        const stickers = child('stickers');
+        if (stickers) displayStickers(stickers.result);
     } else if (method === 'lookup_group') {
         switchTab('group');
         currentGroupId = (record.parameters.kwargs || {}).group_id;
@@ -70,6 +84,11 @@ window.loadResultIntoView = function (data, record) {
     } else if (method === 'search_text') {
         switchTab('text');
         displayTextResults(data);
+    } else if (method === 'username_usage') {
+        switchTab('username');
+        const username = ((record.parameters || {}).kwargs || {}).username;
+        if (username) document.getElementById('usernameSearchInput').value = username;
+        displayUsernameResults(data);
     } else {
         window.showSavedResultFallback(record);
     }
@@ -225,34 +244,9 @@ function closeContextModal() {
 }
 
 // NEW: Toast notification function
+// The shared notification (main.js); kept under this name for the page's many calls
 function showToast(message, type = 'info') {
-    const container = document.getElementById('toastContainer');
-    const toast = document.createElement('div');
-
-    const icons = {
-        success: 'fa-check-circle text-green-400',
-        error: 'fa-exclamation-circle text-red-400',
-        info: 'fa-info-circle text-blue-400',
-    };
-
-    toast.className = `toast toast-${type}`;
-    toast.innerHTML = `
-        <i class="fas ${icons[type]} text-xl"></i>
-        <div class="flex-1">
-            <p class="text-white font-medium">${escapeHtml(message)}</p>
-        </div>
-        <button type="button" data-click="removeParent" class="text-gray-400 hover:text-white transition-colors">
-            <i class="fas fa-times"></i>
-        </button>
-    `;
-
-    container.appendChild(toast);
-
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-        toast.classList.add('removing');
-        setTimeout(() => toast.remove(), 300);
-    }, 5000);
+    showTemporaryNotification(message, type === 'success' || type === 'error' ? type : 'info');
 }
 
 // NEW: Copy to clipboard function
@@ -605,7 +599,7 @@ function displayContextModal(context, chatUsername) {
 
     // Previous messages
     if (context.previous_messages && context.previous_messages.length > 0) {
-        html += `<div class="context-section-header"><i class="fas fa-arrow-up mr-1"></i> Previous Messages (${escapeHtml(context.previous_messages.length)})</div>`;
+        html += `<div class="context-section-header"><i class="fas fa-arrow-up mr-1"></i> Previous messages (${escapeHtml(context.previous_messages.length)})</div>`;
         context.previous_messages.forEach((msg) => {
             html += formatContextMessage(msg);
         });
@@ -1232,6 +1226,7 @@ async function searchUser() {
             enableUserActions();
 
             getUserStatsMin();
+            loadReputation();
             showToast('User found successfully', 'success');
         } else {
             displayNoResults('userResults', 'User not found');
@@ -1253,6 +1248,7 @@ async function getUserStatsMin() {
         const response = await funstatFetch(`/funstat/users/${currentUserId}/stats_min`, funstatUserResultId);
         const stats = await funstatJson(response);
         displayUserStats(stats);
+        showKnownCounts(stats);
     } catch (error) {
         console.error('Error getting user stats:', error);
     }
@@ -1322,7 +1318,7 @@ async function getUserMessages(page = 1) {
         messagesPaginationState = {
             page: page,
             pageSize: 20,
-            totalPages: data.paging?.totalPages || Math.ceil((data.paging?.total || 0) / 20) || 1,
+            totalPages: data.paging?.total_pages || Math.ceil((data.paging?.total || 0) / 20) || 1,
         };
 
         displayUserMessages(data);
@@ -1485,12 +1481,224 @@ async function searchUsernameUsage() {
     }
 }
 
+const USER_ACTIONS = [
+    'getStatsBtn',
+    'getGroupsBtn',
+    'getMessagesBtn',
+    'getAllMessagesBtn',
+    'getUsernameHistoryBtn',
+    'getCommonGroupsStatBtn',
+    'getStickersBtn',
+    'sharedWithInput',
+    'getSharedGroupsBtn',
+];
+
 function enableUserActions() {
-    document.getElementById('getStatsBtn').disabled = false;
-    document.getElementById('getGroupsBtn').disabled = false;
-    document.getElementById('getMessagesBtn').disabled = false;
-    document.getElementById('getAllMessagesBtn').disabled = false;
-    document.getElementById('getUsernameHistoryBtn').disabled = false; // NEW
+    USER_ACTIONS.forEach((id) => {
+        document.getElementById(id).disabled = false;
+    });
+    document.querySelectorAll('[data-known]').forEach((el) => (el.textContent = ''));
+}
+
+// The free statistics say how much there is: shown on the paid buttons, and a button
+// with nothing behind it is turned off instead of spending credits on an empty answer
+function showKnownCounts(stats) {
+    const known = (key, count, button, nothing) => {
+        const el = document.querySelector(`[data-known="${key}"]`);
+        if (el) el.textContent = count ? `· ${Number(count).toLocaleString()}` : '';
+        const btn = document.getElementById(button);
+        if (btn && !count) {
+            btn.disabled = true;
+            btn.title = nothing;
+        }
+    };
+    known('groups', stats.total_groups, 'getGroupsBtn', 'Funstat knows no groups of this user');
+    known('messages', stats.total_msg_count, 'getMessagesBtn', 'Funstat has no messages of this user');
+    if (!stats.total_msg_count) {
+        const all = document.getElementById('getAllMessagesBtn');
+        all.disabled = true;
+        all.title = 'Funstat has no messages of this user';
+    }
+    const changes = (stats.usernames_count || 0) + (stats.names_count || 0);
+    const history = document.querySelector('[data-known="history"]');
+    if (history) history.textContent = changes ? `· ${changes}` : '';
+}
+
+// Reputation (free): what Funstat says about the user, as it says it
+async function loadReputation() {
+    const box = document.getElementById('funstatReputation');
+    if (!box || !currentUserId) return;
+    try {
+        const response = await funstatFetch(
+            `/funstat/users/reputation?id=${encodeURIComponent(currentUserId)}`,
+            funstatUserResultId
+        );
+        showReputation(await funstatJson(response));
+    } catch (error) {
+        box.textContent = '';
+    }
+}
+
+function reputationFacts(data) {
+    const body = data && typeof data === 'object' && 'data' in data ? data.data : data;
+    if (body === null || body === undefined || body === '') return [];
+    if (typeof body !== 'object') return [['Reputation', body]];
+    return Object.entries(body)
+        .filter(([key, value]) => key !== 'tech' && value !== null && value !== '' && typeof value !== 'object')
+        .map(([key, value]) => [key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' '), value]);
+}
+
+function showReputation(data) {
+    const box = document.getElementById('funstatReputation');
+    if (!box) return;
+    const facts = reputationFacts(data);
+    box.innerHTML = facts.length
+        ? `<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-gray-400">${facts
+              .map(([k, v]) => `<span><span class="text-gray-500">${escapeHtml(k)}:</span> ${escapeHtml(v)}</span>`)
+              .join('')}</div>`
+        : '';
+}
+
+// Paid follow-ups that show a card under the user
+async function userFollowUp(buttonId, url, show, done) {
+    if (!currentUserId) return;
+    const btn = buttonId && document.getElementById(buttonId);
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="btn-spinner"></span><span class="ml-2">Loading…</span>';
+    }
+    try {
+        const data = await funstatJson(await funstatFetch(url, funstatUserResultId));
+        show(data);
+        if (done) showToast(done(data), 'success');
+    } catch (error) {
+        showToast(error.message || 'The request failed', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+}
+
+function getCommonGroupsStat() {
+    return userFollowUp(
+        'getCommonGroupsStatBtn',
+        `/funstat/users/${currentUserId}/common_groups_stat`,
+        displayCommonGroupsStat,
+        (people) => `${people.length} ${people.length === 1 ? 'person' : 'people'} in the same groups`
+    );
+}
+
+function getUserStickers() {
+    return userFollowUp('getStickersBtn', `/funstat/users/${currentUserId}/stickers`, displayStickers, (packs) =>
+        packs.length ? `${packs.length} sticker pack${packs.length === 1 ? '' : 's'}` : 'No sticker packs'
+    );
+}
+
+// Groups the current user and another one are both in (a field, or a row of "People in the same groups")
+function getSharedGroups(event, otherId) {
+    if (event && event.preventDefault) event.preventDefault();
+    const input = document.getElementById('sharedWithInput');
+    const other = String(otherId || input.value || '').trim();
+    if (!/^\d{3,20}$/.test(other)) {
+        showToast("Enter the other user's numeric Telegram ID", 'error');
+        return;
+    }
+    if (String(other) === String(currentUserId)) {
+        showToast('That is this user', 'error');
+        return;
+    }
+    return userFollowUp(
+        otherId ? null : 'getSharedGroupsBtn',
+        `/funstat/groups/common_groups?id=${encodeURIComponent(currentUserId)}&id=${encodeURIComponent(other)}`,
+        (groups) => displaySharedGroups(groups, other),
+        (groups) => `${groups.length} shared group${groups.length === 1 ? '' : 's'}`
+    );
+}
+
+function displayCommonGroupsStat(people) {
+    const rows = (people || [])
+        .map(
+            (u) => `
+        <div class="flex items-center justify-between gap-3 py-2 border-t border-gray-800 first:border-t-0">
+            <div class="min-w-0">
+                <div class="text-white">${telegramName(u) || '<span class="text-gray-500">No name</span>'}${u.is_user_active ? '' : ' <span class="tag">inactive</span>'}</div>
+                <div class="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                    <span>ID ${pivotText('telegram_id', u.user_id)}</span>
+                    ${u.username ? pivotText('telegram_username', u.username, '@' + u.username) : ''}
+                </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="text-sm text-gray-300 tabular-nums">${escapeHtml(u.common_groups)} shared</span>
+                <button type="button" class="btn-ghost text-xs" data-click="getSharedGroupsWith" data-args="${clickArgs(u.user_id)}" title="Which groups: 0.5 credits">Which groups</button>
+            </div>
+        </div>`
+        )
+        .join('');
+    appendResultCard(
+        'userResults',
+        `<div class="result-card border border-gray-800 rounded-lg p-6 mt-6" data-funstat-card="common_groups_stat">
+            <h4 class="text-lg font-semibold mb-1 flex items-center gap-2"><i class="fas fa-user-group text-purple-400"></i>People in the same groups (${(people || []).length})</h4>
+            <p class="text-xs text-gray-500 mb-3">Most shared groups first. Many shared groups can mean the same circle, or a second account of the same person.</p>
+            ${rows ? `<div class="max-h-[28rem] overflow-y-auto custom-scrollbar pr-1">${rows}</div>` : '<p class="text-gray-400 text-sm">Nobody found.</p>'}
+        </div>`
+    );
+}
+
+function getSharedGroupsWith(otherId) {
+    return getSharedGroups(null, otherId);
+}
+
+function displaySharedGroups(groups, other) {
+    const rows = (groups || [])
+        .map(
+            (g) => `
+        <div class="flex items-center justify-between gap-3 py-2 border-t border-gray-800 first:border-t-0">
+            <div class="min-w-0">
+                <div class="text-white">${escapeHtml(g.title)} ${g.is_channel ? '<span class="tag">channel</span>' : ''}</div>
+                <div class="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                    <span>ID ${escapeHtml(g.id)}</span>
+                    ${g.username ? `${pivotText('telegram_username', g.username, '@' + g.username)} <a href="https://t.me/${escapeAttr(g.username)}" target="_blank" rel="noopener noreferrer" class="text-purple-300" title="Open in Telegram"><i class="fas fa-external-link-alt text-[10px]"></i></a>` : ''}
+                </div>
+            </div>
+        </div>`
+        )
+        .join('');
+    appendResultCard(
+        'userResults',
+        `<div class="result-card border border-gray-800 rounded-lg p-6 mt-6">
+            <h4 class="text-lg font-semibold mb-3 flex items-center gap-2"><i class="fas fa-users text-purple-400"></i>Groups shared with ${pivotText('telegram_id', other)} (${(groups || []).length})</h4>
+            ${rows || '<p class="text-gray-400 text-sm">No shared groups known.</p>'}
+        </div>`
+    );
+}
+
+function displayStickers(packs) {
+    const rows = (packs || [])
+        .map(
+            (p) => `
+        <div class="flex items-center justify-between gap-3 py-2 border-t border-gray-800 first:border-t-0">
+            <div class="min-w-0">
+                <div class="text-white">${escapeHtml(p.title || p.short_name || 'Untitled pack')}</div>
+                <div class="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                    ${p.short_name ? `<a href="https://t.me/addstickers/${encodeURIComponent(p.short_name)}" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-purple-200">t.me/addstickers/${escapeHtml(p.short_name)}</a>` : ''}
+                    ${p.stickers_count ? `<span>${escapeHtml(p.stickers_count)} stickers</span>` : ''}
+                    ${p.min_seen ? `<span>seen ${escapeHtml(fmtDate(p.min_seen))} – ${escapeHtml(fmtDate(p.last_seen))}</span>` : ''}
+                </div>
+            </div>
+        </div>`
+        )
+        .join('');
+    appendResultCard(
+        'userResults',
+        `<div class="result-card border border-gray-800 rounded-lg p-6 mt-6">
+            <h4 class="text-lg font-semibold mb-1 flex items-center gap-2"><i class="fas fa-note-sticky text-purple-400"></i>Sticker packs made (${(packs || []).length})</h4>
+            <p class="text-xs text-gray-500 mb-3">A pack's name often carries the maker's nickname or another account.</p>
+            ${rows || '<p class="text-gray-400 text-sm">No sticker packs made by this user.</p>'}
+        </div>`
+    );
 }
 
 function displayUserBasicInfo(user, savedTmeProfile = null) {
@@ -1507,6 +1715,7 @@ function displayUserBasicInfo(user, savedTmeProfile = null) {
                         </h3>
                         ${user.username ? `<p class="text-purple-400">${pivotText('telegram_username', user.username, '@' + user.username)}</p>` : ''}
                         <div id="tmeProfile" class="text-sm"></div>
+                        <div id="funstatReputation"></div>
                         <div class="flex items-center gap-2 mt-1">
                             <p class="text-gray-500 text-sm">ID: ${pivotText('telegram_id', user.id)}</p>
                             <button type="button" data-click="copyValue" data-args="${clickArgs(user.id)}" class="text-gray-500 hover:text-purple-400 transition-colors text-sm" title="Copy ID">
@@ -1563,6 +1772,26 @@ function showTmeProfile(profile) {
         ${profile.bio ? `<div class="text-gray-300 whitespace-pre-wrap break-words max-w-xl"><span class="text-gray-500">Bio:</span> ${escapeHtml(profile.bio)}</div>` : ''}`;
 }
 
+// What the user put on their profile (full statistics): about, birthday, own channel
+function profileFactsHtml(stats) {
+    const birthday = [stats.birth_day, stats.birth_month, stats.birth_year].some(Boolean)
+        ? [stats.birth_day, stats.birth_month, stats.birth_year].map((v) => v || '?').join('.')
+        : '';
+    const facts = [
+        ['About', stats.about],
+        ['Birthday (day.month.year)', birthday],
+        ['Personal channel ID', stats.personal_channel_id],
+        ['Gifts', stats.gift_count],
+    ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+    if (!facts.length) return '';
+    return `<div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">${facts
+        .map(
+            ([k, v]) =>
+                `<div class="min-w-0"><div class="text-xs text-gray-500">${escapeHtml(k)}</div><div class="text-gray-200 whitespace-pre-wrap break-words">${k === 'About' ? pivotInText(String(v)) : escapeHtml(v)}</div></div>`
+        )
+        .join('')}</div>`;
+}
+
 function displayUserStats(stats, full = false) {
     const existingCard = document.querySelector('#userResults .result-card');
 
@@ -1591,6 +1820,8 @@ function displayUserStats(stats, full = false) {
                     <div class="text-xs text-gray-400 mt-1">Usernames used</div>
                 </div>
             </div>
+
+            ${full ? profileFactsHtml(stats) : ''}
 
             ${
                 full && stats.favorite_chat
@@ -1634,7 +1865,7 @@ function displayUserGroups(groups) {
         <div class="result-card border border-gray-800 rounded-lg p-6 mt-6 fade-in">
             <h4 class="text-xl font-bold mb-4 flex items-center">
                 <i class="fas fa-users text-purple-400 mr-2"></i>
-                User Groups (${groups.length})
+                Groups (${groups.length})
             </h4>
 
             <div class="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
@@ -1675,7 +1906,7 @@ function displayUserGroups(groups) {
 function displayUserMessages(data) {
     const messages = data.messages || [];
     const paging = data.paging || {};
-    const totalPages = paging.totalPages || Math.ceil((paging.total || 0) / (paging.pageSize || 20)) || 1;
+    const totalPages = paging.total_pages || Math.ceil((paging.total || 0) / (paging.page_size || 20)) || 1;
 
     const html = `
         <div id="pagedMessagesCard" class="result-card border border-gray-800 rounded-lg p-6 mt-6">
@@ -1793,18 +2024,18 @@ function viewMediaButton(chat, id) {
 
 function messageRowHtml(msg) {
     const group = msg.group || {};
-    const hasMedia = msg.mediaCode !== null && msg.mediaCode !== undefined;
-    const messageLink = buildTelegramLink(group.id, msg.messageId, group.username);
+    const hasMedia = msg.media_code !== null && msg.media_code !== undefined;
+    const messageLink = buildTelegramLink(group.id, msg.message_id, group.username);
     const chatLink = buildTelegramChatLink(group.id, group.username);
 
     let media = '';
     if (hasMedia) {
-        const cached = group.username && window.thumbnailCache[thumbKey(group.username, msg.messageId)];
-        const label = `<i class="fas fa-image text-blue-400"></i><span class="text-sm text-gray-400">${escapeHtml(msg.mediaName || 'Media')}</span>`;
+        const cached = group.username && window.thumbnailCache[thumbKey(group.username, msg.message_id)];
+        const label = `<i class="fas fa-image text-blue-400"></i><span class="text-sm text-gray-400">${escapeHtml(msg.media_name || 'Media')}</span>`;
         if (cached) {
-            media = `<div class="mb-3">${thumbnailImg(cached, group.username, msg.messageId)}</div>`;
+            media = `<div class="mb-3">${thumbnailImg(cached, group.username, msg.message_id)}</div>`;
         } else if (group.username) {
-            media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2" data-thumb-chat="${escapeAttr(group.username)}" data-thumb-id="${escapeAttr(msg.messageId)}">${label}</div></div>`;
+            media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2" data-thumb-chat="${escapeAttr(group.username)}" data-thumb-id="${escapeAttr(msg.message_id)}">${label}</div></div>`;
         } else {
             media = `<div class="mb-3"><div class="bg-gray-900/50 p-3 rounded-lg flex items-center gap-2">${label}</div></div>`;
         }
@@ -1828,7 +2059,7 @@ function messageRowHtml(msg) {
                 ${
                     group.username
                         ? `
-                    <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.messageId)}"
+                    <button type="button" data-context-chat="${escapeAttr(group.username)}" data-context-id="${escapeAttr(msg.message_id)}"
                         class="context-btn text-xs text-blue-400 hover:text-blue-300 bg-blue-900/30 px-2 py-1 rounded">
                         <i class="fas fa-comments mr-1"></i>Get context
                     </button>
@@ -1878,9 +2109,9 @@ function applyMessageFilters() {
     messageList.query = query;
     messageList.filtered = messageList.all.filter((msg) => {
         if (groupId && String(msg.group && msg.group.id) !== groupId) return false;
-        const hasMedia = msg.mediaCode !== null && msg.mediaCode !== undefined;
+        const hasMedia = msg.media_code !== null && msg.media_code !== undefined;
         if (mediaType === 'no-media' && hasMedia) return false;
-        if (mediaType && mediaType !== 'no-media' && String(msg.mediaCode) !== mediaType) return false;
+        if (mediaType && mediaType !== 'no-media' && String(msg.media_code) !== mediaType) return false;
         return !needle || messageSearchText.get(msg).includes(needle);
     });
 
@@ -1962,7 +2193,7 @@ function displayAllMessagesWithFilters(messages) {
         const group = msg.group || {};
         messageSearchText.set(
             msg,
-            `${msg.text || ''}\n${group.title || ''}\n${group.username || ''}\n${msg.mediaName || ''}`.toLowerCase()
+            `${msg.text || ''}\n${group.title || ''}\n${group.username || ''}\n${msg.media_name || ''}`.toLowerCase()
         );
     });
     const groups = window.currentUserGroups || [];
@@ -2603,7 +2834,7 @@ function displayUsernameResults(data) {
                 data.actual_groups_or_channels && data.actual_groups_or_channels.length > 0
                     ? `
                 <div class="mb-6">
-                    <h5 class="text-lg font-semibold mb-3 text-blue-400">Groups/Channels</h5>
+                    <h5 class="text-lg font-semibold mb-3 text-blue-400">Groups and channels</h5>
                     <div class="space-y-2">
                         ${data.actual_groups_or_channels
                             .map(
@@ -2679,4 +2910,18 @@ registerActions({
     closeMediaModal,
     closeContextModal,
     closeHistoryModal,
+    getCommonGroupsStat,
+    getUserStickers,
+    getSharedGroups,
+    getSharedGroupsWith,
 });
+
+// Already looked up in this investigation (Funstat credits)
+const recheckEarlierFunstat = watchEarlierLookups({
+    input: document.getElementById('userSearchInput'),
+    note: document.getElementById('earlierLookup'),
+    type: (value) => (/^\d+$/.test(cleanUserSearch(value)) ? 'telegram_id' : 'telegram_username'),
+    counts: (lookup) => lookup.service === 'funstat',
+    page: '/funstat',
+});
+document.getElementById('userSearchType').addEventListener('change', () => recheckEarlierFunstat());

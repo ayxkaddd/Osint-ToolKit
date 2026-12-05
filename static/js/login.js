@@ -23,7 +23,9 @@ loginForm.addEventListener('submit', async (e) => {
         });
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.success) {
-            window.location.href = '/dashboard';
+            // back to the page that sent here (/?next=/investigations/...), never another site
+            const next = new URLSearchParams(window.location.search).get('next') || '';
+            window.location.href = /^\/(?![\/\\])/.test(next) ? next : '/dashboard';
             return;
         }
         showError(

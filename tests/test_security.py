@@ -325,3 +325,27 @@ def test_every_markup_action_is_registered():
             registered.update(re.findall(r',\s*(\w+)\s*(?=,|$)', block))
     missing = {name: where for name, where in used.items() if name not in registered}
     assert not missing, missing
+
+
+def test_a_login_in_use_is_renewed(app):
+    from fastapi.testclient import TestClient
+    old = TestClient(app)
+    old.cookies.set("access_token", _token(app, hours=3))     # less than half of 24 h left
+    response = old.get("/api/investigations/")
+    assert response.status_code == 200 and "access_token=" in response.headers.get("set-cookie", "")
+    fresh = TestClient(app)
+    fresh.cookies.set("access_token", _token(app, hours=23))
+    assert "set-cookie" not in fresh.get("/api/investigations/").headers
+
+
+def test_back_to_the_page_after_logging_in(app):
+    from fastapi.testclient import TestClient
+    anon = TestClient(app, follow_redirects=False)
+    response = anon.get("/investigations?x=1", headers={"accept": "text/html"})
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/?next=%2Finvestigations%3Fx%3D1"
+    logged = TestClient(app, follow_redirects=False)
+    logged.cookies.set("access_token", _token(app, hours=20))
+    assert logged.get("/?next=/investigations").headers["location"] == "/investigations"
+    for bad in ("//evil.test/x", "https://evil.test", "/\\evil.test"):
+        assert logged.get("/", params={"next": bad}).headers["location"] == "/dashboard"

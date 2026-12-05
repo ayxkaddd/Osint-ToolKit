@@ -317,3 +317,39 @@ export function appConfirm(message, options = {}) {
         });
     });
 }
+
+// ---------------------------------------------------------------------------
+// The login ran out (24 hours without using the app): one bar says so, with a link to
+// log in again in a new tab, instead of every request on the page failing on its own.
+// The server renews the login while the app is used (main.py), so this is rare.
+// ---------------------------------------------------------------------------
+export function watchSession() {
+    const nativeFetch = window.fetch.bind(window);
+    let bar = null;
+    window.fetch = async (...args) => {
+        const response = await nativeFetch(...args);
+        if (response.status === 401) {
+            response
+                .clone()
+                .json()
+                .then((data) => {
+                    if (data && data.detail === 'Not authenticated') showSessionEnded();
+                })
+                .catch(() => {});
+        } else if (bar && response.ok) {
+            bar.remove(); // logged in again (in another tab): requests work again
+            bar = null;
+        }
+        return response;
+    };
+
+    function showSessionEnded() {
+        if (bar) return;
+        bar = document.createElement('div');
+        bar.setAttribute('role', 'alert');
+        bar.className =
+            'fixed top-0 inset-x-0 z-[95] bg-amber-950 border-b border-amber-800 text-amber-100 text-sm px-4 py-2 flex items-center justify-center gap-3';
+        bar.innerHTML = `<i class="fas fa-lock" aria-hidden="true"></i><span>Your login ran out: nothing on this page is saved until you log in again.</span><a href="/" target="_blank" rel="noopener" class="underline font-medium">Log in in a new tab</a>`;
+        document.body.appendChild(bar);
+    }
+}

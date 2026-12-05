@@ -1,11 +1,12 @@
 from collections import defaultdict
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from services import mailbox_service as mailboxes
 from services.username_service import (FOLLOW_MAX_DEPTH, FOLLOW_MAX_USERNAMES, EventType, StreamEvent,
                                        StreamingUsernameSearchService)
 import asyncio
+import contextlib
 import logging
 from typing import Optional
 
@@ -50,8 +51,10 @@ async def stream_search_sse(
         # raised here can't become an HTTP error page any more (Starlette answers
         # "Caught handled exception, but response already started" and drops the
         # connection). Report it to the page as an error event instead.
+        # aclosing: when this stream is closed (Stop, the page closed), the search is
+        # closed with it at once, which stops its site checks
         try:
-            async for event in search_service.stream_search(
+            async with contextlib.aclosing(search_service.stream_search(
                 username=username,
                 include_duckduckgo=include_duckduckgo,
                 extract_profile=extract_profile,
@@ -62,8 +65,9 @@ async def stream_search_sse(
                 follow_clues=follow_clues,
                 max_depth=max_depth,
                 max_followed=max_followed,
-            ):
-                yield event.to_sse()
+            )) as events:
+                async for event in events:
+                    yield event.to_sse()
         except HTTPException as e:
             yield StreamEvent(event_type=EventType.ERROR, data={"message": str(e.detail)}).to_sse()
         except Exception as e:
@@ -115,7 +119,7 @@ async def check_mailbox_provider(
     return {"results": [r.to_dict() async for r in mailboxes.check_mailboxes(username, [provider])]}
 
 
-@router.get("/api/metadata")
+@router.get("/metadata")
 async def get_metadata():
     """Get available sites metadata"""
     try:
@@ -142,64 +146,3 @@ async def get_metadata():
         raise
     except Exception as e:
         fail("Loading the site list failed", e)
-
-
-#         return JSONResponse({
-#             "username": result.username,
-#             "sites_found": [
-#                 {
-#                     "name": s.site_name,
-#                     "url": s.url,
-#                     "category": s.category,
-#                     "profile_data": s.profile_data
-#                 }
-#                 for s in result.sites_found
-#             ],
-#             "duckduckgo_results": result.duckduckgo_results,
-#             "stats": service.get_summary_stats(result)
-#         })
-#     except Exception as e:
-#         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
-
-@router.post("/bulk-search")
-async def bulk_search_usernames(
-    usernames: list = Query(..., description="List of usernames to search"),
-    include_duckduckgo: bool = Query(False, description="Include DuckDuckGo results"),
-    extract_profile: bool = Query(False, description="Extract profile data using socid-extractor")
-) -> JSONResponse:
-    """
-    Search multiple usernames concurrently.
-    """
-    if not isinstance(usernames, list) or len(usernames) == 0:
-        raise HTTPException(status_code=400, detail="Usernames must be a non-empty list.")
-
-    if len(usernames) > 50:
-        raise HTTPException(status_code=400, detail="Max 50 usernames per request.")
-
-    try:
-        tasks = [
-            search_service.search_username(username, include_duckduckgo, extract_profile)
-            for username in usernames
-        ]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        formatted_results = []
-        for i, res in enumerate(results):
-            if isinstance(res, Exception):
-                formatted_results.append({
-                    "username": usernames[i],
-                    "error": str(res)
-                })
-            else:
-                formatted_results.append(res)
-
-        return JSONResponse(content={
-            "bulk_results": formatted_results,
-            "total_usernames": len(usernames),
-            "profile_extraction_enabled": extract_profile
-        })
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        fail("Bulk search failed", e)

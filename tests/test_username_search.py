@@ -173,3 +173,48 @@ def test_huge_pages_are_read_only_in_part(pages):
     from services import username_service
     results, _ = _run(pages, [("Huge", "huge", "Followers")])
     assert results["Huge"]["status"] == "found" and username_service.MAX_BODY_BYTES < 5 * 1024 * 1024
+
+
+def test_stopping_a_search_stops_its_checks(monkeypatch):
+    """Closing the stream (Stop, the page closed) cancels the site checks: before, all
+    of them still ran in the background and held the slots a new search needs."""
+    import contextlib
+    from services import username_service
+    from services.username_service import (CheckStatus, SiteCheckOutcome, SiteResult,
+                                           StreamingUsernameSearchService)
+
+    service = StreamingUsernameSearchService(stream_delay=0)
+    service.get_metadata = lambda: {"sites": [{"name": f"s{i}", "uri_check": f"https://s{i}.test/{{account}}"}
+                                              for i in range(600)]}
+    monkeypatch.setattr(username_service.proxy_pool, "enabled", lambda: False)
+    checks = {"started": 0}
+
+    async def check(client, site, username, extract_profile=False, semaphore=None):
+        async with semaphore or service.semaphore:
+            checks["started"] += 1
+            await asyncio.sleep(0.02)
+        return SiteCheckOutcome(result=SiteResult(site_name=site["name"], category="x", url="u",
+                                                  status=CheckStatus.NOT_FOUND))
+
+    service.check_single_site = check
+
+    async def route():   # as routes/username_routes.py streams it
+        async with contextlib.aclosing(service.stream_search("someuser")) as events:
+            async for event in events:
+                yield event
+
+    async def run():
+        stream = route()
+        seen = 0
+        async for _ in stream:
+            seen += 1
+            if seen == 40:
+                break
+        await stream.aclose()
+        at_stop = checks["started"]
+        await asyncio.sleep(0.3)
+        return at_stop, checks["started"], len(asyncio.all_tasks()) - 1
+
+    at_stop, later, tasks_left = asyncio.run(run())
+    assert later == at_stop and at_stop < 600
+    assert tasks_left == 0

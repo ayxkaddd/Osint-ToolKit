@@ -193,6 +193,7 @@ function getStep4HTML() {
         { name: 'whois_history', label: 'WhoisXML API', url: 'https://whoisxmlapi.com' },
         { name: 'securitytrails', label: 'SecurityTrails API', url: 'https://securitytrails.com' },
         { name: 'virustotal', label: 'VirusTotal API', url: 'https://www.virustotal.com/gui/join-us' },
+        { name: 'seven', label: 'seven.io API (HLR lookups)', url: 'https://www.seven.io' },
     ];
 
     let apiHTML = apis

@@ -89,6 +89,12 @@
     });
 
     window.addEventListener('pagehide', () => pad.saveOnUnload());
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') pad.saveWhenHidden();
+    });
+    window.addEventListener('beforeunload', (event) => {
+        if (pad.unsavedTooLargeForUnload) event.preventDefault();
+    });
     document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 's' && !sidebarIsOpen()) {
             e.preventDefault();

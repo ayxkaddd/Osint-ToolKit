@@ -1,12 +1,12 @@
 """Investigations themselves: create, list, update, delete, the current one, the .zip export."""
 import json
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
-from .constants import SERVICE_ALIASES, STORED_SUFFIXES
+from .constants import SERVICE_ALIASES, STORED_SUFFIXES, TRASH_DAYS
 from .images import process_picture
 from .storage import _STORE_LOCK, _read_json, _valid_id, _write_json_atomic, logger
 
@@ -20,6 +20,7 @@ class CaseStore:
         if not self.investigations_file.exists():
             _write_json_atomic(self.investigations_file, {})
         self._migrate_legacy_layout()
+        self._empty_old_trash()
 
     def _inv_dir(self, investigation_id) -> Path:
         return self.results_dir / str(UUID(str(investigation_id)))
@@ -39,13 +40,52 @@ class CaseStore:
         return self._inv_dir(investigation_id) / "picture.webp"
 
     def _load_investigations(self) -> dict[str, Any]:
-        return _read_json(self.investigations_file, {})
+        return _read_json(self.investigations_file, {}, rebuild=self._recover_investigations)
 
     def _save_investigations(self, investigations: dict[str, Any]) -> None:
+        # The version before this one, to recover names and descriptions from
+        if self.investigations_file.exists():
+            try:
+                shutil.copy2(self.investigations_file, self._investigations_backup())
+            except OSError:
+                logger.warning("Could not keep a copy of %s", self.investigations_file, exc_info=True)
         _write_json_atomic(self.investigations_file, investigations)
 
+    def _investigations_backup(self) -> Path:
+        return self.investigations_file.with_name(self.investigations_file.name + ".bak")
+
+    def _recover_investigations(self) -> dict[str, Any]:
+        """investigations.json couldn't be read: the list again, from its previous
+        version and the case folders, so no case drops out of it."""
+        with _STORE_LOCK:
+            previous = _read_json(self._investigations_backup(), {})
+            investigations = previous if isinstance(previous, dict) else {}
+            for folder in sorted(self.results_dir.iterdir()):
+                try:
+                    inv_id = str(UUID(folder.name))
+                except ValueError:
+                    continue
+                if inv_id in investigations or not folder.is_dir():
+                    continue
+                made = datetime.fromtimestamp(folder.stat().st_mtime).isoformat()
+                investigations[inv_id] = {
+                    "investigation_id": inv_id, "name": f"Recovered case {inv_id[:8]}",
+                    "description": "Its name was lost when investigations.json could not be read.",
+                    "has_picture": (folder / "picture.webp").exists(), "picture_version": made,
+                    "created_at": made, "updated_at": made, "results_count": 0, "notes_count": 0,
+                    "status": "active",
+                }
+            for inv_id in [i for i in investigations if not self._inv_dir(i).is_dir()]:
+                del investigations[inv_id]   # in the old copy, deleted since
+            for inv_id in investigations:
+                investigations[inv_id]["results_count"] = len(self._load_index(inv_id))
+            _write_json_atomic(self.investigations_file, investigations)
+            logger.error("Recovered the list of investigations: %d cases", len(investigations))
+            return investigations
+
     def _load_index(self, investigation_id) -> dict[str, Any]:
-        return _read_json(self._index_file(investigation_id), {})
+        return _read_json(self._index_file(investigation_id), {},
+                          rebuild=lambda: self._rebuild_index(investigation_id))
 
     def _save_index(self, investigation_id, index: dict[str, Any]) -> None:
         _write_json_atomic(self._index_file(investigation_id), index, compact=True)
@@ -173,23 +213,91 @@ class CaseStore:
         investigations.sort(key=lambda x: x.get("created_at", ""), reverse=True)
         return investigations
 
+    # ---- deleting: into the trash, restorable for TRASH_DAYS ----
+
+    @property
+    def _trash_dir(self) -> Path:
+        return self.results_dir / ".trash"
+
     def delete_investigation(self, investigation_id: UUID) -> bool:
-        """Delete investigation and all its results and notes"""
+        """Move an investigation, with all its results and notes, to the trash."""
         with _STORE_LOCK:
             investigations = self._load_investigations()
-            existed = investigations.pop(str(investigation_id), None) is not None
-            if existed:
+            info = investigations.pop(str(investigation_id), None)
+            inv_dir = self._inv_dir(investigation_id)
+            if info is None and not inv_dir.exists():
+                return False
+            now = datetime.now()
+            target = self._trash_dir / f"{UUID(str(investigation_id))}-{now:%Y%m%d%H%M%S%f}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if inv_dir.exists():
+                shutil.move(str(inv_dir), str(target))
+            target.mkdir(exist_ok=True)
+            _write_json_atomic(target / "trash.json", {
+                "investigation": info or {"investigation_id": str(investigation_id),
+                                          "name": f"Case {str(investigation_id)[:8]}"},
+                "deleted_at": now.isoformat(),
+            })
+            if info is not None:
                 self._save_investigations(investigations)
 
-            inv_dir = self._inv_dir(investigation_id)
-            if inv_dir.exists():
-                shutil.rmtree(inv_dir)
-                existed = True
+            if self.get_current_investigation() is None:
+                current = _read_json(self.current_file, {})
+                if isinstance(current, dict) and current.get("investigation_id") == str(investigation_id):
+                    self.clear_investigation()
+            return True
 
-            if self.get_current_investigation() == UUID(str(investigation_id)):
-                self.clear_investigation()
+    def list_trash(self) -> list[dict[str, Any]]:
+        """Deleted investigations that can still be restored, newest first."""
+        items = []
+        for folder in self._trash_dir.iterdir() if self._trash_dir.is_dir() else []:
+            meta = _read_json(folder / "trash.json", None)
+            if not isinstance(meta, dict) or not isinstance(meta.get("investigation"), dict):
+                continue
+            info = meta["investigation"]
+            deleted = meta.get("deleted_at") or ""
+            try:
+                until = (datetime.fromisoformat(deleted) + timedelta(days=TRASH_DAYS)).isoformat()
+            except ValueError:
+                until = None
+            items.append({"trash_id": folder.name, "investigation_id": info.get("investigation_id"),
+                          "name": info.get("name"), "description": info.get("description") or "",
+                          "results_count": info.get("results_count") or 0, "deleted_at": deleted,
+                          "restorable_until": until})
+        return sorted(items, key=lambda i: i["deleted_at"], reverse=True)
 
-            return existed
+    def restore_investigation(self, trash_id: str) -> Optional[UUID]:
+        """Put a deleted investigation back; None if it isn't in the trash. Raises
+        ValueError when an investigation with its id exists again."""
+        if not _valid_id(trash_id):
+            return None
+        with _STORE_LOCK:
+            folder = self._trash_dir / trash_id
+            meta = _read_json(folder / "trash.json", None)
+            if not isinstance(meta, dict) or not isinstance(meta.get("investigation"), dict):
+                return None
+            info = meta["investigation"]
+            inv_id = UUID(str(info["investigation_id"]))
+            investigations = self._load_investigations()
+            if str(inv_id) in investigations or self._inv_dir(inv_id).exists():
+                raise ValueError("An investigation with this id exists already")
+            (folder / "trash.json").unlink()
+            shutil.move(str(folder), str(self._inv_dir(inv_id)))
+            investigations[str(inv_id)] = {**info, "updated_at": datetime.now().isoformat()}
+            self._save_investigations(investigations)
+            self._touch(inv_id)
+            return inv_id
+
+    def _empty_old_trash(self) -> None:
+        """Remove what was deleted more than TRASH_DAYS ago."""
+        cutoff = datetime.now() - timedelta(days=TRASH_DAYS)
+        for item in self.list_trash():
+            try:
+                old = datetime.fromisoformat(item["deleted_at"]) < cutoff
+            except ValueError:
+                continue
+            if old:
+                shutil.rmtree(self._trash_dir / item["trash_id"], ignore_errors=True)
 
     def get_investigation_result(self, investigation_id: UUID) -> Optional[dict[str, Any]]:
         """Investigation info + result summaries"""
@@ -276,7 +384,7 @@ class CaseStore:
                         # images and PDFs are compressed already
                         kind = zipfile.ZIP_STORED if path.suffix.lower() in STORED_SUFFIXES else zipfile.ZIP_DEFLATED
                         archive.write(path, f"{arc_folder}/{path.name}", compress_type=kind)
-            picture = inv_dir / "picture.webp"
-            if picture.is_file():
-                archive.write(picture, "picture.webp", compress_type=zipfile.ZIP_STORED)
+            for name in ("picture.webp", "graph.webp"):
+                if (inv_dir / name).is_file():
+                    archive.write(inv_dir / name, name, compress_type=zipfile.ZIP_STORED)
         return Path(tmp.name)

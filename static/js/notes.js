@@ -7,6 +7,8 @@
 
 const NOTES_EDITOR_SRC = '/static/vendor/notes-editor.js';
 const NOTE_SAVE_DELAY = 800;
+// keepalive requests (sent while the page closes) may carry at most 64 KB
+const UNLOAD_SAVE_MAX = 60000;
 const ENTITY_KINDS = /^(email|phone|username|domain|ip|url|name|telegram_username|telegram_id|wallet|vk_id|gaia_id)$/;
 
 let notesEditorLoading = null;
@@ -438,6 +440,7 @@ class NotePad {
         if (data.status !== 'success' || !data.note) throw new Error('Note not found');
         await this.refreshResults();
         this.setContent(noteId, data.note.content || '');
+        this.baseUpdatedAt = data.note.updated_at || null;
         this.status(`Saved ${noteDate(data.note.updated_at)}`);
         if (this.onOpened) this.onOpened(data.note);
         return data.note;
@@ -458,6 +461,7 @@ class NotePad {
         this.editor.setValue(content);
         this.loading = false;
         this.version = this.savedVersion = 0;
+        this.baseUpdatedAt = null; // the saved version this text started from
         const investigationId = this.investigationId();
         try {
             if (noteId) localStorage.setItem(`notes:last:${investigationId}`, noteId);
@@ -494,7 +498,7 @@ class NotePad {
             return;
         }
         this.status('Saving…');
-        const body = JSON.stringify({ title: noteTitle(content), content, note_type: 'manual', tags: [] });
+        const body = JSON.stringify(this.payload(content));
         try {
             const created = !this.noteId;
             const response = await fetch(
@@ -504,7 +508,12 @@ class NotePad {
                 { method: created ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body }
             );
             const data = await response.json().catch(() => ({}));
+            if (response.status === 409 && data.note) {
+                await this.resolveConflict(data.note);
+                return;
+            }
             if (data.status !== 'success') throw new Error(data.detail || data.message || `HTTP ${response.status}`);
+            this.baseUpdatedAt = data.updated_at || null;
             if (created) {
                 this.noteId = data.note_id;
                 try {
@@ -523,12 +532,52 @@ class NotePad {
         }
     }
 
-    // Leaving the page: send what is unsaved without waiting for an answer
+    payload(content) {
+        return {
+            title: noteTitle(content),
+            content,
+            note_type: 'manual',
+            tags: [],
+            ...(this.noteId && this.baseUpdatedAt ? { base_updated_at: this.baseUpdatedAt } : {}),
+        };
+    }
+
+    // The note was saved in another tab or window since this one loaded it
+    async resolveConflict(theirs) {
+        this.status('Changed in another tab');
+        const loadTheirs = await appConfirm(
+            'This note was saved in another tab or window after you opened it here. Keep your text (it replaces theirs), or load theirs (your changes here are dropped)?',
+            {
+                title: 'This note changed elsewhere',
+                confirmLabel: 'Load theirs',
+                cancelLabel: 'Keep mine',
+                danger: true,
+            }
+        );
+        if (loadTheirs) {
+            this.setContent(this.noteId, theirs.content || '');
+            this.baseUpdatedAt = theirs.updated_at || null;
+            this.status(`Saved ${noteDate(theirs.updated_at)}`);
+        } else {
+            this.baseUpdatedAt = theirs.updated_at || null; // saved again right after (still dirty)
+        }
+    }
+
+    // Unsaved text too long to send while the page closes (browsers cap that at 64 KB)
+    get unsavedTooLargeForUnload() {
+        return Boolean(this.editor && this.dirty && this.editor.getValue().length > UNLOAD_SAVE_MAX);
+    }
+
+    // Leaving the page: send what is unsaved without waiting for an answer. Browsers
+    // drop such a request over 64 KB; longer notes are saved when the tab is hidden
+    // (saveWhenHidden) and the page asks before closing with them unsaved.
     saveOnUnload() {
         const investigationId = this.investigationId();
         if (!this.editor || !this.dirty || !investigationId) return;
         const content = this.editor.getValue();
         if (!content.trim() && !this.noteId) return;
+        const body = JSON.stringify(this.payload(content));
+        if (body.length > UNLOAD_SAVE_MAX) return;
         fetch(
             this.noteId
                 ? `${notesApi(investigationId)}/notes/${encodeURIComponent(this.noteId)}`
@@ -536,10 +585,15 @@ class NotePad {
             {
                 method: this.noteId ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: noteTitle(content), content, note_type: 'manual', tags: [] }),
+                body,
                 keepalive: true,
             }
         );
+    }
+
+    // The tab is hidden (switching away, closing): a normal save, no size limit
+    saveWhenHidden() {
+        if (this.dirty) this.save();
     }
 
     insert(text, options) {
@@ -827,6 +881,12 @@ document.addEventListener('notes:changed', () => {
 
 window.addEventListener('pagehide', () => {
     if (sidebarPad) sidebarPad.saveOnUnload();
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && sidebarPad) sidebarPad.saveWhenHidden();
+});
+window.addEventListener('beforeunload', (event) => {
+    if (sidebarPad && sidebarPad.unsavedTooLargeForUnload) event.preventDefault();
 });
 
 document.addEventListener('keydown', (e) => {

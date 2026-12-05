@@ -58,7 +58,10 @@ const METHOD_LABELS = {
     names_history: 'Names history',
     names_and_usernames_history: 'Name & username history',
     usernames_history: 'Usernames history',
-    common_groups_stat: 'Common groups',
+    common_groups_stat: 'People in the same groups',
+    common_groups: 'Shared groups',
+    stickers: 'Sticker packs made',
+    reputation: 'Reputation',
     group_members: 'Members',
     search_text: 'Text search',
     username_usage: 'Username usage',
@@ -136,6 +139,20 @@ const RENDERERS = {
             'today_msg',
         ]),
     'funstat.search_text': renderFunstatTextSearch,
+    'funstat.common_groups_stat': (data) =>
+        renderTable(Array.isArray(data) ? data : [], [
+            'first_name',
+            'last_name',
+            'username',
+            'user_id',
+            'common_groups',
+            'is_user_active',
+        ]),
+    'funstat.common_groups': (data) =>
+        renderTable(Array.isArray(data) ? data : [], ['title', 'username', 'id', 'is_channel']),
+    'funstat.stickers': renderFunstatStickers,
+    'funstat.username_usage': renderFunstatUsernameUsage,
+    'funstat.reputation': (data) => renderValue(data && typeof data === 'object' && 'data' in data ? data.data : data),
     'phone.phone_info': renderPhoneInfo,
     ip: renderIpInfo,
     website: renderWebsiteContacts,
@@ -949,8 +966,67 @@ function renderUsernameSearch(data) {
         </div>`;
 }
 
+// seven.io's values ("assumed_not_ported", roaming as an object) in words
+function hlrWords(value) {
+    if (value === null || value === undefined || value === '') return '';
+    if (typeof value === 'object')
+        return Object.entries(value)
+            .filter(([, v]) => v !== null && v !== '')
+            .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+            .join(', ');
+    return String(value).replace(/_/g, ' ');
+}
+
+// One number of a seven.io HLR lookup (also used by the phone page)
+function hlrNumberCard(row) {
+    const current = row.current_carrier || {};
+    const original = row.original_carrier || {};
+    const reachable = hlrWords(row.reachable);
+    const tone =
+        row.reachable === 'reachable'
+            ? 'text-emerald-300'
+            : row.reachable === 'absent' || row.reachable === 'bad_number'
+              ? 'text-amber-300'
+              : 'text-gray-300';
+    const fact = (label, value) =>
+        value
+            ? `<div class="min-w-0"><div class="text-xs text-gray-500">${escapeHtml(label)}</div><div class="text-gray-100 break-words">${escapeHtml(value)}</div></div>`
+            : '';
+    const moved = original.name && original.name !== current.name;
+    return `
+        <div class="card">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-3 min-w-0">
+                    ${pivotText('phone', row.phone, row.phone)}
+                    <span class="text-sm text-gray-400">${escapeHtml(row.country || '')}</span>
+                </div>
+                <span class="text-sm ${row.ok ? tone : 'text-red-300'}">${escapeHtml(row.ok ? reachable || 'reachability unknown' : row.message || 'lookup failed')}</span>
+            </div>
+            ${
+                row.ok
+                    ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mt-4">
+                ${fact('Network now', [current.name, current.network_type].filter(Boolean).join(' · '))}
+                ${fact('Network code', current.network_code)}
+                ${fact(moved ? 'Original network (ported away)' : 'Original network', original.name)}
+                ${fact('Valid', hlrWords(row.valid))}
+                ${fact('Ported', hlrWords(row.ported))}
+                ${fact('Roaming', hlrWords(row.roaming))}
+                ${fact('GSM status', row.gsm_message)}
+            </div>`
+                    : ''
+            }
+        </div>`;
+}
+
 function renderHlr(data) {
     const results = (data && data.results) || [];
+    if (data && data.provider === 'seven.io')
+        return `
+        <div class="space-y-3">
+            ${data.balance ? `<p class="text-sm text-gray-400">Balance after the lookup: <span class="text-gray-200">${escapeHtml(data.balance)}</span></p>` : ''}
+            ${results.length ? results.map(hlrNumberCard).join('') : '<p class="text-gray-400 text-sm">No numbers in this lookup.</p>'}
+        </div>`;
+    // smsc.ru lookups saved before seven.io
     return `
         <div class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
@@ -1171,6 +1247,38 @@ function renderFunstatUsers(data) {
         </div>`
         )
         .join('');
+}
+
+function renderFunstatStickers(data) {
+    const packs = Array.isArray(data) ? data : [];
+    if (!packs.length) return '<p class="text-gray-400 text-sm">No sticker packs made by this user.</p>';
+    return `<div class="space-y-2">${packs
+        .map(
+            (p) => `
+        <div class="text-sm">
+            <span class="text-white">${escapeHtml(p.title || p.short_name || 'Untitled pack')}</span>
+            ${p.short_name ? link(`https://t.me/addstickers/${encodeURIComponent(p.short_name)}`, `t.me/addstickers/${p.short_name}`) : ''}
+            <span class="text-xs text-gray-500">${escapeHtml([p.stickers_count && `${p.stickers_count} stickers`, p.min_seen && `seen from ${fmtDate(p.min_seen)}`].filter(Boolean).join(' · '))}</span>
+        </div>`
+        )
+        .join('')}</div>`;
+}
+
+function renderFunstatUsernameUsage(data) {
+    if (!data || typeof data !== 'object') return renderValue(data);
+    const section = (title, body) =>
+        body ? `<div><h5 class="text-xs font-semibold text-gray-400 mb-2">${escapeHtml(title)}</h5>${body}</div>` : '';
+    const users = (list) => (list && list.length ? renderFunstatUsers(list) : '');
+    const chats = (list) => (list && list.length ? renderTable(list, ['title', 'username', 'id', 'is_channel']) : '');
+    const parts = [
+        section('Has it now', users(data.actual_users)),
+        section('Had it before', users(data.usage_by_users_in_the_past)),
+        section('Groups and channels with it', chats(data.actual_groups_or_channels)),
+        section('Groups and channels that mention it', chats(data.mention_by_channel_or_group_desc)),
+    ].filter(Boolean);
+    return parts.length
+        ? `<div class="space-y-4">${parts.join('')}</div>`
+        : '<p class="text-gray-400 text-sm">Nobody uses this username, as far as Funstat knows.</p>';
 }
 
 function renderFunstatGroups(data) {

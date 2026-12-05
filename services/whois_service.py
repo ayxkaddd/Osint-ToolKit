@@ -3,12 +3,23 @@ import re
 from typing import Any, Optional
 import httpx
 from fastapi import HTTPException
+from services import whois_local
 from utils.config import get_setting
 from utils.proxy_transport import make_async_client
 
+# A WHOIS server run by the toolkit's author: faster than looking domains up here,
+# but every domain is sent to it, over plain HTTP. Off unless chosen in Settings.
+REMOTE_WHOIS = "78.46.239.70:8000"
+
+
+def whois_source() -> str:
+    """WHOIS_SOURCE: "local" (RDAP / WHOIS from this computer, the default) or "remote"."""
+    return "remote" if (get_setting("WHOIS_SOURCE") or "").strip().lower() == "remote" else "local"
+
+
 class WhoisService:
     def __init__(self):
-        self.domain = "78.46.239.70:8000"
+        self.domain = REMOTE_WHOIS
         self.uri = "/api/whois/"
         self.whois_history_domain = "whois-history.whoisxmlapi.com"
 
@@ -22,7 +33,12 @@ class WhoisService:
         params = {'apiKey': self.wx_api_key, 'domainName': domain, 'mode': mode, 'outputFormat': 'JSON'}
         async with make_async_client(timeout=60) as client:
             resp = await client.get(f'https://{self.whois_history_domain}/api/v1', params=params)
-        data = resp.json()
+        if resp.status_code in (401, 403):
+            raise HTTPException(status_code=502, detail="WhoisXML rejected the API key - check it in Settings")
+        try:
+            data = resp.json()
+        except ValueError:
+            raise HTTPException(status_code=502, detail=f"WhoisXML answered HTTP {resp.status_code}") from None
         if resp.status_code != 200 or (isinstance(data, dict) and data.get('messages')):
             message = data.get('messages') if isinstance(data, dict) else None
             raise HTTPException(status_code=resp.status_code if resp.status_code != 200 else 502,
@@ -45,10 +61,25 @@ class WhoisService:
         return data
 
     async def lookup_whois(self, domain: str):
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(f'http://{self.domain}{self.uri}', json={"address": domain})
+        """WHOIS of a domain, from where Settings say (WHOIS_SOURCE), through the proxy
+        pool when WHOIS_PROXY is on."""
+        if whois_source() == "local":
+            try:
+                return await whois_local.lookup(domain)
+            except whois_local.WhoisLookupError as e:
+                raise HTTPException(status_code=404 if e.not_found else 502, detail=str(e)) from e
+        try:
+            domain = whois_local.clean_domain(domain)
+        except whois_local.WhoisLookupError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+        async def ask(proxy):
+            async with httpx.AsyncClient(timeout=60, proxy=proxy) as client:
+                return await client.post(f'http://{self.domain}{self.uri}', json={"address": domain})
+
+        resp, via = await whois_local.through_proxy(ask)
         if resp.status_code != 200:
-            raise HTTPException(status_code=resp.status_code, detail="WHOIS lookup failed")
+            raise HTTPException(status_code=502, detail=f"The remote WHOIS server answered HTTP {resp.status_code}")
 
         data = resp.json()
         domain_records = (data.get('records') or {}).get('domain') or {}
@@ -65,6 +96,7 @@ class WhoisService:
         )
 
         combined_data['domain_raw_text'] = domain_raw_text
+        combined_data.update(source='remote', via=via)
         return combined_data
 
     def parse_domain_json(self, raw_json_text: str) -> dict:

@@ -139,8 +139,21 @@ document.getElementById('resourcesSearch')?.addEventListener('input', (event) =>
     renderExternalResources();
 });
 
+// The module dialog that was here kept its own copy of each setting in the browser
+// ("<module>_<KEY>", keys partly hidden); settings live on /settings. Remove the copies.
+function forgetOldSettingCopies(list) {
+    try {
+        list.forEach((m) =>
+            Object.keys(m.settings || {}).forEach((key) => localStorage.removeItem(`${m.name}_${key}`))
+        );
+    } catch (e) {
+        // storage unavailable: nothing to remove
+    }
+}
+
 function renderResources(resources) {
     modules = resources.modules;
+    forgetOldSettingCopies(modules);
     const { ext_res } = resources;
 
     const modulesList = document.getElementById('modulesList');
@@ -153,14 +166,12 @@ function renderResources(resources) {
                         ${
                             module.settings
                                 ? `
-                            <button
-                                data-click="openSettings" data-args="${clickArgs(module.name)}"
-                                type="button"
+                            <a href="/settings#${encodeURIComponent(Object.keys(module.settings)[0].toUpperCase())}"
                                 title="${escapeAttr(module.name)} settings"
                                 aria-label="${escapeAttr(module.name)} settings"
                                 class="absolute top-4 right-4 p-1.5 text-gray-500 hover:text-white transition-colors z-10">
                                 <i class="fas fa-cog"></i>
-                            </button>
+                            </a>
                         `
                                 : ''
                         }
@@ -273,134 +284,6 @@ async function loadActiveInvestigation() {
     }
 }
 
-let currentModule = null;
-
-function redactSensitiveValue(value) {
-    if (!value) return '';
-    if (value.length <= 4) return value;
-    return value.substring(0, 3) + '*'.repeat(value.length - 4) + value.slice(-1);
-}
-
-function openSettings(moduleName) {
-    const module = modules.find((m) => m.name === moduleName);
-    if (!module || !module.settings) {
-        return;
-    }
-
-    currentModule = module;
-    const content = document.getElementById('settingsContent');
-    content.innerHTML = Object.entries(module.settings)
-        .map(([key, config]) => {
-            const savedValue = localStorage.getItem(`${moduleName}_${key}`);
-            let displayValue = '';
-
-            if (config.type === 'password' || key.toLowerCase().includes('api_key')) {
-                displayValue = savedValue ? '•'.repeat(8) : '';
-            } else {
-                displayValue = savedValue || '';
-            }
-
-            return `
-                <div>
-                    <label class="block text-sm font-medium text-gray-400 mb-2">${escapeHtml(config.label)}</label>
-                    <input type="${escapeAttr(config.type)}"
-                           name="${escapeAttr(key)}"
-                           autocomplete="${config.type === 'password' ? 'new-password' : 'off'}"
-                           data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"
-                           data-module="${escapeAttr(moduleName)}"
-                           class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500"
-                           value="${escapeAttr(displayValue)}"
-                           placeholder="${escapeAttr(config.label)}">
-                </div>
-            `;
-        })
-        .join('');
-
-    document.getElementById('settingsTitle').textContent = `${moduleName} settings`;
-    const modal = document.getElementById('settingsModal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-}
-
-function closeSettings() {
-    const modal = document.getElementById('settingsModal');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-}
-
-async function saveSettings() {
-    if (!currentModule || !currentModule.settings) return;
-
-    const settings = {};
-    let hasChanges = false;
-
-    Object.entries(currentModule.settings).forEach(([key, config]) => {
-        const input = document.querySelector(
-            `input[name="${CSS.escape(key)}"][data-module="${CSS.escape(currentModule.name)}"]`
-        );
-        const value = input.value;
-
-        if (config.type === 'password' && value === '•'.repeat(8)) {
-            return;
-        }
-
-        hasChanges = true;
-
-        if (config.type === 'password' || key.toLowerCase().includes('api_key')) {
-            localStorage.setItem(`${currentModule.name}_${key}`, redactSensitiveValue(value));
-        } else {
-            localStorage.setItem(`${currentModule.name}_${key}`, value);
-        }
-
-        settings[key.toUpperCase()] = value;
-    });
-
-    if (hasChanges) {
-        try {
-            const response = await fetch('/api/settings/update', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(settings),
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to update settings');
-            }
-
-            const notification = document.createElement('div');
-            notification.className =
-                'fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform transition duration-300 translate-y-full opacity-0';
-            notification.innerHTML = `
-                    <div class="flex items-center space-x-2">
-                        <i class="fas fa-check-circle"></i>
-                        <span>Settings saved successfully!</span>
-                    </div>
-                `;
-            document.body.appendChild(notification);
-
-            setTimeout(() => {
-                notification.classList.remove('translate-y-full', 'opacity-0');
-            }, 100);
-
-            setTimeout(() => {
-                notification.classList.add('translate-y-full', 'opacity-0');
-                setTimeout(() => {
-                    notification.remove();
-                }, 300);
-            }, 3000);
-
-            closeSettings();
-        } catch (error) {
-            console.error('Error saving settings:', error);
-            showTemporaryNotification('Failed to save settings. Please try again.', 'error');
-        }
-    } else {
-        closeSettings();
-    }
-}
-
 loadResources();
 
 // Refresh the active-investigation banner when the header selector changes it
@@ -455,4 +338,4 @@ function sortModulesByReadiness() {
     list.append(heading, ...blocked);
 }
 
-registerActions({ faviconFallback, openSettings, closeSettings, saveSettings });
+registerActions({ faviconFallback });

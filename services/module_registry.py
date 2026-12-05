@@ -76,7 +76,7 @@ MODULES: list[Module] = [
            cost_note="Offline - country, carrier, line type", prefill={"input": "#phoneInput"}),
     Module("hlr", "HLR lookup", "/phone", "tower-broadcast",
            {"phone": RunSpec("POST", "/api/hlr/lookup", lambda v: {"json": {"phones": v}})},
-           cost=PAID, cost_note="smsc.ru balance", speed="medium", concurrency=1,
+           cost=PAID, cost_note="seven.io credit", keys=["SEVEN_API_KEY"], speed="medium", concurrency=1,
            prefill={"input": "#phoneInput"}),
     Module("username", "Username search", "/username", "user-check",
            {"username": RunSpec("GET", "/api/username/search/stream", _username_search, stream=True),
@@ -92,7 +92,9 @@ MODULES: list[Module] = [
             "domain": RunSpec("GET", "/api/ghunt/spiderdal", _q("domain"))},
            speed="medium", concurrency=1, prefill={"input": "#searchInput"}),
     Module("oi", "OSINT Industries", "/oi", "shield",
-           {t: RunSpec("GET", "/api/oi/query", (lambda kind: lambda v: {"params": {"type": kind, "query": v}})(t))
+           # the stream the page uses: saved the same way (modules, no second raw copy)
+           {t: RunSpec("GET", "/api/oi/stream", (lambda kind: lambda v: {"params": {"type": kind, "query": v}})(t),
+                       stream=True)
             for t in ("email", "phone", "username")},
            cost=PAID, cost_note="OSINT Industries credits", speed="medium", keys=["OSINT_INDUSTRIES_API_KEY"],
            prefill={"input": "#queryInput", "type_select": "#queryType"}),
@@ -213,8 +215,6 @@ async def module_status(module: Module) -> dict[str, Any]:
         if not get_setting(key):
             label = setting_label(key)
             fixes.append(_fix(f"{label} is not set", f"Add the {label}", f"/settings#{key}"))
-    if module.id == "hlr" and not Path("assets/sms_logins.json").exists():
-        fixes.append(_fix("The HLR login file (assets/sms_logins.json) is missing", "Add the HLR login file"))
     if module.id == "ghunt":
         from services.ghunt_service import ghunt_command
         problem = ghunt_command()[1]
@@ -299,7 +299,14 @@ async def balances() -> dict[str, Any]:
                 except (httpx.HTTPError, ValueError):
                     pass
 
-        await asyncio.gather(oi(), serpapi())
+        async def seven():
+            if get_setting("SEVEN_API_KEY"):
+                from services.hlr_service import HLRService
+                balance = await HLRService().balance(client)
+                if balance:
+                    result["hlr"] = f"{balance['amount']} {balance['currency']}".strip()
+
+        await asyncio.gather(oi(), serpapi(), seven())
     _balance_cache.clear()
     _balance_cache.update(result, _at=time.monotonic())
     return {**result, **funstat}

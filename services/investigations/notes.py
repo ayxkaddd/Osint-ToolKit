@@ -12,6 +12,14 @@ from .storage import _STORE_LOCK, _read_gz, _read_json, _valid_id, _write_gz_ato
 from .summaries import find_target, summarize
 
 
+
+class NoteConflict(Exception):
+    """The note was saved elsewhere since the editor loaded it."""
+
+    def __init__(self, note: dict[str, Any]):
+        super().__init__("The note was changed elsewhere")
+        self.note = note
+
 class NotesMixin:
     def _note_file(self, investigation_id, note_id) -> Path:
         return self._notes_dir(investigation_id) / f"{UUID(str(note_id))}.json"
@@ -78,13 +86,19 @@ class NotesMixin:
         note_id: UUID,
         title: Optional[str] = None,
         content: Optional[str] = None,
-        tags: Optional[list[str]] = None
-    ) -> bool:
+        tags: Optional[list[str]] = None,
+        base_updated_at: Optional[str] = None
+    ) -> Optional[dict[str, Any]]:
+        """The note as saved, or None if there is no such note. ``base_updated_at``: the
+        version the editor started from; if the note was saved since (another tab),
+        NoteConflict is raised instead of writing over that."""
         with _STORE_LOCK:
             note_file = self._note_file(investigation_id, note_id)
             note = _read_json(note_file, None)
             if note is None:
-                return False
+                return None
+            if base_updated_at and note.get("updated_at") and base_updated_at != note["updated_at"]:
+                raise NoteConflict(note)
             if title is not None:
                 note["title"] = title
             if content is not None:
@@ -93,7 +107,7 @@ class NotesMixin:
                 note["tags"] = tags
             note["updated_at"] = datetime.now().isoformat()
             _write_json_atomic(note_file, note)
-            return True
+            return note
 
     def delete_note(self, investigation_id: UUID, note_id: UUID) -> bool:
         with _STORE_LOCK:

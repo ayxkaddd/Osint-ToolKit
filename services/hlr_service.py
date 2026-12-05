@@ -1,287 +1,155 @@
-import asyncio
-import json
-import re
-import threading
-import time
-import httpx
-import logging
-from fastapi import HTTPException
-import os
-from utils.errors import fail
+"""HLR lookups through seven.io: whether a number is live on a network now, which
+network that is, and whether it was ported or is roaming.
 
-logger = logging.getLogger(__name__)
+API: https://docs.seven.io/en/rest-api/endpoints/lookup#hlr - ``GET /lookup/hlr``
+with up to 10 comma-separated numbers, the key in the ``X-Api-Key`` header (never
+in the URL: URLs end up in logs and error texts). Each lookup costs seven.io credit.
+"""
+import asyncio
+import re
+from typing import Any, Optional
+
+import httpx
+from fastapi import HTTPException
+
+from utils.config import get_setting
+from utils.errors import describe
+
+API_BASE = "https://gateway.seven.io/api"
+KEY_SETTING = "SEVEN_API_KEY"
+BATCH_SIZE = 10          # seven.io refuses more numbers in one synchronous request
+MAX_NUMBERS = 50
+# seven.io answers some errors with a bare code instead of an HTTP status
+ERROR_CODES = {
+    "500": "the seven.io balance is too low",
+    "501": "the seven.io spending limit for today or this month is reached",
+    "600": "seven.io could not look the number up",
+    "900": "seven.io rejected the API key - check it in Settings",
+    "902": "API access is turned off for this seven.io account",
+    "903": "seven.io refuses requests from this server's IP address (check the account's IP allow list)",
+}
 
 
 def normalize_phone(raw: str) -> str:
-    """'+38 (050) 123-45-67' -> '380501234567' (smsc.ru wants bare digits)."""
-    return re.sub(r"\D", "", raw or "")
+    """'+38 (050) 123-45-67' -> '380501234567' (seven.io wants international digits)."""
+    digits = re.sub(r"\D", "", raw or "")
+    return digits[2:] if digits.startswith("00") else digits
+
+
+def api_base() -> str:
+    # SEVEN_API_BASE: only for pointing a test setup at a stand-in server
+    return (get_setting("SEVEN_API_BASE") or API_BASE).rstrip("/")
+
+
+def _carrier(data: Any) -> Optional[dict[str, Any]]:
+    if not isinstance(data, dict) or not any(data.values()):
+        return None
+    return {k: data.get(k) for k in ("name", "network_code", "network_type", "country")}
+
+
+def _row(item: dict[str, Any], asked: str) -> dict[str, Any]:
+    """One number's answer, with the raw answer kept for the record."""
+    number = str(item.get("international_format_number") or asked)
+    current = _carrier(item.get("current_carrier"))
+    return {
+        "phone": number if number.startswith("+") else f"+{number}",
+        "ok": bool(item.get("status")) and item.get("lookup_outcome") is not False,
+        "message": item.get("lookup_outcome_message") or item.get("status_message"),
+        "reachable": item.get("reachable"),
+        "valid": item.get("valid_number"),
+        "ported": item.get("ported"),
+        "roaming": item.get("roaming"),
+        "country": item.get("country_name"),
+        "country_code": item.get("country_code"),
+        "current_carrier": current,
+        "original_carrier": _carrier(item.get("original_carrier")),
+        "network_code": (current or {}).get("network_code"),
+        "gsm_code": item.get("gsm_code"),
+        "gsm_message": item.get("gsm_message"),
+        "raw": item,
+    }
+
+
+def _code_error(body: str) -> Optional[str]:
+    code = body.strip().strip('"')
+    return ERROR_CODES.get(code) or (f"seven.io answered with code {code}" if code.isdigit() else None)
 
 
 class HLRService:
-    def __init__(self):
-        self.url = "https://smsc.ru"
-        # Credentials load on first use: a missing assets/sms_logins.json must
-        # not stop the whole app from starting
-        self.credentials = None
-        self.current_creds = {}
-        self.login = None
-        self.password = None
-        # Active account is shared mutable state - one lookup at a time
-        self._lock = threading.Lock()
+    @property
+    def api_key(self) -> Optional[str]:
+        # Read per call so a key saved in Settings applies without a restart
+        return get_setting(KEY_SETTING)
 
-    def _ensure_credentials(self):
-        if self.credentials is not None:
-            return
-        self.credentials = self.load_credentials()
-        if not self.credentials:
-            raise HTTPException(status_code=503, detail="No HLR credentials configured (assets/sms_logins.json)")
-        # Start with first RU credential by default
-        self.current_creds = (self.credentials.get('ru') or [{}])[0]
-        self.login = self.current_creds.get('login')
-        self.password = self.current_creds.get('psw')
-
-    def load_credentials(self) -> dict:
-        """Load credentials from JSON file"""
+    async def _send(self, client: httpx.AsyncClient, path: str, params: Optional[dict]) -> httpx.Response:
         try:
-            json_path = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sms_logins.json')
-            logger.info('Loading credentials from: %s', json_path)
-            with open(json_path, encoding="utf-8") as f:
-                creds = json.load(f)
-            logger.info('Loaded credentials for regions: %s', ', '.join(creds.keys()))
-            return creds
-        except Exception as e:
-            fail("HLR credentials could not be loaded", e, 503)
+            return await client.get(api_base() + path, params=params,
+                                    headers={"X-Api-Key": self.api_key or "", "Accept": "application/json"})
+        except httpx.HTTPError as e:
+            raise HTTPException(status_code=502, detail=f"seven.io: {describe(e)}") from e
 
-    def switch_credentials(self, region: str = 'ru') -> bool:
-        """Switch to next available credential for given region"""
-        logger.info('Attempting to switch credentials for region: %s', region)
-        creds_list = self.credentials.get(region, [])
-        if not creds_list:
-            logger.warning('No credentials available for region: %s', region)
-            return False
+    async def _get(self, client: httpx.AsyncClient, path: str, params: Optional[dict] = None) -> httpx.Response:
+        response = await self._send(client, path, params)
+        if response.status_code == 429:   # over 10 numbers per second: once more after a pause
+            await asyncio.sleep(1)
+            response = await self._send(client, path, params)
+        if response.status_code in (401, 403):
+            raise HTTPException(status_code=502, detail=ERROR_CODES["900"])
+        if response.status_code == 501:
+            raise HTTPException(status_code=502, detail=ERROR_CODES["501"])
+        if response.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"seven.io answered HTTP {response.status_code}")
+        return response
 
-        # Find current credential index
-        current_index = -1
-        for i, cred in enumerate(creds_list):
-            if cred.get('login') == self.login:
-                current_index = i
-                break
-
-        # Try next credential
-        next_index = (current_index + 1) % len(creds_list)
-        self.current_creds = creds_list[next_index]
-        self.login = self.current_creds.get('login')
-        self.password = self.current_creds.get('psw')
-        logger.info('Switched to new credentials: %s', self.login)
-        return True
-
-    def check_balance(self) -> str:
-        """Check account balance"""
-        logger.info('Checking balance for login: %s', self.login)
-        data = {
-            'login': self.login,
-            'psw': self.password
-        }
-        response = httpx.get(f'{self.url}/sys/balance.php', params=data, timeout=30, follow_redirects=True)
-        if response.status_code != 200:
-            logger.error('Balance check failed with status code: %s', response.status_code)
-            raise HTTPException(status_code=response.status_code, detail="Failed to check balance")
-        logger.info('Balance check successful: %s', response.text)
-        return response.text
-
-    def fetch_status(self, phone: str, sms_id: str) -> dict:
-        """Fetch HLR status for a specific phone number"""
-        logger.info('Fetching status for phone: %s with SMS ID: %s', phone, sms_id)
-        data = {
-            'login': self.login,
-            'psw': self.password,
-            'phone': phone,
-            'id': sms_id
-        }
-        response = httpx.get(f'{self.url}/sys/status.php', params=data, timeout=30, follow_redirects=True)
-        if response.status_code != 200:
-            logger.error('Status fetch failed with status code: %s', response.status_code)
-            raise HTTPException(status_code=response.status_code, detail="Failed to fetch status")
-
-        # Initialize default result
-        result = {
-            'phone': phone,
-            'status': 'Error',
-            'operator': 'Unknown',
-            'region': 'Unknown',
-            'mcc': None,
-            'mnc': None,
-            'imsi': None,
-            'error': None,
-            'raw_response': response.text  # Store raw response immediately
-        }
-
+    async def balance(self, client: httpx.AsyncClient) -> Optional[dict[str, Any]]:
+        """{"amount", "currency"}, or None if seven.io didn't say."""
         try:
-            # Parse the response
-            logger.debug('Raw status response: %s', response.text)
+            response = await self._get(client, "/balance")
+            data = response.json()
+        except (HTTPException, ValueError):
+            return None
+        if isinstance(data, dict) and data.get("amount") is not None:
+            return {"amount": data["amount"], "currency": data.get("currency") or ""}
+        if isinstance(data, (int, float)) and not isinstance(data, bool):   # the plain-text answer
+            return {"amount": data, "currency": ""}
+        return None
 
-            # Split by comma and handle each parameter
-            params = [param.strip() for param in response.text.split(',')]
+    async def lookup_numbers(self, phones: str) -> dict[str, Any]:
+        if not self.api_key:
+            raise HTTPException(status_code=400, detail="Add the seven.io API key in Settings to run HLR lookups")
+        numbers = list(dict.fromkeys(n for n in (normalize_phone(p) for p in re.split(r"[,;\n]+", phones or ""))
+                                     if len(n) >= 7))
+        if not numbers:
+            raise HTTPException(status_code=400, detail="Enter at least one phone number with its country code")
+        if len(numbers) > MAX_NUMBERS:
+            raise HTTPException(status_code=400, detail=f"At most {MAX_NUMBERS} numbers at a time")
 
-            for param in params:
-                # Split each parameter by '='
-                parts = [p.strip() for p in param.split('=', 1)]
-                if len(parts) != 2:
-                    continue
-
-                key, value = parts[0].lower(), parts[1]
-
-                # Remove any trailing characters
-                value = value.rstrip(', ')
-
-                # Map the parameters to our result dictionary
-                if 'status' in key:
-                    result['status'] = 'OK' if value == '1' else 'Error'
-                elif 'err' in key:
-                    result['error'] = value
-                elif 'imsi' in key:
-                    result['imsi'] = value
-                elif 'mcc' in key:
-                    result['mcc'] = value
-                elif 'mnc' in key:
-                    result['mnc'] = value
-                elif 'cn' in key:
-                    result['region'] = value
-                elif 'net' in key:
-                    result['operator'] = value
-
-            # Log the parsed result
-            logger.info('Status parsed for %s:', phone)
-            logger.info('  Status: %s', result['status'])
-            logger.info('  Operator: %s', result['operator'])
-            logger.info('  Region: %s', result['region'])
-            logger.info('  MCC: %s', result['mcc'])
-            logger.info('  MNC: %s', result['mnc'])
-            logger.info('  IMSI: %s', result['imsi'])
-            if result['error']:
-                logger.warning('  Error code: %s', result['error'])
-
-        except Exception as e:
-            logger.error('Error parsing status response: %s', str(e), exc_info=True)
-            logger.error('Raw response was: %s', response.text)
-
-        return result
-
-    async def lookup_numbers(self, phones: str) -> dict:
-        """Perform HLR lookup, running the blocking HTTP/sleep work off the event loop."""
-        return await asyncio.to_thread(self._lookup_locked, phones)
-
-    def _lookup_locked(self, phones: str) -> dict:
-        with self._lock:
-            self._ensure_credentials()
-            numbers = [normalize_phone(p) for p in re.split(r"[,;\n]+", phones or "")]
-            numbers = [n for n in numbers if len(n) >= 7]
-            if not numbers:
-                raise HTTPException(status_code=400, detail="Enter at least one phone number")
-            return self._lookup_numbers_sync(",".join(dict.fromkeys(numbers)))
-
-    def _lookup_numbers_sync(self, phones: str) -> dict:
-        """Perform HLR lookup for multiple phone numbers"""
-        logger.info('Starting HLR lookup for phones: %s', phones)
-
-        if not self.login or not self.password:
-            logger.error("No valid credentials available")
-            raise HTTPException(status_code=500, detail="No valid credentials available")
-
-        # Determine region based on first phone number
-        first_phone = phones.split(',')[0].strip()
-        region = 'ua' if first_phone.startswith('380') else 'ru'
-        logger.info('Detected region: %s based on number: %s', region, first_phone)
-
-        retry_count = len(self.credentials.get(region, []))
-        logger.info('Will attempt up to %s retries with different credentials', retry_count)
-
-        balance = None
-        results = []
-        phone_list = [p.strip() for p in phones.split(',')]
-
-        for phone in phone_list:
-            retry_count_for_phone = retry_count
-            while retry_count_for_phone > 0:
+        results: list[dict[str, Any]] = []
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10)) as client:
+            for start in range(0, len(numbers), BATCH_SIZE):
+                if start:
+                    await asyncio.sleep(1)   # stays under the 10 numbers per second limit
+                batch = numbers[start:start + BATCH_SIZE]
+                response = await self._get(client, "/lookup/hlr", {"number": ",".join(batch)})
                 try:
-                    # Check balance first
-                    balance = self.check_balance()
-                    logger.info('Current balance: %s', balance)
-
-                    # Prepare the HLR request for single number
-                    data = {
-                        'login': self.login,
-                        'psw': self.password,
-                        'phones': phone,
-                        'hlr': '1'
-                    }
-
-                    logger.info('Sending HLR request for %s...', phone)
-                    response = httpx.get(f'{self.url}/sys/send.php', params=data, timeout=30, follow_redirects=True)
-                    if response.status_code != 200:
-                        logger.error('HLR request failed with status code: %s', response.status_code)
-                        raise HTTPException(status_code=response.status_code, detail="Failed to send HLR request")
-
-                    if 'OK' in response.text:
-                        try:
-                            sms_id = response.text.split('ID - ')[1]
-                            logger.info('HLR request successful for %s. SMS ID: %s', phone, sms_id)
-
-                            logger.info("Waiting 10 seconds for results...")
-                            time.sleep(10)
-
-                            # Fetch result for this number
-                            result = self.fetch_status(phone, sms_id)
-                            results.append(result)
-                            break  # Success, move to next number
-
-                        except Exception as e:
-                            logger.error('Error processing HLR response for %s: %s', phone, str(e), exc_info=True)
-                            results.append({
-                                'phone': phone,
-                                'status': 'Error',
-                                'error': str(e),
-                                'raw_response': response.text
-                            })
-                            break  # Move to next number even if processing failed
-                    else:
-                        error_msg = response.text
-                        logger.warning('HLR request failed for %s with response: %s', phone, error_msg)
-
-                        # Only retry on balance-related errors (error codes 2 and 3)
-                        if ("ERROR = 2" in error_msg or "ERROR = 3" in error_msg) and self.switch_credentials(region):
-                            retry_count_for_phone -= 1
-                            logger.info('Balance too low, retrying with new credentials. %s attempts remaining', retry_count_for_phone)
-                            continue
-
-                        # For other errors, add to results and move to next number
-                        results.append({
-                            'phone': phone,
-                            'status': 'Error',
-                            'error': error_msg,
-                            'raw_response': error_msg
-                        })
-                        break
-
-                except Exception as e:
-                    logger.error('Error during HLR lookup for %s: %s', phone, str(e), exc_info=True)
-                    if self.switch_credentials(region):
-                        retry_count_for_phone -= 1
-                        continue
-                    results.append({
-                        'phone': phone,
-                        'status': 'Error',
-                        'error': str(e),
-                        'raw_response': str(e)
-                    })
-                    break
-
-        if not results:
-            logger.error("All available credentials failed")
-            raise HTTPException(status_code=500, detail="All available credentials failed")
-
+                    data = response.json()
+                except ValueError:
+                    data = response.text
+                if not isinstance(data, (dict, list)):
+                    raise HTTPException(status_code=502, detail=_code_error(str(data))
+                                        or "seven.io gave an answer that could not be read")
+                # one number: an object; several: a list in the order asked (an object of
+                # answers keyed by number is read too, in case the API answers that way)
+                if isinstance(data, dict) and "status" not in data and data \
+                        and all(isinstance(v, dict) for v in data.values()):
+                    data = list(data.values())
+                items = data if isinstance(data, list) else [data]
+                for i, item in enumerate(items):
+                    if isinstance(item, dict):
+                        results.append(_row(item, batch[i] if i < len(batch) else ""))
+            balance = await self.balance(client)
         return {
-            "balance": balance,
+            "provider": "seven.io",
             "results": results,
-            "used_login": self.login
+            "balance": f"{balance['amount']} {balance['currency']}".strip() if balance else None,
         }
