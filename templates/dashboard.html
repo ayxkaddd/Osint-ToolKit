@@ -8,27 +8,6 @@
 {% block content %}
 <!-- Content -->
 <div class="page max-w-6xl">
-    <div id="settingsModal"
-        class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
-        <div
-            class="card max-w-md w-full mx-4">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold" id="settingsTitle">Settings</h2>
-                <button data-click="closeSettings" class="text-gray-400 hover:text-white transition-colors">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div id="settingsContent" class="space-y-4">
-                <!-- Settings fields will be dynamically inserted here -->
-            </div>
-            <div class="flex justify-end mt-6">
-                <button data-click="saveSettings" class="btn-primary !py-2">
-                    Save
-                </button>
-            </div>
-        </div>
-    </div>
-
     <h1 class="page-title">OSINT Toolkit</h1>
     <p class="page-lead">Paste anything into the search box above, or pick a module. Lookups are saved into the active investigation.</p>
 
