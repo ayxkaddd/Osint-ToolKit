@@ -8,6 +8,7 @@ from typing import Any, Optional
 import httpx
 
 from utils.config import get_setting
+from utils.errors import describe
 
 
 class IPLookupError(ValueError):
@@ -48,12 +49,11 @@ class IPService:
         return result
 
     async def _ipinfo(self, client: httpx.AsyncClient, ip: str) -> dict[str, Any]:
-        params = {}
         token = get_setting("IPINFO_API_TOKEN")
-        if token:
-            params["token"] = token
+        # in a header, not ?token=: URLs end up in error texts and logs
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
         try:
-            response = await client.get(f"https://ipinfo.io/{ip}/json", params=params)
+            response = await client.get(f"https://ipinfo.io/{ip}/json", headers=headers)
             if response.status_code == 429:
                 return {"error": "rate limited - set IPINFO_API_TOKEN for more lookups"}
             response.raise_for_status()
@@ -61,7 +61,7 @@ class IPService:
             data.pop("readme", None)
             return data
         except (httpx.HTTPError, ValueError) as e:
-            return {"error": str(e) or type(e).__name__}
+            return {"error": describe(e)}
 
     async def _abuseipdb(self, client: httpx.AsyncClient, ip: str) -> Optional[dict[str, Any]]:
         key = get_setting("ABUSEIPDB_API_KEY")
@@ -78,7 +78,7 @@ class IPService:
             data["reports"] = (data.get("reports") or [])[:20]
             return data
         except (httpx.HTTPError, ValueError) as e:
-            return {"error": str(e) or type(e).__name__}
+            return {"error": describe(e)}
 
     async def _shodan(self, client: httpx.AsyncClient, ip: str) -> Optional[dict[str, Any]]:
         key = get_setting("SHODAN_API_KEY")
@@ -93,7 +93,7 @@ class IPService:
             return {k: data.get(k) for k in ("ports", "hostnames", "domains", "os", "org", "isp", "asn", "tags",
                                               "vulns", "last_update", "country_name", "city")}
         except (httpx.HTTPError, ValueError) as e:
-            return {"error": str(e) or type(e).__name__}
+            return {"error": describe(e)}
 
     @staticmethod
     async def _reverse_dns(ip: str) -> Optional[str]:

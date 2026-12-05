@@ -263,7 +263,8 @@ def validate_hacker_target_api(api_key: str) -> dict[str, Any]:
     """Validate HackerTarget API key with actual request"""
     try:
         response = httpx.get(
-            f"https://api.hackertarget.com/findshareddns/?q=google.com&apikey={api_key}",
+            "https://api.hackertarget.com/findshareddns/",
+            params={"q": "google.com", "apikey": api_key},
             timeout=10, follow_redirects=True
         )
         
@@ -278,7 +279,7 @@ def validate_hacker_target_api(api_key: str) -> dict[str, Any]:
         else:
             return {"valid": False, "message": f"HTTP {response.status_code}: Invalid API key"}
     except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
-        return {"valid": False, "message": f"Connection error: {str(e)}"}
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
 def validate_osint_industries_api(api_key: str) -> dict[str, Any]:
@@ -303,30 +304,28 @@ def validate_osint_industries_api(api_key: str) -> dict[str, Any]:
         else:
             return {"valid": False, "message": f"HTTP {response.status_code}"}
     except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
-        return {"valid": False, "message": f"Connection error: {str(e)}"}
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
 def validate_whois_history_api(api_key: str) -> dict[str, Any]:
-    """Validate WhoisXML API key"""
+    """Validate WhoisXML API key. ``mode=preview`` only counts the records: free,
+    where ``purchase`` would spend a credit on every check."""
     try:
         response = httpx.get(
-            f"https://whois-history.whoisxmlapi.com/api/v1?apiKey={api_key}&domainName=google.com&mode=purchase",
+            "https://whois-history.whoisxmlapi.com/api/v1",
+            params={"apiKey": api_key, "domainName": "google.com", "mode": "preview"},
             timeout=10, follow_redirects=True
         )
         
         if response.status_code == 200:
             data = response.json()
-            if "error" not in data:
-                return {
-                    "valid": True,
-                    "message": "API key is valid",
-                    "credits": data.get("creditsRemaining", "Unknown")
-                }
-            return {"valid": False, "message": data.get("error", {}).get("message", "Unknown error")}
+            if "error" not in data and not data.get("messages"):
+                return {"valid": True, "message": "API key is valid"}
+            return {"valid": False, "message": str(data.get("messages") or (data.get("error") or {}).get("message") or "Unknown error")}
         else:
             return {"valid": False, "message": f"HTTP {response.status_code}"}
     except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
-        return {"valid": False, "message": f"Connection error: {str(e)}"}
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
 def validate_securitytrails_api(api_key: str) -> dict[str, Any]:
@@ -351,7 +350,7 @@ def validate_securitytrails_api(api_key: str) -> dict[str, Any]:
         else:
             return {"valid": False, "message": f"HTTP {response.status_code}"}
     except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
-        return {"valid": False, "message": f"Connection error: {str(e)}"}
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
 def validate_virustotal_api(api_key: str) -> dict[str, Any]:
@@ -373,7 +372,7 @@ def validate_virustotal_api(api_key: str) -> dict[str, Any]:
         else:
             return {"valid": False, "message": f"HTTP {response.status_code}"}
     except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
-        return {"valid": False, "message": f"Connection error: {str(e)}"}
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
 def validate_api_key(service: str, api_key: str) -> dict[str, Any]:

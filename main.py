@@ -49,6 +49,10 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+# httpx logs every request's full URL at INFO, query string included, and several
+# services can only take their key there (?key=, apiKey=): keep those out of the log
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 load_env()

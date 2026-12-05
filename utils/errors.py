@@ -5,6 +5,7 @@ paths or other internals, and lookups save it into the investigation. Routes log
 the whole error and answer with a short description of what went wrong.
 """
 import asyncio
+import json
 import logging
 from typing import NoReturn
 
@@ -26,6 +27,8 @@ def describe(exc: BaseException) -> str:
         except RuntimeError:  # no request attached
             host = ""
         return f"could not reach {host}" if host else "could not reach the service"
+    if isinstance(exc, json.JSONDecodeError):
+        return "the service's answer could not be read"
     return "unexpected error (details in the server log)"
 
 
