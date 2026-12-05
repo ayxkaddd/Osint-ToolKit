@@ -6,6 +6,8 @@ Results, notes and snapshots keep their ids, so links between them ([[result:...
 """
 import json
 import re
+import shutil
+import tempfile
 import zipfile
 from datetime import datetime
 from typing import IO, Any, Optional
@@ -51,6 +53,16 @@ class TransferMixin:
 
     def import_case(self, upload: IO[bytes]) -> UUID:
         """Make a new investigation from an export (.zip, or the .json alone)."""
+        if hasattr(upload, "seekable"):
+            return self._import_case(upload)
+        # An upload is a SpooledTemporaryFile, which has no seekable() before Python 3.11,
+        # and zipfile needs it: read it from a real temporary file instead
+        with tempfile.TemporaryFile() as copy:
+            shutil.copyfileobj(upload, copy)
+            copy.seek(0)
+            return self._import_case(copy)
+
+    def _import_case(self, upload: IO[bytes]) -> UUID:
         start = upload.read(4)
         upload.seek(0)
         files: dict[str, bytes] = {}

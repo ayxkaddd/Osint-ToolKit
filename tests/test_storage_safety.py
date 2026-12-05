@@ -206,3 +206,32 @@ def test_import_takes_only_the_files_an_export_holds(client):
     new = UUID(answer.json()["investigation"]["investigation_id"])
     assert [p.name for p in service._files_dir(new).iterdir()] == ["a" * 32 + ".txt"]
     assert not list(service.results_dir.parent.glob("escape*"))
+
+
+def test_import_reads_an_upload_without_seekable(store):
+    """Uploads are SpooledTemporaryFile, which has no seekable() before Python 3.11 and
+    zipfile needs it (the import failed on 3.10)."""
+    import io
+    import json
+    import zipfile
+
+    class OldSpooled:   # what Python 3.10 hands over: read and seek, no seekable()
+        def __init__(self, data):
+            self._buffer = io.BytesIO(data)
+
+        def read(self, *args):
+            return self._buffer.read(*args)
+
+        def seek(self, *args):
+            return self._buffer.seek(*args)
+
+        def tell(self):
+            return self._buffer.tell()
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("investigation.json", json.dumps({"investigation": {"name": "Old Python"}, "results": []}))
+    upload = OldSpooled(buffer.getvalue())
+    assert not hasattr(upload, "seekable")
+    new = store.import_case(upload)
+    assert store.get_investigation_info(new)["name"] == "Old Python (imported)"
