@@ -12,7 +12,7 @@ A self-hosted web workspace for OSINT investigations. Built with FastAPI and Tai
 ## Features
 
 ### Investigations
-- **Investigations**: every lookup is saved to the active investigation, follow-up lookups are grouped under the result they came from. Select several results to delete them, set their assessment, or move them to another investigation. Active, completed and archived cases have their own tabs; right-click an investigation or a result for its actions
+- **Investigations**: every lookup is saved to the active investigation, follow-up lookups are grouped under the result they came from. Select several results to delete them, set their assessment, or move them to another investigation. Active, completed and archived cases have their own tabs; right-click an investigation or a result for its actions. A deleted investigation stays under **Recently deleted** for 30 days, and a case exported as a .zip can be imported again (with its files, the marks on its identifiers and its graph)
 - **Re-runs**: running the same lookup again shows what changed since last time - identifiers new and gone, changed fields, values added and removed
 - **Pivots**: emails, phones, usernames, names, domains, IPs and Telegram IDs found in any result can be sent to the matching modules in one click. Names of people ("John Smith", "Іван Петренко", any alphabet) are identifiers too, found by the fields that hold them, never from a site's or a registrar's name. Payment links (Stripe checkout, buy.stripe.com, SumUp, revolut.me, Lydia pots, monobank jars) and IDs that tie sites to one owner (a Stripe account, Google Analytics, Tag Manager, AdSense, a Meta pixel, Yandex Metrica) are identifiers too
 - **Shared with other investigations**: identifiers that another investigation has too are marked with the number of investigations, and their menu links to them
@@ -31,18 +31,18 @@ A self-hosted web workspace for OSINT investigations. Built with FastAPI and Tai
 - **OSINT Industries**: accounts registered to an email, phone or username
 - **GHunt**: the Google account behind an email or Gaia ID
 - **GitHub Analysis (GitFive)**: real emails and names from commits, linked accounts and SSH keys
-- **Funstat**: Telegram users and groups - name history, groups, messages with full-size media, members, the public t.me avatar and bio
+- **Funstat**: Telegram users and groups - name history, groups, messages with full-size media, members, the public t.me avatar and bio; people in the same groups as a user, the groups two users share, sticker packs a user made, and who has or had a username. Each paid button says what it costs and, from the free statistics, how much there is
 - **VK Profile History**: earlier names, photos, contacts and details of a VK profile, shown as the bot sends them
 - **Face Search**: VK profiles with a similar face
 - **Cavalier (Hudson Rock)**: infostealer infections that leaked logins for an email or username
-- **Phone Lookup**: offline number analysis plus a paid HLR network lookup. A number without its country code is refused rather than read as some other country's; the numbers it could be are offered instead
+- **Phone Lookup**: offline number analysis plus a paid HLR network lookup through seven.io (whether the number is reachable now, its network now and originally, ported, roaming). A number without its country code is refused rather than read as some other country's; the numbers it could be are offered instead
 - **Web Search**: search-engine dorks for a username, name, email or phone (optionally run through SerpAPI)
 - **DNS Recon**: subdomains (crt.sh, subfinder, SecurityTrails, VirusTotal), mail/DNS/hosting providers, SPF/DMARC, verification tokens, analytics and ads IDs on the pages (with the other websites that use them, via BuiltWith), ASN hosting and DNS history
 - **WHOIS History**: every archived WHOIS record of a domain - free preview of how many exist, then contacts, registrar/name server periods and a change log
-- **Shared NS Lookup**: domains on the same name server pair, then parsed WHOIS and an httpx web fingerprint of each to group the domains most likely run by the same owner; favicon hashes link to a FOFA search for other sites with the same icon
+- **Shared NS Lookup**: domains on the same name server pair, then parsed WHOIS (from your computer: RDAP, or WHOIS where a domain has none; Settings can use a faster remote server instead, which sees every domain looked up, unencrypted) and an httpx web fingerprint of each to group the domains most likely run by the same owner; favicon hashes link to a FOFA search for other sites with the same icon
 - **Website contacts**: who runs a site, read from its own pages - the homepage and up to 11 contact, about, imprint, legal and checkout pages (also from its sitemap): emails (also behind Cloudflare's protection and "[at] [dot]"), phones and WhatsApp, the company's name, address and register numbers, the accounts it links to (read like username search reads a found profile: name, picture, bio), how it is paid, and the IDs in its pages and scripts that it shares with its owner's other sites. A Stripe key on the site names its Stripe account, and Stripe gives the business name and country
 - **Payment link**: who a Stripe, SumUp, Revolut, Lydia or monobank jar payment link pays, without paying - read from what each payment page shows (the method from [ShopOSINT](https://github.com/redsecurityfr/ShopOSINT)). A Stripe checkout or payment link gives the business name, support email, phone, website and card statement name; Revolut a person's name, country, plan and the bank details a payer gets; SumUp the merchant's name and code; a monobank jar its owner and what it collected. Most shops make a Stripe checkout per order, so open one and paste its link
-- **IP Lookup**: location, network owner, reverse DNS, abuse reports and exposed services
+- **IP Lookup**: location, network owner, reverse DNS, abuse reports and exposed services (Shodan's free InternetDB without a Shodan key)
 - **External Resources**: a curated directory of OSINT sites, grouped by category and searchable, each tagged with its cost and the identifier types it takes; many open straight on an identifier from its pivot menu
 
 ## Installation
@@ -166,7 +166,7 @@ HACKER_TARGET_API_KEY=your_key    # shared NS lookups beyond the free daily limi
 
 ## Proxies
 
-Settings → **Proxies** sends the modules that query websites directly through proxies: Username Search, DNS Recon (crt.sh, subfinder, httpx), Shared NS Lookup, Website contacts, Payment link, Face Search, Cavalier, WHOIS History and the t.me profile. OSINT Industries, Funstat, HLR, SerpAPI, GHunt, the Telegram connection and port scans stay direct.
+Settings → **Proxies** sends the modules that query websites directly through proxies: Username Search, DNS Recon (crt.sh, subfinder, httpx), Shared NS Lookup, Website contacts, Payment link, Face Search, Cavalier, WHOIS History and the t.me profile. OSINT Industries, Funstat, HLR, SerpAPI, GHunt, the Telegram connection and port scans stay direct. WHOIS lookups have their own switch (Settings → Shared NS Lookup → "Send WHOIS lookups through the proxy pool").
 
 - Off by default. Paste your own proxies, one per line: `ip:port`, `http://user:pass@host:port` or `socks5://host:port` (HTTP, HTTPS, SOCKS4 and SOCKS5).
 - Without enough of your own, free public proxies are fetched from [monosans/proxy-list](https://github.com/monosans/proxy-list) and only the fast, working ones are used. Many sites block free proxies, so a username search can find fewer accounts through them; paid residential proxies work much better.
@@ -178,6 +178,7 @@ Settings → **Proxies** sends the modules that query websites directly through 
 | --- | --- | --- |
 | OSINT Industries | `OSINT_INDUSTRIES_API_KEY` | osint.industries |
 | WHOIS History | `WHOIS_XML_API_KEY` | whoisxmlapi.com (checking how many records exist is free) |
+| Phone Lookup (HLR) | `SEVEN_API_KEY` | seven.io |
 | Web Search | `SERPAPI_KEY` | serpapi.com (dork links work without it) |
 | IP Lookup (optional) | `IPINFO_API_TOKEN`, `ABUSEIPDB_API_KEY`, `SHODAN_API_KEY` | ipinfo.io, abuseipdb.com, shodan.io |
 
@@ -194,8 +195,9 @@ Plugins you make, and the examples, run as they are. A plugin from someone else 
 
 ## Security
 
+- API keys are sent in headers where the service allows it, and request addresses are kept out of the server log, so keys some services take in the address (Shodan, SerpAPI, WhoisXML) aren't logged either.
 - Pages only run the toolkit's own script files (a Content-Security-Policy), so a value from a result that slips past escaping can't run as a script. Plugin views use `data-click` instead of inline `onclick` (see [plugins/README.md](plugins/README.md)).
-- Logins last 24 hours. **Log out everywhere** (⋮ menu) also ends the sessions in other browsers and any copied login cookie.
+- A login ends after 24 hours without use (it is renewed while you use the toolkit). **Log out everywhere** (⋮ menu) also ends the sessions in other browsers and any copied login cookie.
 - Other websites can link to pages, but can't call the API or submit anything.
 
 ## Project Structure
