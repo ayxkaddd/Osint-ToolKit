@@ -68,37 +68,51 @@
                             <p class="text-xs text-gray-500 mb-3">Each costs Funstat credits; the counts next to them are from the free statistics.</p>
                             <div class="space-y-2">
                                 <button data-click="getUserStats" id="getStatsBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm">
-                                    <i class="fas fa-chart-bar w-4"></i>Full statistics <span class="ml-auto text-xs text-gray-500">1 credit</span>
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-chart-bar w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">Full statistics</span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">1 credit</span>
                                 </button>
                                 <button data-click="getUserGroups" id="getGroupsBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm">
-                                    <i class="fas fa-users w-4"></i>Groups <span data-known="groups" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500">5 credits</span>
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-users w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">Groups <span data-known="groups" class="text-gray-500"></span></span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">5 credits</span>
                                 </button>
-                                <button data-click="getUserMessages" id="getMessagesBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm">
-                                    <i class="fas fa-comments w-4"></i>Messages, a page <span data-known="messages" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500" title="Charged when the user wrote more than 100 messages">10 credits</span>
+                                <button data-click="getUserMessages" id="getMessagesBtn" disabled title="Charged when the user wrote more than 100 messages"
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-comments w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">Messages, a page <span data-known="messages" class="text-gray-500"></span></span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">10 credits</span>
                                 </button>
-                                <button data-click="getAllUserMessages" id="getAllMessagesBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm">
-                                    <i class="fas fa-download w-4"></i>All messages, analysed <span class="ml-auto text-xs text-gray-500" title="Charged when the user wrote more than 100 messages">10 credits</span>
+                                <button data-click="getAllUserMessages" id="getAllMessagesBtn" disabled title="Charged when the user wrote more than 100 messages"
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-download w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">All messages, analysed</span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">10 credits</span>
                                 </button>
-                                <button data-click="getUsernameHistory" id="getUsernameHistoryBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm">
-                                    <i class="fas fa-history w-4"></i>Name and username history <span data-known="history" class="text-xs text-gray-400"></span><span class="ml-auto text-xs text-gray-500">6 credits</span>
+                                <button data-click="getUsernameHistory" id="getUsernameHistoryBtn" disabled title="Name and @username history"
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-history w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">Names and usernames <span data-known="history" class="text-gray-500"></span></span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">6 credits</span>
                                 </button>
-                                <button data-click="getCommonGroupsStat" id="getCommonGroupsStatBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm" title="Other users in the same groups, most shared groups first">
-                                    <i class="fas fa-user-group w-4"></i>People in the same groups <span class="ml-auto text-xs text-gray-500">5 credits</span>
+                                <button data-click="getCommonGroupsStat" id="getCommonGroupsStatBtn" disabled title="Other users in the same groups, most shared groups first"
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-user-group w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">People in the same groups</span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">5 credits</span>
                                 </button>
-                                <button data-click="getUserStickers" id="getStickersBtn" disabled
-                                    class="btn-secondary w-full !justify-start text-sm" title="Sticker packs this user made">
-                                    <i class="fas fa-note-sticky w-4"></i>Sticker packs made <span class="ml-auto text-xs text-gray-500" title="Charged only when there are some">1 credit</span>
+                                <button data-click="getUserStickers" id="getStickersBtn" disabled title="Sticker packs this user made; charged only when there are some"
+                                    class="btn-secondary w-full !justify-start text-sm text-left">
+                                    <i class="fas fa-note-sticky w-4 shrink-0"></i>
+                                    <span class="flex-1 min-w-0 truncate">Sticker packs made</span>
+                                    <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">1 credit</span>
                                 </button>
-                                <form data-submit="getSharedGroups" class="flex gap-2 pt-1">
+                                <form data-submit="getSharedGroups" class="flex gap-2 pt-2">
                                     <input type="text" id="sharedWithInput" inputmode="numeric" autocomplete="off" disabled
                                         placeholder="Another user's ID" class="field field-sm flex-1 min-w-0">
-                                    <button type="submit" id="getSharedGroupsBtn" disabled class="btn-secondary text-sm shrink-0" title="Groups both users are in: 0.5 credits">
+                                    <button type="submit" id="getSharedGroupsBtn" disabled class="btn-secondary text-sm shrink-0 whitespace-nowrap" title="Groups both users are in: 0.5 credits">
                                         Shared groups
                                     </button>
                                 </form>
