@@ -11,6 +11,7 @@ from starlette.datastructures import UploadFile as FormUpload
 from utils.investigation_decorator import live_result
 from services.entities import browser_regions, extract_entities, phone_suggestions
 from services.investigations.constants import TRASH_DAYS
+from services.investigations.notes import NoteConflict
 from services.investigations.graph import GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
@@ -58,6 +59,8 @@ class NoteUpdate(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
     tags: Optional[list[str]] = None
+    # the version the editor loaded: a note saved since (another tab) is not written over
+    base_updated_at: Optional[str] = None
 
 
 def _require_investigation(investigation_id: UUID) -> dict:
@@ -532,7 +535,8 @@ def create_note(investigation_id: UUID, note: NoteCreate) -> JSONResponse:
     return JSONResponse(content={
         "status": "success",
         "message": "Note created successfully",
-        "note_id": str(note_id)
+        "note_id": str(note_id),
+        "updated_at": (investigation_service.get_note(investigation_id, note_id) or {}).get("updated_at"),
     }, status_code=201)
 
 
@@ -703,16 +707,22 @@ def get_note(investigation_id: UUID, note_id: UUID) -> JSONResponse:
 
 @router.put("/{investigation_id}/notes/{note_id}")
 def update_note(investigation_id: UUID, note_id: UUID, note: NoteUpdate) -> JSONResponse:
-    success = investigation_service.update_note(
-        investigation_id=investigation_id,
-        note_id=note_id,
-        title=note.title,
-        content=note.content,
-        tags=note.tags
-    )
-    if not success:
+    try:
+        saved = investigation_service.update_note(
+            investigation_id=investigation_id,
+            note_id=note_id,
+            title=note.title,
+            content=note.content,
+            tags=note.tags,
+            base_updated_at=note.base_updated_at,
+        )
+    except NoteConflict as e:
+        return JSONResponse(status_code=409, content={
+            "detail": "This note was changed in another tab or window", "note": e.note})
+    if not saved:
         raise HTTPException(status_code=404, detail=f"Note with ID {note_id} not found")
-    return JSONResponse(content={"status": "success", "message": "Note updated successfully"})
+    return JSONResponse(content={"status": "success", "message": "Note updated successfully",
+                                 "updated_at": saved["updated_at"]})
 
 
 @router.delete("/{investigation_id}/notes/{note_id}")

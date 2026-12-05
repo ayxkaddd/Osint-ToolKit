@@ -118,3 +118,24 @@ def test_trash_endpoints(client, investigation):
     assert restored.status_code == 200 and restored.json()["investigation"]["investigation_id"] == investigation
     assert client.post(f"/api/investigations/trash/{trash_id}/restore").status_code == 404
     assert client.post("/api/investigations/trash/..%2Fx/restore").status_code == 404
+
+
+def test_a_note_saved_in_another_tab_is_not_written_over(client, investigation):
+    base = f"/api/investigations/{investigation}/notes"
+    created = client.post(base, json={"title": "n", "content": "first", "note_type": "manual"}).json()
+    note_id, opened_at = created["note_id"], created["updated_at"]
+    assert opened_at
+
+    # tab A saves; tab B still has the version it opened
+    a = client.put(f"{base}/{note_id}", json={"content": "from tab A", "base_updated_at": opened_at})
+    assert a.status_code == 200 and a.json()["updated_at"] != opened_at
+    b = client.put(f"{base}/{note_id}", json={"content": "from tab B", "base_updated_at": opened_at})
+    assert b.status_code == 409 and b.json()["note"]["content"] == "from tab A"
+
+    # "Keep mine": saved again from the version it was shown
+    keep = client.put(f"{base}/{note_id}", json={"content": "from tab B",
+                                                 "base_updated_at": b.json()["note"]["updated_at"]})
+    assert keep.status_code == 200
+    assert client.get(f"{base}/{note_id}").json()["note"]["content"] == "from tab B"
+    # without a version (older pages, the CLI) a save still goes through
+    assert client.put(f"{base}/{note_id}", json={"content": "plain"}).status_code == 200
