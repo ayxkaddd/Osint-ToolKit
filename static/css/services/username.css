@@ -9,21 +9,6 @@ to {
     }
 }
 
-/* Added shimmer animation for progress bar */
-@keyframes shimmer {
-0% {
-        background-position: -1000px 0;
-    }
-100% {
-        background-position: 1000px 0;
-    }
-}
-
-.shimmer {
-    background: linear-gradient(90deg, #9333ea 0%, #a855f7 50%, #9333ea 100%);
-    background-size: 1000px 100%;
-    animation: shimmer 2s infinite linear;
-}
 .fade-in {
     animation: fadeInUp 0.4s ease-out;
 }
@@ -255,7 +240,7 @@ to {
 .username-progress {
     height: 0.35rem;
     border-radius: 999px;
-    background: #1e2635;
+    background: #24283b;
     overflow: hidden;
     margin-bottom: 0.75rem;
 }

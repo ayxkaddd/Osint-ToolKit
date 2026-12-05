@@ -65,7 +65,7 @@ import {
     telegramName,
     trackerTag,
 } from './lib/pivots.js';
-import { externalSitesHtml, sharedCache } from './lib/identifiers.js';
+import { externalSitesHtml, sharedCache, watchEarlierLookups } from './lib/identifiers.js';
 import { openImageViewer } from './lib/image_viewer.js';
 import { LOOKUP_EXAMPLES_HINT, phoneSuggestionsHtml, setupLinkHtml } from './lib/lookup_box.js';
 import { faIcon } from './lib/icons.js';
@@ -137,6 +137,7 @@ window.nsLookupSuggestion = nsLookupSuggestion;
 window.openCreateInvestigationModal = openCreateInvestigationModal;
 window.externalSearchesFor = externalSearchesFor;
 window.externalSitesHtml = externalSitesHtml;
+window.watchEarlierLookups = watchEarlierLookups;
 window.pivotKeyType = pivotKeyType;
 window.TEXT_IDENTIFIER_RE = TEXT_IDENTIFIER_RE;
 

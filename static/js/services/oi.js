@@ -302,3 +302,13 @@ els.searchModeBtns.forEach((button) => {
 setActiveTypeButton(els.queryTypeBtns[0]);
 setActiveSearchMode(els.searchModeBtns[0]);
 updateCredits();
+
+// Already looked up in this investigation (OSINT Industries credits)
+const recheckEarlierOi = watchEarlierLookups({
+    input: document.getElementById('queryInput'),
+    note: document.getElementById('earlierLookup'),
+    type: () => document.getElementById('queryType').value,
+    counts: (lookup) => lookup.service === 'oi',
+    page: '/oi',
+});
+document.querySelectorAll('.query-type-btn').forEach((btn) => btn.addEventListener('click', () => recheckEarlierOi()));

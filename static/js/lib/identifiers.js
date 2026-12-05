@@ -1,5 +1,5 @@
 // Identifiers seen elsewhere: other sites, earlier lookups, other investigations.
-import { escapeAttr, escapeHtml, safeUrl } from './dom.js';
+import { escapeAttr, escapeHtml, safeUrl, timeAgo } from './dom.js';
 import { ENTITY_LABELS } from './history.js';
 import { currentInvestigationId } from './investigations.js';
 import { closePivotMenu, openPivotMenu, pivotMenuAnchor } from './pivots.js';
@@ -40,6 +40,42 @@ export async function earlierLookups(investigationId, type, value) {
     } catch (e) {
         return [];
     }
+}
+
+// "Looked up here before": a line under a paid module's input while the value typed was
+// already looked up in the current investigation, so the same lookup isn't paid twice.
+//   input: the field; note: where the line goes; type(): the identifier type of what is
+//   typed (null: nothing to check); counts(lookup): whether an earlier lookup is this
+//   module's; page: the module page that opens a saved result
+export function watchEarlierLookups({ input, note, type, counts, page }) {
+    let timer = null;
+    let asked = 0;
+    async function check() {
+        const ask = ++asked;
+        const value = input.value.trim();
+        const kind = value ? type(value) : null;
+        if (!kind || !currentInvestigationId) {
+            note.classList.add('hidden');
+            return;
+        }
+        const lookups = (await earlierLookups(currentInvestigationId, kind, value)).filter(counts);
+        if (ask !== asked) return; // typed on meanwhile
+        if (!lookups.length) {
+            note.classList.add('hidden');
+            return;
+        }
+        const last = lookups[0];
+        const open = `${page}?load_result=${encodeURIComponent(last.result_id)}&investigation=${encodeURIComponent(currentInvestigationId)}`;
+        note.innerHTML = `<i class="fas fa-clock-rotate-left mr-1" aria-hidden="true"></i>Already looked up in this investigation ${escapeHtml(timeAgo(last.timestamp))}${lookups.length > 1 ? ` (${lookups.length} times)` : ''} · <a href="${escapeAttr(open)}" class="underline hover:text-white">open it</a>`;
+        note.classList.remove('hidden');
+    }
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(check, 400);
+    });
+    document.addEventListener('investigation:changed', check);
+    check();
+    return check;
 }
 
 document.addEventListener('click', (event) => {

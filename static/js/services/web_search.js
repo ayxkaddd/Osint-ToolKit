@@ -402,3 +402,15 @@ document.addEventListener('DOMContentLoaded', function () {
         return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=16`;
     }
 });
+
+// Already searched in this investigation (SerpAPI searches)
+const recheckEarlierDorks = watchEarlierLookups({
+    input: document.getElementById('searchInput'),
+    note: document.getElementById('earlierLookup'),
+    type: () =>
+        ({ full_name: 'name' })[document.getElementById('inputType').value] ||
+        document.getElementById('inputType').value,
+    counts: (lookup) => lookup.service === 'web_search',
+    page: '/websearch',
+});
+document.getElementById('inputType').addEventListener('change', () => recheckEarlierDorks());

@@ -2893,3 +2893,13 @@ registerActions({
     getSharedGroups,
     getSharedGroupsWith,
 });
+
+// Already looked up in this investigation (Funstat credits)
+const recheckEarlierFunstat = watchEarlierLookups({
+    input: document.getElementById('userSearchInput'),
+    note: document.getElementById('earlierLookup'),
+    type: (value) => (/^\d+$/.test(cleanUserSearch(value)) ? 'telegram_id' : 'telegram_username'),
+    counts: (lookup) => lookup.service === 'funstat',
+    page: '/funstat',
+});
+document.getElementById('userSearchType').addEventListener('change', () => recheckEarlierFunstat());

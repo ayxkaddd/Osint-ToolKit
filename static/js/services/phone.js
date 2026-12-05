@@ -138,3 +138,12 @@ searchButton.addEventListener('click', performHLRLookup);
 phoneInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') analyzePhones();
 });
+
+// Already looked up with HLR in this investigation (seven.io credit); one number at a time
+watchEarlierLookups({
+    input: phoneInput,
+    note: document.getElementById('earlierLookup'),
+    type: (value) => (/[,;\n]/.test(value) ? null : 'phone'),
+    counts: (lookup) => lookup.service === 'hlr',
+    page: '/phone',
+});
