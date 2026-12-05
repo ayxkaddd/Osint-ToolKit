@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile as FormUpload
 from utils.investigation_decorator import live_result
 from services.entities import browser_regions, extract_entities, phone_suggestions
+from services.investigations.constants import TRASH_DAYS
 from services.investigations.graph import GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
@@ -150,6 +151,24 @@ def list_all_investigations() -> JSONResponse:
         "count": len(investigations),
         "investigations": investigations
     })
+
+
+@router.get("/trash")
+def list_trash() -> JSONResponse:
+    """Deleted investigations that can still be restored."""
+    return JSONResponse(content={"items": investigation_service.list_trash(), "days": TRASH_DAYS})
+
+
+@router.post("/trash/{trash_id}/restore")
+def restore_from_trash(trash_id: str) -> JSONResponse:
+    try:
+        investigation_id = investigation_service.restore_investigation(trash_id)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    if investigation_id is None:
+        raise HTTPException(status_code=404, detail="Not in the trash (deleted for good after "
+                                                    f"{TRASH_DAYS} days)")
+    return JSONResponse(content={"investigation": investigation_service.get_investigation_info(investigation_id)})
 
 
 @router.get("/results/legacy")
@@ -485,12 +504,12 @@ async def update_investigation(investigation_id: UUID, request: Request) -> JSON
 
 @router.delete("/{investigation_id}")
 def delete_investigation(investigation_id: UUID) -> JSONResponse:
-    """Delete investigation and all its results"""
+    """Move an investigation and all its results to the trash (restorable for TRASH_DAYS)."""
     if not investigation_service.delete_investigation(investigation_id):
         raise HTTPException(status_code=404, detail=f"Investigation with ID {investigation_id} not found")
     return JSONResponse(content={
         "status": "success",
-        "message": f"Investigation {investigation_id} deleted successfully"
+        "message": f"Moved to the trash: it can be restored for {TRASH_DAYS} days"
     })
 
 

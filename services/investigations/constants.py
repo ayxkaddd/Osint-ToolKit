@@ -91,3 +91,6 @@ TARGET_KEYS = (
     "gaia_id", "bssid", "drive_url", "url", "link", "links", "term", "input",
     "target", "group_id", "id", "domains", "filename", "image", "title",
 )
+
+# Deleted investigations stay restorable this long (investigation_results/.trash)
+TRASH_DAYS = 30

@@ -1032,7 +1032,7 @@ function exportResults() {
 async function deleteInvestigation() {
     const name = currentInvestigation ? currentInvestigation.name : 'this investigation';
     const sure = await appConfirm(
-        `All ${resultsWord(allResults.length)} and its notes are deleted. This cannot be undone.`,
+        `It goes to the trash with its ${resultsWord(allResults.length)} and notes, and can be restored from Investigations for 30 days.`,
         {
             title: `Delete "${name}"?`,
             confirmLabel: 'Delete investigation',

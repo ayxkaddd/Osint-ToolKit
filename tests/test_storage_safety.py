@@ -82,3 +82,39 @@ def test_writes_reach_the_disk_before_the_rename(store, monkeypatch):
     monkeypatch.setattr(storage.os, "fsync", lambda fd: (synced.append(fd), real(fd)))
     _case(store, results=1)
     assert synced
+
+
+def test_a_deleted_investigation_can_be_restored(store):
+    inv = _case(store, "Gone")
+    assert store.delete_investigation(inv)
+    assert store.get_investigation_info(inv) is None
+    [item] = store.list_trash()
+    assert item["name"] == "Gone" and item["results_count"] == 3
+    assert store.restore_investigation(item["trash_id"]) == inv
+    assert store.get_investigation_info(inv)["name"] == "Gone"
+    assert len(store.get_investigation_results(inv)) == 3
+    assert store.list_trash() == []
+
+
+def test_old_trash_is_emptied(store, monkeypatch):
+    import json
+    from services.investigations import cases
+    inv = _case(store, results=0)
+    store.delete_investigation(inv)
+    [item] = store.list_trash()
+    meta = store._trash_dir / item["trash_id"] / "trash.json"
+    data = json.loads(meta.read_text(encoding="utf-8"))
+    data["deleted_at"] = "2000-01-01T00:00:00"
+    meta.write_text(json.dumps(data), encoding="utf-8")
+    store._empty_old_trash()
+    assert store.list_trash() == [] and cases.TRASH_DAYS == 30
+
+
+def test_trash_endpoints(client, investigation):
+    assert client.delete(f"/api/investigations/{investigation}").status_code == 200
+    items = client.get("/api/investigations/trash").json()["items"]
+    trash_id = next(i["trash_id"] for i in items if i["investigation_id"] == investigation)
+    restored = client.post(f"/api/investigations/trash/{trash_id}/restore")
+    assert restored.status_code == 200 and restored.json()["investigation"]["investigation_id"] == investigation
+    assert client.post(f"/api/investigations/trash/{trash_id}/restore").status_code == 404
+    assert client.post("/api/investigations/trash/..%2Fx/restore").status_code == 404

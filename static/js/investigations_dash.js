@@ -91,6 +91,7 @@ async function loadDashboardInvestigations() {
             updateDashboardStatistics();
             filterDashboardInvestigations();
         }
+        loadDashboardTrash();
     } catch (error) {
         console.error('Error loading investigations:', error);
         showDashboardNotification('Failed to load investigations', 'error');
@@ -100,6 +101,56 @@ async function loadDashboardInvestigations() {
 
         if (loadingIndicator) loadingIndicator.classList.add('hidden');
         if (investigationsGrid) investigationsGrid.classList.remove('hidden');
+    }
+}
+
+// Deleted investigations, restorable for some days (investigation_results/.trash)
+async function loadDashboardTrash() {
+    const section = document.getElementById('dashboardTrash');
+    const list = document.getElementById('dashboardTrashList');
+    if (!section || !list) return;
+    let data;
+    try {
+        const response = await fetch('/api/investigations/trash');
+        if (!response.ok) return;
+        data = await response.json();
+    } catch (error) {
+        return; // the list is a convenience
+    }
+    section.classList.toggle('hidden', !data.items.length);
+    document.getElementById('dashboardTrashDays').textContent = data.days;
+    list.innerHTML = data.items
+        .map(
+            (item) => `
+        <li class="flex items-center justify-between gap-3 py-2 border-t border-gray-800 first:border-t-0">
+            <div class="min-w-0">
+                <span class="text-gray-200">${escapeHtml(item.name || 'Untitled')}</span>
+                <span class="text-xs text-gray-500 ml-2">${escapeHtml(resultsCountText(item.results_count))} · deleted ${escapeHtml(timeAgo(item.deleted_at))}</span>
+            </div>
+            <button type="button" data-click="restoreDashboardInvestigation" data-args="${clickArgs(item.trash_id)}" class="btn-ghost text-sm shrink-0">
+                <i class="fas fa-rotate-left mr-1.5"></i>Restore
+            </button>
+        </li>`
+        )
+        .join('');
+}
+
+function resultsCountText(count) {
+    return `${count || 0} result${count === 1 ? '' : 's'}`;
+}
+
+async function restoreDashboardInvestigation(trashId) {
+    try {
+        const response = await fetch(`/api/investigations/trash/${encodeURIComponent(trashId)}/restore`, {
+            method: 'POST',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+        showDashboardNotification(`Restored "${data.investigation.name}"`, 'success');
+        await loadDashboardInvestigations();
+        if (window.loadInvestigationsDropdown) window.loadInvestigationsDropdown();
+    } catch (error) {
+        showDashboardNotification(`Could not restore it: ${error.message}`, 'error');
     }
 }
 
@@ -425,11 +476,14 @@ async function deleteDashboardInvestigation() {
     if (!dashboardSelectedInvestigationId) return;
 
     const inv = dashboardInvestigations.find((i) => i.investigation_id === dashboardSelectedInvestigationId);
-    const sure = await appConfirm('All its saved results and notes are removed. This cannot be undone.', {
-        title: `Delete ${inv ? `"${inv.name}"` : 'this investigation'}?`,
-        confirmLabel: 'Delete investigation',
-        danger: true,
-    });
+    const sure = await appConfirm(
+        'It goes to the trash with its results and notes, and can be restored below for 30 days.',
+        {
+            title: `Delete ${inv ? `"${inv.name}"` : 'this investigation'}?`,
+            confirmLabel: 'Delete investigation',
+            danger: true,
+        }
+    );
     if (!sure) return;
 
     try {
@@ -438,7 +492,7 @@ async function deleteDashboardInvestigation() {
         });
 
         if (response.ok) {
-            showDashboardNotification('Investigation deleted successfully', 'success');
+            showDashboardNotification('Moved to the trash', 'success');
             if (currentActiveInvestigationId === dashboardSelectedInvestigationId) {
                 currentActiveInvestigationId = null;
             }
@@ -510,4 +564,5 @@ registerActions({
     closeEditDashboardInvestigationModal,
     submitEditInvestigation,
     deleteDashboardInvestigation,
+    restoreDashboardInvestigation,
 });
