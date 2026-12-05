@@ -11,6 +11,8 @@ from contextlib import asynccontextmanager
 import logging
 import time
 from collections import defaultdict, deque
+from typing import Optional
+from urllib.parse import urlencode
 
 from models.auth_models import AuthDetails
 from routes import (
@@ -39,7 +41,7 @@ from routes import (
     telegram_routes,
     funstat_routes,
 )
-from auth.auth_handler import AuthHandler
+from auth.auth_handler import TOKEN_TTL, AuthHandler
 from services import plugin_loader
 from utils import single_process
 from utils.config import get_setting, load_env
@@ -143,15 +145,35 @@ class OsintFramework:
     def setup_static_files(self):
         self.app.mount("/static", StaticFiles(directory="static"), name="static")
 
-    def _is_authenticated(self, request: Request) -> bool:
+    def _session(self, request: Request) -> Optional[dict]:
+        """The login's claims, or None when there is no valid login."""
         token = request.cookies.get("access_token")
         if not token:
-            return False
+            return None
         try:
-            self.auth_handler.decode_token(token)
-            return True
+            return self.auth_handler.decode_payload(token)
         except HTTPException:
-            return False
+            return None
+
+    def _is_authenticated(self, request: Request) -> bool:
+        return self._session(request) is not None
+
+    def _set_session_cookie(self, response: Response, request: Request, email: str) -> None:
+        response.set_cookie(
+            key="access_token",
+            value=self.auth_handler.encode_token(email),
+            httponly=True,
+            secure=self._cookie_secure(request),
+            samesite="lax",
+            max_age=int(TOKEN_TTL.total_seconds()),
+        )
+
+    @staticmethod
+    def _safe_next(value: Optional[str]) -> Optional[str]:
+        """A page of this app to go back to after logging in (never another site)."""
+        if value and value.startswith("/") and not value.startswith(("//", "/\\")) and "\n" not in value:
+            return value
+        return None
 
     @staticmethod
     def _wants_json(path: str) -> bool:
@@ -194,18 +216,26 @@ class OsintFramework:
                 return JSONResponse({"detail": "Setup is not complete"}, status_code=503)
             return RedirectResponse(url="/setup")
 
+        session = self._session(request)
         # Already logged in (valid, unexpired token): the login page goes to the dashboard
-        if path == "/" and request.method == "GET" and self._is_authenticated(request):
-            return RedirectResponse(url="/dashboard")
+        if path == "/" and request.method == "GET" and session:
+            return RedirectResponse(url=self._safe_next(request.query_params.get("next")) or "/dashboard")
 
         if path in PUBLIC_PATHS or path in PUBLIC_AFTER_SETUP:
             return await call_next(request)
 
-        if self._is_authenticated(request):
-            return await call_next(request)
+        if session:
+            response = await call_next(request)
+            if self.auth_handler.needs_renewal(session):
+                self._set_session_cookie(response, request, session["sub"])
+            return response
 
         if self._wants_json(path):
             return JSONResponse({"detail": "Not authenticated"}, status_code=401)
+        if request.method == "GET" and path != "/":
+            # back to this page after logging in
+            target = path + (f"?{request.url.query}" if request.url.query else "")
+            return RedirectResponse(url="/?" + urlencode({"next": target}))
         return RedirectResponse(url="/")
 
     async def _setup_gate(self, request: Request, call_next):
@@ -274,15 +304,7 @@ class OsintFramework:
                 raise HTTPException(status_code=401, detail='Invalid credentials')
 
             self.failed_logins.pop(ip, None)
-            token = self.auth_handler.encode_token(root_email)
-            response.set_cookie(
-                key="access_token",
-                value=token,
-                httponly=True,
-                secure=self._cookie_secure(request),
-                samesite="lax",
-                max_age=86400
-            )
+            self._set_session_cookie(response, request, root_email)
             return {"success": True}
 
         @self.app.post("/logout")

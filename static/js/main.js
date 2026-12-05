@@ -20,6 +20,7 @@ import {
     safeUrl,
     showTemporaryNotification,
     timeAgo,
+    watchSession,
 } from './lib/dom.js';
 import {
     clearCurrentInvestigation,
@@ -138,3 +139,6 @@ window.externalSearchesFor = externalSearchesFor;
 window.externalSitesHtml = externalSitesHtml;
 window.pivotKeyType = pivotKeyType;
 window.TEXT_IDENTIFIER_RE = TEXT_IDENTIFIER_RE;
+
+// one notice when the login runs out (lib/dom.js), set before any page script fetches
+watchSession();
