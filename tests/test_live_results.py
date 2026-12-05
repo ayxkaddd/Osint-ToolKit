@@ -80,3 +80,42 @@ def test_routes_with_generic_parameters_can_be_recorded():
         return {}
 
     assert "request" in route.__signature__.parameters and "_investigation_request" not in route.__signature__.parameters
+
+
+def test_a_finished_stream_is_saved_off_the_event_loop(client, investigation, monkeypatch):
+    """Saving a large result takes a while: in a worker thread, so other requests go on."""
+    import threading
+    from utils import investigation_decorator
+
+    real_save = investigation_decorator._save
+    saved_in = []
+
+    def save(*args, **kwargs):
+        saved_in.append(threading.current_thread())
+        return real_save(*args, **kwargs)
+
+    monkeypatch.setattr(investigation_decorator, "_save", save)
+
+    async def run():
+        response = await _route([{"n": 1}])(value="x", investigation_id=investigation,
+                                            _investigation_request=None, _investigation_response=None)
+        async for _chunk in response.body_iterator:
+            pass
+        return threading.current_thread(), response.headers[RESULT_ID_HEADER]
+
+    loop_thread, result_id = asyncio.run(run())
+    assert saved_in and saved_in[0] is not loop_thread
+    assert _get(client, investigation, result_id).json()["result"]["result"]["items"] == [1]
+
+
+def test_a_stream_stopped_by_the_client_is_saved_as_partial(client, investigation):
+    async def run():
+        response = await _route([{"n": 1}, {"n": 2}, {"n": 3}])(
+            value="x", investigation_id=investigation, _investigation_request=None, _investigation_response=None)
+        async for _chunk in response.body_iterator:
+            break
+        await response.body_iterator.aclose()
+        return response.headers[RESULT_ID_HEADER]
+
+    saved = _get(client, investigation, asyncio.run(run())).json()["result"]
+    assert saved["result"]["items"] == [1] and saved["partial"] is True

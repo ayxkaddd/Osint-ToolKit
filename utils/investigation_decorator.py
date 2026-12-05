@@ -40,6 +40,7 @@ from collections.abc import Callable
 from uuid import UUID
 
 import anyio
+import anyio.to_thread
 from fastapi import UploadFile
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
@@ -199,18 +200,21 @@ def _tee_stream(response: StreamingResponse, on_complete: Callable[[str, bool], 
                 yield chunk
             completed = True
         finally:
-            if not completed and hasattr(original, "aclose"):
-                # Client went away mid-stream: stop the producer (shielded, since
-                # anyio keeps re-raising cancellation inside a cancelled scope)
-                with anyio.CancelScope(shield=True):
+            # Shielded: when the client went away, anyio keeps re-raising cancellation
+            # inside the cancelled scope, and the stream must still be stopped and saved
+            with anyio.CancelScope(shield=True):
+                if not completed and hasattr(original, "aclose"):
                     try:
-                        await original.aclose()
+                        await original.aclose()   # stop the producer
                     except Exception:
                         pass
-            try:
-                on_complete(b"".join(chunks).decode("utf-8", errors="replace"), completed)
-            except Exception:
-                logger.exception("Failed to save streamed investigation result")
+                try:
+                    # In a worker thread: saving a large result takes a while (entities,
+                    # cards), and the event loop serves every other request meanwhile
+                    await anyio.to_thread.run_sync(
+                        on_complete, b"".join(chunks).decode("utf-8", errors="replace"), completed)
+                except Exception:
+                    logger.exception("Failed to save streamed investigation result")
 
     response.body_iterator = tee()
 

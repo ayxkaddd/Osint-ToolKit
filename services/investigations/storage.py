@@ -43,11 +43,14 @@ def _read_json(path: Path, default):
 def _write_json_atomic(path: Path, data, compact: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
+    # One string, written at once: json.dump() to a file always takes the pure-Python
+    # encoder, about 2.5 times slower on a large entities.json or cards.json
+    if compact:
+        text = json.dumps(data, separators=(",", ":"), default=str)
+    else:
+        text = json.dumps(data, indent=2, default=str)
     with open(tmp, 'w', encoding="utf-8") as f:
-        if compact:
-            json.dump(data, f, separators=(",", ":"), default=str)
-        else:
-            json.dump(data, f, indent=2, default=str)
+        f.write(text)
     os.replace(tmp, path)
 
 
