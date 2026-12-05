@@ -949,8 +949,67 @@ function renderUsernameSearch(data) {
         </div>`;
 }
 
+// seven.io's values ("assumed_not_ported", roaming as an object) in words
+function hlrWords(value) {
+    if (value === null || value === undefined || value === '') return '';
+    if (typeof value === 'object')
+        return Object.entries(value)
+            .filter(([, v]) => v !== null && v !== '')
+            .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+            .join(', ');
+    return String(value).replace(/_/g, ' ');
+}
+
+// One number of a seven.io HLR lookup (also used by the phone page)
+function hlrNumberCard(row) {
+    const current = row.current_carrier || {};
+    const original = row.original_carrier || {};
+    const reachable = hlrWords(row.reachable);
+    const tone =
+        row.reachable === 'reachable'
+            ? 'text-emerald-300'
+            : row.reachable === 'absent' || row.reachable === 'bad_number'
+              ? 'text-amber-300'
+              : 'text-gray-300';
+    const fact = (label, value) =>
+        value
+            ? `<div class="min-w-0"><div class="text-xs text-gray-500">${escapeHtml(label)}</div><div class="text-gray-100 break-words">${escapeHtml(value)}</div></div>`
+            : '';
+    const moved = original.name && original.name !== current.name;
+    return `
+        <div class="card">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-3 min-w-0">
+                    ${pivotText('phone', row.phone, row.phone)}
+                    <span class="text-sm text-gray-400">${escapeHtml(row.country || '')}</span>
+                </div>
+                <span class="text-sm ${row.ok ? tone : 'text-red-300'}">${escapeHtml(row.ok ? reachable || 'reachability unknown' : row.message || 'lookup failed')}</span>
+            </div>
+            ${
+                row.ok
+                    ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mt-4">
+                ${fact('Network now', [current.name, current.network_type].filter(Boolean).join(' · '))}
+                ${fact('Network code', current.network_code)}
+                ${fact(moved ? 'Original network (ported away)' : 'Original network', original.name)}
+                ${fact('Valid', hlrWords(row.valid))}
+                ${fact('Ported', hlrWords(row.ported))}
+                ${fact('Roaming', hlrWords(row.roaming))}
+                ${fact('GSM status', row.gsm_message)}
+            </div>`
+                    : ''
+            }
+        </div>`;
+}
+
 function renderHlr(data) {
     const results = (data && data.results) || [];
+    if (data && data.provider === 'seven.io')
+        return `
+        <div class="space-y-3">
+            ${data.balance ? `<p class="text-sm text-gray-400">Balance after the lookup: <span class="text-gray-200">${escapeHtml(data.balance)}</span></p>` : ''}
+            ${results.length ? results.map(hlrNumberCard).join('') : '<p class="text-gray-400 text-sm">No numbers in this lookup.</p>'}
+        </div>`;
+    // smsc.ru lookups saved before seven.io
     return `
         <div class="space-y-3">
             <div class="grid grid-cols-2 gap-3">

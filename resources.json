@@ -210,7 +210,13 @@
             "tags": [
                 "HLR",
                 "OSINT"
-            ]
+            ],
+            "settings": {
+                "SEVEN_API_KEY": {
+                    "type": "password",
+                    "label": "seven.io API Key (HLR lookups)"
+                }
+            }
         },
         {
             "name": "Face Search",

@@ -627,10 +627,36 @@ def read_phone(result: dict, method: str, subject: list[str]) -> list[dict[str, 
                                    ("Note", result.get("note"))]))]
 
 
+def _hlr_words(value: Any) -> Optional[str]:
+    """seven.io's values ("assumed_not_ported", {"roaming_country_code": ...}) in words."""
+    if isinstance(value, dict):
+        value = ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in value.items() if v not in (None, ""))
+    if value is None or value == "":
+        return None
+    return _text(str(value).replace("_", " "), 80) or None
+
+
 def read_hlr(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
     cards = []
     for i, row in enumerate(result.get("results") or []):
-        if isinstance(row, dict) and row.get("status") == "OK":
+        if isinstance(row, dict) and "ok" in row:   # seven.io
+            current = row.get("current_carrier") or {}
+            original = row.get("original_carrier") or {}
+            if not row.get("ok") or not current.get("name"):
+                continue
+            found = card("network", [f"results[{i}]"], current["name"], relation="network now",
+                         key=f"network:hlr:{row.get('phone')}", subtitle=_text(row.get("country"), 60) or None,
+                         facts=facts_from([("Reachable", _hlr_words(row.get("reachable"))),
+                                           ("Ported", _hlr_words(row.get("ported"))),
+                                           ("Roaming", _hlr_words(row.get("roaming"))),
+                                           ("Network code", current.get("network_code")),
+                                           ("Network type", current.get("network_type")),
+                                           ("Original network", original.get("name")
+                                            if original.get("name") != current.get("name") else None)]))
+            if row.get("phone"):
+                found["under"] = ("phone", row["phone"])
+            cards.append(found)
+        elif isinstance(row, dict) and row.get("status") == "OK":   # smsc.ru, before seven.io
             found = card("network", [f"results[{i}]"], row.get("operator") or "Network", relation="network now",
                          key=f"network:hlr:{row.get('phone')}", subtitle=_text(row.get("region"), 60) or None,
                          facts=facts_from([("Operator", row.get("operator")), ("Region", row.get("region")),

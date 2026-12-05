@@ -146,7 +146,12 @@
             const data = await fetch('/api/modules/balances').then((r) => r.json());
             const entries = Object.entries(data.balances || {});
             if (!entries.length) return;
-            const names = { oi: 'OSINT Industries credits', web_search: 'SerpAPI', funstat: 'Funstat (last seen)' };
+            const names = {
+                oi: 'OSINT Industries credits',
+                web_search: 'SerpAPI',
+                funstat: 'Funstat (last seen)',
+                hlr: 'seven.io (HLR)',
+            };
             box.innerHTML = `<div class="flex flex-wrap gap-3">${entries
                 .map(
                     ([k, v]) =>

@@ -375,8 +375,27 @@ def validate_virustotal_api(api_key: str) -> dict[str, Any]:
         return {"valid": False, "message": f"Connection error: {describe(e)}"}
 
 
+def validate_seven_api(api_key: str) -> dict[str, Any]:
+    """Validate a seven.io API key (HLR lookups) by reading the balance: free."""
+    try:
+        response = httpx.get("https://gateway.seven.io/api/balance", timeout=10, follow_redirects=True,
+                             headers={"X-Api-Key": api_key, "Accept": "application/json"})
+        if response.status_code in (401, 403):
+            return {"valid": False, "message": "Invalid API key"}
+        if response.status_code != 200:
+            return {"valid": False, "message": f"HTTP {response.status_code}"}
+        data = response.json()
+        if isinstance(data, dict) and data.get("amount") is not None:
+            return {"valid": True, "message": "API key is valid",
+                    "credits": f"{data['amount']} {data.get('currency') or ''}".strip()}
+        return {"valid": False, "message": "Invalid API key" if str(data) == "900" else f"seven.io answered {data}"}
+    except (httpx.HTTPError, ValueError) as e:  # ValueError: not JSON
+        return {"valid": False, "message": f"Connection error: {describe(e)}"}
+
+
 def validate_api_key(service: str, api_key: str) -> dict[str, Any]:
     validators = {
+        "seven": validate_seven_api,
         "hacker_target": validate_hacker_target_api,
         "osint_industries": validate_osint_industries_api,
         "whois_history": validate_whois_history_api,
@@ -711,6 +730,7 @@ def setup_apis(
     whois_history: Optional[str] = Form(None),
     securitytrails: Optional[str] = Form(None),
     virustotal: Optional[str] = Form(None),
+    seven: Optional[str] = Form(None),
     gitfive_venv: Optional[str] = Form(None),
     gitfive_script: Optional[str] = Form(None)
 ):
@@ -727,6 +747,8 @@ def setup_apis(
         api_config["SECURITYTRAILS_API_KEY"] = securitytrails.strip()
     if virustotal:
         api_config["VIRUSTOTAL_API_KEY"] = virustotal.strip()
+    if seven:
+        api_config["SEVEN_API_KEY"] = seven.strip()
     if gitfive_venv:
         api_config["GITFIVE_VENV_PATH"] = gitfive_venv.strip()
     if gitfive_script:
