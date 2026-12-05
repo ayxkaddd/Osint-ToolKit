@@ -225,7 +225,7 @@ def test_microsoft_checks_regional_domains(http):
     assert got["bob@hotmail.fr"] == "found" and got["bob@live.co.uk"] == "not_found" and len(got) == len(m.MS_DOMAINS)
 
 
-HTTP_PROVIDERS = [p for p in m.PROVIDERS if p.id not in ("gmail", "yandex", "mailde", "proton", "icloud")]
+HTTP_PROVIDERS = [p for p in m.PROVIDERS if p.id not in ("gmail", "icloud")]
 
 
 @pytest.mark.parametrize("provider", HTTP_PROVIDERS, ids=lambda p: p.id)
@@ -246,7 +246,7 @@ def test_names_a_provider_does_not_allow_are_skipped(http):
     assert result.status == "skipped" and http.calls == []
 
 
-def test_gravatar_proves_an_address_apple_and_proton_hide(http):
+def test_gravatar_proves_an_address_apple_hides(http):
     digest = hashlib.md5(b"bob@icloud.com").hexdigest()
     http.routes = [(digest, resp(body={"display_name": "Bob", "avatar_url": "https://gravatar.test/a.png"})),
                    ("api.gravatar.com", resp(404, ""))]
@@ -255,77 +255,89 @@ def test_gravatar_proves_an_address_apple_and_proton_hide(http):
     assert icloud.status == "found" and icloud.details["name"] == "Bob" and "gravatar_only" not in icloud.details
     # me.com and mac.com have no Gravatar here: still "can't tell", never "not registered"
     assert {r.email: r.status for r in results if r is not icloud} == {"bob@me.com": "skipped", "bob@mac.com": "skipped"}
-    [proton] = run(m._run_provider(m.PROVIDERS_BY_ID["proton"], "bob", http))
-    assert proton.status == "skipped" and "no longer" in proton.reason
 
 
 # ---------------------------------------------------------------------------
-# Mail servers: RCPT TO, nothing sent
+# Proton, Yandex, mail.de: checks that read around what the provider hides
 # ---------------------------------------------------------------------------
 
-def _fake_smtp(rcpt_reply: bytes):
-    async def handle(reader, writer):
-        writer.write(b"220 mx.test ESMTP\r\n")
-        while line := await reader.readline():
-            cmd = line.decode().upper()
-            if cmd.startswith(("EHLO", "HELO")):
-                writer.write(b"250-mx.test\r\n250 PIPELINING\r\n")
-            elif cmd.startswith("MAIL FROM"):
-                writer.write(b"250 OK\r\n")
-            elif cmd.startswith("RCPT TO"):
-                writer.write(rcpt_reply)
-            elif cmd.startswith("DATA"):
-                raise AssertionError("no mail may be sent")
-            elif cmd.startswith("QUIT"):
-                writer.write(b"221 bye\r\n")
-                break
-            await writer.drain()
-        writer.close()
-    return handle
+def proton_answer(kind):
+    if kind == "free":
+        return resp(200, {"Code": 1000})
+    suggestions = ["bob5986", "bob0342"] if kind == "taken" else []   # a decoy has none
+    return resp(409, {"Code": 12106, "Error": "Username already used", "Details": {"Suggestions": suggestions}})
 
 
-@pytest.mark.parametrize("reply,expected", [
-    (b"250 2.1.5 OK\r\n", True),
-    (b"550-5.1.1 The email account that you tried to reach does not exist\r\n550 5.1.1 more\r\n", False),
+@pytest.mark.parametrize("answers,expected", [
+    (["free"], "not_found"),
+    (["taken"], "found"),
+    (["decoy", "free"], "not_found"),
+    (["decoy", "decoy", "taken"], "found"),
 ])
-def test_smtp_rcpt(monkeypatch, reply, expected):
-    async def scenario():
-        server = await asyncio.start_server(_fake_smtp(reply), "127.0.0.1", 0)
-        port = server.sockets[0].getsockname()[1]
-        _patch_mx_and_port(monkeypatch, port)
-        async with server:
-            return await m.smtp_mailbox_exists("bob@mx.test")
-    assert run(scenario()) is expected
+def test_proton_tells_a_decoy_from_a_taken_name(http, answers, expected):
+    queue = list(answers)
+    http.routes = [("users/available", lambda method, url, kwargs: proton_answer(queue.pop(0)))]
+    [result] = run(m.check_proton("bob", http))
+    assert result.status == expected and not queue
+    assert "Name=bob%40proton.me" in http.calls[0][1] and http.calls[0][2]["headers"]["x-pm-appversion"]
+    if expected == "found":
+        assert "bob@pm.me" in result.aliases
 
 
-def test_smtp_block_is_an_error_not_a_missing_mailbox(monkeypatch):
-    async def scenario():
-        server = await asyncio.start_server(
-            _fake_smtp(b"550 5.7.1 Service unavailable; client host blocked using Spamhaus\r\n"), "127.0.0.1", 0)
-        _patch_mx_and_port(monkeypatch, server.sockets[0].getsockname()[1])
-        async with server:
-            await m.smtp_mailbox_exists("bob@mx.test")
-    with pytest.raises(m.CheckError, match="5.7.1"):
-        run(scenario())
+def test_proton_only_decoys_is_an_error(http):
+    http.routes = [("users/available", proton_answer("decoy"))]
+    with pytest.raises(m.CheckError, match="hid the answer"):
+        run(m.check_proton("bob", http))
+    assert len(http.calls) == m.PROTON_TRIES
 
 
-def test_smtp_port_25_blocked(monkeypatch):
-    _patch_mx_and_port(monkeypatch, 1)   # nothing listens there
-    with pytest.raises(m.CheckError, match="Port 25"):
-        run(m.smtp_mailbox_exists("bob@mx.test"))
+def test_proton_retired_app_version_is_an_error(http):
+    http.routes = [("users/available", resp(422, {"Code": 5003, "Error": "This web page is out of date"}))]
+    with pytest.raises(m.CheckError, match="needs updating"):
+        run(m.check_proton("bob", http))
 
 
-def _patch_mx_and_port(monkeypatch, port):
-    import dns.asyncresolver
+@pytest.mark.parametrize("status,body,expected", [
+    (200, {"result": {"uid": 0, "login": "test", "displayName": "Иван Иванов"}}, "found"),
+    (403, {"error": {"name": "ownerOtherwiseUserBindingError", "message": "owner must have music sid"}}, "found"),
+    (401, {"error": {"name": "ownerOtherwiseUserBindingError",
+                     "message": "User should be authenticated or ownerUid defined"}}, "not_found"),
+    (403, {"error": {"name": "forbidden", "message": "Access denied"}}, "error"),
+])
+def test_yandex_reads_the_music_user_lookup(http, status, body, expected):
+    http.routes = [("api.music.yandex.net/users/bob", resp(status, body)), ("api.gravatar.com", resp(404, ""))]
+    [result] = run(m._run_provider(m.PROVIDERS_BY_ID["yandex"], "bob", http))
+    assert result.status == expected
+    if expected == "found":
+        assert result.email == "bob@yandex.ru" and "bob@ya.ru" in result.aliases
 
-    class Mx:
-        preference, exchange = 10, "127.0.0.1."
 
-    async def resolve(domain, rtype, lifetime=None):
-        return [Mx()]
-    monkeypatch.setattr(dns.asyncresolver, "resolve", resolve)
-    real_open = asyncio.open_connection
-    monkeypatch.setattr(m.asyncio, "open_connection", lambda host, _port: real_open(host, port))
+def mailde(answers):
+    """answers: address -> (available, display)"""
+    def answer(method, url, kwargs):
+        address = base64.b64decode(url.rsplit("/", 1)[1]).decode()
+        available, display = answers.get(address, (True, ""))
+        return resp(200, {"email": address, "available": "true" if available else False, "display": display})
+    return [("signup.mail.de/de/availability/", answer), ("api.gravatar.com", resp(404, ""))]
+
+
+TAKEN = "Diese E-Mail-Adresse ist leider bereits vergeben."
+BLOCKED = "Die Verfügbarkeitsprüfung ist für Ihre IP vorübergehend gesperrt."
+
+
+@pytest.mark.parametrize("answers,expected", [
+    ({"bob@mail.de": (False, TAKEN)}, "found"),
+    ({}, "not_found"),
+    ({"bob@mail.de": (False, BLOCKED), "zzqxbobxqzz@mail.de": (False, BLOCKED)}, "error"),
+    ({"zzqxbobxqzz@mail.de": (False, TAKEN), "bob@mail.de": (False, TAKEN)}, "skipped"),   # a word mail.de refuses
+    ({"bob@mail.de": (False, "Etwas völlig Neues")}, "error"),
+])
+def test_mailde_reads_the_signup_check(http, answers, expected):
+    http.routes = mailde(answers)
+    [result] = run(m._run_provider(m.PROVIDERS_BY_ID["mailde"], "bob", http))
+    assert result.status == expected, result.to_dict()
+    if expected == "error" and answers.get("bob@mail.de", (0, ""))[1] == BLOCKED:
+        assert "this IP" in result.reason
 
 
 # ---------------------------------------------------------------------------
@@ -446,7 +458,7 @@ def test_saved_result_keeps_found_addresses_as_entities_only():
         {"event_type": "mailbox_result", "data": {"provider": "Microsoft", "email": "bob@outlook.com", "status": "found"}},
         {"event_type": "mailbox_result", "data": {"provider": "Microsoft", "email": "bob@hotmail.com", "status": "not_found"}},
         {"event_type": "mailbox_result", "data": {"provider": "Yandex", "email": "bob@yandex.ru", "status": "error",
-                                                   "reason": "Port 25 (mail servers) is blocked on this network"}},
+                                                   "reason": "Rate limited (HTTP 429) - try again later"}},
         {"event_type": "search_completed", "data": {"username": "bob", "total_checked": 0}},
     ]
     saved = reduce_username_search(events)
