@@ -24,6 +24,9 @@ class _Site(BaseHTTPRequestHandler):
             return self._send(200, f"{user} Followers")
         if self.path.startswith("/anyname/"):                          # one that says yes to any name
             return self._send(200, f"{user} Followers")
+        if self.path.startswith("/slow/"):
+            import time
+            time.sleep(0.5)
         if self.path.startswith("/redir/"):
             self.send_response(302)
             self.send_header("Location", "/home")
@@ -72,6 +75,23 @@ def test_search_results(server):
                        "JsonPost": "found", "Down": "error"}
     done = events[-1].data
     assert (done["total_found"], done["total_checked"]) == (2, 5)
+
+
+def test_a_found_account_is_reported_at_once_not_after_the_other_sites(server):
+    """The canary (a hit asked again with a made-up name) must not wait behind the sites still
+    queued for their turn, or the account only shows up when the search ends."""
+    from services.username_service import StreamingUsernameSearchService
+    found = {"name": "Found", "uri_check": server + "/found/{account}", "e_code": 200, "e_string": "Followers",
+             "m_code": 404, "m_string": "not found"}
+    slow = [{**found, "name": f"Slow{i}", "uri_check": server + f"/slow/{i}/{{account}}"} for i in range(12)]
+    service = StreamingUsernameSearchService(max_concurrent_requests=2, timeout_seconds=5,
+                                             connect_timeout_seconds=1, stream_delay=0)
+    service.get_metadata = lambda: {"sites": [found, *slow]}
+
+    async def run():
+        return [e async for e in service.stream_search("someuser")]
+    results = [e.data for e in asyncio.run(run()) if e.event_type.value == "site_result"]
+    assert results[0]["site_name"] == "Found" and results[0]["status"] == "found"
 
 
 # ---- pages in other encodings, blocks, and profile data from pages socid_extractor doesn't know ----

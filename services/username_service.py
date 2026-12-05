@@ -50,6 +50,7 @@ ACCOUNT = "{account}"  # where the username goes in WhatsMyName URLs and bodies
 # with megabytes (feeds, inline data) that would only slow the search down
 MAX_BODY_BYTES = 3 * 1024 * 1024
 CANARY_MIN = 10   # letters in a made-up name (a short random name can be a real account)
+CANARY_MAX_CONCURRENT = 10
 CHARSET_RE = re.compile(rb"""<meta[^>]+charset=["']?([A-Za-z0-9_.:-]+)""", re.I)
 
 # Pages that stand between us and the profile: a block or a challenge, not "not found"
@@ -388,6 +389,9 @@ class StreamingUsernameSearchService:
         self.semaphore = asyncio.Semaphore(max_concurrent_requests)
         self.proxy_semaphore = asyncio.Semaphore(PROXIED_MAX_CONCURRENT)
         self.deep_semaphore = asyncio.Semaphore(DEEP_MAX_CONCURRENT)
+        # The canaries' own slots: in the search's, a canary would wait behind every site
+        # still queued, and the account it confirms would only show when the search ends
+        self.canary_semaphore = asyncio.Semaphore(CANARY_MAX_CONCURRENT)
         # At most this many requests to one host at a time (sites sharing a host)
         self.per_host_limit = 5
         self._host_slots: dict = defaultdict(lambda: asyncio.Semaphore(self.per_host_limit))
@@ -853,15 +857,14 @@ class StreamingUsernameSearchService:
             "percentage": round((stats["checked"] / total) * 100, 2),
         }
 
-    async def _says_yes_to_anything(self, client: BrowserClient, site: dict, username: str,
-                                    semaphore: Optional[asyncio.Semaphore] = None) -> bool:
+    async def _says_yes_to_anything(self, client: BrowserClient, site: dict, username: str) -> bool:
         """The canary: the same site asked at once for a made-up name shaped like the
         username. "Found" again means the site says yes to any name: the hit is dropped,
         and the self-test learns it (no more searches there until it passes again)."""
         canary = canary_name(username)
         if not site_lists.username_fits(site, canary):
             return False
-        outcome = await self.check_single_site(client, site, canary, False, semaphore)
+        outcome = await self.check_single_site(client, site, canary, False, self.canary_semaphore)
         if outcome.result.status != CheckStatus.FOUND:
             return False
         site_health.health.record(site, site_health.YES_TO_ANYTHING, f"A made-up name ({canary}) came back as found")
@@ -880,7 +883,7 @@ class StreamingUsernameSearchService:
                   "url": site["uri_check"].replace(ACCOUNT, username), "searched": username}))
         outcome = await self.check_single_site(client, site, username, extract_profile, semaphore)
         result = outcome.result
-        if result.status == CheckStatus.FOUND and await self._says_yes_to_anything(client, site, username, semaphore):
+        if result.status == CheckStatus.FOUND and await self._says_yes_to_anything(client, site, username):
             result.status, result.url = CheckStatus.ERROR, site["uri_check"].replace(ACCOUNT, username)
             result.error_message = "Says \"found\" for any name (a made-up one was found too) - check it in a browser"
             outcome.response_text = None
