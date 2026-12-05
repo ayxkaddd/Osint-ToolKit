@@ -547,28 +547,9 @@ function openCreateInvestigationModal() {
     }
 }
 
+// The shared notification (main.js), under the name this page's calls use
 function showDashboardNotification(message, type = 'success') {
-    const notification = document.createElement('div');
-    const bgColor = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
-    const icon = type === 'success' ? 'circle-check' : type === 'error' ? 'circle-exclamation' : 'circle-info';
-
-    notification.className = `fixed bottom-4 right-4 ${bgColor} text-white px-5 py-3 rounded-lg shadow-lg shadow-black/40 transform transition duration-300 translate-y-full opacity-0 z-50 flex items-center gap-3`;
-    notification.innerHTML = `
-        <i class="${faIcon(icon)} w-5 text-[17px] text-center" aria-hidden="true"></i>
-        <span class="font-medium text-sm">${escapeHtml(message)}</span>
-    `;
-    document.body.appendChild(notification);
-
-    setTimeout(() => {
-        notification.classList.remove('translate-y-full', 'opacity-0');
-    }, 100);
-
-    setTimeout(() => {
-        notification.classList.add('translate-y-full', 'opacity-0');
-        setTimeout(() => {
-            notification.remove();
-        }, 300);
-    }, 3000);
+    showTemporaryNotification(message, type);
 }
 
 // Keep the grid in sync with changes made through the header selector / create modal
