@@ -77,8 +77,8 @@ def test_microsoft_found_missing_and_throttled(http):
         return resp(body={"IfExistsResult": 4})
     http.routes = [("GetCredentialType", answer)]
     got = statuses(run(m.check_microsoft("bob", http)))
-    assert got == {"bob@outlook.com": "found", "bob@hotmail.com": "not_found",
-                   "bob@live.com": "error", "bob@msn.com": "error"}
+    assert {k: got[k] for k in ("bob@outlook.com", "bob@hotmail.com", "bob@live.com", "bob@msn.com")} == {
+        "bob@outlook.com": "found", "bob@hotmail.com": "not_found", "bob@live.com": "error", "bob@msn.com": "error"}
 
 
 def test_mailru_reads_exists_and_a_block_is_an_error(http):
@@ -166,6 +166,65 @@ def test_duck(http, body, expected):
     assert http.calls[0][2]["headers"]["Content-Type"].startswith("multipart/form-data; boundary=")
 
 
+def test_emailn_asks_under_webmail(http):
+    def answer(method, url, kwargs):
+        return resp(200, "<available >0</available>" if "address=bob%40" in url else "<available >1</available>")
+    http.routes = [("www.emailn.de/webmail/index.php?action=checkAddressAvailability", answer)]
+    assert statuses(run(m.check_emailn("bob", http))) == {"bob@emailn.de": "found"}
+
+
+def test_iua_reads_free_and_error(http):
+    def answer(method, url, kwargs):
+        email = kwargs["content"].decode().split("=", 1)[1]
+        free, error = {"bob@i.ua": ("false", "false"), "bob@ua.fm": ("true", "false")}.get(email, ("false", "true"))
+        return resp(200, f"Subsys_JsHttpRequest_Js.dataReady('1', '', {{ 'login': '{email}','free': {free},'error': {error} }})",
+                    "text/plain")
+    http.routes = [("passport.i.ua/js/free.js", answer)]
+    assert statuses(run(m.check_iua("bob", http))) == {"bob@i.ua": "found", "bob@ua.fm": "not_found",
+                                                       "bob@email.ua": "error"}
+
+
+def test_hushmail_reads_the_username_message(http):
+    def form(message=None):
+        validation = {"hush_tos": "<div>You must agree</div>"}
+        if message:
+            validation["hush_username"] = f'<span class="inline-validation-message"><div>{message}</div></span>'
+        return resp(body={"formValidation": validation})
+
+    def answer(method, url, kwargs):
+        domain = kwargs["data"]["hush_domain"]
+        assert kwargs["data"]["hush_pass1"] == kwargs["data"]["hush_pass2"]
+        return {"hushmail.com": form("'bob' is not available"), "hush.com": form(),
+                "therapyemail.com": form("Usernames may only contain letters")}.get(domain, resp(body={"ok": 1}))
+    http.routes = [("secure.hushmail.com/signup/create", answer)]
+    results = {r.email: r for r in run(m.check_hushmail("bob", http))}
+    assert results["bob@hushmail.com"].status == "found" and results["bob@hush.com"].status == "not_found"
+    assert results["bob@therapyemail.com"].status == "error" and "letters" in results["bob@therapyemail.com"].reason
+    assert results["bob@counselingmail.com"].status == "error"
+
+
+def test_hushmail_skips_short_names(http):
+    results = run(m._run_provider(m.PROVIDERS_BY_ID["hushmail"], "ab", http))
+    assert {r.status for r in results} == {"skipped"} and http.calls == []
+
+
+@pytest.mark.parametrize("body,expected", [
+    ({"available": False, "suggestions": ["bob1"]}, "found"),
+    ({"available": True, "suggestions": []}, "not_found"),
+    ({"error": "Too many requests"}, "error"),
+])
+def test_xmail(http, body, expected):
+    http.routes = [("xmail.net/app/signup/checkusername", resp(200, body)), ("api.gravatar.com", resp(404, ""))]
+    assert run(m._run_provider(m.PROVIDERS_BY_ID["xmail"], "bob", http))[0].status == expected
+
+
+def test_microsoft_checks_regional_domains(http):
+    http.routes = [("GetCredentialType", lambda method, url, kwargs: resp(
+        body={"IfExistsResult": 5 if kwargs["json"]["Username"].endswith("hotmail.fr") else 1, "ThrottleStatus": 0}))]
+    got = statuses(run(m.check_microsoft("bob", http)))
+    assert got["bob@hotmail.fr"] == "found" and got["bob@live.co.uk"] == "not_found" and len(got) == len(m.MS_DOMAINS)
+
+
 HTTP_PROVIDERS = [p for p in m.PROVIDERS if p.id not in ("gmail", "yandex", "mailde", "proton", "icloud")]
 
 
@@ -191,8 +250,11 @@ def test_gravatar_proves_an_address_apple_and_proton_hide(http):
     digest = hashlib.md5(b"bob@icloud.com").hexdigest()
     http.routes = [(digest, resp(body={"display_name": "Bob", "avatar_url": "https://gravatar.test/a.png"})),
                    ("api.gravatar.com", resp(404, ""))]
-    [icloud] = run(m._run_provider(m.PROVIDERS_BY_ID["icloud"], "bob", http))
+    results = run(m._run_provider(m.PROVIDERS_BY_ID["icloud"], "bob", http))
+    icloud = next(r for r in results if r.email == "bob@icloud.com")
     assert icloud.status == "found" and icloud.details["name"] == "Bob" and "gravatar_only" not in icloud.details
+    # me.com and mac.com have no Gravatar here: still "can't tell", never "not registered"
+    assert {r.email: r.status for r in results if r is not icloud} == {"bob@me.com": "skipped", "bob@mac.com": "skipped"}
     [proton] = run(m._run_provider(m.PROVIDERS_BY_ID["proton"], "bob", http))
     assert proton.status == "skipped" and "no longer" in proton.reason
 

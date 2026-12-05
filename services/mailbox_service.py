@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 FOUND, NOT_FOUND, ERROR, SKIPPED = "found", "not_found", "error", "skipped"
 PROVIDER_TIMEOUT = 25.0  # Proton slows its availability answer down on purpose (~10s)
 REQUEST_TIMEOUT = 15.0
-MAX_PARALLEL = 16
+MAX_PARALLEL = 24  # every provider at once
 # Seconds between the per-domain requests of providers that throttle bursts (Mail.ru, Rambler)
 BURST_GAP = 0.35
 
@@ -288,7 +288,10 @@ async def google_account(email: str) -> MailboxResult:
 # Providers
 # ---------------------------------------------------------------------------
 
-MS_DOMAINS = ["outlook.com", "hotmail.com", "live.com", "msn.com"]
+# Each is a separate account; the regional ones are common in their countries
+MS_DOMAINS = ["outlook.com", "hotmail.com", "live.com", "msn.com",
+              "hotmail.fr", "hotmail.co.uk", "hotmail.de", "hotmail.it", "hotmail.es",
+              "live.fr", "live.co.uk", "live.ru", "outlook.fr", "outlook.de"]
 
 
 async def check_microsoft(local: str, http: BrowserClient) -> list[MailboxResult]:
@@ -536,6 +539,69 @@ async def check_firemail(local: str, http: BrowserClient) -> list[MailboxResult]
                                              ["firemail.de", "firemail.at", "firemail.eu"])
 
 
+async def check_emailn(local: str, http: BrowserClient) -> list[MailboxResult]:
+    # The same software as Eclipso and Firemail, under /webmail
+    return await _check_address_availability(local, http, "emailn", "www.emailn.de/webmail",
+                                             "https://www.emailn.de/", ["emailn.de"])
+
+
+IUA_DOMAINS = ["i.ua", "ua.fm", "email.ua"]
+_IUA_ANSWER = re.compile(r"'free':\s*(true|false),\s*'error':\s*(true|false)")
+
+
+async def check_iua(local: str, http: BrowserClient) -> list[MailboxResult]:
+    # The signup page's own check: { 'login': 'someuser@i.ua','free': false,'error': false }
+    async def one(email: str) -> bool:
+        r = await http.request("POST", "https://passport.i.ua/js/free.js?15908746259240-xml",
+                               content=f"login={email}".encode(), headers={"Content-Type": "application/octet-stream",
+                                                                          "Referer": "https://passport.i.ua/registration/"})
+        match = _IUA_ANSWER.search(r.text) if r.status_code == 200 else None
+        if not match or match.group(2) == "true":
+            raise _unexpected(r, "I.UA")
+        return match.group(1) == "false"
+    return await _each_domain("I.UA", local, IUA_DOMAINS, one, gap=BURST_GAP)
+
+
+HUSHMAIL_DOMAINS = ["hushmail.com", "hush.com", "therapyemail.com", "counselingmail.com"]
+
+
+async def check_hushmail(local: str, http: BrowserClient) -> list[MailboxResult]:
+    # The signup form's validation, sent with a throwaway password: a taken name gets
+    # "'someuser' is not available" under hush_username, a free one no message there
+    password = _rand(10) + "A7!"
+
+    async def one(email: str) -> bool:
+        name, domain = email.split("@", 1)
+        r = await http.request("POST", "https://secure.hushmail.com/signup/create?format=json",
+                               data={"hush_username": name, "hush_domain": domain, "hush_pass1": password,
+                                     "hush_pass2": password, "isValidAjax": "newaccountform"},
+                               headers={"X-Requested-With": "XMLHttpRequest",
+                                        "X-Hush-Ajax-Start-Time": str(int(time.time())),
+                                        "Referer": "https://secure.hushmail.com/signup/"})
+        d = _json(r, "Hushmail")
+        form = d.get("formValidation") if isinstance(d, dict) else None
+        if r.status_code != 200 or not isinstance(form, dict):
+            raise _unexpected(r, "Hushmail")
+        message = re.sub(r"<[^>]+>|\s+", " ", str(form.get("hush_username") or "")).strip()
+        if not message:
+            return False
+        if "is not available" in message:
+            return True
+        raise CheckError(f"Hushmail: {message[:80]}")
+    return await _each_domain("Hushmail", local, HUSHMAIL_DOMAINS, one, gap=BURST_GAP)
+
+
+async def check_xmail(local: str, http: BrowserClient) -> list[MailboxResult]:
+    email = f"{local}@xmail.net"
+    r = await http.request("POST", "https://xmail.net/app/signup/checkusername",
+                           data={"username": local, "firstname": "", "lastname": ""},
+                           headers={"Referer": "https://xmail.net/app/signup", "X-Requested-With": "XMLHttpRequest"})
+    d = _json(r, "Xmail")
+    if r.status_code != 200 or not isinstance(d, dict) or not isinstance(d.get("available"), bool):
+        raise _unexpected(r, "Xmail")
+    return [_missing("Xmail", email) if d["available"] else _found("Xmail", email)]
+
+
 async def check_vivaldi(local: str, http: BrowserClient) -> list[MailboxResult]:
     email = f"{local}@vivaldi.net"
     r = await http.request("POST", "https://login.vivaldi.net/profile/validateField",
@@ -584,10 +650,14 @@ async def check_duck(local: str, http: BrowserClient) -> list[MailboxResult]:
     raise _unexpected(r, "DuckDuckGo")
 
 
+ICLOUD_DOMAINS = ["icloud.com", "me.com", "mac.com"]
+
+
 async def check_icloud(local: str, http: BrowserClient) -> list[MailboxResult]:
-    # Apple has no check that doesn't involve its recovery flow: only Gravatar can tell (below)
-    return [MailboxResult("iCloud", f"{local}@icloud.com", SKIPPED, "Apple has no silent check",
-                          details={"gravatar_only": True})]
+    # Apple has no check that doesn't involve its recovery flow: only Gravatar can tell (below),
+    # also for the older me.com and mac.com addresses
+    return [MailboxResult("iCloud", f"{local}@{domain}", SKIPPED, "Apple has no silent check",
+                          details={"gravatar_only": True}) for domain in ICLOUD_DOMAINS]
 
 
 _GENERIC = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
@@ -601,18 +671,23 @@ PROVIDERS: list[Provider] = [
     Provider("proton", "Proton", ["proton.me", *PROTON_ALIASES], check_proton, re.compile(r"[a-z0-9][a-z0-9._-]{0,39}"),
              note="Gravatar only: Proton hides whether an address exists"),
     Provider("zoho", "Zoho", ["zohomail.com"], check_zoho, _GENERIC),
-    Provider("icloud", "iCloud", ["icloud.com"], check_icloud, _GENERIC),
+    Provider("icloud", "iCloud", ICLOUD_DOMAINS, check_icloud, _GENERIC),
     Provider("mailru", "Mail.ru", MAILRU_DOMAINS, check_mailru, _GENERIC),
     Provider("yandex", "Yandex", ["yandex.ru", *YANDEX_ALIASES], check_yandex,
              re.compile(r"[a-z][a-z0-9.-]{0,29}"), note="the mail server (port 25)"),
     Provider("rambler", "Rambler", RAMBLER_DOMAINS, check_rambler, _GENERIC),
     Provider("ukrnet", "Ukr.net", ["ukr.net"], check_ukrnet, _GENERIC),
+    Provider("iua", "I.UA", IUA_DOMAINS, check_iua, _GENERIC),
     Provider("posteo", "Posteo", ["posteo.net"], check_posteo, _GENERIC),
     Provider("runbox", "Runbox", ["runbox.com"], check_runbox, _GENERIC),
     Provider("startmail", "StartMail", ["startmail.com"], check_startmail, _GENERIC),
     Provider("firemail", "Firemail", ["firemail.de", "firemail.at", "firemail.eu"], check_firemail, _GENERIC),
     Provider("eclipso", "Eclipso", ["eclipso.eu", "eclipso.de", "eclipso.email"], check_eclipso, _GENERIC),
+    Provider("emailn", "emailn", ["emailn.de"], check_emailn, _GENERIC),
     Provider("mailde", "mail.de", ["mail.de"], check_mailde, _GENERIC, note="the mail server (port 25)"),
+    # One- and two-letter names all come back "not available", taken or not
+    Provider("hushmail", "Hushmail", HUSHMAIL_DOMAINS, check_hushmail, re.compile(r"[a-z0-9][a-z0-9._-]{2,63}")),
+    Provider("xmail", "Xmail", ["xmail.net"], check_xmail, _GENERIC),
     Provider("vivaldi", "Vivaldi", ["vivaldi.net"], check_vivaldi, _GENERIC),
     Provider("mailum", "Mailum", ["mailum.com", "cyberfear.com"], check_mailum, _GENERIC),
     Provider("duck", "DuckDuckGo", ["duck.com"], check_duck, _GENERIC),
