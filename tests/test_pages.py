@@ -34,7 +34,7 @@ def test_favicon_needs_no_login(anon):
 @pytest.mark.parametrize("path", ["/", "/dashboard"])
 def test_pages_link_the_favicon(anon, client, path):
     page = (anon if path == "/" else client).get(path).text
-    assert 'href="/static/favicon.svg"' in page and 'href="/static/favicon.ico"' in page
+    assert 'href="/static/favicon.svg?v=' in page and 'href="/static/favicon.ico?v=' in page
 
 
 def test_unknown_page_has_a_way_back(client):
@@ -75,7 +75,7 @@ def test_page_scripts_do_not_redeclare_shared_names():
     base = (REPO / "templates" / "base.html").read_text(encoding="utf-8")
     taken = {}
     for name in shared:
-        assert f"/static/js/{name}" in base, f"{name} is no longer loaded by base.html"
+        assert f"static_url('js/{name}')" in base, f"{name} is no longer loaded by base.html"
         for identifier in any_declaration.findall((scripts / name).read_text(encoding="utf-8")):
             assert identifier not in taken or name == taken[identifier], f"{identifier}: {taken[identifier]} and {name}"
             taken[identifier] = name

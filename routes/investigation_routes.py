@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Form, File, UploadFile, Request
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.templating import Jinja2Templates
+from utils.static_assets import make_templates
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile as FormUpload
@@ -20,7 +20,7 @@ from services.investigation_service import (
 )
 
 router = APIRouter(prefix="/api/investigations")
-templates = Jinja2Templates(directory="templates")
+templates = make_templates()
 
 VALID_STATUSES = {"active", "completed", "archived"}
 

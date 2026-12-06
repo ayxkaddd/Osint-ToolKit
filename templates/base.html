@@ -5,16 +5,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}OSINT Toolkit{% endblock %}</title>
-    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="/static/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+    <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ static_url('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
     <!-- Fonts and icons are served from here (static/vendor), not a CDN: nothing outside is contacted -->
-    <link href="/static/vendor/fonts/jetbrains-mono.css" rel="stylesheet">
-    <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/tailwind.css">
-    <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="stylesheet" href="/static/css/services/username.css">
-    <link rel="stylesheet" href="/static/css/notes.css">
+    <link href="{{ static_url('vendor/fonts/jetbrains-mono.css') }}" rel="stylesheet">
+    <link href="{{ static_url('vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/services/username.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/notes.css') }}">
     {% block extra_head %}{% endblock %}
 </head>
 
@@ -62,7 +62,7 @@
                                 <i class="fas fa-chevron-down text-sm transition-transform duration-200"
                                     id="dropdownIcon"></i>
                             </button>
-                            <script src="/static/js/investigation_name.js"></script>
+                            <script src="{{ static_url('js/investigation_name.js') }}"></script>
 
                             <!-- Dropdown Menu -->
                             <div id="investigationsDropdownMenu"
@@ -233,7 +233,7 @@
             </div>
             <div class="space-y-4">
                 <div class="flex items-center space-x-4">
-                    <img id="updateAuthorAvatar" class="w-12 h-12 rounded-full" src="/static/avatar_placeholder.png" alt="Author avatar">
+                    <img id="updateAuthorAvatar" class="w-12 h-12 rounded-full" src="{{ static_url('avatar_placeholder.png') }}" alt="Author avatar">
                     <div>
                         <h3 id="updateAuthorName" class="font-semibold"></h3>
                         <p id="updateDate" class="text-sm text-gray-400"></p>
@@ -297,15 +297,15 @@
 
     <!-- main.js is a module (deferred); the scripts after it are deferred too, so they run
          in this order once the page is parsed, after main.js has set the shared globals -->
-    <script type="module" src="/static/js/main.js"></script>
+    <script type="module" src="{{ static_url('js/main.js') }}"></script>
     <!-- Shared by result views and notes (snapshots of results render like the investigation page) -->
-    <script defer src="/static/js/masonry.js"></script>
-    <script defer src="/static/js/oi_cards.js"></script>
-    <script defer src="/static/js/ghunt_cards.js"></script>
-    <script defer src="/static/js/result_renderers.js"></script>
-    <script defer src="/static/js/plugin_cards.js"></script>
+    <script defer src="{{ static_url('js/masonry.js') }}"></script>
+    <script defer src="{{ static_url('js/oi_cards.js') }}"></script>
+    <script defer src="{{ static_url('js/ghunt_cards.js') }}"></script>
+    <script defer src="{{ static_url('js/result_renderers.js') }}"></script>
+    <script defer src="{{ static_url('js/plugin_cards.js') }}"></script>
     <script defer src="/api/plugins/client.js"></script>
-    <script defer src="/static/js/notes.js"></script>
+    <script defer src="{{ static_url('js/notes.js') }}"></script>
     {% block scripts %}{% endblock %}
     {% block extra_scripts %}{% endblock %}
 </body>

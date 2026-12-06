@@ -3,7 +3,7 @@
 {% block title %}Cavalier - OSINT Toolkit{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/services/cavalier.css">
+<link rel="stylesheet" href="{{ static_url('css/services/cavalier.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -23,5 +23,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script defer src="/static/js/services/cavalier.js"></script>
+<script defer src="{{ static_url('js/services/cavalier.js') }}"></script>
 {% endblock %}

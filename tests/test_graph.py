@@ -427,7 +427,7 @@ def test_a_case_with_5000_identifiers_opens_quickly(client, investigation):
 def test_graph_tab_and_full_screen_page(client, investigation):
     page = client.get(f"/api/investigations/{investigation}/view").text
     assert 'data-tab="graph"' in page and 'id="graphRoot"' in page
-    assert '<script type="module" src="/static/js/graph/index.js"></script>' in page
+    assert '<script type="module" src="/static/js/graph/index.js?v=' in page
     for vendored in ("/static/vendor/cytoscape/cytoscape.min.js", "/static/vendor/d3-hierarchy/d3-hierarchy.min.js"):
         assert vendored in page
         assert client.get(vendored).status_code == 200

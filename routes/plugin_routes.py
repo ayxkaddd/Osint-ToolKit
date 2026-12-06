@@ -3,7 +3,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from fastapi.templating import Jinja2Templates
+from utils.static_assets import make_templates
 from pydantic import BaseModel
 
 from plugins.sdk import PluginError
@@ -16,7 +16,7 @@ from utils.stream_reducers import reduce_plugin_stream
 
 router = APIRouter(prefix="/api/plugins")
 page_router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+templates = make_templates()
 
 
 def _plugin(plugin_id: str) -> plugin_loader.Plugin:

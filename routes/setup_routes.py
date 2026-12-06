@@ -2,7 +2,7 @@ import logging
 import re
 from fastapi import APIRouter, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
+from utils.static_assets import make_templates
 from pydantic import BaseModel, EmailStr, field_validator
 import bcrypt
 import secrets
@@ -22,7 +22,7 @@ from utils.errors import describe
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+templates = make_templates()
 
 # Configuration file path
 CONFIG_PATH = Path(".env")

@@ -2,8 +2,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from utils.compression import GzipMiddleware
+from utils.static_assets import CachedStaticFiles, make_templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import asyncio
 import hmac
@@ -128,14 +128,16 @@ class OsintFramework:
         self.setup_auth()
         self.setup_not_found()
         self.app.middleware("http")(self.access_middleware)
-        # Added last, so it runs first: before login, setup gating and every route
+        # Added after access, so it runs before it: before login, setup gating and every route
         self.app.middleware("http")(self.security_middleware)
+        # Outermost: compresses what the others answered (never a stream, utils/compression.py)
+        self.app.add_middleware(GzipMiddleware)
 
     def setup_not_found(self):
         """A page the browser asked for that doesn't exist (a mistyped address, a deleted
         investigation or plugin) gets a page with a way back, not raw JSON. Scripts and
         the API (anything not asking for HTML) keep the JSON answer."""
-        templates = Jinja2Templates(directory="templates")
+        templates = make_templates()
 
         @self.app.exception_handler(StarletteHTTPException)
         async def not_found(request: Request, exc: StarletteHTTPException):
@@ -149,7 +151,7 @@ class OsintFramework:
             }, status_code=404)
 
     def setup_static_files(self):
-        self.app.mount("/static", StaticFiles(directory="static"), name="static")
+        self.app.mount("/static", CachedStaticFiles(directory="static"), name="static")
 
     def _session(self, request: Request) -> Optional[dict]:
         """The login's claims, or None when there is no valid login."""

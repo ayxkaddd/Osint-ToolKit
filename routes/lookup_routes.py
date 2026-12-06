@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from utils.static_assets import make_templates
 from pydantic import BaseModel, Field
 
 from services.entities import browser_regions, detect, make_entity, norm_phone, phone_suggestions, type_label
@@ -20,7 +20,7 @@ from services.phone_service import PhoneLookupFailed, PhoneParseError, lookup_ph
 from utils.investigation_decorator import save_investigation
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+templates = make_templates()
 ip_service = IPService()
 
 
