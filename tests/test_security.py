@@ -152,8 +152,10 @@ def test_setup_from_another_computer_needs_the_token(app, setup_pending):
     assert page.status_code == 403 and "setup link" in page.text
     assert remote.post("/setup/admin", data=ADMIN_FORM,
                        params={"token": "wrong"}).status_code == 403
-    assert remote.post("/setup/admin", data=ADMIN_FORM,
-                       params={"token": setup_pending.SETUP_TOKEN}).status_code == 200
+    with_token = remote.post("/setup/admin", data=ADMIN_FORM, params={"token": setup_pending.SETUP_TOKEN})
+    assert with_token.status_code == 200
+    # the answer carries the token as a cookie, for the wizard's next requests
+    assert f"{setup_pending.SETUP_TOKEN_COOKIE}=" in with_token.headers.get("set-cookie", "")
 
 
 def test_setup_link_moves_the_token_into_a_cookie(app, setup_pending):

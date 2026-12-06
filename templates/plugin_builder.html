@@ -229,5 +229,5 @@
 
 {% block scripts %}
 <script type="application/json" id="builderTypes">{{ entity_types | tojson }}</script>
-<script defer src="/static/js/services/plugin_builder.js"></script>
+<script defer src="{{ static_url('js/services/plugin_builder.js') }}"></script>
 {% endblock %}

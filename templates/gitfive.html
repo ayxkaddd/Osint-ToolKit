@@ -3,7 +3,7 @@
 {% block title %}GitFive - OSINT Toolkit{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/services/git.css">
+<link rel="stylesheet" href="{{ static_url('css/services/git.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -23,7 +23,7 @@
             <!-- Profile Section -->
             <div class="card">
                 <div class="flex items-start space-x-6">
-                    <img id="userAvatar" data-image-view="" data-image-title="GitHub avatar" class="w-24 h-24 rounded-lg" src="/static/avatar_placeholder.png" alt="User avatar">
+                    <img id="userAvatar" data-image-view="" data-image-title="GitHub avatar" class="w-24 h-24 rounded-lg" src="{{ static_url('avatar_placeholder.png') }}" alt="User avatar">
                     <div class="flex-1">
                         <div class="flex items-center space-x-2">
                             <h2 id="userName" class="text-2xl font-bold"></h2>
@@ -207,5 +207,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script defer src="/static/js/services/gitfive.js"></script>
+<script defer src="{{ static_url('js/services/gitfive.js') }}"></script>
 {% endblock %}

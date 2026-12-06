@@ -452,8 +452,9 @@ document.addEventListener('keydown', (event) => {
 // Boot
 // ---------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', async () => {
-    await syncCurrentInvestigation();
-    await loadInvestigations();
+    // the jobs tray doesn't depend on the case: asked at once, alongside it
+    refreshJobs();
+    await loadInvestigations(syncCurrentInvestigation());
 
     // Deep link from the investigation page: /<module>?load_result=<id>&investigation=<id>
     const params = new URLSearchParams(window.location.search);
@@ -464,8 +465,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     checkExistingResults();
     prefillFromQuery();
-    refreshJobs();
     setupQuickLookup();
+    // The modules and their readiness, ready before a menu or the lookup box needs them
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    idle(() => getModules());
     const lookupInput = document.getElementById('globalLookupInput');
     if (lookupInput && window.location.pathname === '/lookup') lookupInput.value = params.get('q') || '';
 });

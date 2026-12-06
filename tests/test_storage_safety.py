@@ -235,3 +235,39 @@ def test_import_reads_an_upload_without_seekable(store):
     assert not hasattr(upload, "seekable")
     new = store.import_case(upload)
     assert store.get_investigation_info(new)["name"] == "Old Python (imported)"
+
+
+def test_a_save_leaves_in_memory_what_the_files_say(store, monkeypatch):
+    """Saving starts from entities.json and cards.json as parsed in memory and leaves what
+    it wrote there: it must be what reading the files gives, and what readers held before
+    the save must not change under them."""
+    import copy
+    import json
+    from datetime import datetime
+    from services.investigations import cards as cards_module
+    built = cards_module.build_cards
+
+    def with_python_types(record):
+        # what a card reader may one day leave in a card: a tuple, a datetime
+        return [{**card, "pair": ("url", "x"), "when": datetime(2026, 1, 2)} for card in built(record)]
+
+    monkeypatch.setattr(cards_module, "build_cards", with_python_types)
+    inv = _case(store, results=2)
+    before_entities = store._entities_snapshot(inv)["raw"]
+    before_cards = store._cards_snapshot(inv)["raw"]
+    held = copy.deepcopy((before_entities, before_cards))
+    # a username search: its cards hold (type, value) pairs built as tuples
+    rid = store.save_investigation_result(inv, "username", "lookup_username", {"username": "kept"}, {
+        "username": "kept", "results": [{"site_name": "GitHub", "url": "https://github.com/kept", "category": "coding",
+                                         "profile_data": {"email": "kept@corp.test"}}]})
+    assert (before_entities, before_cards) == held
+    with open(store._entities_file(inv), encoding="utf-8") as f:
+        assert store._entities_snapshot(inv)["raw"] == json.load(f)   # == tells a tuple from a list
+    with open(store._cards_file(inv), encoding="utf-8") as f:
+        on_disk = json.load(f)
+    assert store._cards_snapshot(inv)["raw"] == on_disk and on_disk[rid]
+    assert "email:kept@corp.test" in store._entities_snapshot(inv)["raw"]
+    # and deleting goes on from there
+    store.delete_result(inv, rid)
+    with open(store._cards_file(inv), encoding="utf-8") as f:
+        assert store._cards_snapshot(inv)["raw"] == json.load(f) and rid not in store._cards_snapshot(inv)["raw"]

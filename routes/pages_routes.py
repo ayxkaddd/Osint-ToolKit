@@ -2,13 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
 from services.investigation_service import investigation_service
+from utils.static_assets import make_templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+templates = make_templates()
 
 @router.get('/')
 def index(request: Request):

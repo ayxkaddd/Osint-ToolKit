@@ -3,6 +3,7 @@ IP, NS, web dorking, face search, the case report. Every outside service is mock
 import asyncio
 import json
 import sys
+import time
 from uuid import UUID
 
 import httpx
@@ -183,3 +184,37 @@ def test_case_report_lists_marked_identifiers_once(client, investigation):
     service.set_entity_triage(inv, key, "confirmed", None)
     page = client.get(f"/api/investigations/{investigation}/report").text
     assert page.count("owner.name@gmail.com") >= 1
+
+
+def test_telegram_readiness_never_waits_on_a_stale_check(monkeypatch):
+    from services import module_registry as registry
+    monkeypatch.setattr(registry, "_telegram_cache", {"at": 0.0, "ok": None, "task": None})
+    calls = []
+
+    async def scenario():
+        gate = asyncio.Event()
+        answers = [True, False]
+
+        async def check():
+            calls.append(1)
+            if len(calls) > 1:
+                await gate.wait()   # Telegram answering slowly
+            ok = answers[len(calls) - 1]
+            registry._telegram_cache.update(at=time.monotonic(), ok=ok)
+            return ok
+
+        monkeypatch.setattr(registry, "_check_telegram", check)
+        assert await registry.telegram_authorized() is True   # the first check is waited for
+        assert len(calls) == 1
+        registry._telegram_cache["at"] = time.monotonic() - registry.TELEGRAM_CHECK_EVERY - 1
+        started = time.monotonic()
+        assert await registry.telegram_authorized() is True   # the last answer, at once
+        assert await registry.telegram_authorized() is True
+        assert time.monotonic() - started < 0.5
+        await asyncio.sleep(0)
+        assert len(calls) == 2   # one check in the background, not one per caller
+        gate.set()
+        await registry._telegram_cache["task"]
+        assert await registry.telegram_authorized() is False
+
+    asyncio.run(scenario())

@@ -92,6 +92,8 @@ DEFAULT_PICTURE = re.compile(r"default[_-]?(avatar|profile|user|photo|image|pic)
 
 # Requests run in threads; the cache's order changes on every read
 _GRAPH_LOCK = threading.Lock()
+# (investigation id, noise) -> (the graph model it was made from, version of graph.json, summary)
+_SUMMARY_CACHE: dict[tuple[str, bool], tuple[Any, Any, dict[str, Any]]] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -1230,8 +1232,23 @@ class GraphMixin:
 
     def graph_summary(self, investigation_id: UUID, noise: bool = False) -> dict[str, Any]:
         """Everything the cards and identifiers say, counted: names, photos, places, contacts,
-        accounts per category, breaches (and how many leaked a password), the dates."""
+        accounts per category, breaches (and how many leaked a password), the dates.
+        Made again only when the graph model or the saved view (leads settled by hand) changed."""
         model = self._graph_model(investigation_id, noise)
+        try:
+            stat = self._graph_file(investigation_id).stat()
+            state_version = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        except FileNotFoundError:
+            state_version = None
+        key = (str(UUID(str(investigation_id))), noise)
+        cached = _SUMMARY_CACHE.get(key)
+        if cached and cached[0] is model and cached[1] == state_version:
+            return cached[2]
+        summary = self._build_summary(investigation_id, model)
+        _SUMMARY_CACHE[key] = (model, state_version, summary)
+        return summary
+
+    def _build_summary(self, investigation_id: UUID, model: dict[str, Any]) -> dict[str, Any]:
         entities, cards = model["entities"], model["cards"]
 
         def ranked(entity_type: str, limit: int = 12) -> list[dict[str, Any]]:

@@ -59,7 +59,7 @@ class TimelineMixin:
         if changed or fresh.keys() != cached.keys():
             with _STORE_LOCK:
                 if self._inv_dir(investigation_id).is_dir():
-                    _write_json_atomic(cache_file, {"version": EVENTS_VERSION, "results": fresh}, compact=True)
+                    _write_json_atomic(cache_file, {"version": EVENTS_VERSION, "results": fresh}, compact=True, index=True)
         events = []
         for result_id, entry in fresh.items():
             target = index[result_id].get("target")

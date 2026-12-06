@@ -3,7 +3,7 @@
 {% block title %}Face Search - OSINT Toolkit{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/services/face_search.css">
+<link rel="stylesheet" href="{{ static_url('css/services/face_search.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -47,5 +47,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script defer src="/static/js/services/face_search.js"></script>
+<script defer src="{{ static_url('js/services/face_search.js') }}"></script>
 {% endblock %}

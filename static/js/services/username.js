@@ -509,7 +509,7 @@ class OSINTSearch {
                 break;
 
             case 'site_checking':
-                this.showCurrentlyChecking(event.data.site_name);
+                this.inFrame('checking', () => this.showCurrentlyChecking(event.data.site_name));
                 break;
 
             case 'site_result':
@@ -612,6 +612,21 @@ class OSINTSearch {
         this.updateCategoryStats();
         this.queueOverview();
         this.queueTree();
+    }
+
+    // Page updates the stream asks for many times a frame (thousands of sites answer within
+    // seconds) are made once, in the next frame, in the order they were last asked for
+    inFrame(key, work) {
+        if (!this.frameWork) this.frameWork = new Map();
+        const first = this.frameWork.size === 0;
+        this.frameWork.delete(key);
+        this.frameWork.set(key, work);
+        if (!first) return;
+        requestAnimationFrame(() => {
+            const pending = this.frameWork;
+            this.frameWork = new Map();
+            pending.forEach((run) => run());
+        });
     }
 
     // Who the accounts point to (photos, names, handles, places, when it was active), in the
@@ -1011,6 +1026,10 @@ class OSINTSearch {
     }
 
     updateCategoryStats() {
+        this.inFrame('categories', () => this.renderCategoryStats());
+    }
+
+    renderCategoryStats() {
         const categories = Object.keys(this.resultsByCategory);
 
         if (categories.length > 0) {
@@ -1964,20 +1983,22 @@ class OSINTSearch {
 
     updateProgress(progress) {
         this.stats.scanned = progress.checked;
-        const percentage = progress.percentage;
-
-        this.elements.progressBar.style.width = `${percentage}%`;
-        this.elements.progressText.textContent = `${progress.checked} / ${progress.total}`;
-        this.elements.progressPercent.textContent = `${Math.round(percentage)}%`;
-
+        this.inFrame('progress', () => {
+            const percentage = progress.percentage;
+            this.elements.progressBar.style.width = `${percentage}%`;
+            this.elements.progressText.textContent = `${progress.checked} / ${progress.total}`;
+            this.elements.progressPercent.textContent = `${Math.round(percentage)}%`;
+            this.elements.currentlyChecking.classList.add('hidden');
+        });
         this.updateStats();
-        this.elements.currentlyChecking.classList.add('hidden');
     }
 
     updateStats() {
-        this.elements.sourcesScanned.textContent = this.stats.scanned;
-        this.elements.usernamesFound.textContent = this.stats.found;
-        this.elements.totalAccounts.textContent = this.stats.unchecked || 0;
+        this.inFrame('stats', () => {
+            this.elements.sourcesScanned.textContent = this.stats.scanned;
+            this.elements.usernamesFound.textContent = this.stats.found;
+            this.elements.totalAccounts.textContent = this.stats.unchecked || 0;
+        });
     }
 
     showProgress() {
@@ -1985,6 +2006,7 @@ class OSINTSearch {
     }
 
     resetResults() {
+        this.frameWork?.clear(); // the previous search's progress, not yet on the page
         this.results = [];
         this.resultsByCategory = {};
         this.stats = { scanned: 0, total: 0, found: 0, unchecked: 0 };

@@ -1,7 +1,8 @@
 # Direct dependencies only; requirements-lock.txt pins the full set to tested versions.
 fastapi>=0.115.8
 starlette>=0.45.3
-uvicorn>=0.34.0
+# [standard]: uvloop and httptools, a faster event loop and HTTP parser (uvloop not on Windows)
+uvicorn[standard]>=0.34.0
 watchfiles>=1.0
 Jinja2>=3.1.5
 python-multipart>=0.0.20
@@ -20,5 +21,7 @@ python-whois>=0.9.5
 beautifulsoup4>=4.12.3
 socid-extractor>=0.0.27
 aiofiles>=25.1.0
+# Reads and writes the case files and large answers several times faster (utils/json_codec.py)
+orjson>=3.10
 pillow>=12.1.0
 phonenumbers>=8.13.50

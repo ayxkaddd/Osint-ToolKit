@@ -2,8 +2,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from utils.compression import GzipMiddleware
+from utils.http_check import HTTPCheck, cookie_hook
+from utils.static_assets import CachedStaticFiles, make_templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import asyncio
 import hmac
@@ -127,15 +128,17 @@ class OsintFramework:
         self.setup_static_files()
         self.setup_auth()
         self.setup_not_found()
-        self.app.middleware("http")(self.access_middleware)
-        # Added last, so it runs first: before login, setup gating and every route
-        self.app.middleware("http")(self.security_middleware)
+        self.app.add_middleware(HTTPCheck, check=self.access_check)
+        # Added after access, so it runs before it: before login, setup gating and every route
+        self.app.add_middleware(HTTPCheck, check=self.security_check)
+        # Outermost: compresses what the others answered (never a stream, utils/compression.py)
+        self.app.add_middleware(GzipMiddleware)
 
     def setup_not_found(self):
         """A page the browser asked for that doesn't exist (a mistyped address, a deleted
         investigation or plugin) gets a page with a way back, not raw JSON. Scripts and
         the API (anything not asking for HTML) keep the JSON answer."""
-        templates = Jinja2Templates(directory="templates")
+        templates = make_templates()
 
         @self.app.exception_handler(StarletteHTTPException)
         async def not_found(request: Request, exc: StarletteHTTPException):
@@ -149,7 +152,7 @@ class OsintFramework:
             }, status_code=404)
 
     def setup_static_files(self):
-        self.app.mount("/static", StaticFiles(directory="static"), name="static")
+        self.app.mount("/static", CachedStaticFiles(directory="static"), name="static")
 
     def _session(self, request: Request) -> Optional[dict]:
         """The login's claims, or None when there is no valid login."""
@@ -185,7 +188,7 @@ class OsintFramework:
     def _wants_json(path: str) -> bool:
         return path.startswith(API_PREFIXES)
 
-    async def security_middleware(self, request: Request, call_next):
+    async def security_check(self, request: Request):
         # The login cookie (SameSite=Lax) is sent when another site links here, and
         # many lookups (some paid) are GET requests. Browsers say where a request came
         # from: requests from other sites may only open pages, never call the API or
@@ -194,30 +197,32 @@ class OsintFramework:
         if site in ("cross-site", "same-site") and not request.url.path.startswith("/static/") and (
                 request.method not in ("GET", "HEAD") or self._wants_json(request.url.path)):
             return JSONResponse({"detail": "Request from another site blocked"}, status_code=403)
+        return self._security_headers
 
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        content_type = response.headers.get("content-type", "")
+    @staticmethod
+    def _security_headers(headers) -> None:
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+        content_type = headers.get("content-type", "")
         if content_type.startswith("text/html"):
-            response.headers.setdefault("X-Frame-Options", "DENY")
-            response.headers.setdefault("Content-Security-Policy", PAGE_CSP)
+            headers.setdefault("X-Frame-Options", "DENY")
+            headers.setdefault("Content-Security-Policy", PAGE_CSP)
         elif not content_type.startswith("application/pdf"):
             # Files (icons, media, plugin SVGs) opened directly can't run scripts as this app
-            response.headers.setdefault("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox")
-        return response
+            headers.setdefault("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox")
 
-    async def access_middleware(self, request: Request, call_next):
+    async def access_check(self, request: Request):
+        """None lets the request through; a response answers it instead (utils/http_check.py)."""
         path = request.url.path
 
         if path.startswith("/static/"):
-            return await call_next(request)
+            return None
 
         setup_complete = setup_routes.check_setup_complete()
 
         if not setup_complete:
             # Until setup is finished only the setup wizard (and its API) is usable
             if path == "/setup" or path.startswith("/setup/"):
-                return await self._setup_gate(request, call_next)
+                return self._setup_gate(request)
             if self._wants_json(path):
                 return JSONResponse({"detail": "Setup is not complete"}, status_code=503)
             return RedirectResponse(url="/setup")
@@ -228,13 +233,12 @@ class OsintFramework:
             return RedirectResponse(url=self._safe_next(request.query_params.get("next")) or "/dashboard")
 
         if path in PUBLIC_PATHS or path in PUBLIC_AFTER_SETUP:
-            return await call_next(request)
+            return None
 
         if session:
-            response = await call_next(request)
             if self.auth_handler.needs_renewal(session):
-                self._set_session_cookie(response, request, session["sub"])
-            return response
+                return cookie_hook(lambda response: self._set_session_cookie(response, request, session["sub"]))
+            return None
 
         if self._wants_json(path):
             return JSONResponse({"detail": "Not authenticated"}, status_code=401)
@@ -244,20 +248,25 @@ class OsintFramework:
             return RedirectResponse(url="/?" + urlencode({"next": target}))
         return RedirectResponse(url="/")
 
-    async def _setup_gate(self, request: Request, call_next):
+    def _setup_gate(self, request: Request):
         """Setup from this computer, or with the token from the console (setup_link_message).
         The link's token is moved into a cookie, so the wizard's own requests carry it."""
         if setup_routes.is_local_request(request) or \
                 setup_routes.valid_setup_token(request.cookies.get(setup_routes.SETUP_TOKEN_COOKIE)):
-            return await call_next(request)
+            return None
         token = request.query_params.get("token")
         if not setup_routes.valid_setup_token(token):
             return setup_routes.setup_locked_response(request, request.url.path != "/setup")
-        response = RedirectResponse(url=request.url.path) if request.method == "GET" \
-            else await call_next(request)
-        response.set_cookie(setup_routes.SETUP_TOKEN_COOKIE, token, httponly=True, samesite="strict",
-                            secure=self._cookie_secure(request))
-        return response
+
+        def set_token(response: Response) -> None:
+            response.set_cookie(setup_routes.SETUP_TOKEN_COOKIE, token, httponly=True, samesite="strict",
+                                secure=self._cookie_secure(request))
+
+        if request.method == "GET":
+            response = RedirectResponse(url=request.url.path)
+            set_token(response)
+            return response
+        return cookie_hook(set_token)
 
     @staticmethod
     def _login_key(request: Request) -> str:
