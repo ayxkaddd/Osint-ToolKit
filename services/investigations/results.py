@@ -109,9 +109,10 @@ class ResultsMixin:
             index = self._load_index(investigation_id)
             index[record["result_id"]] = self._index_entry(record, size)
             self._save_index(investigation_id, index)
-            entities = self._load_entities(investigation_id)
+            entities = self._entities_to_change(investigation_id)
             self._apply_record_entities(entities, record)
             self._save_entities(investigation_id, entities)
+            self._keep_entities(investigation_id, entities)
             self._update_cards(investigation_id, [record])
 
     def _records(self, investigation_id) -> list[dict[str, Any]]:

@@ -20,7 +20,8 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 
 from services.entities import entities_from_parameters, extract_entities, make_entity
-from .storage import _CARD_CACHE, _read_json, _write_json_atomic
+from utils.json_codec import dumps_index, loads
+from .storage import _CARD_CACHE, _file_version, _read_json, _write_json_atomic
 
 CARD_KINDS = {
     "account": "Accounts",
@@ -1147,17 +1148,24 @@ class CardsMixin:
         _write_json_atomic(self._cards_file(investigation_id), cards, compact=True, index=True)
 
     def _update_cards(self, investigation_id, records: list[dict[str, Any]] = (), removed=()) -> None:
-        """Rebuild the cards of ``records`` and drop those of the ``removed`` result ids."""
-        cards = self._load_cards(investigation_id)
+        """Rebuild the cards of ``records`` and drop those of the ``removed`` result ids.
+        Called under _STORE_LOCK. Starts from cards.json as parsed in memory (a copy: only
+        whole results' lists are replaced) and leaves what it saved there, so the file
+        isn't parsed again, here or by the next reader (cards.json of a large case is
+        several MB). New cards go through JSON once, to be what reading the file gives."""
+        cards = dict(self._cards_snapshot(investigation_id)["raw"])
         for result_id in removed:
             cards.pop(result_id, None)
         for record in records:
             built = build_cards(record)
             if built:
-                cards[record["result_id"]] = built
+                cards[record["result_id"]] = loads(dumps_index(built))
             else:
                 cards.pop(record["result_id"], None)
         self._save_cards(investigation_id, cards)
+        path = self._cards_file(investigation_id)
+        version = _file_version(path)
+        _CARD_CACHE[str(path)] = (version, {"raw": cards, "version": version})
 
     def _cards_snapshot(self, investigation_id) -> dict[str, Any]:
         """cards.json, parsed once per version of the file (as _entities_snapshot)."""

@@ -111,6 +111,12 @@ def _write_gz_atomic(path: Path, data) -> int:
     return path.stat().st_size
 
 
+def _file_version(path: Path) -> tuple[int, int, int]:
+    """What the caches of parsed files compare: a write (atomic rename) changes all three."""
+    stat = path.stat()
+    return (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+
+
 def _read_gz(path: Path):
     try:
         with gzip.open(path, 'rb') as f:

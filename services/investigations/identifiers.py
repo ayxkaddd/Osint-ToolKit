@@ -6,7 +6,7 @@ from uuid import UUID
 
 from services.entities import Entity, entities_from_parameters, extract_entities, make_entity
 from .constants import BUILTWITH_TAG, NOTE_ENTITY_REF, TRIAGE_STATUSES
-from .storage import _ENTITY_CACHE, _SHARED_CACHE, _STORE_LOCK, _read_json, _write_json_atomic
+from .storage import _ENTITY_CACHE, _SHARED_CACHE, _STORE_LOCK, _file_version, _read_json, _write_json_atomic
 
 
 class IdentifiersMixin:
@@ -19,6 +19,19 @@ class IdentifiersMixin:
 
     def _save_entities(self, investigation_id, entities: dict[str, Any]) -> None:
         _write_json_atomic(self._entities_file(investigation_id), entities, compact=True, index=True)
+
+    def _entities_to_change(self, investigation_id) -> dict[str, Any]:
+        """entities.json to change and save, without parsing it again: a copy of the one in
+        memory, each identifier copied too (_apply_record_entities gives every identifier
+        a new list of sources, so the lists themselves are never changed)."""
+        return {key: dict(entity) for key, entity in self._entities_snapshot(investigation_id)["raw"].items()}
+
+    def _keep_entities(self, investigation_id, entities: dict[str, Any]) -> None:
+        """Just saved (under _STORE_LOCK): they stand for the file in memory. Only strings
+        and lists of them, as reading the file would give."""
+        path = self._entities_file(investigation_id)
+        version = _file_version(path)
+        _ENTITY_CACHE[str(path)] = (version, {"raw": entities, "sorted": None, "version": version})
 
     @staticmethod
     def _drop_entity_sources(entities: dict[str, Any], result_ids: set) -> None:
