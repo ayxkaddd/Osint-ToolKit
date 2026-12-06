@@ -66,6 +66,7 @@ pip install -r requirements.txt
 ```
 `requirements-lock.txt` has the exact versions the project is tested with, if a newer release of a dependency causes problems.
 The server runs from this folder; it is not a package to `pip install`.
+Run it again after each update (`git pull`): new versions can add dependencies. orjson (reads and writes large cases faster) and uvicorn's uvloop and httptools (a faster server; uvloop is not used on Windows) speed the toolkit up, and it still works without them.
 
 4. Start the server and open `http://localhost:8000`:
 ```bash
@@ -224,7 +225,7 @@ Plugins you make, and the examples, run as they are. A plugin from someone else 
 - `/routes`: API route handlers and page routes
 - `/services`: lookups and external integrations (`module_registry.py` lists every module, its inputs and requirements). Investigation storage is in `services/investigations/` and the plugin loader in `services/pluginkit/`, one module per area
 - `/models`: Pydantic models
-- `/utils`: investigation saving, stream reducers, settings, subprocess and Telegram helpers
+- `/utils`: investigation saving, stream reducers, settings, subprocess and Telegram helpers, static files (kept by version, gzipped), JSON through orjson
 - `/plugins`: plugins (one folder each), the plugin SDK and `python -m plugins`
 - `/templates`, `/static`: pages, per-module JS (`static/js/services/`), the shared JS (`static/js/main.js`, an ES module made of `static/js/lib/`) and the Tailwind build
 - `/tests`: automated tests (`pip install -r requirements-dev.txt`, then `python -m pytest`; `ruff check .` is the lint CI runs). They run in a temporary folder with their own settings and need no network
