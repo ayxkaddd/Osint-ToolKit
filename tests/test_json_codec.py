@@ -12,6 +12,10 @@ TRICKY = [
     b'{"a": 1, "a": 2, "f": 0.1, "e": "\\u00e9\\ud83d\\ude00", "n": null, "l": [true, false]}',
     '{"text": "кириллица ✓"}'.encode("utf-8"),
     b'{"max": 18446744073709551615, "min": -9223372036854775808}',
+    # long digits in strings (IDs), next to quotes and backslashes that are escaped
+    b'{"key": "gaia_id:104656014370310672805", "list": "1, 123456789012345678901, 2"}',
+    b'{"q": "say \\"hi\\"", "p": "C:\\\\dir\\\\", "ids": "3, 123456789012345678902, 4", "n": [1, 123456789012345678903]}',
+    b'{"p": "a\\\\\\"b", "n": -123456789012345678904}',
 ]
 
 
@@ -49,3 +53,16 @@ def test_answers_render_like_starlettes(codec):
     from starlette.responses import JSONResponse as Plain
     content = {"a": [1, 2.5, None, "é"], "b": {"c": True}, "big": 2 ** 70}
     assert json.loads(codec.JSONResponse(content).body) == json.loads(Plain(content).body)
+
+
+@pytest.mark.parametrize("data, long_number", [
+    (b'{"id": "gaia_id:104656014370310672805"}', False),
+    (b'{"ids": "1, 104656014370310672805, 2"}', False),
+    (b'{"q": "\\"", "ids": "1, 104656014370310672805, 2"}', False),
+    (b'{"n": 104656014370310672805}', True),
+    (b'[1, -104656014370310672805]', True),
+    (b'{"p": "C:\\\\", "n": [104656014370310672805]}', True),
+    (b'{"p": "a\\\\\\"b", "n": 104656014370310672805}', True),
+])
+def test_long_numbers_are_told_from_ids_in_strings(data, long_number):
+    assert json_codec._long_number(data) is long_number
