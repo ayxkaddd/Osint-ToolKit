@@ -12,7 +12,9 @@ from bs4 import BeautifulSoup
 from dataclasses import dataclass, asdict
 from enum import Enum
 from collections import defaultdict
+import random
 import re
+import string
 import httpx
 from datetime import datetime, timezone
 import uuid
@@ -20,6 +22,7 @@ import uuid
 from services.mailbox_service import FOUND as MAILBOX_FOUND, PROVIDERS as MAILBOX_PROVIDERS
 from services.mailbox_service import check_mailboxes as run_mailbox_checks
 from services.mailbox_service import find_providers as find_mailbox_providers
+from services import site_health, site_lists
 from services.username_clues import SiteLinks, find_clues
 from services.proxy_pool import pool as proxy_pool
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -33,6 +36,7 @@ from utils.errors import fail
 FOLLOW_MAX_DEPTH = 2
 FOLLOW_MAX_USERNAMES = 5
 PROXIED_MAX_CONCURRENT = 150
+DEEP_MAX_CONCURRENT = 150
 # A proxy gets this long to answer a check before another proxy, then a direct
 # connection, is tried - two attempts plus the direct one fit in timeout_seconds.
 PROXY_ATTEMPT_TIMEOUT = 3.5
@@ -45,6 +49,8 @@ ACCOUNT = "{account}"  # where the username goes in WhatsMyName URLs and bodies
 # Read at most this much of a page: the markers are near the top, and some sites answer
 # with megabytes (feeds, inline data) that would only slow the search down
 MAX_BODY_BYTES = 3 * 1024 * 1024
+CANARY_MIN = 10   # letters in a made-up name (a short random name can be a real account)
+CANARY_MAX_CONCURRENT = 10
 CHARSET_RE = re.compile(rb"""<meta[^>]+charset=["']?([A-Za-z0-9_.:-]+)""", re.I)
 
 # Pages that stand between us and the profile: a block or a challenge, not "not found"
@@ -66,9 +72,15 @@ PROFILE_SKIP_KEY = re.compile(r"(^|_)(css|style|html|script|token|csrf|nonce|has
 
 try:
     from socid_extractor import extract
+    from socid_extractor.main import mutate_url
 except ImportError:
-    extract = None
+    extract = mutate_url = None
     logger.warning("socid_extractor not installed. Profile extraction disabled.")
+
+# A found account's profile is read from up to this many of socid_extractor's data
+# endpoints for its address (GitHub's API, Bluesky's...), besides its page and the check
+PROFILE_API_MAX = 2
+PROFILE_MAX_CONCURRENT = 10
 
 
 def _plain(value) -> Optional[str]:
@@ -142,6 +154,35 @@ def _account_object(data, username: str):
             fallback = obj
         queue.extend(v for v in obj.values() if isinstance(v, (dict, list)))
     return fallback if fallback is not None else (data if isinstance(data, dict) else None)
+
+
+def _page_key(url: str) -> str:
+    parts = urlparse(url)
+    return f"{(parts.hostname or '').removeprefix('www.')}{parts.path.rstrip('/')}".casefold()
+
+
+def merge_profiles(parts: list[tuple[Optional[dict], Optional[dict], str]]) -> tuple[Optional[dict], Optional[dict]]:
+    """One profile from several readings of an account (its API, its page, the check's
+    answer), the richest first: each field from the first that has it, at most
+    PROFILE_MAX_FIELDS; ``extracted_from`` says which readings gave something."""
+    profile, raw, used = {}, {}, []
+    for tidy, fields, label in parts:
+        if not tidy:
+            continue
+        added = False
+        for key, value in tidy.items():
+            if key not in ("extracted_from", "_extractor") and key not in profile and len(profile) < PROFILE_MAX_FIELDS:
+                profile[key] = value
+                added = True
+        for key, value in (fields or {}).items():
+            raw.setdefault(key, value)
+        if added:
+            how = tidy.get("extracted_from")
+            used.append(f"{label} ({how})" if how else label)
+    if not profile:
+        return None, None
+    profile["extracted_from"] = ", ".join(used)
+    return profile, raw
 
 
 async def read_profile(text: str, url: str, content_type: str = "",
@@ -346,6 +387,16 @@ class RateLimiter:
             waited += sleep_time
 
 
+def canary_name(username: str) -> str:
+    """A made-up name shaped like ``username`` (letters for letters, digits for digits, the
+    rest kept) and at least CANARY_MIN letters long, so it can't be a real account."""
+    out = [random.choice(string.digits) if c.isdigit() else c if not c.isalpha()
+           else random.choice(string.ascii_uppercase if c.isupper() else string.ascii_lowercase) for c in username]
+    while sum(c.isalpha() for c in out) < CANARY_MIN:
+        out.append(random.choice(string.ascii_lowercase))
+    return "".join(out)
+
+
 class StreamingUsernameSearchService:
     def __init__(self,
                  max_concurrent_requests: int = 30,
@@ -367,10 +418,17 @@ class StreamingUsernameSearchService:
         self.connect_timeout_seconds = connect_timeout_seconds
         self.stream_delay = stream_delay
         self._metadata_cache = None
+        self._sites_cache: tuple = (None, [])
         self._refresh_lock = threading.Lock()
         self.rate_limiter = RateLimiter()
         self.semaphore = asyncio.Semaphore(max_concurrent_requests)
         self.proxy_semaphore = asyncio.Semaphore(PROXIED_MAX_CONCURRENT)
+        self.deep_semaphore = asyncio.Semaphore(DEEP_MAX_CONCURRENT)
+        # The canaries' own slots: in the search's, a canary would wait behind every site
+        # still queued, and the account it confirms would only show when the search ends
+        self.canary_semaphore = asyncio.Semaphore(CANARY_MAX_CONCURRENT)
+        # Reading a found account's profile: its own slots too, for the same reason
+        self.profile_semaphore = asyncio.Semaphore(PROFILE_MAX_CONCURRENT)
         # At most this many requests to one host at a time (sites sharing a host)
         self.per_host_limit = 5
         self._host_slots: dict = defaultdict(lambda: asyncio.Semaphore(self.per_host_limit))
@@ -418,6 +476,41 @@ class StreamingUsernameSearchService:
             return self._metadata_cache
         except Exception as e:
             fail("Failed to fetch the WhatsMyName site list", e)
+
+    def all_sites(self) -> list[dict]:
+        """WhatsMyName's sites, and Maigret's on domains WhatsMyName doesn't cover
+        (services/site_lists.py). Blocking (reads the lists): call it via asyncio.to_thread."""
+        wmn = self.get_metadata().get("sites", [])
+        data = site_lists.load() if site_lists.enabled() else None
+        if not data:
+            return list(wmn)
+        stamp = (id(wmn), site_lists.loaded_at())
+        if self._sites_cache[0] != stamp:
+            domains = {site_lists.registrable(s.get(k) or "") for s in wmn for k in ("uri_check", "uri_pretty")}
+            names = {s.get("name") for s in wmn}
+            self._sites_cache = (stamp, list(wmn) + site_lists.convert(data, domains - {""}, names))
+        return self._sites_cache[1]
+
+    def choose_sites(self, sites: list[dict], username: str, deep: bool = False) -> tuple[list[dict], dict]:
+        """The sites a search asks, and how many were left out and why: Maigret's only once
+        they passed the self-test (the long tail only with ``deep``), none whose check says
+        yes to anything or no longer fits the site, none where the name isn't allowed."""
+        left_out = {"false_positive": 0, "stale": 0, "failed": 0, "untested": 0, "not_allowed": 0, "deep": 0}
+        chosen = []
+        for site in sites:
+            if site.get("tier") == "deep" and not deep:
+                left_out["deep"] += 1
+            elif not site_lists.username_fits(site, username):
+                left_out["not_allowed"] += 1
+            elif site_health.health.usable(site):
+                chosen.append(site)
+            else:
+                entry = site_health.health.get(site)
+                state = entry.get("status") if entry and site_health.health.current(site, entry) else None
+                left_out["false_positive" if state == site_health.YES_TO_ANYTHING
+                         else "stale" if state == site_health.STALE
+                         else "failed" if state else "untested"] += 1
+        return chosen, {k: v for k, v in left_out.items() if v}
 
     def _refresh_when_old(self) -> None:
         """Download the list again in the background when the local copy is over a day
@@ -618,13 +711,26 @@ class StreamingUsernameSearchService:
         """Found / not found / no match, from a site's response (``body``: what was read of it)."""
         content_type = response.headers.get("content-type", "")
         text = self._decode_body(response.content if body is None else body, content_type)
-        is_found, is_not_found = self._check_response_match(
-            response.status_code, text, site, [r.status_code for r in response.history])
+        base = {"site_name": site["name"], "category": site.get("cat", "unknown"),
+                "status_code": response.status_code, "response_time": response_time}
+        if site.get("maigret"):
+            # A challenge page can answer 200: never read it as the profile
+            head = text[:20000].casefold()
+            blocked = next((name for name, markers in BLOCK_MARKERS
+                            if any(m.casefold() in head for m in markers)), None)
+            verdict, reason = ("error", f"Blocked by {blocked} (HTTP {response.status_code}) - check it in a browser") \
+                if blocked else site_lists.decide(site, response.status_code, text, bool(response.history),
+                                                  str(response.url or url), username)
+            if verdict == "error":
+                status = CheckStatus.RATE_LIMITED if response.status_code == 429 else CheckStatus.ERROR
+                return SiteCheckOutcome(result=SiteResult(**base, url=url, status=status, error_message=reason))
+            is_found, is_not_found = verdict == "found", verdict == "not_found"
+        else:
+            is_found, is_not_found = self._check_response_match(
+                response.status_code, text, site, [r.status_code for r in response.history])
         if is_found and not self._response_confirms_account(site, username, text):
             is_found, is_not_found = False, True
 
-        base = {"site_name": site["name"], "category": site.get("cat", "unknown"),
-                "status_code": response.status_code, "response_time": response_time}
         if is_found:
             pretty = site.get("uri_pretty", site["uri_check"]).replace(ACCOUNT, username)
             return SiteCheckOutcome(result=SiteResult(**base, url=pretty, status=CheckStatus.FOUND),
@@ -788,6 +894,57 @@ class StreamingUsernameSearchService:
             "percentage": round((stats["checked"] / total) * 100, 2),
         }
 
+    async def _says_yes_to_anything(self, client: BrowserClient, site: dict, username: str) -> bool:
+        """The canary: the same site asked at once for a made-up name shaped like the
+        username. "Found" again means the site says yes to any name: the hit is dropped,
+        and the self-test learns it (no more searches there until it passes again)."""
+        canary = canary_name(username)
+        if not site_lists.username_fits(site, canary):
+            return False
+        outcome = await self.check_single_site(client, site, canary, False, self.canary_semaphore)
+        if outcome.result.status != CheckStatus.FOUND:
+            return False
+        site_health.health.record(site, site_health.YES_TO_ANYTHING, f"A made-up name ({canary}) came back as found")
+        await asyncio.to_thread(site_health.health.save)
+        return True
+
+    async def read_found_profile(self, client: BrowserClient, username: str, profile_url: str, check_url: str,
+                                 check_text: Optional[str], content_type: str = "") -> tuple[Optional[dict], Optional[dict]]:
+        """A found account's profile, read where it can be: socid_extractor's data endpoints
+        for the profile's address (GitHub's API...), the profile page itself when the site
+        was checked elsewhere (X's availability API, TikTok's oEmbed, a third-party site),
+        and the check's own answer. A page or API that doesn't name the username, or that
+        sent us to another site (a login wall), is left out: its title would be the site's."""
+        async def fetch(url: str, headers: Optional[dict] = None):
+            try:
+                async with self.profile_semaphore:
+                    r = await asyncio.wait_for(client.request("GET", url, headers=headers), self.timeout_seconds)
+            except Exception as e:  # noqa: BLE001 - one reading less
+                logger.debug("profile reading %s failed: %r", url, e)
+                return None, None
+            final = str(r.url or url)
+            ctype = r.headers.get("content-type", "")
+            text = self._decode_body(r.content, ctype)
+            if r.status_code != 200 or _page_key(final).split("/")[0] != _page_key(url).split("/")[0] \
+                    or username.casefold() not in text.casefold():
+                logger.debug("profile reading %s left out: HTTP %s, at %s, names the user: %s", url, r.status_code,
+                             final, username.casefold() in text.casefold())
+                return None, None
+            return await read_profile(text, url, ctype, username)
+
+        readings, labels = [], []
+        for api_url, headers in (mutate_url(profile_url) if mutate_url else [])[:PROFILE_API_MAX]:
+            readings.append(fetch(api_url, headers if isinstance(headers, dict) else None))
+            labels.append("the site's API")
+        if _page_key(profile_url) != _page_key(check_url):
+            readings.append(fetch(profile_url))
+            labels.append("the profile page")
+        if check_text:
+            readings.append(read_profile(check_text, profile_url, content_type, username))
+            labels.append("the check")
+        results = await asyncio.gather(*readings)
+        return merge_profiles([(tidy, fields, label) for (tidy, fields), label in zip(results, labels, strict=True)])
+
     async def _process_site(self, client: BrowserClient, site: dict, username: str,
                             extract_profile: bool, queue_event,
                             semaphore: Optional[asyncio.Semaphore] = None,
@@ -800,11 +957,16 @@ class StreamingUsernameSearchService:
                   "url": site["uri_check"].replace(ACCOUNT, username), "searched": username}))
         outcome = await self.check_single_site(client, site, username, extract_profile, semaphore)
         result = outcome.result
+        if result.status == CheckStatus.FOUND and await self._says_yes_to_anything(client, site, username):
+            result.status, result.url = CheckStatus.ERROR, site["uri_check"].replace(ACCOUNT, username)
+            result.error_message = "Says \"found\" for any name (a made-up one was found too) - check it in a browser"
+            outcome.response_text = None
         await queue_event(StreamEvent(event_type=EventType.SITE_RESULT, data={**result.to_dict(), "searched": username}))
 
-        if extract_profile and result.status == CheckStatus.FOUND and outcome.response_text:
-            profile_data, raw = await self.extract_profile(outcome.response_text, result.url,
-                                                           outcome.content_type, username)
+        if extract_profile and result.status == CheckStatus.FOUND:
+            profile_data, raw = await self.read_found_profile(
+                client, username, result.url, self._build_request(site, username)[0],
+                outcome.response_text, outcome.content_type)
             if profile_data:
                 result.profile_data = profile_data
                 clues = find_clues(raw, result.site_name, username, links) if links else []
@@ -841,11 +1003,13 @@ class StreamingUsernameSearchService:
                            mailbox_providers: Optional[list[str]] = None,
                            follow_clues: bool = False,
                            max_depth: int = FOLLOW_MAX_DEPTH,
-                           max_followed: int = FOLLOW_MAX_USERNAMES) -> AsyncGenerator[StreamEvent, None]:
+                           max_followed: int = FOLLOW_MAX_USERNAMES,
+                           deep: bool = False) -> AsyncGenerator[StreamEvent, None]:
         """Stream search results as they become available. ``check_mailboxes``: also ask the
         email providers whether the username is a mailbox there (services/mailbox_service.py).
         ``mailbox_providers``: ask only these again (the ones that couldn't tell), without the
-        sites unless ``only_sites`` names some.
+        sites unless ``only_sites`` names some. ``deep``: also Maigret's long tail of small
+        sites and forums (see choose_sites).
 
         ``follow_clues`` (needs ``extract_profile``): a found profile that links to an account
         elsewhere or names its owner's username on a service leads to that username, which is
@@ -855,7 +1019,8 @@ class StreamingUsernameSearchService:
         search_id = str(uuid.uuid4())
         start_time = time.time()
         metadata = await asyncio.to_thread(self.get_metadata)
-        sites = self._select_sites(metadata.get("sites", []), categories, only_sites, priority_sites)
+        usable, left_out = self.choose_sites(await asyncio.to_thread(self.all_sites), username, deep)
+        sites = self._select_sites(usable, categories, only_sites, priority_sites)
         if mailbox_providers:
             check_mailboxes = True
             if not only_sites:
@@ -867,7 +1032,8 @@ class StreamingUsernameSearchService:
             event_type=EventType.SEARCH_STARTED,
             data={"search_id": search_id, "username": username, "total_sites": len(sites),
                   "categories": categories, "include_duckduckgo": include_duckduckgo,
-                  "extract_profile": extract_profile, "follow_clues": follow_clues})
+                  "extract_profile": extract_profile, "follow_clues": follow_clues, "deep": deep,
+                  **({"left_out": left_out} if left_out and not only_sites else {})})
 
         stats = {"checked": 0, "found": 0, "not_found": 0, "errors": 0}
         total = len(sites)
@@ -902,11 +1068,13 @@ class StreamingUsernameSearchService:
             return "follow", ""
 
         proxied = proxy_pool.enabled()
-        semaphore = self.proxy_semaphore if proxied else self.semaphore
-        width = PROXIED_MAX_CONCURRENT if proxied else self.max_concurrent_requests
+        # Deep search: thousands of small sites, nearly each on its own host (5 at most per
+        # host still), all of them tested to answer: many more at a time
+        semaphore = self.deep_semaphore if deep else self.proxy_semaphore if proxied else self.semaphore
+        width = DEEP_MAX_CONCURRENT if deep else PROXIED_MAX_CONCURRENT if proxied else self.max_concurrent_requests
         async with BrowserClient(timeout=self.timeout_seconds, connect_timeout=self.connect_timeout_seconds,
                                  max_clients=width, verify=False, max_body=MAX_BODY_BYTES,
-                                 attempt_timeout=PROXY_ATTEMPT_TIMEOUT) as client:
+                                 attempt_timeout=PROXY_ATTEMPT_TIMEOUT, keep_cookies=False) as client:
             # Closing this generator (the page stopped, the client went away) must stop
             # the checks too: they'd go on in the background, holding the shared slots
             started: list[asyncio.Task] = []
@@ -924,7 +1092,8 @@ class StreamingUsernameSearchService:
                                           data={"username": name, "depth": depth, "via": via,
                                                 "total_sites": len(sites)})
                     skip = checked_on.get(name.casefold(), set())
-                    current = [site for site in sites if site["name"] not in skip]
+                    current = [site for site in sites if site["name"] not in skip
+                               and (not depth or site_lists.username_fits(site, name))]
                     if depth:
                         total += len(current)
                     tasks = [spawn(self._process_site(client, site, name, extract_profile,
@@ -935,7 +1104,17 @@ class StreamingUsernameSearchService:
                     if not depth and check_mailboxes:
                         tasks.append(spawn(self.stream_mailboxes(name, queue_event, mailbox_providers or None)))
 
-                    while any(not task.done() for task in tasks) or not result_queue.empty():
+                    # How many are still running, kept by the tasks themselves: looking at every
+                    # task on every event costs millions of checks with thousands of sites
+                    running = {"n": 0}
+
+                    def track(task: asyncio.Task, running=running) -> asyncio.Task:
+                        running["n"] += 1
+                        task.add_done_callback(lambda _t: running.__setitem__("n", running["n"] - 1))
+                        return task
+                    for task in tasks:
+                        track(task)
+                    while running["n"] or not result_queue.empty():
                         try:
                             _, _, event = await asyncio.wait_for(result_queue.get(), timeout=1.0)
                         except asyncio.TimeoutError:
@@ -973,8 +1152,8 @@ class StreamingUsernameSearchService:
                                     # the link names the account: check it now, not after the queue
                                     checked_on.setdefault(key, set()).add(linked["name"])
                                     total += 1
-                                    tasks.append(spawn(self._process_site(
-                                        client, linked, clue["value"], extract_profile, queue_event, semaphore, links)))
+                                    tasks.append(track(spawn(self._process_site(
+                                        client, linked, clue["value"], extract_profile, queue_event, semaphore, links))))
                             yield StreamEvent(event_type=EventType.CLUE_FOUND,
                                               data={"searched": found_for, "site_name": event.data["site_name"],
                                                     "url": event.data["url"], "clue": clue, "action": action,

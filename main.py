@@ -104,8 +104,13 @@ async def lifespan(app: FastAPI):
         logger.warning(setup_routes.setup_link_message())
     from services.proxy_pool import pool
     proxy_task = asyncio.create_task(pool.run_forever())
+    # Username search's sites: which checks can be trusted (services/site_health.py)
+    from routes.username_routes import search_service
+    from services import site_health
+    sites_task = asyncio.create_task(site_health.run_forever(search_service))
     yield
     proxy_task.cancel()
+    sites_task.cancel()
     from routes.funstat_routes import telethon_service
     await telethon_service.stop()
     single_process.release()

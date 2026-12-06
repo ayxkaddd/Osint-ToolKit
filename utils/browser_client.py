@@ -76,7 +76,7 @@ def _readable(error: RequestException) -> str:
 DNS_TRY_TIMEOUT = 1.0
 DNS_TRIES = 3
 DNS_CACHE_SECONDS = 300
-DNS_PARALLEL = 8
+DNS_PARALLEL = 32
 _dns_cache: dict[str, tuple[float, str]] = {}
 # Per event loop: the lookups under way (one per host) and the cap on how many at once
 _dns_loops: dict[asyncio.AbstractEventLoop, tuple[dict[str, asyncio.Task], asyncio.Semaphore]] = {}
@@ -180,11 +180,14 @@ class BrowserClient:
     def __init__(self, *, timeout: float = 10.0, connect_timeout: float = 5.0, max_clients: int = 30,
                  verify: bool = True, follow_redirects: bool = True, max_body: Optional[int] = None,
                  retries: int = PROXY_RETRIES, attempt_timeout: Optional[float] = None,
-                 impersonate: str = BROWSER, sticky: bool = False, direct: bool = False):
+                 impersonate: str = BROWSER, sticky: bool = False, direct: bool = False,
+                 keep_cookies: bool = True):
         """``sticky``: every request of this client goes through the same proxy (or
         direct), for checks in several steps - a token, then the question - that a
         site ties to one address. ``direct``: never through the proxy pool (requests
-        that carry the operator's own session cookies)."""
+        that carry the operator's own session cookies). ``keep_cookies=False``: a client
+        that asks thousands of sites one request each (username search) keeps none: the
+        jar would be copied into every request, slower and slower."""
         self._timeout = timeout
         self._connect_timeout = connect_timeout
         self._max_body = max_body
@@ -196,9 +199,12 @@ class BrowserClient:
         self._sticky_chosen = False
         # max_clients is curl's own concurrency cap (default 10): keep it at the caller's width
         self._session = AsyncSession(impersonate=impersonate, max_clients=max_clients, verify=verify,
-                                     allow_redirects=follow_redirects, max_redirects=MAX_REDIRECTS)
-        # The addresses resolved here (see resolve_host), given to every request of the session:
-        # curl_cffi takes curl options per session only, and a list that only grows is safe to share
+                                     allow_redirects=follow_redirects, max_redirects=MAX_REDIRECTS,
+                                     discard_cookies=not keep_cookies)
+        # The addresses resolved here (see resolve_host) that this session's curl already has:
+        # its requests share one DNS cache (one curl multi handle), so each host is handed over
+        # once, with the request that first goes there (curl_cffi takes curl options per session
+        # only; they're read before the request's first await, so they can't mix up)
         self._resolved: dict[str, str] = {}
 
     async def __aenter__(self) -> "BrowserClient":
@@ -272,7 +278,9 @@ class BrowserClient:
         pinned = None if proxy else await _pinned(url)  # through a proxy, the proxy resolves
         if pinned and self._resolved.get(pinned[0]) != pinned[1]:
             self._resolved[pinned[0]] = pinned[1]
-            self._session.curl_options = {**self._session.curl_options, CurlOpt.RESOLVE: list(self._resolved.values())}
+            self._session.curl_options = {CurlOpt.RESOLVE: [pinned[1]]}
+        elif self._session.curl_options:
+            self._session.curl_options = {}
         try:
             response = await self._session.request(
                 method, url, headers=headers, json=json, data=data, proxy=proxy,
