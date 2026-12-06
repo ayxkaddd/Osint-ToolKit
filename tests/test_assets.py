@@ -53,7 +53,7 @@ def _run(app, accept=b"gzip"):
 
 def test_streams_pass_through_chunk_by_chunk():
     for media_type in (b"application/x-ndjson", b"text/event-stream"):
-        async def stream(scope, receive, send):
+        async def stream(scope, receive, send, media_type=media_type):
             await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", media_type)]})
             for line in range(3):
                 await send({"type": "http.response.body", "body": b'{"n": %d}\n' % line * 200, "more_body": True})

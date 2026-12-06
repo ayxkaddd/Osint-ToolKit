@@ -10,7 +10,7 @@ TRICKY = [
     b'{"x": NaN, "y": Infinity, "z": -Infinity}',
     b'{"lone": "\\ud800"}',
     b'{"a": 1, "a": 2, "f": 0.1, "e": "\\u00e9\\ud83d\\ude00", "n": null, "l": [true, false]}',
-    '{"text": "кириллица ✓"}'.encode("utf-8"),
+    '{"text": "кириллица ✓"}'.encode(),
     b'{"max": 18446744073709551615, "min": -9223372036854775808}',
     # long digits in strings (IDs), next to quotes and backslashes that are escaped
     b'{"key": "gaia_id:104656014370310672805", "list": "1, 123456789012345678901, 2"}',
