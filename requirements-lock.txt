@@ -19,10 +19,12 @@ email-validator==2.3.0
 fastapi==0.128.0
 h11==0.16.0
 httpcore==1.0.9
+httptools==0.9.0
 httpx==0.28.1
 idna==3.11
 jinja2==3.1.6
 markupsafe==3.0.3
+orjson==3.13.0
 phonenumbers==8.13.50
 pillow==12.1.0
 pyaes==1.6.1
@@ -48,4 +50,6 @@ typing-extensions==4.15.0
 typing-inspection==0.4.2
 urllib3==2.6.3
 uvicorn==0.40.0
+uvloop==0.23.0 ; sys_platform != "win32" and sys_platform != "cygwin" and platform_python_implementation != "PyPy"
 watchfiles==1.3.0
+websockets==17.4
