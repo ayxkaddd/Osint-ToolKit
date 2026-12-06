@@ -966,6 +966,8 @@ def read_website(result: dict, method: str, subject: list[str]) -> list[dict[str
                           ("Emails", [e.get("email") for e in site.get("emails") or [] if isinstance(e, dict)]),
                           ("Phones", [p.get("phone") for p in site.get("phones") or [] if isinstance(p, dict)]),
                           ("Owner IDs", site.get("site_ids")), ("Built with", site.get("platforms")),
+                          *[(c.get("label"), c.get("value")) for c in (result.get("github_pages") or {}).get("clues") or []
+                            if isinstance(c, dict)],
                           ("About", site.get("description")), ("Pages read", result.get("pages"))]))]
     for i, account in enumerate(result.get("accounts") or []):
         if not isinstance(account, dict) or not account.get("url"):
@@ -976,8 +978,12 @@ def read_website(result: dict, method: str, subject: list[str]) -> list[dict[str
             "account", [f"accounts[{i}]"], account.get("site") or host(account["url"]),
             key=f"account:{site_id(host(account['url']) or account.get('site'))}:{_text(account.get('name'), 100).casefold()}",
             subtitle=_text(name, 80) or f"@{account.get('name')}", site=host(account["url"]), url=account["url"],
-            picture=_text(account.get("picture"), 2000) or None, category="linked from a site",
-            facts=facts_from([(k, v) for k, v in profile.items() if k.lower() not in PICTURE_KEYS]),
+            picture=_text(account.get("picture"), 2000) or None,
+            # the GitHub account a GitHub Pages site is published from
+            **({"relation": "runs the site", "category": "runs the site"} if account.get("runs_site")
+               else {"category": "linked from a site"}),
+            facts=facts_from([("Runs the site", account.get("runs_site")), ("Repo", account.get("repo")),
+                              *[(k, v) for k, v in profile.items() if k.lower() not in PICTURE_KEYS]]),
             own=[("url", account["url"])]))
     for i, account in enumerate(result.get("stripe_accounts") or []):
         if isinstance(account, dict) and account.get("account_id"):

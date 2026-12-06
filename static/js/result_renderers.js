@@ -458,6 +458,7 @@ function renderWebsiteContacts(d) {
                 ${a.picture ? `<img src="${escapeAttr(safeUrl(a.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-full object-cover border border-gray-700 shrink-0">` : '<div class="w-12 h-12 rounded-full bg-gray-800 shrink-0"></div>'}
                 <div class="min-w-0 space-y-1">
                     <div class="flex items-center gap-2 flex-wrap"><span class="font-semibold text-white">${escapeHtml(a.site)}</span>${a.type ? pivotChip(a.type, a.name, `@${a.name}`) : escapeHtml(a.name)}<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-external-link-alt text-xs"></i></a></div>
+                    ${(a.runs_site || []).length ? `<div class="text-xs ${a.sure ? 'text-emerald-300' : 'text-yellow-300/80'}">${a.sure ? 'Runs this site' : 'May run this site'}: ${a.runs_site.map((h) => escapeHtml(h)).join('; ')}${a.repo ? ` · ${webLink(`https://github.com/${a.repo}`, a.repo)}` : ''}</div>` : ''}
                     ${name ? `<div class="text-sm text-gray-200">${escapeHtml(name)}</div>` : ''}
                     ${about ? `<div class="text-xs text-gray-400 line-clamp-3">${pivotInText(about)}</div>` : ''}
                     ${counts ? `<div class="text-xs text-gray-500">${counts}</div>` : ''}
@@ -486,6 +487,21 @@ function renderWebsiteContacts(d) {
         webRow('Ethereum', webChips('crypto_eth', s.crypto_eth)),
     ].join('');
     const ids = (s.site_ids || []).filter((i) => !i.startsWith('acct_'));
+    // On GitHub Pages: what its repo's files and DNS say (the owner is among the accounts)
+    const gp = d.github_pages;
+    const pages = gp
+        ? [
+              (gp.owners || []).length
+                  ? ''
+                  : '<p class="text-sm text-gray-400">No GitHub account found in its DNS, GitHub\'s repo search or the files it serves.</p>',
+              ...(gp.clues || []).map((c) =>
+                  webRow(c.label, `${c.type ? pivotText(c.type, c.value) : escapeHtml(c.value)}${page(c.file)}`)
+              ),
+              (gp.files || []).length
+                  ? `<p class="text-xs text-gray-500 mt-2">Files of its repo it serves: ${escapeHtml(gp.files.join(', '))}</p>`
+                  : '',
+          ].join('')
+        : '';
     return `
         <div class="space-y-4">
             <section class="bg-gray-900 rounded-lg p-5 border border-gray-800 flex gap-4 items-start min-w-0">
@@ -502,7 +518,8 @@ function renderWebsiteContacts(d) {
                 ${webSection('fa-address-book', 'Contacts', emails + phones, 'the page each is on')}
                 ${webSection('fa-building', 'Company', company)}
             </div>
-            ${webSection('fa-users', 'Accounts it links to', accounts ? `<div class="grid md:grid-cols-2 gap-3">${accounts}</div>` : '', `${(d.accounts || []).length}`)}
+            ${webSection('fa-code-branch', 'GitHub Pages', pages, (gp?.owners || []).length ? 'owner in Accounts' : '')}
+            ${webSection('fa-users', (gp?.owners || []).length ? 'Accounts' : 'Accounts it links to', accounts ? `<div class="grid md:grid-cols-2 gap-3">${accounts}</div>` : '', `${(d.accounts || []).length}`)}
             ${webSection('fa-credit-card', 'Payments', payments)}
             ${webSection('fa-fingerprint', 'Owner IDs', ids.length ? `<div class="flex flex-wrap gap-1.5">${webChips('site_id', ids)}</div><p class="text-xs text-gray-500 mt-2">Other sites with the same ID are very likely the same owner's.</p>` : '')}
             <p class="text-xs text-gray-500">Read ${escapeHtml((d.pages || []).length)} pages: ${escapeHtml((d.pages || []).join(', '))}</p>

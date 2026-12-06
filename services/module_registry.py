@@ -130,7 +130,7 @@ MODULES: list[Module] = [
     Module("website", "Website contacts", "/website", "address-book",
            {"domain": RunSpec("GET", "/api/website/contacts", _q("domain"))},
            cost_note="Reads the site's own pages; a Stripe key's account from Stripe (no payment)",
-           speed="medium", prefill={"input": "#websiteInput"}),
+           speed="medium", optional_keys=["GITHUB_TOKEN"], prefill={"input": "#websiteInput"}),
     Module("payment_link", "Payment link", "/payment", "credit-card",
            {"payment_link": RunSpec("GET", "/api/payment/link", _q("link"))},
            cost_note="Who the link pays, without paying", prefill={"input": "#paymentInput"}),

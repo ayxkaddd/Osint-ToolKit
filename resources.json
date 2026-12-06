@@ -326,7 +326,14 @@
                 "Domain",
                 "Contacts",
                 "OSINT"
-            ]
+            ],
+            "settings": {
+                "GITHUB_TOKEN": {
+                    "type": "password",
+                    "label": "GitHub token (optional)",
+                    "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
+                }
+            }
         },
         {
             "name": "Payment link",

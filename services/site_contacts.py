@@ -463,6 +463,7 @@ class Crawl:
     start: str                 # where the site answered
     pages: list[str]           # the pages read
     problems: list[str]
+    server: Optional[str] = None   # the homepage's server header
 
 
 async def crawl(domain: str, client: BrowserClient, site_links=None) -> Crawl:
@@ -520,7 +521,7 @@ async def crawl(domain: str, client: BrowserClient, site_links=None) -> Crawl:
     for response in responses:
         if not isinstance(response, BaseException) and response.status_code == 200:
             scan_ids(response.text, found)
-    return Crawl(found, start, pages, problems)
+    return Crawl(found, start, pages, problems, server)
 
 
 async def read_account(account: dict[str, Any], client: BrowserClient) -> Optional[dict[str, Any]]:
@@ -571,7 +572,8 @@ async def lookup(domain: str, client: BrowserClient) -> Optional[dict[str, Any]]
     {domain, host, url, site: {..., entities}, accounts: [...], stripe_accounts: [...],
     merchants: [...], pages, problems}. Each part lists its identifiers (``entities``) for
     the case and the graph. None when the site did not open (``problems`` say why)."""
-    from services import payment_links    # (it imports entities too)
+    from services import github_pages, payment_links    # (payment_links imports entities too)
+    from utils.config import get_setting
 
     result = await crawl(domain, client, known_profiles())
     found = result.found
@@ -579,6 +581,30 @@ async def lookup(domain: str, client: BrowserClient) -> Optional[dict[str, Any]]
     if not result.pages or start is None:
         return {"domain": domain, "problems": result.problems, "pages": []}
     host = (start.hostname or domain).lower().removeprefix("www.")
+
+    # On GitHub Pages: the GitHub account that runs it, first among the accounts
+    pages = None
+    if github_pages.on_pages(host, result.server):
+        found.add("platforms", "GitHub Pages")
+        pages = await github_pages.find(host, client, result.start, found.scripts, get_setting("GITHUB_TOKEN"))
+        result.problems += pages.pop("problems")
+        linked = [key for key in found.accounts if key[0] == "GitHub"]
+        owners = {}
+        for owner in pages["owners"]:
+            key = ("GitHub", owner["username"].lower())
+            account = found.accounts.pop(key, None) or {
+                "site": "GitHub", "name": owner["username"], "type": "username",
+                "url": f"https://github.com/{owner['username']}"}
+            owners[key] = {**account, "runs_site": owner["how"], "sure": owner["sure"],
+                           **({"repo": owner["repo"]} if owner.get("repo") else {})}
+        # a Pages site's only link to a GitHub account: most likely its owner's
+        if len(linked) == 1 and (linked[0] in owners or not any(o["sure"] for o in owners.values())):
+            owner = owners.get(linked[0]) or {**found.accounts.pop(linked[0]), "sure": False, "runs_site": []}
+            owners[linked[0]] = {**owner, "runs_site": [*owner["runs_site"], "The only GitHub account the site links to"]}
+        found.accounts = {**owners, **found.accounts}
+        for clue in pages["clues"]:
+            if clue["type"] == "email" and _email(clue["value"]):
+                found.emails.setdefault(_email(clue["value"]), clue["file"])
 
     stripe_accounts = []
     for key in found.stripe_keys[:3]:
@@ -624,4 +650,5 @@ async def lookup(domain: str, client: BrowserClient) -> Optional[dict[str, Any]]
     site["entities"] = {k: v for k, v in site["entities"].items() if v}
     return {"domain": domain, "host": host, "url": result.start, "site": site, "accounts": accounts,
             "stripe_accounts": stripe_accounts, "merchants": merchants,
-            "pages": [urlsplit(p).path or "/" for p in result.pages], "problems": result.problems}
+            "pages": [urlsplit(p).path or "/" for p in result.pages], "problems": result.problems,
+            **({"github_pages": pages} if pages is not None else {})}
