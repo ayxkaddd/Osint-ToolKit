@@ -81,3 +81,35 @@ def test_whole_answers_are_compressed_once():
     # a browser that doesn't take gzip gets the answer as it was
     plain = _run(answer, accept=b"identity")
     assert b"".join(m.get("body", b"") for m in plain[1:]) == body
+
+
+def test_checks_add_headers_without_holding_a_stream_back():
+    from starlette.responses import JSONResponse
+    from utils.http_check import HTTPCheck, cookie_hook
+
+    async def stream(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"text/event-stream")]})
+        for n in range(3):
+            await send({"type": "http.response.body", "body": b"data: %d\n\n" % n, "more_body": True})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def renew(request):
+        return cookie_hook(lambda response: response.set_cookie("access_token", "new"))
+
+    async def outer(request):
+        def headers(h):
+            h.setdefault("X-Content-Type-Options", "nosniff")
+        return headers
+
+    app = HTTPCheck(HTTPCheck(stream, check=renew), check=outer)
+    sent = _run(app)
+    assert len(sent) == 5
+    headers = dict(sent[0]["headers"])
+    assert headers[b"x-content-type-options"] == b"nosniff"
+    assert headers[b"set-cookie"].startswith(b"access_token=new")
+
+    async def refuse(request):
+        return JSONResponse({"detail": "no"}, status_code=403)
+
+    sent = _run(HTTPCheck(stream, check=refuse))
+    assert sent[0]["status"] == 403
