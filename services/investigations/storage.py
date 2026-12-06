@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from utils.json_codec import dumps_index, loads
+
 
 logger = logging.getLogger("services.investigation_service")
 
@@ -50,8 +52,8 @@ def _read_json(path: Path, default, rebuild=None):
     copied aside first, then ``rebuild()`` makes its data again from what it was made
     of (the result files, the case folders), or ``default`` stands in for it."""
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        with open(path, "rb") as f:
+            return loads(f.read())
     except FileNotFoundError:
         return default
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -73,17 +75,21 @@ def _fsync_dir(folder: Path) -> None:
         os.close(fd)
 
 
-def _write_json_atomic(path: Path, data, compact: bool = False) -> None:
+def _write_json_atomic(path: Path, data, compact: bool = False, index: bool = False) -> None:
+    """``index``: a file the toolkit makes from the results (entities, cards, the index),
+    written by orjson when it is installed (utils/json_codec.py)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     # One string, written at once: json.dump() to a file always takes the pure-Python
     # encoder, about 2.5 times slower on a large entities.json or cards.json
-    if compact:
-        text = json.dumps(data, separators=(",", ":"), default=str)
+    if index:
+        raw = dumps_index(data, compact)
+    elif compact:
+        raw = json.dumps(data, separators=(",", ":"), default=str).encode("utf-8")
     else:
-        text = json.dumps(data, indent=2, default=str)
-    with open(tmp, 'w', encoding="utf-8") as f:
-        f.write(text)
+        raw = json.dumps(data, indent=2, default=str).encode("utf-8")
+    with open(tmp, 'wb') as f:
+        f.write(raw)
         # On disk before the rename: otherwise a power cut can leave an empty file
         f.flush()
         os.fsync(f.fileno())
@@ -108,7 +114,7 @@ def _write_gz_atomic(path: Path, data) -> int:
 def _read_gz(path: Path):
     try:
         with gzip.open(path, 'rb') as f:
-            return json.loads(f.read().decode("utf-8"))
+            return loads(f.read())
     except (FileNotFoundError, OSError, json.JSONDecodeError):
         return None
 

@@ -18,7 +18,7 @@ class IdentifiersMixin:
                           rebuild=lambda: self._rebuild_entities(investigation_id))
 
     def _save_entities(self, investigation_id, entities: dict[str, Any]) -> None:
-        _write_json_atomic(self._entities_file(investigation_id), entities, compact=True)
+        _write_json_atomic(self._entities_file(investigation_id), entities, compact=True, index=True)
 
     @staticmethod
     def _drop_entity_sources(entities: dict[str, Any], result_ids: set) -> None:

@@ -3,7 +3,6 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from utils.static_assets import make_templates
 from pydantic import BaseModel
 
 from plugins.sdk import PluginError
@@ -13,6 +12,7 @@ from services.plugin_builder import DraftError
 from services.plugin_loader import RunRefused
 from utils.investigation_decorator import save_investigation
 from utils.stream_reducers import reduce_plugin_stream
+from utils.static_assets import make_templates
 
 router = APIRouter(prefix="/api/plugins")
 page_router = APIRouter()

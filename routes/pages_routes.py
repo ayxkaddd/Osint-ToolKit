@@ -2,10 +2,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from utils.static_assets import make_templates
 from pathlib import Path
 
 from services.investigation_service import investigation_service
+from utils.static_assets import make_templates
 
 router = APIRouter()
 templates = make_templates()

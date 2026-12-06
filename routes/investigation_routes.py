@@ -2,13 +2,14 @@
 from typing import Literal, Optional
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Form, File, UploadFile, Request
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.concurrency import run_in_threadpool
-from utils.static_assets import make_templates
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile as FormUpload
 from utils.investigation_decorator import live_result
+from utils.json_codec import JSONResponse   # orjson when installed: large results and graphs
+from utils.static_assets import make_templates
 from services.entities import browser_regions, extract_entities, phone_suggestions
 from services.investigations.constants import TRASH_DAYS
 from services.investigations.notes import NoteConflict

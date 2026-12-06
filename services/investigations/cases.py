@@ -88,7 +88,7 @@ class CaseStore:
                           rebuild=lambda: self._rebuild_index(investigation_id))
 
     def _save_index(self, investigation_id, index: dict[str, Any]) -> None:
-        _write_json_atomic(self._index_file(investigation_id), index, compact=True)
+        _write_json_atomic(self._index_file(investigation_id), index, compact=True, index=True)
 
     def _public_info(self, info: dict[str, Any]) -> dict[str, Any]:
         info = dict(info)

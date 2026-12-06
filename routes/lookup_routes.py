@@ -8,7 +8,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from utils.static_assets import make_templates
 from pydantic import BaseModel, Field
 
 from services.entities import browser_regions, detect, make_entity, norm_phone, phone_suggestions, type_label
@@ -18,6 +17,8 @@ from services.job_manager import job_manager
 from services.module_registry import MODULES_BY_ID, all_module_status, balances, modules_for, module_status
 from services.phone_service import PhoneLookupFailed, PhoneParseError, lookup_phone
 from utils.investigation_decorator import save_investigation
+from utils.json_codec import JSONResponse
+from utils.static_assets import make_templates
 
 router = APIRouter()
 templates = make_templates()
@@ -179,8 +180,10 @@ def list_entities(investigation_id: UUID, type: Optional[str] = None, q: Optiona
     in_notes = investigation_service.notes_mentioning(investigation_id, page)
     for entity in page:
         entity["notes"] = in_notes.get(entity["key"], [])
-    return {"total": total, "types": [{"type": t, "label": type_label(t), "count": c} for t, c in type_counts.most_common()],
-            "shared_count": len(shared_keys), "entities": page}
+    # a response, not a dict: FastAPI would walk every value of a large list first (jsonable_encoder)
+    return JSONResponse({"total": total, "types": [{"type": t, "label": type_label(t), "count": c}
+                                                   for t, c in type_counts.most_common()],
+                         "shared_count": len(shared_keys), "entities": page})
 
 
 @router.post("/api/entities/elsewhere")
@@ -199,7 +202,7 @@ def entities_elsewhere(body: ElsewhereRequest):
 def list_events(investigation_id: UUID):
     """Dates found inside the results (account created, domain registered, messages...)."""
     _require_investigation(investigation_id)
-    return {"events": investigation_service.get_events(investigation_id)}
+    return JSONResponse({"events": investigation_service.get_events(investigation_id)})
 
 
 @router.get("/api/investigations/{investigation_id}/entities/lookups")

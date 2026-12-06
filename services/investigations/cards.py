@@ -1144,7 +1144,7 @@ class CardsMixin:
         return cards if isinstance(cards, dict) else {}
 
     def _save_cards(self, investigation_id, cards: dict[str, list[dict[str, Any]]]) -> None:
-        _write_json_atomic(self._cards_file(investigation_id), cards, compact=True)
+        _write_json_atomic(self._cards_file(investigation_id), cards, compact=True, index=True)
 
     def _update_cards(self, investigation_id, records: list[dict[str, Any]] = (), removed=()) -> None:
         """Rebuild the cards of ``records`` and drop those of the ``removed`` result ids."""
