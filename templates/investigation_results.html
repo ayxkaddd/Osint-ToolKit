@@ -301,10 +301,13 @@
 {% block scripts %}
 <script type="application/json" id="investigationId">{{ investigation_id | tojson }}</script>
 <script defer src="{{ static_url('js/investigation_results.js') }}"></script>
-<script defer src="{{ static_url('vendor/cytoscape/cytoscape.min.js') }}"></script>
-<script defer src="{{ static_url('vendor/d3-hierarchy/d3-hierarchy.min.js') }}"></script>
-<script defer src="{{ static_url('vendor/cytoscape-fcose/layout-base.js') }}"></script>
-<script defer src="{{ static_url('vendor/cytoscape-fcose/cose-base.js') }}"></script>
-<script defer src="{{ static_url('vendor/cytoscape-fcose/cytoscape-fcose.js') }}"></script>
+<!-- The graph's libraries (about 1 MB) load when the Graph tab is first opened (graph/index.js) -->
+<script type="application/json" id="graphLibraries">{{ [
+    static_url('vendor/cytoscape/cytoscape.min.js'),
+    static_url('vendor/d3-hierarchy/d3-hierarchy.min.js'),
+    static_url('vendor/cytoscape-fcose/layout-base.js'),
+    static_url('vendor/cytoscape-fcose/cose-base.js'),
+    static_url('vendor/cytoscape-fcose/cytoscape-fcose.js'),
+] | tojson }}</script>
 <script type="module" src="{{ static_url('js/graph/index.js') }}"></script>
 {% endblock %}

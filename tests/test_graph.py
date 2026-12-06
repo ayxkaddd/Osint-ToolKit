@@ -1,4 +1,6 @@
 """The investigation graph: identifiers, the cards between them, groups, the node budget and paging."""
+import json
+import re
 import time
 from uuid import UUID
 
@@ -428,12 +430,16 @@ def test_graph_tab_and_full_screen_page(client, investigation):
     page = client.get(f"/api/investigations/{investigation}/view").text
     assert 'data-tab="graph"' in page and 'id="graphRoot"' in page
     assert '<script type="module" src="/static/js/graph/index.js?v=' in page
+    # the libraries load when the tab is opened (graph/index.js), listed for it, not run with the page
+    libraries = json.loads(re.search(r'<script type="application/json" id="graphLibraries">(.*?)</script>', page, re.S).group(1))
+    assert len(libraries) == 5 and '<script defer src="/static/vendor/cytoscape' not in page
     for vendored in ("/static/vendor/cytoscape/cytoscape.min.js", "/static/vendor/d3-hierarchy/d3-hierarchy.min.js"):
-        assert vendored in page
-        assert client.get(vendored).status_code == 200
+        url = next(u for u in libraries if u.startswith(vendored + "?v="))
+        assert client.get(url).status_code == 200
 
     full = client.get(f"/investigations/{investigation}/graph")
     assert full.status_code == 200 and 'data-fullscreen="true"' in full.text
+    assert '<script defer src="/static/vendor/cytoscape/cytoscape.min.js?v=' in full.text
     assert "script-src 'self'" in full.headers["content-security-policy"]
     missing = client.get("/investigations/00000000-0000-4000-8000-000000000000/graph", headers={"Accept": "text/html"})
     assert missing.status_code == 404
