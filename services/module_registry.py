@@ -195,13 +195,11 @@ def _tool_available(setting: str) -> Optional[dict[str, str]]:
     return None if shutil.which(value) else _fix(f"{value} is not installed", f"Install {value}")
 
 
-_telegram_cache: dict[str, Any] = {"at": 0.0, "ok": None}
+TELEGRAM_CHECK_EVERY = 60
+_telegram_cache: dict[str, Any] = {"at": 0.0, "ok": None, "task": None}
 
 
-async def telegram_authorized() -> bool:
-    """Cached for 60 s: is the shared Telegram client logged in?"""
-    if time.monotonic() - _telegram_cache["at"] < 60 and _telegram_cache["ok"] is not None:
-        return _telegram_cache["ok"]
+async def _check_telegram() -> bool:
     from utils import telegram_client
     try:
         client = await asyncio.wait_for(telegram_client.ensure_connected(require_authorized=False), timeout=10)
@@ -211,6 +209,25 @@ async def telegram_authorized() -> bool:
         ok = False
     _telegram_cache.update(at=time.monotonic(), ok=ok)
     return ok
+
+
+def _telegram_check_task() -> asyncio.Task:
+    """The check under way, or a new one (one at a time)."""
+    task = _telegram_cache["task"]
+    if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
+        task = _telegram_cache["task"] = asyncio.create_task(_check_telegram())
+    return task
+
+
+async def telegram_authorized() -> bool:
+    """Is the shared Telegram client logged in? The last answer comes back at once and,
+    once it is over a minute old, a new check runs in the background: the module list
+    (menus, the lookup box) never waits on Telegram, only the very first check does."""
+    if _telegram_cache["ok"] is None:
+        return await asyncio.shield(_telegram_check_task())
+    if time.monotonic() - _telegram_cache["at"] >= TELEGRAM_CHECK_EVERY:
+        _telegram_check_task()
+    return _telegram_cache["ok"]
 
 
 async def module_status(module: Module) -> dict[str, Any]:

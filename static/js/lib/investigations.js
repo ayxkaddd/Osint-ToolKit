@@ -33,9 +33,11 @@ export async function syncCurrentInvestigation() {
     }
 }
 
-export async function loadInvestigations() {
+// ``current``: a syncCurrentInvestigation() under way, fetched alongside the list and
+// awaited before the list is drawn (it marks the current one)
+export async function loadInvestigations(current = null) {
     try {
-        const response = await fetch('/api/investigations/');
+        const [response] = await Promise.all([fetch('/api/investigations/'), current]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         investigations = data.investigations || [];
