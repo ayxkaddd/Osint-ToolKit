@@ -1902,7 +1902,27 @@ function renderOathNet(d) {
     </div>`;
 }
 
-// A stealer log's files: the tree, then a file's text under it
+// A stealer log's files: the tree, the screenshots in it, then a file under it (a picture,
+// text, or a button to download a binary file). Each file and the whole log can be downloaded.
+const OATHNET_IMAGE_RE = /\.(png|jpe?g|gif|bmp|webp)$/i;
+
+function oathnetFileUrl(logId, fileId, searchId, extra = {}) {
+    const params = new URLSearchParams({ ...(searchId ? { search_id: searchId } : {}), ...extra });
+    return `/api/oathnet/victims/${encodeURIComponent(logId)}/files/${encodeURIComponent(fileId)}?${params}`;
+}
+
+function oathnetDownloadButton(url, filename, label = '') {
+    return `<button type="button" class="${label ? 'btn-secondary !py-1 !px-2 text-xs' : 'text-gray-500 hover:text-white px-1'}" title="Download ${escapeAttr(filename)}" data-click="oathnetDownload" data-args="${clickArgs(url, filename)}"><i class="fas fa-download${label ? ' mr-1.5' : ''}"></i>${escapeHtml(label)}</button>`;
+}
+
+function oathnetTreeFiles(node, out = []) {
+    if (!node) return out;
+    if (node.type === 'directory' || (node.children || []).length)
+        (node.children || []).forEach((c) => oathnetTreeFiles(c, out));
+    else out.push(node);
+    return out;
+}
+
 function oathnetTree(node, logId, searchId, target, depth = 0) {
     if (!node) return '';
     const children = node.children || [];
@@ -1912,8 +1932,14 @@ function oathnetTree(node, logId, searchId, target, depth = 0) {
             ? inner
             : `<details${depth < 2 ? ' open' : ''}><summary class="cursor-pointer text-gray-300 select-none"><i class="fas fa-folder text-gray-500 mr-1.5"></i>${escapeHtml(node.name)}</summary><div class="ml-4">${inner}</div></details>`;
     }
-    const size = node.size_bytes ? ` <span class="text-gray-600">${escapeHtml(fileSize(node.size_bytes))}</span>` : '';
-    return `<div><button type="button" class="text-left text-purple-300 hover:text-white" data-click="oathnetFile" data-args="${clickArgs(logId, node.id, node.name, searchId, target)}"><i class="fas fa-file-lines text-gray-500 mr-1.5"></i>${escapeHtml(node.name)}</button>${size}</div>`;
+    const size = node.size_bytes
+        ? `<span class="text-gray-600 shrink-0">${escapeHtml(fileSize(node.size_bytes))}</span>`
+        : '';
+    const icon = OATHNET_IMAGE_RE.test(node.name || '') ? 'fa-image' : 'fa-file-lines';
+    return `<div class="flex items-center gap-1.5 min-w-0">
+        <button type="button" class="text-left text-purple-300 hover:text-white truncate min-w-0" title="${escapeAttr(node.name)}" data-click="oathnetFile" data-args="${clickArgs(logId, node.id, node.name, searchId, target)}"><i class="fas ${icon} text-gray-500 mr-1.5"></i>${escapeHtml(node.name)}</button>
+        ${size}${oathnetDownloadButton(oathnetFileUrl(logId, node.id, searchId, { download: 'true', name: node.name }), node.name)}
+    </div>`;
 }
 
 async function oathnetFiles(logId, searchId, target) {
@@ -1931,39 +1957,98 @@ async function oathnetFiles(logId, searchId, target) {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
         box.dataset.loaded = '1';
-        box.innerHTML = `<div class="mt-2 grid md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] gap-3 text-xs">
-            <div class="max-h-96 overflow-y-auto space-y-0.5">${oathnetTree(data.tree, logId, searchId, target) || '<p class="text-gray-500">No files.</p>'}</div>
-            <div data-oathnet-file class="min-w-0"></div>
+        const files = oathnetTreeFiles(data.tree);
+        const shots = files.filter((f) => OATHNET_IMAGE_RE.test(f.name || '')).slice(0, 12);
+        const zip = `/api/oathnet/victims/${encodeURIComponent(logId)}/archive?${params}`;
+        box.innerHTML = `<div class="mt-2 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+                ${oathnetDownloadButton(zip, `oathnet-log-${logId}.zip`, 'Download all (.zip)')}
+                <span class="text-gray-500">${escapeHtml(files.length)} files</span>
+            </div>
+            ${
+                shots.length
+                    ? `<div class="flex flex-wrap gap-2">${shots
+                          .map(
+                              (f) =>
+                                  `<img src="${escapeAttr(oathnetFileUrl(logId, f.id, searchId))}" alt="" loading="lazy" data-image-view="" data-image-title="${escapeAttr(f.name)}" data-img-error="oathnetImageFailed" class="h-24 max-w-[12rem] object-cover rounded-md border border-gray-800 cursor-zoom-in">`
+                          )
+                          .join('')}</div>`
+                    : ''
+            }
+            <div class="grid md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] gap-3">
+                <div class="max-h-96 overflow-y-auto space-y-0.5">${oathnetTree(data.tree, logId, searchId, target) || '<p class="text-gray-500">No files.</p>'}</div>
+                <div data-oathnet-file class="min-w-0"></div>
+            </div>
         </div>`;
     } catch (error) {
         box.innerHTML = `<p class="text-xs text-red-400 mt-2">${escapeHtml(error.message)}</p>`;
     }
 }
 
+// A thumbnail whose file wasn't a picture after all
+function oathnetImageFailed(img) {
+    img.remove();
+}
+
 async function oathnetFile(logId, fileId, name, searchId, target) {
     const view = document.querySelector(`#${CSS.escape(target)} [data-oathnet-file]`);
     if (!view) return;
+    if (view.dataset.blob) URL.revokeObjectURL(view.dataset.blob);
+    delete view.dataset.blob;
     view.innerHTML = `<p class="text-gray-500"><i class="fas fa-spinner fa-spin mr-1.5"></i>${escapeHtml(name)}</p>`;
+    const download = oathnetDownloadButton(
+        oathnetFileUrl(logId, fileId, searchId, { download: 'true', name }),
+        name,
+        'Download'
+    );
+    const head = `<div class="flex items-center justify-between gap-3 mb-1"><span class="text-gray-400 font-mono break-all">${escapeHtml(name)}</span>${download}</div>`;
     try {
-        const params = new URLSearchParams(searchId ? { search_id: searchId } : {});
-        const response = await fetch(
-            `/api/oathnet/victims/${encodeURIComponent(logId)}/files/${encodeURIComponent(fileId)}?${params}`
-        );
-        const text = await response.text();
+        const response = await fetch(oathnetFileUrl(logId, fileId, searchId));
+        const type = response.headers.get('content-type') || '';
         if (!response.ok) {
-            let detail = text;
-            try {
-                detail = JSON.parse(text).detail || text;
-            } catch (e) {
-                /* plain text */
-            }
-            throw new Error(detail || `HTTP ${response.status}`);
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || `HTTP ${response.status}`);
         }
-        view.innerHTML = `<div class="text-gray-400 mb-1 font-mono break-all">${escapeHtml(name)}</div>
-            <pre class="text-xs text-gray-200 whitespace-pre-wrap break-words max-h-96 overflow-y-auto bg-gray-950 border border-gray-800 rounded-md p-2">${pivotInText(text.slice(0, 200000))}${text.length > 200000 ? '\n…' : ''}</pre>`;
+        if (type.startsWith('image/')) {
+            const url = URL.createObjectURL(await response.blob());
+            view.dataset.blob = url;
+            view.innerHTML = `${head}<img src="${escapeAttr(url)}" alt="" data-image-view="" data-image-title="${escapeAttr(name)}" class="max-w-full max-h-[32rem] rounded-md border border-gray-800 cursor-zoom-in">`;
+        } else if (type.startsWith('application/json')) {
+            view.innerHTML = `${head}<p class="text-gray-400">Not text or a picture, so it isn't shown here: download it to open it.</p>`;
+        } else {
+            const text = await response.text();
+            view.innerHTML = `${head}<pre class="text-xs text-gray-200 whitespace-pre-wrap break-words max-h-96 overflow-y-auto bg-gray-950 border border-gray-800 rounded-md p-2">${pivotInText(text.slice(0, 200000))}${text.length > 200000 ? '\n…' : ''}</pre>`;
+        }
     } catch (error) {
-        view.innerHTML = `<p class="text-red-400">${escapeHtml(error.message)}</p>`;
+        view.innerHTML = `${head}<p class="text-red-400">${escapeHtml(error.message)}</p>`;
     }
 }
 
-registerActions({ mailboxIconFailed, imageLoadFailed, oathnetFiles, oathnetFile });
+// A file (or the whole log as a zip) saved to disk; OathNet's refusal said, not saved as the file
+async function oathnetDownload(url, filename) {
+    const button = this;
+    const before = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<i class="fas fa-spinner fa-spin${button.textContent.trim() ? ' mr-1.5' : ''}"></i>${button.textContent.trim() ? 'Downloading' : ''}`;
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || `HTTP ${response.status}`);
+        }
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(await response.blob());
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (error) {
+        showTemporaryNotification(`Download failed: ${error.message}`, 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = before;
+    }
+}
+
+registerActions({ mailboxIconFailed, imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });

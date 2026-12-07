@@ -80,6 +80,8 @@ def oathnet(monkeypatch):
     def answer(request: httpx.Request) -> httpx.Response:
         state["requests"].append(request)
         status, body = state["answers"].get(request.url.path, (404, {"success": False, "message": "Not found"}))
+        if isinstance(body, bytes):
+            return httpx.Response(status, content=body)
         if isinstance(body, str):
             return httpx.Response(status, text=body)
         return httpx.Response(status, json=body)
@@ -220,18 +222,61 @@ def test_the_next_page_of_a_section(oathnet):
     assert e.value.status_code == 410
 
 
-def test_a_logs_files_and_ids_that_cannot_reach_another_path(oathnet):
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + bytes(200)
+FILES = "/api/service/v2/victims/vic_001/files/"
+
+
+def _log_files(oathnet):
     oathnet["answers"]["/api/service/v2/victims/vic_001"] = (200, {
         "log_id": "vic_001", "log_name": "Johnny",
         "victim_tree": {"id": "root", "name": "StealerLog", "type": "directory",
                         "children": [{"id": "f1", "name": "passwords.txt", "type": "file", "size_bytes": 12}]}})
-    oathnet["answers"]["/api/service/v2/victims/vic_001/files/f1"] = (200, "site: a\nlogin: b\n")
+    oathnet["answers"][FILES + "f1"] = (200, "site: a\nlogin: b\n")
+    oathnet["answers"][FILES + "shot"] = (200, PNG)
+    oathnet["answers"][FILES + "wallet"] = (200, b"SQLite format 3\x00" + bytes(range(256)) * 40)
+    # named like a picture, but a page: shown as text, never as an image or a page
+    oathnet["answers"][FILES + "fake"] = (200, "<html><script>alert(1)</script></html>")
+    oathnet["answers"]["/api/service/v2/victims/vic_001/archive"] = (200, b"PK\x03\x04zip")
+
+
+def test_a_logs_files_are_shown_by_what_they_are_and_ids_cannot_reach_another_path(oathnet):
+    _log_files(oathnet)
     files = asyncio.run(oathnet_service.victim_files("vic_001", "sess_1"))
     assert files["tree"]["children"][0]["name"] == "passwords.txt"
-    assert asyncio.run(oathnet_service.victim_file("vic_001", "f1")) == "site: a\nlogin: b\n"
+    assert asyncio.run(oathnet_service.victim_file("vic_001", "f1")) == ("text", b"site: a\nlogin: b\n", False)
+    assert asyncio.run(oathnet_service.victim_file("vic_001", "shot")) == ("image/png", PNG, False)
+    assert asyncio.run(oathnet_service.victim_file("vic_001", "wallet")) == ("binary", b"", False)
+    assert asyncio.run(oathnet_service.victim_file("vic_001", "fake"))[0] == "text"
+    assert oathnet_service.as_text("Привіт".encode("utf-16")) == "Привіт"
     for bad in ("../x", "a/b", ""):
         with pytest.raises(OathNetError):
             asyncio.run(oathnet_service.victim_file("vic_001", bad))
+
+
+def test_files_and_the_whole_log_download(oathnet, client):
+    _log_files(oathnet)
+    shot = client.get("/api/oathnet/victims/vic_001/files/shot", params={"search_id": "sess_1"})
+    assert shot.headers["content-type"] == "image/png" and shot.content == PNG
+    assert "sandbox" in shot.headers["content-security-policy"] and shot.headers["x-content-type-options"] == "nosniff"
+    wallet = client.get("/api/oathnet/victims/vic_001/files/wallet")
+    assert wallet.json() == {"binary": True}
+    fake = client.get("/api/oathnet/victims/vic_001/files/fake")
+    assert fake.headers["content-type"].startswith("text/plain")
+    saved = client.get("/api/oathnet/victims/vic_001/files/wallet",
+                       params={"download": "true", "name": 'Wallets\\Exodus/"seed"\r\n файл.dat'})
+    assert saved.content.startswith(b"SQLite format 3")
+    disposition = saved.headers["content-disposition"]
+    assert disposition.startswith('attachment; filename="seed') and "\r" not in disposition and "/" not in disposition
+    assert "filename*=UTF-8''seed%20%D1%84%D0%B0%D0%B9%D0%BB.dat" in disposition
+    assert saved.headers["content-type"] == "application/octet-stream"
+    archive = client.get("/api/oathnet/victims/vic_001/archive", params={"search_id": "sess_1"})
+    assert archive.content == b"PK\x03\x04zip" and archive.headers["content-type"] == "application/zip"
+    assert 'filename="oathnet-log-vic_001.zip"' in archive.headers["content-disposition"]
+    assert _asked(oathnet, "/api/service/v2/victims/vic_001/archive")[0].url.params["search_id"] == "sess_1"
+    oathnet["answers"]["/api/service/v2/victims/vic_001/archive"] = (403, {"success": False,
+                                                                          "message": "Upgrade required"})
+    refused = client.get("/api/oathnet/victims/vic_001/archive")
+    assert refused.status_code == 502 and "Upgrade required" in refused.json()["detail"]
 
 
 def _saved():

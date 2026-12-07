@@ -479,30 +479,99 @@ async def victim_files(log_id: str, search_id: Optional[str] = None,
             "tree": data.get("victim_tree") if isinstance(data.get("victim_tree"), dict) else None}
 
 
-async def victim_file(log_id: str, file_id: str, search_id: Optional[str] = None,
-                      client: Optional[httpx.AsyncClient] = None) -> str:
-    """One file of a stealer log, as text (at most FILE_MAX)."""
-    path = f"/service/v2/victims/{_check_id(log_id, 'log ID')}/files/{_check_id(file_id, 'file ID')}"
-    async with (client or _client(60)) as http:
+# What a log's file is, by its first bytes (never by its name: the files come from an
+# infected computer). Raster images only: an SVG could carry a script.
+IMAGE_MAGIC = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"),
+               (b"GIF89a", "image/gif"))
+SNIFF_BYTES = 8192
+IMAGE_MAX = 20 * 1024 * 1024
+
+
+def sniff(head: bytes) -> str:
+    """"image/png" (or another raster type), "text" or "binary"."""
+    for magic, mime in IMAGE_MAGIC:
+        if head.startswith(magic):
+            return mime
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if head[:2] == b"BM" and len(head) > 10 and head[6:10] == b"\x00\x00\x00\x00":
+        return "image/bmp"
+    if head.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")):
+        return "text"
+    if b"\x00" in head:
+        return "binary"
+    controls = sum(1 for b in head if b < 9 or 13 < b < 32 or b == 127)
+    return "binary" if head and controls / len(head) > 0.05 else "text"
+
+
+def as_text(data: bytes) -> str:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")
+
+
+def file_path(log_id: str, file_id: str) -> str:
+    return f"/service/v2/victims/{_check_id(log_id, 'log ID')}/files/{_check_id(file_id, 'file ID')}"
+
+
+def archive_path(log_id: str) -> str:
+    """The whole log as a zip."""
+    return f"/service/v2/victims/{_check_id(log_id, 'log ID')}/archive"
+
+
+async def open_stream(path: str, search_id: Optional[str] = None,
+                      timeout: float = 300) -> tuple[httpx.Response, httpx.AsyncClient]:
+    """OathNet's answer, not read yet (a file, a zip); the caller reads it and closes both."""
+    key = _key()
+    http = _client(timeout)
+    try:
+        response = await http.send(http.build_request(
+            "GET", api_base() + path, params={"search_id": search_id} if search_id else None,
+            headers={"x-api-key": key}), stream=True)
+    except httpx.HTTPError as e:
+        await http.aclose()
+        raise OathNetError(f"OathNet: {describe(e)}") from None
+    if response.status_code >= 400:
+        await response.aread()
         try:
-            async with http.stream("GET", api_base() + path, params={"search_id": search_id} if search_id else None,
-                                   headers={"x-api-key": _key()}) as response:
-                if response.status_code >= 400:
-                    await response.aread()
-                    try:
-                        body = response.json()
-                    except ValueError:
-                        body = None
-                    if response.status_code == 404:
-                        raise OathNetError("OathNet has no such file", 404)
-                    raise OathNetError(_refusal(response.status_code, body))
-                chunks, size = [], 0
-                async for chunk in response.aiter_bytes():
-                    chunks.append(chunk)
-                    size += len(chunk)
-                    if size >= FILE_MAX:
-                        break
-        except httpx.HTTPError as e:
-            raise OathNetError(f"OathNet: {describe(e)}") from None
-    text = b"".join(chunks)[:FILE_MAX].decode("utf-8", errors="replace")
-    return text + ("\n… (cut at 2 MB)" if size >= FILE_MAX else "")
+            body = response.json()
+        except ValueError:
+            body = None
+        await response.aclose()
+        await http.aclose()
+        if response.status_code == 404:
+            raise OathNetError("OathNet has no such file", 404)
+        raise OathNetError(_refusal(response.status_code, body))
+    return response, http
+
+
+async def close_stream(response: httpx.Response, http: httpx.AsyncClient) -> None:
+    await response.aclose()
+    await http.aclose()
+
+
+async def victim_file(log_id: str, file_id: str, search_id: Optional[str] = None) -> tuple[str, bytes, bool]:
+    """One file of a stealer log to show: (kind, content, cut). kind is an image's type
+    (content up to IMAGE_MAX), "text" (up to FILE_MAX) or "binary" (no content: it is
+    downloaded instead, as is an image too big to show)."""
+    response, http = await open_stream(file_path(log_id, file_id), search_id, timeout=60)
+    data, kind, limit = bytearray(), None, FILE_MAX
+    try:
+        async for chunk in response.aiter_bytes():
+            data += chunk
+            if kind is None and len(data) >= SNIFF_BYTES:
+                kind = sniff(bytes(data[:SNIFF_BYTES]))
+                if kind == "binary":
+                    return kind, b"", False
+                limit = IMAGE_MAX if kind.startswith("image/") else FILE_MAX
+            if len(data) > limit:
+                break
+    except httpx.HTTPError as e:
+        raise OathNetError(f"OathNet: {describe(e)}") from None
+    finally:
+        await close_stream(response, http)
+    kind = kind or sniff(bytes(data))
+    cut = len(data) > limit
+    if kind.startswith("image/") and cut:
+        return "binary", b"", False      # too big to show: downloaded
+    return kind, bytes(data[:limit]), cut
