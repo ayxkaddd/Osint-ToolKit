@@ -32,7 +32,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | --- | --- | --- |
 | Username search | Accounts on ~900 sites (11,000 deep), with names, photos and bios | Free |
 | Email finder | Which of 24 mail providers have that username as a mailbox | Free |
-| Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages | Free |
+| Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages, and the GitHub account behind a GitHub Pages site | Free (a GitHub token adds more) |
 | Payment link | Who a Stripe, SumUp, Revolut, Lydia or monobank link pays, without paying | Free |
 | DNS recon | Subdomains, hosting, mail and DNS providers, analytics IDs shared with other sites | Free (keys add more) |
 | Shared NS lookup | Other domains on the same name servers, grouped by likely owner | Free |
