@@ -198,6 +198,13 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     return str(found)
 
 
+def _flags(value: Any) -> Any:
+    """{"google": true, "apple": false, "password": true} -> ["google", "password"]: the ones on."""
+    if isinstance(value, dict) and value and all(isinstance(v, bool) for v in value.values()):
+        return [k for k, v in value.items() if v]
+    return value
+
+
 def data_check(spec: dict[str, Any]) -> Check:
     request = spec["request"]
     tokens = spec.get("tokens") or {}
@@ -219,7 +226,7 @@ def data_check(spec: dict[str, Any]) -> Check:
         except ValueError:
             data = None
         if _matches(spec.get("registered"), response, data):
-            details = {label: _path(data, path) for label, path in (spec.get("details") or {}).items()}
+            details = {label: _flags(_path(data, path)) for label, path in (spec.get("details") or {}).items()}
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)

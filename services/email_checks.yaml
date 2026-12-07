@@ -275,8 +275,11 @@ checks:
       method: POST
       url: https://id.atlassian.com/rest/check-username
       json: {username: "{email}"}
-    registered: {json: action, equals: no_action}
+    # a password account answers no_action; one that can also sign in with Google, Microsoft,
+    # Apple or Slack answers social_login, with which ones in "identities"
+    registered: {json: action, in: [no_action, social_login]}
     not_registered: {json: action, equals: signup}
+    details: {Signs in with: identities}
     # an address on a domain that signs in through its company's own login (SSO): Atlassian
     # sends every address there, made-up ones too, to that login and says nothing more
     unclear:
@@ -286,6 +289,7 @@ checks:
       - json: action
         equals: redirect
         say: Atlassian sends this address to another sign-in and doesn't say whether it has an account
+    reason: action
     known: [test@gmail.com]
 
   - id: zoho

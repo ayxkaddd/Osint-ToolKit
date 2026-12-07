@@ -208,6 +208,15 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
         assert answer.status == ERROR and "needs updating" in answer.reason
 
 
+def test_atlassian_an_account_that_also_signs_in_with_google():
+    social = (200, {"identities": {"google": True, "microsoft": False, "apple": False, "slack": False, "password": True},
+                    "action": "social_login"})
+    answer = _run(_check("atlassian"), "jdoe@gmail.com", FakeClient(lambda *a: _response(*social)))
+    assert answer.status == REGISTERED and answer.details == {"Signs in with": ["google", "password"]}
+    new = _run(_check("atlassian"), "jdoe@gmail.com", FakeClient(lambda *a: _response(200, {"action": "passkey"})))
+    assert new.status == ERROR and new.reason == "Atlassian (Jira, Trello, Bitbucket) says: passkey"
+
+
 def test_atlassian_says_when_a_company_login_hides_the_answer():
     sso = (200, {"redirect_uri": "https://id.atlassian.com/login/saml/start?connection=saml-1", "action": "redirect",
                  "redirect_type": "sso"})
