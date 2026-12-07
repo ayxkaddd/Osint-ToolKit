@@ -16,8 +16,14 @@ until it passes again; the others only show their state. Results in
 assets/email-check-health.json; tested again after RETEST_DAYS in the app's background
 (SITE_SELF_TEST=false turns it off) or with the page's button.
 
+Many checks were found through user-scanner (https://github.com/kaifcodec/user-scanner, MIT
+License, copyright Kaif) and holehe (https://github.com/megadose/holehe), each tried live and
+written again in this format; the ones there that reset a password, send a reminder, try a
+login or send a sign-up form that could succeed are not used.
+
 Run from the command line: python -m services.email_accounts check EMAIL
                            python -m services.email_accounts selftest [CHECK-ID...]
+                           python -m services.email_accounts record CHECK-ID... (answers for the tests)
 """
 import asyncio
 import hashlib
@@ -114,6 +120,8 @@ def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> b
     if "body" in condition and body.strip() != str(condition["body"]):
         return False
     if "json" in condition:
+        if data is None:
+            return False        # not a JSON answer (a bot check's page): no JSON condition holds
         value = _path(data, condition["json"])
         if "equals" in condition and value != condition["equals"]:
             return False
@@ -121,7 +129,8 @@ def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> b
             return False
         if "exists" in condition and (value is not None) != bool(condition["exists"]):
             return False
-        if "empty" in condition and (value in (None, "", [], {})) != bool(condition["empty"]):
+        # a field that isn't there is neither empty nor not: an answer without it says nothing
+        if "empty" in condition and (value is None or (value in ("", [], {})) != bool(condition["empty"])):
             return False
         if "contains" in condition and str(condition["contains"]) not in str(value if value is not None else ""):
             return False
@@ -173,6 +182,7 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     found = None
     if step.get("cookie"):
         found = http.cookie(step["cookie"])
+        found = unquote(found) if found else found     # XSRF-TOKEN cookies are URL-encoded
     elif step.get("pattern"):
         match = re.search(step["pattern"], response.text)
         found = match.group(1) if match else None
@@ -213,6 +223,10 @@ def data_check(spec: dict[str, Any]) -> Check:
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
+        # answers that mean the site can't tell, with why (a company's own sign-in, ...)
+        for rule in spec.get("unclear") or []:
+            if isinstance(rule, dict) and _holds(rule, response, data):
+                raise CheckError(str(rule.get("say") or "The site doesn't say"))
         # neither: the site's own words when it says why ("this address has delivery issues")
         said = _path(data, spec["reason"]) if spec.get("reason") else None
         if isinstance(said, str) and said.strip():
@@ -423,7 +437,8 @@ class Health:
         return self.entries.get(check_id)
 
     def usable(self, check: Check) -> bool:
-        """Left out only when it said a made-up address is registered (every answer false)."""
+        """Left out only when it said a made-up address is registered (every answer false). One that
+        missed a registered address is asked, but its "not registered" counts as couldn't tell."""
         entry = self.get(check.id)
         return not (entry and entry.get("status") == SAYS_YES)
 
@@ -568,6 +583,10 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
             async with limit:
                 began = time.monotonic()
                 answer = await _ask(check, email, direct if check.direct else http)
+                if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
+                    # its self-test saw it miss a registered address: its "no" proves nothing
+                    answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
+                                           "registered there, so that isn't trusted")
                 await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
 
         tasks = [asyncio.create_task(one(c)) for c in checks]
@@ -588,12 +607,88 @@ def valid_email(value: str) -> Optional[str]:
     return value if EMAIL_RE.match(value) and len(value) <= 254 else None
 
 
+def _set_path(target: Any, path: str, value: Any) -> None:
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]", path)
+    node = target
+    for i, part in enumerate(parts):
+        last, nxt = i == len(parts) - 1, None if i == len(parts) - 1 else ([] if parts[i + 1].startswith("[") else {})
+        if part.startswith("["):
+            index = int(part[1:-1])
+            node.extend([None] * (index + 1 - len(node)))
+            if last:
+                node[index] = value
+            else:
+                node[index] = node[index] if node[index] is not None else nxt
+                node = node[index]
+        elif last:
+            node[part] = value
+        else:
+            node = node.setdefault(part, nxt)
+
+
+def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
+    """[status, body] with only what the check's rules read (no names, usernames or profiles),
+    for tests/data/email_check_answers.json."""
+    rules = []
+    for key in ("registered", "not_registered", "unclear"):
+        value = spec.get(key) or []
+        rules += [r for r in (value if isinstance(value, list) else [value]) if isinstance(r, dict)]
+    try:
+        data = json.loads(body) if body.strip()[:1] in ("{", "[") else None
+    except ValueError:
+        data = None
+    if data is not None and any("json" in r for r in rules):
+        out: Any = [] if isinstance(data, list) else {}
+        for rule in (r for r in rules if "json" in r):
+            value = _path(data, rule["json"])
+            if value is None:
+                continue
+            if isinstance(value, (dict, list)) and not ("contains" in rule and isinstance(value, list)
+                                                         and all(isinstance(v, str) for v in value)):
+                value = ([] if not value else ["x"]) if "empty" in rule else "x"
+            elif "exists" in rule:
+                value = "x"
+            _set_path(out, rule["json"], value[:200] if isinstance(value, str) else value)
+        return [status, out]
+    for rule in rules:
+        if "body" in rule and body.strip() == str(rule["body"]):
+            return [status, body.strip()]
+    return [status, " … ".join(str(r["contains"]) for r in rules
+                               if "contains" in r and "json" not in r and str(r["contains"]) in body)]
+
+
+async def record(ids: list[str]) -> dict[str, Any]:
+    """Each data check's answer for its known address and a made-up one, pruned."""
+    out: dict[str, Any] = {}
+    for check in [c for c in find_checks(ids) if c.spec]:
+        row: dict[str, Any] = {}
+        for label, address in ((REGISTERED, (check.known or ["test@gmail.com"])[0]), (NOT_REGISTERED, made_up_address())):
+            seen: list[BrowserResponse] = []
+            async with BrowserClient(timeout=15, sticky=True) as http:
+                asked = http.request
+
+                async def keep(*a, asked=asked, seen=seen, **k):
+                    response = await asked(*a, **k)
+                    seen.append(response)
+                    return response
+                http.request = keep     # type: ignore[method-assign]
+                answer = await _ask(Check(**{**check.__dict__, "steps": False}), address, http)
+            if answer.status != label or not seen:
+                row = {"problem": f"{label}: {answer.status} {answer.reason or ''}".strip()}
+                break
+            row[label] = pruned_answer(check.spec, seen[-1].status_code, seen[-1].text)
+        out[check.id] = row
+    return out
+
+
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
         async for event in search(args[1]):
             if event["event_type"] == "site_result":
                 d = event["data"]
                 print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")
+    elif args[:1] == ["record"] and len(args) > 1:
+        print(json.dumps(await record(args[1:]), ensure_ascii=False, indent=1))
     elif args[:1] == ["selftest"]:
         for check_id, entry in sorted((await self_test(args[1:] or None)).items()):
             print(f"{check_id:14} {entry['status']:10} {entry.get('detail') or ''}")

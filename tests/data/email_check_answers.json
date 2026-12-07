@@ -1,0 +1,994 @@
+{
+ "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "aljazeera": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "allen": {
+  "registered": [
+   200,
+   {
+    "reason": "OK"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "reason": "Invalid email. Please try again."
+   }
+  ]
+ },
+ "alza_at": {
+  "registered": [
+   200,
+   {
+    "LoginAvailabilityType": 2
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "LoginAvailabilityType": 0
+   }
+  ]
+ },
+ "alza_cz": {
+  "registered": [
+   200,
+   {
+    "LoginAvailabilityType": 1
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "LoginAvailabilityType": 0
+   }
+  ]
+ },
+ "alza_de": {
+  "registered": [
+   200,
+   {
+    "LoginAvailabilityType": 2
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "LoginAvailabilityType": 0
+   }
+  ]
+ },
+ "alza_hu": {
+  "registered": [
+   200,
+   {
+    "LoginAvailabilityType": 2
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "LoginAvailabilityType": 0
+   }
+  ]
+ },
+ "alza_sk": {
+  "registered": [
+   200,
+   {
+    "LoginAvailabilityType": 1
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "LoginAvailabilityType": 0
+   }
+  ]
+ },
+ "androidpolice": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "aslbloom": {
+  "registered": [
+   200,
+   {
+    "foundUser": "YES"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "foundUser": "NO"
+   }
+  ]
+ },
+ "besoccer": {
+  "registered": [
+   200,
+   {
+    "errors": [
+     {
+      "message": "Email is already in use"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errors": [
+     {
+      "message": "You must introduce a password"
+     }
+    ]
+   }
+  ]
+ },
+ "bunny": {
+  "registered": [
+   400,
+   {
+    "Message": "This email address is already in use."
+   }
+  ],
+  "not_registered": [
+   204,
+   ""
+  ]
+ },
+ "cakeapp": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "errorType": "DUPLICATED",
+     "hasError": true
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "hasError": false
+    }
+   }
+  ]
+ },
+ "canva": {
+  "registered": [
+   200,
+   "\"B\":{\"A?\":\"A\""
+  ],
+  "not_registered": [
+   200,
+   "\"B\":{\"A?\":\"B\""
+  ]
+ },
+ "carbuzz": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "cbr": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "classdojo": {
+  "registered": [
+   200,
+   {
+    "isAvailableForSignUp": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "isAvailableForSignUp": true
+   }
+  ]
+ },
+ "collider": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "coursera": {
+  "registered": [
+   200,
+   {
+    "loginMethods": [
+     "x"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "loginMethods": []
+   }
+  ]
+ },
+ "crazygames": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "disney": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "guestFlow": "LOGIN_FLOW"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "guestFlow": "REGISTRATION_FLOW"
+    }
+   }
+  ]
+ },
+ "ekontakti": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "addressAlreadyInUse": true
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "response": {
+     "addressAlreadyInUse": false
+    }
+   }
+  ]
+ },
+ "etsy": {
+  "registered": [
+   200,
+   {
+    "user_id": 1
+   }
+  ],
+  "not_registered": [
+   200,
+   "null"
+  ]
+ },
+ "faproulette": {
+  "registered": [
+   200,
+   {
+    "error": "Email address is already in use.",
+    "success": 0
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": 1
+   }
+  ]
+ },
+ "figma": {
+  "registered": [
+   200,
+   {
+    "meta": {
+     "available_methods": [
+      "sign_in",
+      "google",
+      "saml"
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "meta": {
+     "available_methods": [
+      "sign_up",
+      "google",
+      "saml"
+     ]
+    }
+   }
+  ]
+ },
+ "gamerant": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "hackerrank": {
+  "registered": [
+   200,
+   {
+    "status": false,
+    "internal_status_code": "already_registered"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": true
+   }
+  ]
+ },
+ "happypancake": {
+  "registered": [
+   200,
+   {
+    "message": "in-use",
+    "valid": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "valid": true
+   }
+  ]
+ },
+ "hotcars": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "howtogeek": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "jiosaavn": {
+  "registered": [
+   200,
+   {
+    "status": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": false
+   }
+  ]
+ },
+ "justwatch": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "kandideeri": {
+  "registered": [
+   200,
+   "NOT_UNIQUE_VALUE"
+  ],
+  "not_registered": [
+   200,
+   ""
+  ]
+ },
+ "komoot": {
+  "registered": [
+   200,
+   {
+    "type": "login"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "type": "register"
+   }
+  ]
+ },
+ "lovenudge": {
+  "registered": [
+   200,
+   {
+    "data": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": false
+   }
+  ]
+ },
+ "makeuseof": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "mixcloud": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "$errors": {
+      "email": [
+       "This email address is already in use, please login."
+      ],
+      "password": "x"
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "$errors": {
+      "password": "x"
+     }
+    }
+   }
+  ]
+ },
+ "movieweb": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "myanimelist": {
+  "registered": [
+   200,
+   {
+    "errors": [
+     {
+      "message": "You already have an account associated with this e-mail address."
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": []
+   }
+  ]
+ },
+ "myfitnesspal": {
+  "registered": [
+   200,
+   {
+    "emailExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "emailExists": false
+   }
+  ]
+ },
+ "nba": {
+  "registered": [
+   200,
+   {
+    "status": "success"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "status": "error",
+    "errorCodes": [
+     "INVALID_PROFILE_STATUS"
+    ],
+    "data": {
+     "message": "Profile not found"
+    }
+   }
+  ]
+ },
+ "neocities": {
+  "registered": [
+   200,
+   {
+    "error": "This email address already exists on Neocities."
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": "ok"
+   }
+  ]
+ },
+ "patreon": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "attributes": {
+      "next_auth_step": "password"
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "attributes": {
+      "next_auth_step": "signup"
+     }
+    }
+   }
+  ]
+ },
+ "periodtracker": {
+  "registered": [
+   200,
+   {
+    "status": "Success"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": "NoAccount"
+   }
+  ]
+ },
+ "pocketlint": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "polarsteps": {
+  "registered": [
+   200,
+   {
+    "is_unique": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "is_unique": true
+   }
+  ]
+ },
+ "quizlet": {
+  "registered": [
+   200,
+   {
+    "responses": [
+     {
+      "data": {
+       "validateEmail": {
+        "isValid": false
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "responses": [
+     {
+      "data": {
+       "validateEmail": {
+        "isValid": true
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "quora": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "validateEmail": "IN_USE"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "validateEmail": "OK"
+    }
+   }
+  ]
+ },
+ "rubygems": {
+  "registered": [
+   422,
+   "has already been taken … prohibited this user from being saved … Password can&#39;t be blank"
+  ],
+  "not_registered": [
+   422,
+   "prohibited this user from being saved … Password can&#39;t be blank"
+  ]
+ },
+ "screenrant": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "simpleflying": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "skyscanner": {
+  "registered": [
+   200,
+   {
+    "providers": [
+     "x"
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "code": 404,
+    "message": "HTTP 404 Not Found"
+   }
+  ]
+ },
+ "speak": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "startme": {
+  "registered": [
+   200,
+   {
+    "exists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "exists": false
+   }
+  ]
+ },
+ "sunnxt": {
+  "registered": [
+   200,
+   {
+    "user_available": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "user_available": false
+   }
+  ]
+ },
+ "superporn": {
+  "registered": [
+   200,
+   {
+    "message": "Email is in use, please choose another"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": "ok"
+   }
+  ]
+ },
+ "thegamer": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "thesportster": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "thetravel": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "threadless": {
+  "registered": [
+   200,
+   {
+    "is_valid": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "is_valid": true
+   }
+  ]
+ },
+ "timesinternet": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "status": "VERIFIED_EMAIL"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "status": "UNREGISTERED_EMAIL"
+    }
+   }
+  ]
+ },
+ "tindie": {
+  "registered": [
+   200,
+   {
+    "errors": [
+     "Email already registered!"
+    ],
+    "valid": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "valid": true
+   }
+  ]
+ },
+ "topspeed": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "vedantu": {
+  "registered": [
+   200,
+   {
+    "emailExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "emailExists": false
+   }
+  ]
+ },
+ "wix": {
+  "registered": [
+   200,
+   {
+    "accountsData": [
+     "x"
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {}
+  ]
+ },
+ "xda": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ }
+}

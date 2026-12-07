@@ -3,6 +3,8 @@ the answers its site gave when it was added (December 2026), from a fake client.
 import asyncio
 import hashlib
 import json
+import re
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -43,7 +45,6 @@ ANSWERS = {
     "insightly": ((200, {"Status": "error", "Message": "An account exists for this address. Use another address or "
                                                        "<a href=\"https://login.insightly.com/User/Login\">Log in</a>"}),
                   (200, "true")),
-    "anydo": ((200, {"user_exists": True, "use_captcha": False}), (200, {"user_exists": False, "use_captcha": True})),
     "edx": ((200, {"validation_decisions": {"email": "This email is already associated with an existing account"}}),
             (200, {"validation_decisions": {"email": ""}})),
     "devrant": ((200, {"success": False, "error": "The email specified is already registered to an account.",
@@ -56,6 +57,10 @@ ANSWERS = {
     "proton": ((200, "info:1:1\npub:726640c25f9563a589b1b42b1bea3223586c0d6f:22::1665916108::\n"
                      "uid:support@proton.me <support@proton.me>:1665916108::"), (200, "info:1:0")),
 }
+
+# The other sites' answers, recorded live and pruned to what each check's rules read
+RECORDED = {k: v for k, v in json.loads((Path(__file__).parent / "data" / "email_check_answers.json")
+                                        .read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 # Two-step sites: (what the sign-up page hands out: a page or a cookie, registered, not registered)
 TOKEN_ANSWERS = {
@@ -132,9 +137,12 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | {"gravatar", "microsoft", "google", "github", "pgp"} == set(ids)
-    raw = email_accounts.CHECKS_FILE.read_text(encoding="utf-8")
-    assert "reset" not in raw.split("checks:", 1)[1].lower() and "recover" not in raw.split("checks:", 1)[1].lower()
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp"} == set(ids)
+    assert not set(ANSWERS) & set(RECORDED)
+    # quiet: no check asks a password reset, recovery or reminder page
+    urls = [c.spec["request"]["url"] for c in checks if c.spec]
+    urls += [step["url"] for c in checks if c.spec for step in (c.spec.get("tokens") or {}).values()]
+    assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
         assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
@@ -153,6 +161,22 @@ def test_each_site_reads_its_answers(check_id):
     assert odd.status == ERROR and "Unexpected answer" in odd.reason
     blocked = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
     assert blocked.status == ERROR and "bot check" in blocked.reason
+
+
+@pytest.mark.parametrize("check_id", sorted(RECORDED))
+def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
+    async def token(name, step, values, http):
+        return "TOKEN"      # the token steps: tested with the two-step sites below
+    monkeypatch.setattr(email_accounts, "_token", token)
+    check = _check(check_id)
+    for expected, (status, body) in ((REGISTERED, RECORDED[check_id]["registered"]),
+                                     (NOT_REGISTERED, RECORDED[check_id]["not_registered"])):
+        answer = FakeClient(lambda *a, status=status, body=body: _response(status, body))
+        assert _run(check, "test@gmail.com", answer).status == expected
+    odd = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"something": "new"})))
+    assert odd.status == ERROR
+    page = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
+    assert page.status == ERROR      # a bot check's page is never "not registered"
 
 
 def _two_step(check_id, answer):
@@ -182,6 +206,13 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
     if isinstance(TOKEN_ANSWERS[check_id][0], tuple):
         answer = _run(check, "nobody@gmail.com", gone)
         assert answer.status == ERROR and "needs updating" in answer.reason
+
+
+def test_atlassian_says_when_a_company_login_hides_the_answer():
+    sso = (200, {"redirect_uri": "https://id.atlassian.com/login/saml/start?connection=saml-1", "action": "redirect",
+                 "redirect_type": "sso"})
+    answer = _run(_check("atlassian"), "anyone@bigcorp.test", FakeClient(lambda *a: _response(*sso)))
+    assert answer.status == ERROR and "company's own login (SSO)" in answer.reason
 
 
 def test_a_site_that_cannot_tell_says_why_in_its_own_words():
@@ -312,6 +343,11 @@ def test_a_search_streams_each_answer_and_leaves_out_a_check_that_says_yes(monke
     _fake_checks(monkeypatch, tmp_path)
     events = asyncio.run(_events("jdoe@mail.test"))
     assert events[0]["event_type"] == "started" and events[0]["data"]["checks"] == ["a", "b", "c"]
+    # a check whose self-test missed a registered address: its "no" isn't trusted
+    email_accounts.health.entries["b"] = {"status": email_accounts.MISSES, "at": 9e9}
+    doubted = {e["data"]["id"]: e["data"] for e in asyncio.run(_events("jdoe@mail.test")) if e["event_type"] == "site_result"}
+    assert doubted["b"]["status"] == ERROR and "self-test missed" in doubted["b"]["reason"]
+    del email_accounts.health.entries["b"]
     assert [x["id"] for x in events[0]["data"]["left_out"]] == ["d"]
     results = {e["data"]["id"]: e["data"] for e in events if e["event_type"] == "site_result"}
     assert results["a"]["status"] == REGISTERED and results["a"]["details"] == {"Username": "jdoe"}
