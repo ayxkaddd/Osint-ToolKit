@@ -98,8 +98,17 @@ class Check:
 # ---------------------------------------------------------------------------
 
 def _path(data: Any, path: str) -> Any:
-    """``a.b[0].c`` in a JSON answer; None when it isn't there."""
-    for part in re.findall(r"[^.\[\]]+|\[\d+\]", str(path)):
+    """``a.b[0].c`` in a JSON answer; None when it isn't there. ``[*]``: the first item of a
+    list where the rest of the path is there."""
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", str(path))
+    for i, part in enumerate(parts):
+        if part == "[*]":
+            rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
+            for item in data if isinstance(data, list) else []:
+                found = _path(item, rest) if rest else item
+                if found is not None:
+                    return found
+            return None
         if part.startswith("["):
             index = int(part[1:-1])
             data = data[index] if isinstance(data, list) and -len(data) <= index < len(data) else None
@@ -200,6 +209,15 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     return str(found)
 
 
+def _detail(data: Any, path: str) -> Any:
+    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date)."""
+    path, _, how = str(path).partition("|")
+    value = _flags(_path(data, path))
+    if how == "date" and isinstance(value, (int, float)) and value > 0:
+        return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    return value
+
+
 def _flags(value: Any) -> Any:
     """{"google": true, "apple": false, "password": true} -> ["google", "password"]: the ones on."""
     if isinstance(value, dict) and value and all(isinstance(v, bool) for v in value.values()):
@@ -228,7 +246,7 @@ def data_check(spec: dict[str, Any]) -> Check:
         except ValueError:
             data = None
         if _matches(spec.get("registered"), response, data):
-            details = {label: _flags(_path(data, path)) for label, path in (spec.get("details") or {}).items()}
+            details = {label: _detail(data, path) for label, path in (spec.get("details") or {}).items()}
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
@@ -276,39 +294,72 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
                   url=profile or None)
 
 
-async def github(email: str, http: BrowserClient) -> Answer:
-    """Public commits made with the address (GitHub's commit search), and the account GitHub
-    links them to: it links a commit only when the address is verified on that account."""
-    token = get_setting("GITHUB_TOKEN")
-    headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
-    response = await http.get("https://api.github.com/search/commits?per_page=20&q=" + quote(f"author-email:{email}"),
-                              headers=headers)
+async def _github_get(http: BrowserClient, path: str, headers: dict[str, str]) -> Any:
+    """GitHub's API answer as JSON; CheckError on a rate limit."""
+    response = await http.get("https://api.github.com" + path, headers=headers)
     if response.status_code in (403, 429):
-        raise CheckError("Rate limited by GitHub's search - try again in a minute"
-                         + ("" if token else " (a GitHub token in Settings raises the limit)"))
+        raise CheckError("Rate limited by GitHub - try again in a minute"
+                         + ("" if "Authorization" in headers else " (a GitHub token in Settings raises the limit)"))
     if response.status_code != 200:
         raise _unexpected(response, "GitHub")
     try:
-        data = json.loads(response.content)
+        return json.loads(response.content)
     except ValueError:
         raise _unexpected(response, "GitHub") from None
+
+
+GITHUB_PROFILE = (("Name", "name"), ("Company", "company"), ("Location", "location"), ("Bio", "bio"),
+                  ("Website", "blog"), ("X (Twitter)", "twitter_username"), ("Public email", "email"),
+                  ("Repositories", "public_repos"), ("Followers", "followers"), ("Joined", "created_at"))
+
+
+async def github(email: str, http: BrowserClient) -> Answer:
+    """The GitHub account behind the address and its profile: the account its public commits
+    are linked to (GitHub links a commit only when the address is verified on that account),
+    else the account that shows the address as its public email (user search, each match
+    confirmed on its profile, as the search also matches parts of it)."""
+    token = get_setting("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    wanted = email.strip().lower()
+    data = await _github_get(http, "/search/commits?per_page=20&q=" + quote(f"author-email:{email}"), headers)
     items = [i for i in data.get("items") or [] if isinstance(i, dict)]
     logins = list(dict.fromkeys(str(i["author"]["login"]) for i in items
                                 if isinstance(i.get("author"), dict) and i["author"].get("login")))
     names = list(dict.fromkeys(n for n in (str(((i.get("commit") or {}).get("author") or {}).get("name") or "")
                                             for i in items) if n))
-    repos = list(dict.fromkeys(str((i.get("repository") or {}).get("full_name") or "") for i in items))[:5]
+    repos = [r for r in dict.fromkeys(str((i.get("repository") or {}).get("full_name") or "") for i in items) if r][:5]
     total = data.get("total_count") or 0
+    profile, how = None, "commits"
+    try:
+        if logins:
+            profile = await _github_get(http, f"/users/{quote(logins[0])}", headers)
+        else:
+            found = await _github_get(http, "/search/users?per_page=5&q=" + quote(f"{email} in:email"), headers)
+            for item in (found.get("items") or [])[:3]:
+                candidate = await _github_get(http, f"/users/{quote(str(item.get('login')))}", headers)
+                if str(candidate.get("email") or "").strip().lower() == wanted:
+                    profile, how = candidate, "public email"
+                    logins = [str(candidate.get("login"))]
+                    break
+    except CheckError:
+        if not logins:
+            raise
     if not logins:
         if total:
             return Answer(NOT_REGISTERED, f"Used in {total} public commit{'s' if total != 1 else ''}"
                                           f"{' by ' + ', '.join(names[:3]) if names else ''}, not linked to an account")
         return Answer(NOT_REGISTERED)
-    author = next(i["author"] for i in items if isinstance(i.get("author"), dict) and i["author"].get("login"))
-    details = {"Username": logins[0], "Other accounts": logins[1:] or None, "Name": names[0] if names else None,
-               "Other names": names[1:4] or None, "Commits": total, "Repositories": [r for r in repos if r] or None,
-               "Picture": author.get("avatar_url")}
-    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+    profile = profile if isinstance(profile, dict) else {}
+    details: dict[str, Any] = {"Username": logins[0], "Found by": how}
+    for label, key in GITHUB_PROFILE:
+        value = profile.get(key)
+        details[label] = str(value)[:10] if key == "created_at" and value else value
+    details.update({"Other accounts": logins[1:] or None,
+                    "Names on commits": [n for n in names if n != profile.get("name")][:4] or None,
+                    "Commits": total or None, "Committed to": repos or None,
+                    "Picture": profile.get("avatar_url") or next((i["author"].get("avatar_url") for i in items
+                                                                  if isinstance(i.get("author"), dict)), None)})
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {}, 0)},
                   url=f"https://github.com/{logins[0]}")
 
 

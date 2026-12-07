@@ -105,7 +105,10 @@ checks:
       headers: {X-IMS-ClientId: adobedotcom2}
     registered: {status: 200, json: "[0].type", exists: true}
     not_registered: {status: 200, body: "[]"}
-    details: {Account type: "[0].type"}
+    details:
+      Account type: '[0].type'
+      Status: '[0].status.code'
+      Picture: '[0].images.230'
     known: [test@gmail.com]
 
   - id: snapchat
@@ -307,6 +310,10 @@ checks:
       headers: {X-ZCSRF-TOKEN: "iamcsrcoo={csrf}", Origin: "https://accounts.zoho.com", Referer: "https://accounts.zoho.com/signin"}
     registered: {json: lookup.loginid, exists: true}
     not_registered: {json: "errors[0].code", equals: U401}
+    details:
+      Organisation: 'lookup.org_name'
+      Admin: 'lookup.admin'
+      Signs in with: 'lookup.modes.allowed_modes'
     known: [test@gmail.com]
 
   - id: insightly
@@ -528,6 +535,17 @@ checks:
     reason: error_summary
     known: [test@gmail.com]
 
+  - id: openpgp
+    name: keys.openpgp.org
+    site: keys.openpgp.org
+    category: tech
+    method: signin
+    note: Lists a key only for an address its owner verified by email, so a key here is theirs
+    request: {method: GET, url: "https://keys.openpgp.org/vks/v1/by-email/{email}"}
+    registered: {status: 200, contains: BEGIN PGP PUBLIC KEY BLOCK}
+    not_registered: {status: 404, contains: No key found}
+    known: [torbrowser@torproject.org]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette
@@ -687,8 +705,9 @@ checks:
       json: data.attributes.next_auth_step
       equals: signup
     details:
-      Signs in with: data.attributes.next_auth_step
-      Single sign-on: data.attributes.supported_sso_providers
+      Signs in with: 'data.attributes.next_auth_step'
+      Single sign-on: 'data.attributes.supported_sso_providers'
+      Phone ends in: 'data.attributes.tfa_sms_phone_last_three'
     known:
     - test@gmail.com
   - id: threadless
@@ -774,6 +793,8 @@ checks:
     not_registered:
       json: registered
       equals: false
+    details:
+      Signs in with: 'signinMethods'
     known:
     - test@gmail.com
   - id: wix
@@ -799,6 +820,10 @@ checks:
     - status: 200
       json: accountsData
       empty: true
+    details:
+      Name: 'accountsData[*].accountDisplayData.name'
+      Picture: 'accountsData[*].accountDisplayData.imageUrl'
+      Verified email: 'emailVerified'
     known:
     - test@gmail.com
   - id: myanimelist
@@ -1147,6 +1172,8 @@ checks:
     not_registered:
       json: registered
       equals: false
+    details:
+      Signs in with: 'signinMethods'
     known:
     - test@gmail.com
   - id: aljazeera
@@ -1171,6 +1198,8 @@ checks:
     not_registered:
       json: registered
       equals: false
+    details:
+      Signs in with: 'signinMethods'
     known:
     - test@gmail.com
   - id: timesinternet
@@ -1271,13 +1300,19 @@ checks:
       status: 200
       body: 'null'
     details:
-      Username: login_name
-      Name: real_name
-      Display name: display_name
-      Location: location
-      Seller: is_seller
-      Followers: follower_count
-      Picture: avatar_url
+      Username: 'login_name'
+      Name: 'real_name'
+      First name: 'first_name'
+      Last name: 'last_name'
+      Display name: 'display_name'
+      Gender: 'gender'
+      Location: 'location'
+      Bio: 'bio'
+      Joined: 'create_date|date'
+      Last update: 'update_date|date'
+      Seller: 'is_seller'
+      Followers: 'follower_count'
+      Picture: 'avatar_url'
     known:
     - test@gmail.com
   - id: skyscanner
@@ -1668,6 +1703,8 @@ checks:
     not_registered:
       json: registered
       equals: false
+    details:
+      Signs in with: 'signinMethods'
     known:
     - test@gmail.com
   - id: myfitnesspal
@@ -1811,7 +1848,8 @@ checks:
       json: user_available
       equals: false
     details:
-      Subscription: subscription_status
+      Subscription: 'subscription_status'
+      Account type: 'login_account_type'
     known:
     - test@gmail.com
   - id: allen
@@ -1851,32 +1889,5 @@ checks:
     not_registered:
       json: foundUser
       equals: 'NO'
-    known:
-    - test@gmail.com
-  - id: vedantu
-    name: Vedantu
-    site: vedantu.com
-    category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://user.vedantu.com/user/preLoginVerification
-      json:
-        email: '{email}'
-        token: ''
-        sType: ''
-        sValue: ''
-        event: NEW_FLOW
-      headers:
-        Origin: https://www.vedantu.com
-        Referer: https://www.vedantu.com/
-    registered:
-      json: emailExists
-      equals: true
-    not_registered:
-      json: emailExists
-      equals: false
-    details:
-      Masked phone: phone
     known:
     - test@gmail.com

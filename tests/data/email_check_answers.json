@@ -621,6 +621,16 @@
    }
   ]
  },
+ "openpgp": {
+  "registered": [
+   200,
+   "BEGIN PGP PUBLIC KEY BLOCK"
+  ],
+  "not_registered": [
+   404,
+   "No key found"
+  ]
+ },
  "patreon": {
   "registered": [
    200,
@@ -946,20 +956,6 @@
    200,
    {
     "userExists": false
-   }
-  ]
- },
- "vedantu": {
-  "registered": [
-   200,
-   {
-    "emailExists": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "emailExists": false
    }
   ]
  },

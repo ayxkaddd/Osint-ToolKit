@@ -151,8 +151,8 @@ def test_the_check_list_is_quiet_and_complete():
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
         assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
-        # throwaway or role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "example", "support") for k in check.known)
+        # throwaway or an organisation's role addresses, never a real person's
+        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -246,21 +246,55 @@ def test_a_site_that_cannot_tell_says_why_in_its_own_words():
                                                         "email delivery issues.")
 
 
-def test_github_finds_the_account_its_commits_are_linked_to(monkeypatch):
+def _github(commits, users=None, profiles=None):
+    """A stand-in GitHub API: commit search, user search, profiles by login."""
+    def route(method, url, body, form):
+        if "/search/commits" in url:
+            return _response(200, commits)
+        if "/search/users" in url:
+            return _response(200, users or {"total_count": 0, "items": []})
+        login = url.rsplit("/", 1)[-1]
+        return _response(200, (profiles or {}).get(login, {"login": login}))
+    return FakeClient(route)
+
+
+def test_github_the_account_its_commits_are_linked_to_with_its_profile(monkeypatch):
     monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
     commits = {"total_count": 3, "items": [
         {"author": {"login": "jdoe", "avatar_url": "https://avatars.githubusercontent.com/u/1"},
          "commit": {"author": {"name": "John Doe", "email": "jdoe@mail.test"}}, "repository": {"full_name": "jdoe/app"}},
         {"author": None, "commit": {"author": {"name": "J. Doe"}}, "repository": {"full_name": "acme/site"}}]}
-    client = FakeClient(lambda *a: _response(200, commits))
+    profile = {"login": "jdoe", "name": "John Doe", "company": "Acme", "location": "Kyiv", "bio": "builds things",
+               "blog": "https://jdoe.test", "twitter_username": "jdoe_x", "public_repos": 12, "followers": 5,
+               "created_at": "2015-03-01T10:00:00Z", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4"}
+    client = _github(commits, profiles={"jdoe": profile})
     answer = _run(_check("github"), "jdoe@mail.test", client)
     assert answer.status == REGISTERED and answer.url == "https://github.com/jdoe"
-    assert answer.details == {"Username": "jdoe", "Name": "John Doe", "Other names": ["J. Doe"], "Commits": 3,
-                              "Repositories": ["jdoe/app", "acme/site"],
-                              "Picture": "https://avatars.githubusercontent.com/u/1"}
+    assert answer.details == {"Username": "jdoe", "Found by": "commits", "Name": "John Doe", "Company": "Acme",
+                              "Location": "Kyiv", "Bio": "builds things", "Website": "https://jdoe.test",
+                              "X (Twitter)": "jdoe_x", "Repositories": 12, "Followers": 5, "Joined": "2015-03-01",
+                              "Names on commits": ["J. Doe"], "Commits": 3, "Committed to": ["jdoe/app", "acme/site"],
+                              "Picture": "https://avatars.githubusercontent.com/u/1?v=4"}
     assert "author-email%3Ajdoe%40mail.test" in client.asked[0]["url"]
+
+
+def test_github_an_account_that_shows_the_address_as_its_public_email(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    users = {"total_count": 2, "items": [{"login": "someone_else"}, {"login": "jdoe"}]}
+    profiles = {"someone_else": {"login": "someone_else", "email": "other@mail.test"},   # the search matches loosely
+                "jdoe": {"login": "jdoe", "email": "JDoe@mail.test", "name": "John Doe"}}
+    answer = _run(_check("github"), "jdoe@mail.test", _github({"total_count": 0, "items": []}, users, profiles))
+    assert answer.status == REGISTERED and answer.details["Found by"] == "public email"
+    assert answer.details["Username"] == "jdoe" and answer.details["Public email"] == "JDoe@mail.test"
+    loose = {"total_count": 1, "items": [{"login": "someone_else"}]}
+    nothing = _run(_check("github"), "jdoe@mail.test", _github({"total_count": 0, "items": []}, loose, profiles))
+    assert nothing.status == NOT_REGISTERED
+
+
+def test_github_commits_not_linked_to_an_account_and_rate_limits(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
     unlinked = {"total_count": 2, "items": [{"author": None, "commit": {"author": {"name": "John Doe"}}}]}
-    answer = _run(_check("github"), "jdoe@mail.test", FakeClient(lambda *a: _response(200, unlinked)))
+    answer = _run(_check("github"), "jdoe@mail.test", _github(unlinked))
     assert answer.status == NOT_REGISTERED and answer.reason == "Used in 2 public commits by John Doe, not linked to an account"
     limited = _run(_check("github"), "jdoe@mail.test", FakeClient(lambda *a: _response(403, {"message": "rate limit"})))
     assert limited.status == ERROR and "GitHub token" in limited.reason
@@ -276,6 +310,15 @@ def test_pgp_keys_give_the_names_and_other_addresses_on_them():
                               "Keys": 2, "First key": "2010-03-07"}
     missing = _run(_check("pgp"), "nobody@mail.test", FakeClient(lambda *a: _response(404, "Not Found")))
     assert missing.status == NOT_REGISTERED
+
+
+def test_details_from_any_item_of_a_list_and_dates_and_flags():
+    wix = {"accountsData": [{"accountId": "a"}, {"accountId": "b", "accountDisplayData": {"name": "Ann Lee"}}]}
+    assert email_accounts._path(wix, "accountsData[*].accountDisplayData.name") == "Ann Lee"
+    assert email_accounts._path(wix, "accountsData[*].nothing") is None
+    assert email_accounts._detail({"create_date": 1284869046}, "create_date|date") == "2010-09-19"
+    assert email_accounts._detail({"t": 1284869046000}, "t|date") == "2010-09-19"     # milliseconds
+    assert email_accounts._detail({"m": {"google": True, "apple": False}}, "m") == ["google"]
 
 
 def test_the_address_is_sent_as_each_site_wants_it():
