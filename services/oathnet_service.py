@@ -138,6 +138,9 @@ def _refusal(status: int, body: Any) -> str:
         return f"OathNet's daily lookups are used up ({said})" if said else "OathNet's daily lookups are used up"
     if status == 403:
         return f"Not on this OathNet plan ({said})" if said else "Not on this OathNet plan"
+    if status in (502, 503, 504):
+        # OathNet's service for that lookup (its GHunt, Minecraft...) is down, not this toolkit's
+        return f"unavailable at OathNet right now, try again later (HTTP {status}" + (f": {said})" if said else ")")
     return f"OathNet answered HTTP {status}" + (f": {said}" if said else "")
 
 

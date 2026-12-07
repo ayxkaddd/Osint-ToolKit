@@ -157,7 +157,8 @@ def test_a_gmail_address_also_asks_ghunt_and_a_username_the_game_sites(oathnet):
     assert result["extras"]["roblox"] == {"id": "65", "username": "jdoe", "display_name": "JD",
                                           "joined": "2016-02-27T21:06:40.3Z", "old_usernames": ["jd_old", "jdoe2"]}
     assert result["not_found"] == ["xbox", "steam"]     # 404s: no account there
-    assert result["problems"] == ["Minecraft: OathNet answered HTTP 503: Upstream unavailable"]
+    assert result["problems"] == ["Minecraft: unavailable at OathNet right now, try again later "
+                                  "(HTTP 503: Upstream unavailable)"]
     assert {r.url.path for r in oathnet["requests"]} >= {"/api/service/roblox-userinfo", "/api/service/xbox"}
 
     oathnet["requests"].clear()
