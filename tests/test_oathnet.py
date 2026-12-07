@@ -42,7 +42,8 @@ CREDENTIALS = _envelope({
          "domain": ["google.com"], "subdomain": ["accounts.google.com"], "path": ["/signin"],
          "username": "jdoe@corp.test", "password": "Hunter2!", "email": ["jdoe@corp.test"],
          "log": "https://accounts.google.com/signin:jdoe@corp.test:Hunter2!", "pwned_at": "2024-03-15T10:30:00Z"},
-        {"id": "c2", "log_id": "vic_002", "url_str": "https://forum.example/login", "domain": ["forum.example"],
+        {"id": "c2", "log_id": "vic_002", "url": "https://forum.example/login", "domain": ["forum.example"],
+         "log": "https://forum.example/login:jdoe_gamer:qwerty",
          "username": "jdoe_gamer", "password": "qwerty", "pwned_at": "2023-01-02T00:00:00Z"},
     ],
     "meta": {"count": 2, "total": 156, "has_more": True},
@@ -115,6 +116,9 @@ def test_a_search_is_one_session_with_every_section_and_the_email_lookups(oathne
         [request] = _asked(oathnet, path)
         assert request.url.params["search_id"] == "sess_1"
     assert _asked(oathnet, "/api/service/v2/breach/search")[0].url.params["q"] == "jdoe@corp.test"
+    # computers by the field holding the email, not "q" (which matches each word anywhere)
+    victims = _asked(oathnet, "/api/service/v2/victims/search")[0].url.params
+    assert victims.get_list("email[]") == ["jdoe@corp.test"] and "q" not in victims
     assert not _asked(oathnet, "/api/service/ghunt")     # not a Gmail address
     assert all(r.headers["x-api-key"] == "OATH-SECRET" for r in oathnet["requests"])
     assert all("OATH-SECRET" not in str(r.url) for r in oathnet["requests"])   # never in a URL
@@ -126,7 +130,7 @@ def test_a_search_is_one_session_with_every_section_and_the_email_lookups(oathne
     assert "_version_" not in first and "city" not in first and first["full_name"] == "John Doe"
     credentials = result["credentials"]
     assert credentials["total"] == 156 and credentials["next_cursor"] == "CURSOR-2"
-    assert "log" not in credentials["items"][0]      # url:login:password again
+    assert "log" not in credentials["items"][0] and "log" not in credentials["items"][1]   # url:login:password again
     victim = result["victims"]["items"][0]
     assert victim["device_users"] == ["Johnny"] and victim["device_emails"] == ["johnny.home@mail.test"]
     assert result["extras"] == {"holehe": {"domains": ["en.gravatar.com", "spotify.com"]}}
@@ -157,6 +161,25 @@ def test_a_gmail_address_also_asks_ghunt_and_a_username_the_game_sites(oathnet):
     oathnet["requests"].clear()
     asyncio.run(oathnet_service.lookup("jdoe", "username", extras=False))
     assert not _asked(oathnet, "/api/service/roblox-userinfo")
+
+
+def test_a_name_is_searched_in_breaches_only(oathnet):
+    # stealer logs and infected computers have no name field: a name in "q" matched
+    # thousands of unrelated logs by its words
+    result = asyncio.run(oathnet_service.lookup("John Michael Doe", "name"))
+    assert _asked(oathnet, "/api/service/v2/breach/search")[0].url.params["q"] == "John Michael Doe"
+    assert not _asked(oathnet, "/api/service/v2/stealer/search")
+    assert not _asked(oathnet, "/api/service/v2/victims/search")
+    assert result["not_searched"] == ["credentials", "victims"] and "credentials" not in result
+
+    oathnet["requests"].clear()
+    asyncio.run(oathnet_service.lookup("jdoe", "username", extras=False))
+    assert _asked(oathnet, "/api/service/v2/victims/search")[0].url.params.get_list("username[]") == ["jdoe"]
+    assert _asked(oathnet, "/api/service/v2/stealer/search")[0].url.params["q"] == "jdoe"
+
+    oathnet["requests"].clear()
+    asyncio.run(oathnet_service.more("victims", "jdoe", "CUR", "sess_1", "username"))
+    assert _asked(oathnet, "/api/service/v2/victims/search")[0].url.params.get_list("username[]") == ["jdoe"]
 
 
 def test_a_refused_section_is_said_and_the_rest_kept_a_bad_key_stops_the_search(oathnet):

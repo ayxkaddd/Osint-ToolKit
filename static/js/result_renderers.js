@@ -1635,7 +1635,7 @@ function oathnetLogins(creds) {
         <thead><tr class="text-left text-xs text-gray-500"><th class="py-1 pr-3 font-normal">Site</th><th class="py-1 pr-3 font-normal">Login</th><th class="py-1 pr-3 font-normal">Password</th><th class="py-1 font-normal">Stolen</th></tr></thead>
         <tbody class="divide-y divide-gray-800">${creds
             .map((c) => {
-                const url = c.url_str || '';
+                const url = c.url || c.url_str || '';
                 const site = (c.subdomain || c.domain || [])[0] || url.replace(/^[a-z]+:\/\//i, '').split(/[/:?#]/)[0];
                 const open = safeUrl(url);
                 return `<tr class="align-top">
@@ -1868,6 +1868,11 @@ function renderOathNet(d) {
           ? `${Number(lookups.left_today).toLocaleString()} lookups left today`
           : '';
     const notFound = (d.not_found || []).map((n) => OATHNET_EXTRA_NAMES[n] || n);
+    // a total, or a dash for a section that wasn't searched (stealer logs by name)
+    const count = (section, part) =>
+        (d.not_searched || []).includes(section)
+            ? '—'
+            : `${part.total ?? (part.items || []).length}${part.total_at_least ? '+' : ''}`;
     const empty =
         !(breaches.items || []).length &&
         !(credentials.items || []).length &&
@@ -1880,11 +1885,12 @@ function renderOathNet(d) {
                 : `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             ${stat('Breach records', `${breaches.total ?? (breaches.items || []).length}${breaches.total_at_least ? '+' : ''}`, (breaches.items || []).length ? 'text-red-300' : 'text-white')}
             ${stat('Breaches', dbCount)}
-            ${stat('Stolen logins', `${credentials.total ?? (credentials.items || []).length}${credentials.total_at_least ? '+' : ''}`, (credentials.items || []).length ? 'text-red-300' : 'text-white')}
-            ${stat('Infected computers', `${victims.total ?? (victims.items || []).length}${victims.total_at_least ? '+' : ''}`, (victims.items || []).length ? 'text-red-300' : 'text-white')}
+            ${stat('Stolen logins', count('credentials', credentials), (credentials.items || []).length ? 'text-red-300' : 'text-white')}
+            ${stat('Infected computers', count('victims', victims), (victims.items || []).length ? 'text-red-300' : 'text-white')}
         </div>`
         }
         ${empty && !d.page ? `<p class="text-gray-400">OathNet has nothing on ${escapeHtml(d.query)}.</p>` : ''}
+        ${(d.not_searched || []).length ? '<p class="text-xs text-gray-500">Stealer logs and infected computers have no name field, so a name is searched in breaches only. Search the emails and usernames found here to check them.</p>' : ''}
         ${d.locked ? `<p class="text-xs text-amber-300/90"><i class="fas fa-lock mr-1.5"></i>${escapeHtml(d.locked)} more records are locked on this OathNet plan.</p>` : ''}
         ${(d.problems || []).map((p) => `<p class="text-xs text-amber-300/90"><i class="fas fa-triangle-exclamation mr-1.5"></i>${escapeHtml(p)}</p>`).join('')}
         ${oathnetExtras(d.extras || {}, d.query)}

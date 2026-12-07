@@ -761,8 +761,13 @@ OATHNET_BREACH_SKIP = {"id", "dbname", "email_domain", "indexed_at", "extra"}
 OATHNET_CREDENTIALS_SHOWN = 10
 
 
+def _oathnet_url(cred: dict) -> Any:
+    """Where a login was used: "url" in OathNet's answers, "url_str" in its docs."""
+    return cred.get("url") or cred.get("url_str")
+
+
 def _oathnet_login(cred: dict) -> str:
-    site = host(cred.get("url_str")) or next(iter(cred.get("domain") or []), "")
+    site = host(_oathnet_url(cred)) or next(iter(cred.get("domain") or []), "")
     return " · ".join(t for t in (_text(site, 80), _text(cred.get("username"), 80)) if t)
 
 
@@ -834,11 +839,11 @@ def read_oathnet(result: dict, method: str, subject: list[str]) -> list[dict[str
         if not log_id:
             for j, cred in creds:   # a login with no log: a card of its own
                 cards.append(card(
-                    "breach", [f"credentials.items[{j}]"], host(cred.get("url_str")) or "Stealer log",
-                    key=f"breach:infostealer:{site_id(host(cred.get('url_str')) or 'oathnet')}:{who}",
+                    "breach", [f"credentials.items[{j}]"], host(_oathnet_url(cred)) or "Stealer log",
+                    key=f"breach:infostealer:{site_id(host(_oathnet_url(cred)) or 'oathnet')}:{who}",
                     subtitle=_text(cred.get("username"), 80) or None, category="infostealer",
                     date=day(cred.get("pwned_at")), flags=["password"] if cred.get("password") else [],
-                    facts=facts_from([("Stolen", cred.get("pwned_at")), ("Address", cred.get("url_str")),
+                    facts=facts_from([("Stolen", cred.get("pwned_at")), ("Address", _oathnet_url(cred)),
                                       ("Login", cred.get("username")), ("Password", cred.get("password"))])))
             continue
         dates = sorted(d for d in (day(c.get("pwned_at")) for _, c in creds) if d)

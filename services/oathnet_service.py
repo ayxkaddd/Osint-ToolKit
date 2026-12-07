@@ -34,6 +34,13 @@ PAGE_SIZE = {"breaches": 100, "credentials": 100, "victims": 50}
 SECTION_PATH = {"breaches": "/service/v2/breach/search", "credentials": "/service/v2/stealer/search",
                 "victims": "/service/v2/victims/search"}
 SECTION_NAMES = {"breaches": "Breaches", "credentials": "Stealer logs", "victims": "Infected computers"}
+# Infected computers by the field that holds the value: in "q" the victim search matches each
+# word anywhere (a username found 72 computers, 4 of them with that username on them)
+VICTIM_FILTERS = {"email": "email[]", "username": "username[]", "phone": "phone[]", "ip": "ip[]",
+                  "domain": "domain[]", "discord_id": "discord_id[]", "steam_id": "steam_id[]"}
+# Stealer logs and infected computers have no name field: a name in "q" matched thousands of
+# unrelated logs by its words. Names are searched in breaches only.
+NOT_BY_NAME = ("credentials", "victims")
 EXTRA_NAMES = {"holehe": "Holehe", "ghunt": "GHunt", "ip_info": "IP info", "subdomains": "Subdomains",
                "discord": "Discord", "discord_history": "Discord name history", "steam": "Steam",
                "xbox": "Xbox", "roblox": "Roblox", "minecraft": "Minecraft"}
@@ -201,8 +208,12 @@ class OathNet:
         return str(session["id"]) if isinstance(session, dict) and session.get("id") else None
 
     async def section(self, name: str, query: str, search_id: Optional[str],
-                      cursor: Optional[str] = None) -> dict[str, Any]:
-        params = {"q": query, "page_size": PAGE_SIZE[name]}
+                      cursor: Optional[str] = None, kind: Optional[str] = None) -> dict[str, Any]:
+        params: dict[str, Any] = {"page_size": PAGE_SIZE[name]}
+        if name == "victims" and kind in VICTIM_FILTERS:
+            params[VICTIM_FILTERS[kind]] = query
+        else:
+            params["q"] = query
         if search_id:
             params["search_id"] = search_id
         if cursor:
@@ -244,7 +255,7 @@ def _victim(item: dict) -> dict[str, Any]:
 
 def _credential(item: dict) -> dict[str, Any]:
     out = dict(item)
-    if out.get("url_str") and out.get("username") is not None:
+    if (out.get("url") or out.get("url_str")) and out.get("username") is not None:
         out.pop("log", None)    # "url:login:password" again
     return out
 
@@ -384,7 +395,7 @@ async def lookup(query: str, kind: Optional[str] = None, extras: bool = True,
 
         async def run_section(name: str):
             try:
-                result[name] = await api.section(name, query, search_id)
+                result[name] = await api.section(name, query, search_id, kind=kind)
             except OathNetError as e:
                 if name == "breaches" or "API key" in str(e):
                     fatal.append(e)     # raised once every call is back
@@ -406,7 +417,10 @@ async def lookup(query: str, kind: Optional[str] = None, extras: bool = True,
             else:
                 missing.append(name)
 
-        await asyncio.gather(*(run_section(n) for n in SECTION_PATH), *(run_extra(n) for n in names))
+        sections = [n for n in SECTION_PATH if not (kind == "name" and n in NOT_BY_NAME)]
+        if len(sections) < len(SECTION_PATH):
+            result["not_searched"] = [n for n in SECTION_PATH if n not in sections]
+        await asyncio.gather(*(run_section(n) for n in sections), *(run_extra(n) for n in names))
     if fatal:
         raise fatal[0]
     if found:
@@ -433,7 +447,7 @@ async def more(section: str, query: str, cursor: str, search_id: Optional[str] =
     async with (client or _client(40)) as http:
         api = OathNet(http, _key())
         try:
-            page = await api.section(section, query, search_id, cursor)
+            page = await api.section(section, query, search_id, cursor, kind=kind)
         except OathNetError as e:
             if "cursor" in str(e).lower():
                 raise OathNetError("This page expired: search again to see more", 410) from None

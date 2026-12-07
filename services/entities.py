@@ -683,7 +683,7 @@ SERVICE_SKIP_KEYS = {
     # OathNet: the breached sites, the sites a stealer log has logins for (and their login pages),
     # the passwords, the sites Holehe says an email is registered on (each is an account card),
     # every subdomain seen in stealer logs, pictures, and the API's own bookkeeping
-    "oathnet": {"databases", "url_str", "path", "domain", "subdomain", "domains", "subdomains", "email_domains",
+    "oathnet": {"databases", "url", "url_str", "path", "domain", "subdomain", "domains", "subdomains", "email_domains",
                 "services", "password", "log", "holehe", "avatar", "avatar_url", "banner_url", "picture",
                 "photos_url", "infection_path", "search_id", "lookups", "problems", "not_found", "next_cursor"},
 }
