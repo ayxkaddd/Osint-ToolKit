@@ -210,6 +210,13 @@ class BrowserClient:
     async def __aenter__(self) -> "BrowserClient":
         return self
 
+    def cookie(self, name: str) -> Optional[str]:
+        """A cookie a site set on this client (a sign-up page's CSRF token), whichever domain set it."""
+        for item in self._session.cookies.jar:
+            if item.name == name and item.value:
+                return item.value
+        return None
+
     async def __aexit__(self, *exc) -> None:
         await self.aclose()
 

@@ -931,10 +931,13 @@ function emailAccountCard(a) {
     const open = a.url && safeUrl(a.url);
     const picture = details.Picture && safeUrl(details.Picture);
     return `<div class="panel min-w-0">
-        <div class="flex items-center gap-2 mb-1">
-            ${mailboxIcon(a.name, `x@${a.site}`, 'w-4 h-4')}
-            <span class="font-semibold text-white truncate">${escapeHtml(a.name)}</span>
-            ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}
+        <div class="flex items-center gap-3 mb-2">
+            ${mailboxIcon(a.name, `x@${a.site}`, 'w-9 h-9')}
+            <div class="min-w-0">
+                <div class="flex items-center gap-2"><span class="font-semibold text-white truncate">${escapeHtml(a.name)}</span>
+                ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}</div>
+                <div class="text-xs text-gray-500 truncate">${escapeHtml(a.site)}</div>
+            </div>
             <span class="tag ml-auto shrink-0">${a.method === 'signup' ? 'sign-up check' : 'sign-in check'}</span>
         </div>
         <div class="flex gap-3">
@@ -958,7 +961,7 @@ function renderEmailAccounts(data, opts = {}) {
         entries
             .map(
                 (e) =>
-                    `<div class="flex items-center gap-1.5 flex-wrap">${mailboxIcon(e.name, `x@${e.site}`, 'w-3.5 h-3.5')}<span class="text-gray-300">${escapeHtml(e.name || e.id)}</span>${withReason && e.reason ? ` <span class="text-gray-500">- ${escapeHtml(e.reason)}</span>` : ''}</div>`
+                    `<div class="flex items-center gap-2 flex-wrap py-0.5">${mailboxIcon(e.name, `x@${e.site}`, 'w-5 h-5')}<span class="text-gray-300">${escapeHtml(e.name || e.id)}</span>${withReason && e.reason ? ` <span class="text-gray-500">- ${escapeHtml(e.reason)}</span>` : ''}</div>`
             )
             .join('');
     const list = (title, entries, withReason) =>
@@ -989,7 +992,7 @@ function renderEmailAccounts(data, opts = {}) {
         }
         <div class="space-y-1.5">
             ${list("Couldn't tell", failed, true)}
-            ${list('Not registered', missing, false)}
+            ${list('Not registered', missing, true)}
             ${list('Not asked', skipped, true)}
             ${(data.left_out || []).length ? list('Left out: their self-test says yes to any address', data.left_out, true) : ''}
         </div>

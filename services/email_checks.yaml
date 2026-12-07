@@ -2,14 +2,20 @@
 #
 # Each check asks the site the way its own sign-up page ("is this email taken?") or sign-in
 # page ("does this account exist?") does. Never a password reset or recovery: nothing
-# reaches the address's owner. A site that only tells through a reset is left out.
+# reaches the address's owner. A site that only tells through a reset is left out, and so is
+# one that would need a sign-up form that could succeed: a form is only sent when it can't
+# (no username, a one-character password), so no account is ever made.
 #
 #   id, name, site, category
 #   method: signup | signin                what the site is asked
+#   tokens:                                what the sign-up page hands out first, in order
+#     name: {url, cookie: name | pattern: regex (its first group) | json: path}
+#                                          then {name} in the request (one client: same cookies, one IP)
 #   request:
 #     method: GET | POST
-#     url: ...                             {email} is the address (URL-encoded here)
-#     query / json / form: {...}           {email} is the address
+#     url: ...                             {email} the address (URL-encoded here), {md5},
+#                                          {sha256} its hashes, {random} a made-up name
+#     query / json / form: {...}           the same, and the tokens
 #     headers: {...}
 #   registered / not_registered: when the answer means it. A set of conditions that must
 #     all hold, or a list of such sets (any one):
@@ -18,6 +24,7 @@
 #       equals: x | in: [x, y] | exists: true | contains: text | empty: true
 #     body: text                           the whole answer, trimmed
 #     contains: text                       (without json:) somewhere in the answer
+#   reason: json path                      the site's own words when the answer is neither
 #   details: {label: json path}            kept from a registered answer
 #   known: [address]                       registered there, for the self-test: generic
 #                                          throwaway addresses only, never a real person's
@@ -188,3 +195,309 @@ checks:
     registered: {json: code, equals: 1}
     not_registered: {json: result, equals: true}
     known: [test@gmail.com]
+
+  - id: xnxx
+    name: XNXX
+    site: xnxx.com
+    category: adult
+    method: signup
+    request:
+      method: GET
+      url: https://www.xnxx.com/account/checkemail
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest}
+    registered: {json: code, equals: 1}
+    not_registered: {json: result, equals: true}
+    known: [test@gmail.com]
+
+  - id: pornhub
+    name: Pornhub
+    site: pornhub.com
+    category: adult
+    method: signup
+    note: Says nothing about addresses it treats as undeliverable (test@gmail.com among them)
+    tokens:
+      token: {url: "https://www.pornhub.com/signup", pattern: 'create_account_check\?token=([A-Za-z0-9_.-]+)'}
+    request:
+      method: POST
+      url: https://www.pornhub.com/api/v1/user/create_account_check
+      query: {token: "{token}"}
+      form: {check_what: email, email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://www.pornhub.com/signup"}
+    registered: [{json: error_message, contains: taken}, {json: error_message, contains: already}]
+    not_registered: {json: email, equals: create_account_passed}
+    reason: error_message
+    known: []
+
+  - id: tumblr
+    name: Tumblr
+    site: tumblr.com
+    category: social
+    method: signup
+    # the sign-up form's validation only (nothing is created): a registered address is refused
+    # first ("User already exists"); a free one gets as far as the password, left too short
+    tokens:
+      key: {url: "https://www.tumblr.com/register", pattern: '"API_TOKEN":"([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.tumblr.com/api/v2/register/account/validate
+      json: {email: "{email}", tumblelog: "{random}", password: "{random}{random}"}
+      headers: {Authorization: "Bearer {key}", Origin: "https://www.tumblr.com", Referer: "https://www.tumblr.com/register"}
+    registered: {json: response.code, equals: 2}
+    not_registered: {json: response.code, equals: 1030}
+    reason: response.error
+    known: [test@gmail.com]
+
+  - id: wordpress
+    name: WordPress.com
+    site: wordpress.com
+    category: social
+    method: signin
+    request:
+      method: GET
+      url: https://public-api.wordpress.com/rest/v1.1/users/{email}/auth-options
+    registered: {json: error, equals: email_login_not_allowed}
+    not_registered: {status: 404, json: error, equals: unknown_user}
+    known: [test@gmail.com]
+
+  - id: atlassian
+    name: Atlassian (Jira, Trello, Bitbucket)
+    site: atlassian.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://id.atlassian.com/rest/check-username
+      json: {username: "{email}"}
+    registered: {json: action, equals: no_action}
+    not_registered: {json: action, equals: signup}
+    known: [test@gmail.com]
+
+  - id: zoho
+    name: Zoho
+    site: zoho.com
+    category: work
+    method: signin
+    tokens:
+      csrf: {url: "https://accounts.zoho.com/signin", cookie: iamcsr}
+    request:
+      method: POST
+      url: https://accounts.zoho.com/signin/v2/lookup/{email}
+      form: {mode: primary, servicename: ZohoCRM}
+      headers: {X-ZCSRF-TOKEN: "iamcsrcoo={csrf}", Origin: "https://accounts.zoho.com", Referer: "https://accounts.zoho.com/signin"}
+    registered: {json: lookup.loginid, exists: true}
+    not_registered: {json: "errors[0].code", equals: U401}
+    known: [test@gmail.com]
+
+  - id: insightly
+    name: Insightly
+    site: insightly.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://accounts.insightly.com/signup/isemailvalid
+      form: {emailaddress: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://accounts.insightly.com/?plan=trial", Origin: "https://accounts.insightly.com"}
+    registered: {contains: An account exists for this address}
+    not_registered: {status: 200, body: "true"}
+    known: [test@gmail.com]
+
+  - id: anydo
+    name: Any.do
+    site: any.do
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://sm-prod2.any.do/check_email
+      json: {email: "{email}"}
+      headers: {X-Platform: "3", Origin: "https://desktop.any.do", Referer: "https://desktop.any.do/"}
+    registered: {json: user_exists, equals: true}
+    not_registered: {json: user_exists, equals: false}
+    known: [test@gmail.com]
+
+  - id: edx
+    name: edX
+    site: edx.org
+    category: learning
+    method: signup
+    request:
+      method: POST
+      url: https://courses.edx.org/api/user/v1/validation/registration
+      form: {email: "{email}"}
+    registered: {json: validation_decisions.email, contains: existing account}
+    not_registered: {json: validation_decisions.email, equals: ""}
+    known: [test@gmail.com]
+
+  - id: treehouse
+    name: Treehouse
+    site: teamtreehouse.com
+    category: learning
+    method: signup
+    tokens:
+      csrf: {url: "https://teamtreehouse.com/subscribe/new?trial=yes", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://teamtreehouse.com/account/email_address
+      form: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://teamtreehouse.com/subscribe/new?trial=yes"}
+    registered: {status: 422, contains: email address is taken}
+    not_registered: {json: success, equals: true}
+    known: [test@gmail.com]
+
+  - id: codepen
+    name: CodePen
+    site: codepen.io
+    category: tech
+    method: signup
+    tokens:
+      csrf: {url: "https://codepen.io/accounts/signup/user/free", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://codepen.io/accounts/duplicate_check
+      form: {attribute: email, value: "{email}", context: user}
+      headers: {X-CSRF-Token: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://codepen.io/accounts/signup/user/free"}
+    registered: {json: "payload.errors.email[0]", contains: already taken}
+    not_registered: {json: payload.errors.email, empty: true}
+    known: [test@gmail.com]
+
+  - id: devrant
+    name: devRant
+    site: devrant.com
+    category: tech
+    method: signup
+    # the sign-up form with no username or password: it can't create an account, and a
+    # registered address is refused before the missing username
+    request:
+      method: POST
+      url: https://devrant.com/api/users
+      form: {app: "3", type: "1", email: "{email}", username: "", password: "", guid: "", plat: "3", sid: "", seid: ""}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://devrant.com", Referer: "https://devrant.com/feed/top/month?login=1"}
+    registered: {json: error, contains: already registered}
+    not_registered: {json: error_field, equals: username}
+    reason: error
+    known: [test@gmail.com]
+
+  - id: smule
+    name: Smule
+    site: smule.com
+    category: music
+    method: signup
+    tokens:
+      csrf: {url: "https://www.smule.com/user/check_email", pattern: 'name="csrf-param" />\s*<meta content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.smule.com/user/check_email
+      form: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", Origin: "https://www.smule.com"}
+    registered: {json: email, equals: true}
+    not_registered: {json: email, equals: false}
+    known: [test@gmail.com]
+
+  - id: deezer
+    name: Deezer
+    site: deezer.com
+    category: music
+    method: signup
+    tokens:
+      api: {url: "https://www.deezer.com/ajax/gw-light.php?method=deezer.getUserData&input=3&api_version=1.0&api_token=", json: results.checkForm}
+    request:
+      method: POST
+      url: https://www.deezer.com/ajax/gw-light.php
+      query: {method: deezer.emailCheck, input: "3", api_version: "1.0", api_token: "{api}"}
+      json: {EMAIL: "{email}"}
+    registered: {json: results.availability, equals: false}
+    not_registered: {json: results.availability, equals: true}
+    known: [test@gmail.com]
+
+  - id: myspace
+    name: Myspace
+    site: myspace.com
+    category: social
+    method: signup
+    tokens:
+      csrf: {url: "https://myspace.com/signup/email", pattern: '<input name="csrf" type="hidden" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://myspace.com/ajax/account/validateemail
+      form: {email: "{email}"}
+      headers: {Hash: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://myspace.com/signup/email", Origin: "https://myspace.com"}
+    registered: {json: validationResult, equals: FailedDuplicateEmail}
+    not_registered: {json: validationResult, equals: Success}
+    reason: message
+    known: [test@gmail.com]
+
+  - id: eventbrite
+    name: Eventbrite
+    site: eventbrite.com
+    category: other
+    method: signin
+    tokens:
+      csrf: {url: "https://www.eventbrite.com/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://www.eventbrite.com/api/v3/users/lookup/
+      json: {email: "{email}", source_user_id: "", source_provider: ""}
+      headers: {X-Csrftoken: "{csrf}", Referer: "https://www.eventbrite.com/"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    details: {User ID: user_id, Signs in with: sign_in_methods}
+    known: [test@gmail.com]
+
+  - id: vrbo
+    name: Vrbo (Expedia Group)
+    site: vrbo.com
+    category: travel
+    method: signin
+    request:
+      method: POST
+      url: https://www.vrbo.com/auth/aam/v3/status
+      json: {emailAddress: "{email}"}
+      headers: {x-homeaway-site: vrbo, Origin: "https://www.vrbo.com"}
+    registered: {json: "authType[0]", equals: LOGIN_UMS}
+    not_registered: {json: "authType[0]", equals: SIGNUP}
+    known: [test@gmail.com]
+
+  - id: elmundo
+    name: El Mundo, Marca, Expansión
+    site: elmundo.es
+    category: news
+    method: signup
+    # Unidad Editorial's registration with a one-character password, which it always refuses:
+    # a registered address is refused first (176), a free one for the password (001)
+    request:
+      method: POST
+      url: https://seguro.elmundo.es/ueregistro/v2/usuarios/registro
+      json: {email: "{email}", pass: "1", portal: 8, aceptaCondicionesLegales: true, aceptaEsMayorDeDieciseis: true, comunicacionesComerciales: []}
+    registered: {json: data.codigo, equals: "176"}
+    not_registered: {json: data.codigo, equals: "001"}
+    reason: data.descripcion
+    known: [test@gmail.com]
+
+  - id: diigo
+    name: Diigo
+    site: diigo.com
+    category: learning
+    method: signup
+    request:
+      method: GET
+      url: https://www.diigo.com/user_mana2/check_email
+      query: {email: "{email}"}
+    registered: {status: 200, body: "0"}
+    not_registered: {status: 200, body: "1"}
+    known: [test@gmail.com]
+
+  - id: proton
+    name: Proton Mail
+    site: proton.me
+    category: email
+    method: signin
+    note: Also an address on a custom domain hosted at Proton
+    request:
+      method: GET
+      url: https://api.protonmail.ch/pks/lookup
+      query: {op: index, search: "{email}"}
+    registered: {status: 200, contains: "pub:"}
+    not_registered: {status: 200, body: "info:1:0"}
+    known: [support@proton.me]

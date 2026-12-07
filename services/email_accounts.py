@@ -32,7 +32,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
@@ -79,6 +79,8 @@ class Check:
     note: str = ""
     direct: bool = False               # never through the proxy pool (a session of the operator's)
     self_test: bool = True             # False: not tested in the background (the operator's own session)
+    steps: bool = False                # a token first, then the question: its own client, one address
+    spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -135,27 +137,73 @@ def _matches(rule: Any, response: BrowserResponse, data: Any) -> bool:
     return any(isinstance(r, dict) and _holds(r, response, data) for r in rules)
 
 
-def _fill(value: Any, email: str, in_url: bool = False) -> Any:
+PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+
+
+def _values(email: str) -> dict[str, str]:
+    """What a check's request can use: {email}, its hashes, a made-up {random} name."""
+    low = email.strip().lower()
+    return {"email": email, "md5": hashlib.md5(low.encode()).hexdigest(),
+            "sha256": hashlib.sha256(low.encode()).hexdigest(),
+            "random": "".join(random.choices(string.ascii_lowercase, k=10))}
+
+
+# Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL)
+ENCODED_IN_URL = {"email", "md5", "sha256", "random"}
+
+
+def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
     if isinstance(value, str):
-        return value.replace("{email}", quote(email, safe="@") if in_url else email)
+        return PLACEHOLDER_RE.sub(lambda m: (quote(values[m.group(1)], safe="@")
+                                             if in_url and m.group(1) in ENCODED_IN_URL else values[m.group(1)])
+                                  if m.group(1) in values else m.group(0), value)
     if isinstance(value, dict):
-        return {k: _fill(v, email) for k, v in value.items()}
+        return {k: _fill(v, values) for k, v in value.items()}
     if isinstance(value, list):
-        return [_fill(v, email) for v in value]
+        return [_fill(v, values) for v in value]
     return value
+
+
+async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
+    """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
+    key in its script) that the question must carry."""
+    response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
+                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("json"), values),
+                                  data=_fill(step.get("form"), values))
+    found = None
+    if step.get("cookie"):
+        found = http.cookie(step["cookie"])
+    elif step.get("pattern"):
+        match = re.search(step["pattern"], response.text)
+        found = match.group(1) if match else None
+    elif step.get("json"):
+        try:
+            found = _path(json.loads(response.content), step["json"])
+        except ValueError:
+            found = None
+    if not found:
+        if response.status_code >= 400:
+            raise _unexpected(response, name)
+        raise CheckError("The sign-up page no longer hands out what the check needs: the check needs updating")
+    return str(found)
 
 
 def data_check(spec: dict[str, Any]) -> Check:
     request = spec["request"]
+    tokens = spec.get("tokens") or {}
 
     async def run(email: str, http: BrowserClient) -> Answer:
-        url = _fill(request["url"], email, in_url=True)
-        query = _fill(request.get("query"), email)
+        values = _values(email)
+        for name, step in tokens.items():
+            values[name] = await _token(spec["name"], step, values, http)
+        url = _fill(request["url"], values, in_url=True)
+        query = _fill(request.get("query"), values)
         if query:
             url += ("&" if "?" in url else "?") + "&".join(f"{quote(str(k))}={quote(str(v), safe='@')}"
                                                          for k, v in query.items())
-        response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), email),
-                                      data=_fill(request.get("form"), email), headers=request.get("headers"))
+        response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
+                                      data=_fill(request.get("form"), values),
+                                      headers=_fill(request.get("headers"), values))
         try:
             data = json.loads(response.content) if response.content.strip()[:1] in (b"{", b"[") else None
         except ValueError:
@@ -165,10 +213,15 @@ def data_check(spec: dict[str, Any]) -> Check:
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
+        # neither: the site's own words when it says why ("this address has delivery issues")
+        said = _path(data, spec["reason"]) if spec.get("reason") else None
+        if isinstance(said, str) and said.strip():
+            raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^>]+>", "", said).strip()[:200])
         raise _unexpected(response, spec["name"])
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
-                 run, known=list(spec.get("known") or []), note=spec.get("note", ""))
+                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens),
+                 direct=bool(spec.get("direct")), spec=spec)
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +253,75 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
                   url=profile or None)
 
 
+async def github(email: str, http: BrowserClient) -> Answer:
+    """Public commits made with the address (GitHub's commit search), and the account GitHub
+    links them to: it links a commit only when the address is verified on that account."""
+    token = get_setting("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    response = await http.get("https://api.github.com/search/commits?per_page=20&q=" + quote(f"author-email:{email}"),
+                              headers=headers)
+    if response.status_code in (403, 429):
+        raise CheckError("Rate limited by GitHub's search - try again in a minute"
+                         + ("" if token else " (a GitHub token in Settings raises the limit)"))
+    if response.status_code != 200:
+        raise _unexpected(response, "GitHub")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "GitHub") from None
+    items = [i for i in data.get("items") or [] if isinstance(i, dict)]
+    logins = list(dict.fromkeys(str(i["author"]["login"]) for i in items
+                                if isinstance(i.get("author"), dict) and i["author"].get("login")))
+    names = list(dict.fromkeys(n for n in (str(((i.get("commit") or {}).get("author") or {}).get("name") or "")
+                                            for i in items) if n))
+    repos = list(dict.fromkeys(str((i.get("repository") or {}).get("full_name") or "") for i in items))[:5]
+    total = data.get("total_count") or 0
+    if not logins:
+        if total:
+            return Answer(NOT_REGISTERED, f"Used in {total} public commit{'s' if total != 1 else ''}"
+                                          f"{' by ' + ', '.join(names[:3]) if names else ''}, not linked to an account")
+        return Answer(NOT_REGISTERED)
+    author = next(i["author"] for i in items if isinstance(i.get("author"), dict) and i["author"].get("login"))
+    details = {"Username": logins[0], "Other accounts": logins[1:] or None, "Name": names[0] if names else None,
+               "Other names": names[1:4] or None, "Commits": total, "Repositories": [r for r in repos if r] or None,
+               "Picture": author.get("avatar_url")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url=f"https://github.com/{logins[0]}")
+
+
+async def pgp_keys(email: str, http: BrowserClient) -> Answer:
+    """Public PGP keys for the address (keyserver.ubuntu.com, which syncs the SKS pool): the
+    names and other addresses on them, and when they were made."""
+    response = await http.get("https://keyserver.ubuntu.com/pks/lookup?op=index&options=mr&search=" + quote(email))
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    if response.status_code != 200:
+        raise _unexpected(response, "PGP keyserver")
+    wanted = email.strip().lower()
+    keys, names, others, created = 0, [], [], []
+    for line in response.text.splitlines():
+        parts = line.split(":")
+        if parts[0] == "pub":
+            keys += 1
+            if len(parts) > 4 and parts[4].isdigit():
+                created.append(int(parts[4]))
+        elif parts[0] == "uid" and len(parts) > 1:
+            uid = unquote(parts[1])
+            match = re.match(r"\s*(.*?)\s*<([^>]+)>", uid)
+            name, address = (match.group(1), match.group(2).lower()) if match else (uid, "")
+            if name and name not in names:
+                names.append(name)
+            if address and address != wanted and address not in others:
+                others.append(address)
+    if not keys or wanted not in response.text.lower().replace("%40", "@"):
+        return Answer(NOT_REGISTERED)
+    details = {"Name": names[0] if names else None, "Other names": names[1:5] or None,
+               "Other addresses": others[:10] or None, "Keys": keys,
+               "First key": time.strftime("%Y-%m-%d", time.gmtime(min(created))) if created else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url="https://keyserver.ubuntu.com/pks/lookup?op=index&search=" + quote(email))
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
 
@@ -218,6 +340,10 @@ async def google(email: str, http: BrowserClient) -> Answer:
 CODE_CHECKS = [
     Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
           note="A public profile: name, place and the accounts its owner verified"),
+    Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
+          note="The account its public commits with the address are linked to (verified addresses only)"),
+    Check("pgp", "PGP keys", "keyserver.ubuntu.com", "tech", "signin", pgp_keys, known=["test@gmail.com"],
+          note="Public keys for the address on the keyserver pool: names and other addresses"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
     # not self-tested: every test would be a lookup on the operator's own Google session
@@ -314,9 +440,17 @@ def made_up_address() -> str:
         "@gmail.com"
 
 
+async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
+    if check.steps and isinstance(http, BrowserClient):
+        # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
+        async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct) as own:
+            return await check.run(email, own)
+    return await check.run(email, http)
+
+
 async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
     try:
-        return await asyncio.wait_for(check.run(email, http), CHECK_TIMEOUT)
+        return await asyncio.wait_for(_run(check, email, http), CHECK_TIMEOUT)
     except (asyncio.TimeoutError, RequestTimeout):
         return Answer(ERROR, "Timeout")
     except CheckError as e:

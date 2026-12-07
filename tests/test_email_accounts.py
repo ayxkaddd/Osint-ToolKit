@@ -34,6 +34,58 @@ ANSWERS = {
     "mewe": ((200, {"message": "Email already taken", "errorCode": 109, "otherErrors": []}), (200, {"message": "ok"})),
     "xvideos": ((200, {"result": False, "code": 1, "message": "This email is already in use"}),
                 (200, {"result": True, "code": 0})),
+    "xnxx": ((200, {"result": False, "code": 1, "message": "This email is already in use or its owner has excluded it"}),
+             (200, {"result": True, "code": 0})),
+    "wordpress": ((403, {"error": "email_login_not_allowed",
+                         "message": "Please log in using your WordPress.com username instead of your email address."}),
+                  (404, {"error": "unknown_user", "message": "User does not exist."})),
+    "atlassian": ((200, {"social": "allowed", "action": "no_action"}), (200, {"action": "signup"})),
+    "insightly": ((200, {"Status": "error", "Message": "An account exists for this address. Use another address or "
+                                                       "<a href=\"https://login.insightly.com/User/Login\">Log in</a>"}),
+                  (200, "true")),
+    "anydo": ((200, {"user_exists": True, "use_captcha": False}), (200, {"user_exists": False, "use_captcha": True})),
+    "edx": ((200, {"validation_decisions": {"email": "This email is already associated with an existing account"}}),
+            (200, {"validation_decisions": {"email": ""}})),
+    "devrant": ((200, {"success": False, "error": "The email specified is already registered to an account.",
+                       "error_field": "email"}),
+                (200, {"success": False, "error": "You must enter a username.", "error_field": "username"})),
+    "vrbo": ((200, {"authType": ["LOGIN_UMS"]}), (200, {"authType": ["SIGNUP"]})),
+    "elmundo": ((400, {"status": "NOK", "data": {"codigo": "176", "descripcion": "Ya existe una cuenta con este correo"}}),
+                (400, {"status": "NOK", "data": {"codigo": "001", "descripcion": "Error en la validación"}})),
+    "diigo": ((200, "0"), (200, "1")),
+    "proton": ((200, "info:1:1\npub:726640c25f9563a589b1b42b1bea3223586c0d6f:22::1665916108::\n"
+                     "uid:support@proton.me <support@proton.me>:1665916108::"), (200, "info:1:0")),
+}
+
+# Two-step sites: (what the sign-up page hands out: a page or a cookie, registered, not registered)
+TOKEN_ANSWERS = {
+    "pornhub": ((200, 'checkAccountUrl&quot;:&quot;https:\\/\\/www.pornhub.com\\/api\\/v1\\/user\\/'
+                      'create_account_check?token=TOK123.&quot;'), "TOK123.",
+                (200, {"email": "create_account_failed", "error_message": "Email has been taken."}),
+                (200, {"email": "create_account_passed", "error_message": ""})),
+    "tumblr": ((200, '{"API_TOKEN":"KEY1","other":1}'), "KEY1",
+               (400, {"meta": {"status": 400}, "response": {"error": "User already exists", "code": 2}}),
+               (400, {"meta": {"status": 400}, "response": {"error": "Password must be at least 8 characters long",
+                                                            "code": 1030}})),
+    "zoho": ({"iamcsr": "CSRF1"}, "CSRF1",
+             (200, {"lookup": {"identifier": "438580", "loginid": "test@gmail.com"}}),
+             (200, {"status_code": 400, "errors": [{"code": "U401", "message": "User does not exists"}]})),
+    "treehouse": ((200, '<meta name="csrf-token" content="CSRF2" />'), "CSRF2",
+                  (422, {"error": "Sorry, that email address is taken."}), (200, {"success": True})),
+    "codepen": ((200, '<meta name="csrf-token" content="CSRF5" />'), "CSRF5",
+                (200, {"success": True, "payload": {"errors": {"email": ["That Email is already taken. Please choose another!"]}}}),
+                (200, {"success": True, "payload": {"errors": {"email": []}}})),
+    "smule": ((200, '<meta content="authenticity_token" name="csrf-param" />\n<meta content="CSRF3" name="csrf-token" />'),
+              "CSRF3", (200, {"email": True}), (200, {"email": False})),
+    "deezer": ((200, {"error": [], "results": {"checkForm": "API1", "USER": {"USER_ID": 0}}}), "API1",
+               (200, {"error": [], "results": {"availability": False, "domain_validity": True}}),
+               (200, {"error": [], "results": {"availability": True, "domain_validity": True}})),
+    "myspace": ((200, '<input name="csrf" type="hidden" value="CSRF4">'), "CSRF4",
+                (200, {"validationResult": "FailedDuplicateEmail", "message": "This email address was already used"}),
+                (200, {"validationResult": "Success"})),
+    "eventbrite": ({"csrftoken": "CSRF6"}, "CSRF6",
+                   (200, {"user_id": "7744837", "can_login": True, "exists": True, "sign_in_methods": ["password"]}),
+                   (200, {"can_login": False, "exists": False, "sign_in_methods": []})),
 }
 
 GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
@@ -51,9 +103,13 @@ def _response(status: int, body) -> BrowserResponse:
 class FakeClient:
     """Answers by a function of (method, url, json, form); keeps what was asked."""
 
-    def __init__(self, answer):
+    def __init__(self, answer, cookies=None):
         self.answer = answer
         self.asked = []
+        self.cookies = cookies or {}
+
+    def cookie(self, name):
+        return self.cookies.get(name)
 
     async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
         self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
@@ -76,13 +132,14 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | {"gravatar", "microsoft", "google"} == set(ids)   # every data check has a test here
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | {"gravatar", "microsoft", "google", "github", "pgp"} == set(ids)
     raw = email_accounts.CHECKS_FILE.read_text(encoding="utf-8")
     assert "reset" not in raw.split("checks:", 1)[1].lower() and "recover" not in raw.split("checks:", 1)[1].lower()
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test
-        assert all(k.split("@")[0] in ("test", "example") for k in check.known)   # never a real person's
+        assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
+        # throwaway or role addresses, never a real person's
+        assert all(k.split("@")[0] in ("test", "example", "support") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -96,6 +153,75 @@ def test_each_site_reads_its_answers(check_id):
     assert odd.status == ERROR and "Unexpected answer" in odd.reason
     blocked = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
     assert blocked.status == ERROR and "bot check" in blocked.reason
+
+
+def _two_step(check_id, answer):
+    """The sign-up page (or its cookie) for the first request, then ``answer``."""
+    page, token, _, _ = TOKEN_ANSWERS[check_id]
+    check = _check(check_id)
+    question = check.spec["request"]["url"].split("{")[0]
+
+    def route(method, url, body, form):
+        if url.startswith(question) and (method == check.spec["request"].get("method", "GET")):
+            return _response(*answer)
+        return _response(*page) if isinstance(page, tuple) else _response(200, "<html></html>")
+    return FakeClient(route, cookies=page if isinstance(page, dict) else None)
+
+
+@pytest.mark.parametrize("check_id", sorted(TOKEN_ANSWERS))
+def test_each_two_step_site_takes_its_token_then_asks(check_id):
+    _, token, registered, missing = TOKEN_ANSWERS[check_id]
+    check = _check(check_id)
+    client = _two_step(check_id, registered)
+    assert _run(check, "test@gmail.com", client).status == REGISTERED
+    question = client.asked[-1]
+    assert token in json.dumps([question["url"], question["json"], question["form"], question["headers"]])
+    assert _run(check, "nobody@gmail.com", _two_step(check_id, missing)).status == NOT_REGISTERED
+    # a page that no longer hands the token out: "couldn't tell", saying the check needs updating
+    gone = FakeClient(lambda *a: _response(200, "<html>changed</html>"))
+    if isinstance(TOKEN_ANSWERS[check_id][0], tuple):
+        answer = _run(check, "nobody@gmail.com", gone)
+        assert answer.status == ERROR and "needs updating" in answer.reason
+
+
+def test_a_site_that_cannot_tell_says_why_in_its_own_words():
+    delivery = (200, {"email": "create_account_failed",
+                      "error_message": "\u201c<strong>test@gmail.com</strong>\u201d is experiencing email delivery issues."})
+    answer = _run(_check("pornhub"), "test@gmail.com", _two_step("pornhub", delivery))
+    assert answer.status == ERROR and answer.reason == ("Pornhub says: \u201ctest@gmail.com\u201d is experiencing "
+                                                        "email delivery issues.")
+
+
+def test_github_finds_the_account_its_commits_are_linked_to(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    commits = {"total_count": 3, "items": [
+        {"author": {"login": "jdoe", "avatar_url": "https://avatars.githubusercontent.com/u/1"},
+         "commit": {"author": {"name": "John Doe", "email": "jdoe@mail.test"}}, "repository": {"full_name": "jdoe/app"}},
+        {"author": None, "commit": {"author": {"name": "J. Doe"}}, "repository": {"full_name": "acme/site"}}]}
+    client = FakeClient(lambda *a: _response(200, commits))
+    answer = _run(_check("github"), "jdoe@mail.test", client)
+    assert answer.status == REGISTERED and answer.url == "https://github.com/jdoe"
+    assert answer.details == {"Username": "jdoe", "Name": "John Doe", "Other names": ["J. Doe"], "Commits": 3,
+                              "Repositories": ["jdoe/app", "acme/site"],
+                              "Picture": "https://avatars.githubusercontent.com/u/1"}
+    assert "author-email%3Ajdoe%40mail.test" in client.asked[0]["url"]
+    unlinked = {"total_count": 2, "items": [{"author": None, "commit": {"author": {"name": "John Doe"}}}]}
+    answer = _run(_check("github"), "jdoe@mail.test", FakeClient(lambda *a: _response(200, unlinked)))
+    assert answer.status == NOT_REGISTERED and answer.reason == "Used in 2 public commits by John Doe, not linked to an account"
+    limited = _run(_check("github"), "jdoe@mail.test", FakeClient(lambda *a: _response(403, {"message": "rate limit"})))
+    assert limited.status == ERROR and "GitHub token" in limited.reason
+
+
+def test_pgp_keys_give_the_names_and_other_addresses_on_them():
+    index = ("info:1:2\npub:A19FC5A53A2DC42A:1:4096:1519943982::\n"
+             "uid:John Doe %3Cjdoe@mail.test%3E:1519943982::\nuid:John Doe %3Cjohn@work.test%3E:1519943982::\n"
+             "pub:48CCF8E56EB84BB3:17:1024:1267974245::\nuid:Johnny %3Cjdoe@mail.test%3E:1267974245::")
+    answer = _run(_check("pgp"), "jdoe@mail.test", FakeClient(lambda *a: _response(200, index)))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "John Doe", "Other names": ["Johnny"], "Other addresses": ["john@work.test"],
+                              "Keys": 2, "First key": "2010-03-07"}
+    missing = _run(_check("pgp"), "nobody@mail.test", FakeClient(lambda *a: _response(404, "Not Found")))
+    assert missing.status == NOT_REGISTERED
 
 
 def test_the_address_is_sent_as_each_site_wants_it():

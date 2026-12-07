@@ -132,7 +132,7 @@ function showEmailChecks(checks) {
             ];
             const when = c.tested_at ? ` · ${timeAgo(new Date(c.tested_at * 1000).toISOString())}` : '';
             return `<div class="flex items-center gap-2 min-w-0" title="${escapeAttr(c.health_detail || c.note || '')}">
-                ${mailboxIcon(c.name, `x@${c.site}`, 'w-3.5 h-3.5')}
+                ${mailboxIcon(c.name, `x@${c.site}`, 'w-5 h-5')}
                 <span class="text-gray-200 truncate">${escapeHtml(c.name)}</span>
                 <span class="text-xs ${cls} truncate">${escapeHtml(label)}${escapeHtml(when)}</span>
             </div>`;
