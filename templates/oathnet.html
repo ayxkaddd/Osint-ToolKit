@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}OathNet - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page">
+    <h1 class="page-title">OathNet</h1>
+    <p class="page-lead">Breach records, logins stolen by infostealers and the infected computers they came from.
+        <span id="oathnetLeft" class="text-gray-300"></span></p>
+
+    <form id="oathnetForm" class="flex flex-col md:flex-row gap-3">
+        <div class="segmented shrink-0">
+            <button type="button" class="oathnet-kind" data-type="auto">Auto</button>
+            <button type="button" class="oathnet-kind" data-type="email" title="Email"><i class="fas fa-envelope" aria-hidden="true"></i>Email</button>
+            <button type="button" class="oathnet-kind" data-type="username" title="Username"><i class="fas fa-user" aria-hidden="true"></i>Username</button>
+            <button type="button" class="oathnet-kind" data-type="phone" title="Phone"><i class="fas fa-phone" aria-hidden="true"></i>Phone</button>
+            <button type="button" class="oathnet-kind" data-type="ip" title="IP address">IP</button>
+            <button type="button" class="oathnet-kind" data-type="domain" title="Domain">Domain</button>
+            <button type="button" class="oathnet-kind" data-type="name" title="Full name">Name</button>
+            <button type="button" class="oathnet-kind" data-type="discord_id" title="Discord user ID"><i class="fab fa-discord" aria-hidden="true"></i>Discord</button>
+        </div>
+        <input type="text" id="oathnetInput" autocomplete="off" class="field flex-1"
+            placeholder="Email, username, phone, IP, domain, name or Discord ID">
+        <button type="submit" id="oathnetSubmit" class="btn-primary">Search</button>
+    </form>
+    <input type="hidden" id="oathnetKind" value="auto">
+    <p id="earlierLookup" class="hidden text-xs text-amber-300/90 mt-2"></p>
+    <label id="oathnetExtrasLine" class="flex items-center gap-2 mt-3 text-sm text-gray-300 cursor-pointer">
+        <input type="checkbox" id="oathnetExtras" class="pick-box" checked>
+        <span>Also <span id="oathnetExtrasText"></span></span>
+    </label>
+    <p class="text-xs text-gray-500 mt-2">A search takes one lookup from your OathNet plan's daily ones; the other lookups, the next pages and a log's files are asked in the same search session for an hour.</p>
+
+    <div id="oathnetLoading" class="hidden loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Searching OathNet…</div>
+    <div id="oathnetResult" class="mt-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="{{ static_url('js/services/oathnet.js') }}"></script>
+{% endblock %}
