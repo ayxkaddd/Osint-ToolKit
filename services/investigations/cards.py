@@ -757,6 +757,171 @@ def read_cavalier(result: dict, method: str, subject: list[str]) -> list[dict[st
     return cards
 
 
+OATHNET_BREACH_SKIP = {"id", "dbname", "email_domain", "indexed_at", "extra"}
+OATHNET_CREDENTIALS_SHOWN = 10
+
+
+def _oathnet_url(cred: dict) -> Any:
+    """Where a login was used: "url" in OathNet's answers, "url_str" in its docs."""
+    return cred.get("url") or cred.get("url_str")
+
+
+def _oathnet_login(cred: dict) -> str:
+    site = host(_oathnet_url(cred)) or next(iter(cred.get("domain") or []), "")
+    return " · ".join(t for t in (_text(site, 80), _text(cred.get("username"), 80)) if t)
+
+
+def _oathnet_logins(creds: list[tuple[int, dict]]) -> list[tuple[str, Any]]:
+    """A stealer log's saved logins as facts: each site and login, and the passwords (shared
+    passwords link records)."""
+    facts: list[tuple[str, Any]] = [("Saved logins", len(creds))]
+    for _, cred in creds[:OATHNET_CREDENTIALS_SHOWN]:
+        facts.append(("Login", _oathnet_login(cred)))
+        facts.append(("Password", cred.get("password")))
+    return facts
+
+
+def read_oathnet(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    """Breach records (one card per breach and person, as other modules' breaches), infected
+    computers with the logins stolen from each, and the accounts OathNet's smaller lookups found."""
+    cards = []
+    who = _who(None, subject)
+    breaches = result.get("breaches") if isinstance(result.get("breaches"), dict) else {}
+    databases = breaches.get("databases") if isinstance(breaches.get("databases"), dict) else {}
+    for i, item in enumerate(breaches.get("items") or []):
+        if not isinstance(item, dict):
+            continue
+        db = _text(item.get("dbname"), 120)
+        info = databases.get(db) if isinstance(databases.get(db), dict) else {}
+        person = _first(item, "full_name", "display_name") or " ".join(
+            _text(item.get(k), 60) for k in ("first_name", "last_name") if item.get(k)) or _first(
+            item, "username", "email")
+        fields = [(k, v) for k, v in item.items() if k not in OATHNET_BREACH_SKIP]
+        cards.append(card(
+            "breach", [f"breaches.items[{i}]"], info.get("title") or db or "Breach",
+            key=f"breach:{site_id(info.get('domain') or db or 'oathnet')}:{who}",
+            subtitle=_text(person, 80) or None, site=host(info.get("domain")) or None,
+            date=day(info.get("date")),
+            facts=facts_from([("Breach", db), ("Breached", info.get("date")), ("Records in breach", info.get("records")),
+                              *fields]),
+            flags=flags_of([k for k, _ in fields])))
+
+    credentials = result.get("credentials") if isinstance(result.get("credentials"), dict) else {}
+    by_log: dict[str, list[tuple[int, dict]]] = {}
+    for j, cred in enumerate(credentials.get("items") or []):
+        if isinstance(cred, dict):
+            by_log.setdefault(_text(cred.get("log_id"), 200), []).append((j, cred))
+    victims = result.get("victims") if isinstance(result.get("victims"), dict) else {}
+    for i, victim in enumerate(victims.get("items") or []):
+        if not isinstance(victim, dict):
+            continue
+        log_id = _text(victim.get("log_id"), 200)
+        creds = by_log.pop(log_id, []) if log_id else []
+        users = victim.get("device_users") or []
+        place = ", ".join(_text(victim.get(k), 60) for k in ("device_city", "device_country") if victim.get(k)) or \
+            ", ".join(_text(victim.get(k), 60) for k in ("geo_city", "geo_country") if victim.get(k))
+        cards.append(card(
+            "breach", [f"victims.items[{i}]", *[f"credentials.items[{j}]" for j, _ in creds]], "Infected computer",
+            key=f"breach:infostealer:oathnet:{log_id or i}", category="infostealer",
+            subtitle=" · ".join(t for t in (_text(users[0] if isinstance(users, list) and users else users, 60),
+                                            _text(victim.get("device_os"), 60), place) if t) or None,
+            date=day(victim.get("pwned_at")), flags=["password"] if creds else [],
+            facts=facts_from([("Infected", victim.get("pwned_at")), ("Computer users", users),
+                              ("System", victim.get("device_os")), ("Place", place),
+                              ("IP", victim.get("victim_ip") or victim.get("device_ips")),
+                              ("Emails", victim.get("device_emails")), ("Phones", victim.get("phone_numbers")),
+                              ("Discord IDs", victim.get("discord_ids")), ("Steam", victim.get("steam_names")),
+                              ("Malware path", victim.get("infection_path")), ("Antivirus", victim.get("antivirus")),
+                              ("Files", victim.get("total_docs")),
+                              ("Sites with logins", victim.get("service_count") or len(victim.get("domains") or []) or None),
+                              ("Log", log_id), *_oathnet_logins(creds)])))
+    for log_id, creds in by_log.items():
+        if not log_id:
+            for j, cred in creds:   # a login with no log: a card of its own
+                cards.append(card(
+                    "breach", [f"credentials.items[{j}]"], host(_oathnet_url(cred)) or "Stealer log",
+                    key=f"breach:infostealer:{site_id(host(_oathnet_url(cred)) or 'oathnet')}:{who}",
+                    subtitle=_text(cred.get("username"), 80) or None, category="infostealer",
+                    date=day(cred.get("pwned_at")), flags=["password"] if cred.get("password") else [],
+                    facts=facts_from([("Stolen", cred.get("pwned_at")), ("Address", _oathnet_url(cred)),
+                                      ("Login", cred.get("username")), ("Password", cred.get("password"))])))
+            continue
+        dates = sorted(d for d in (day(c.get("pwned_at")) for _, c in creds) if d)
+        cards.append(card(
+            "breach", [f"credentials.items[{j}]" for j, _ in creds], "Stealer log",
+            key=f"breach:infostealer:oathnet:{log_id}", category="infostealer",
+            subtitle=_text(_oathnet_login(creds[0][1]), 80) or None, date=dates[0] if dates else None,
+            flags=["password"] if any(c.get("password") for _, c in creds) else [],
+            facts=facts_from([("Stolen", dates[0] if dates else None), ("Log", log_id), *_oathnet_logins(creds)])))
+
+    extras = result.get("extras") if isinstance(result.get("extras"), dict) else {}
+    for i, domain in enumerate((extras.get("holehe") or {}).get("domains") or []):
+        site = host(domain)
+        if site:
+            cards.append(card("account", [f"extras.holehe.domains[{i}]"], site, key=f"account:{site_id(site)}:{who}",
+                              site=site, category="registered", facts=[["Registered", "yes (Holehe)"]]))
+    discord = extras.get("discord") if isinstance(extras.get("discord"), dict) else {}
+    history = (extras.get("discord_history") or {}).get("history") or []
+    if discord or history:
+        url = f"https://discord.com/users/{discord['id']}" if discord.get("id") else None
+        cards.append(card(
+            "account", ["extras.discord", "extras.discord_history"], "Discord",
+            key=f"account:discord:{_who(discord.get('username'), subject)}", site="discord.com", category="social",
+            subtitle=_text(discord.get("global_name") or (f"@{discord['username']}" if discord.get("username") else ""),
+                           80) or None,
+            url=url, picture=_text(discord.get("avatar_url"), 2000) or None, date=day(discord.get("creation_date")),
+            facts=facts_from([("Username", discord.get("username")), ("Display name", discord.get("global_name")),
+                              ("ID", discord.get("id")), ("Created", discord.get("creation_date")),
+                              ("Badges", discord.get("badges")),
+                              ("Earlier names", [h.get("name") for h in history if isinstance(h, dict)])]),
+            own=[("url", url)]))
+    games = (("steam", "Steam", "steamcommunity.com", lambda a: a.get("profile_url")),
+             ("xbox", "Xbox", "xbox.com", lambda a: None),
+             ("roblox", "Roblox", "roblox.com",
+              lambda a: f"https://www.roblox.com/users/{a['id']}/profile" if a.get("id") else None),
+             ("minecraft", "Minecraft", "minecraft.net", lambda a: None))
+    for name, title, site, url_of in games:
+        account = extras.get(name) if isinstance(extras.get(name), dict) else None
+        if not account:
+            continue
+        url = url_of(account)
+        names = account.get("history") if name == "minecraft" else None
+        cards.append(card(
+            "account", [f"extras.{name}"], title, site=site, category="gaming", url=url,
+            key=f"account:{name}:{_who(account.get('id') if name == 'steam' else account.get('username'), subject)}",
+            subtitle=_text(account.get("display_name") or account.get("username"), 80) or None,
+            picture=_text(account.get("avatar"), 2000) or None, date=day(account.get("joined") or account.get("created")),
+            facts=facts_from([("Username", account.get("username")), ("ID", account.get("id") or account.get("uuid")),
+                              ("Display name", account.get("display_name")), ("Real name", account.get("real_name")),
+                              ("Joined", account.get("joined")), ("Location", account.get("location")),
+                              ("Country", account.get("country")), ("Bio", account.get("bio")),
+                              ("Gamerscore", account.get("gamerscore")), ("Games played", account.get("games_played")),
+                              ("Discord", account.get("discord")), ("Earlier usernames", account.get("old_usernames")),
+                              ("Earlier names", [h.get("username") for h in names or [] if isinstance(h, dict)])]),
+            own=[("url", url)]))
+    ghunt = extras.get("ghunt") if isinstance(extras.get("ghunt"), dict) else None
+    if ghunt:
+        gaia = _text(ghunt.get("gaia_id"), 40)
+        cards.append(card(
+            "account", ["extras.ghunt"], "Google", key=f"account:google:{gaia or who}", site="google.com",
+            category="google", subtitle=_text(ghunt.get("name"), 80) or None,
+            picture=_text(ghunt.get("picture"), 2000) or None, date=day(ghunt.get("updated")),
+            facts=facts_from([("Name", ghunt.get("name")), ("Gaia ID", gaia), ("Profile edited", ghunt.get("updated"))]),
+            own=[("gaia_id", gaia)]))
+    ip = extras.get("ip_info") if isinstance(extras.get("ip_info"), dict) else None
+    if ip:
+        place = ", ".join(_text(ip.get(k), 60) for k in ("city", "regionName", "country") if ip.get(k))
+        cards.append(card(
+            "network", ["extras.ip_info"], ip.get("org") or ip.get("isp") or "IP address",
+            key=f"network:ip:{ip.get('query') or result.get('query')}", subtitle=place or None, relation="network",
+            flags=[f for f, on in (("proxy", ip.get("proxy")), ("hosting", ip.get("hosting"))) if on],
+            facts=facts_from([("Location", place), ("ISP", ip.get("isp")), ("Organisation", ip.get("org")),
+                              ("AS", ip.get("as")), ("Reverse DNS", ip.get("reverse")), ("Mobile", ip.get("mobile")),
+                              ("Proxy", ip.get("proxy")), ("Hosting", ip.get("hosting")),
+                              ("Time zone", ip.get("timezone"))])))
+    return cards
+
+
 def _merchant_card(m: dict, path: str) -> dict[str, Any]:
     """Who a payment link pays: a person (Revolut, Lydia, a monobank jar) or a business. A Stripe merchant is
     one card per Stripe account, whichever link or site it was found by."""
@@ -940,6 +1105,7 @@ READERS = {
     "dns_recon": read_dns_recon, "ip": read_ip, "phone": read_phone, "hlr": read_hlr, "cavalier": read_cavalier,
     "web_search": read_web_search, "sharetrace": read_sharetrace, "doxbin": read_doxbin, "manual": read_manual,
     "website": read_website, "payment_link": read_payment_link, "email_finder": read_email_finder,
+    "oathnet": read_oathnet,
 }
 
 

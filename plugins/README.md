@@ -29,8 +29,8 @@ Then open `/plugins/<id>` and try it (or test it in the builder, where nothing i
 Changes to the files are picked up automatically; **Raw response** under the results shows
 what the API answered, which is what the `response:` paths below point into.
 
-Examples in this folder: `github_user`, `crtsh`, `hunter_io` (several searches) and
-`oathnet` (no-code), `gravatar` (Python).
+Examples in this folder: `github_user`, `crtsh` and `hunter_io` (no-code, the last with several
+searches), `gravatar` (Python).
 
 ## Plugins from other sources
 

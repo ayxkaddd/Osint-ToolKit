@@ -340,6 +340,25 @@
                 "Fraud",
                 "OSINT"
             ]
+        },
+        {
+            "name": "OathNet",
+            "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
+            "endpoint": "/oathnet",
+            "icon": "database",
+            "icon_color": "red",
+            "icon_type": "fas",
+            "tags": [
+                "Breaches",
+                "Infostealers",
+                "OSINT"
+            ],
+            "settings": {
+                "OATHNET_API_KEY": {
+                    "type": "password",
+                    "label": "OathNet API key"
+                }
+            }
         }
     ],
     "ext_res": [

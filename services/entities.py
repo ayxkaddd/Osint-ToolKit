@@ -640,6 +640,11 @@ def _service_hints(service: str, parent: dict[str, Any], key: str) -> Optional[s
         return "vk"
     if service == "vk_profile" and k == "username":
         return "vk"
+    if service == "oathnet":
+        if k in ("device_ips", "victim_ip"):     # the infected computer's addresses
+            return "ip"
+        if k == "old_usernames" or (k == "name" and "time" in parent):    # Roblox, Discord name history
+            return "username"
     # DNS records: the name servers and mail servers are hosts
     if service == "dns_recon" and key in ("NS", "MX", "CNAME"):
         return "domain"
@@ -675,6 +680,12 @@ SERVICE_SKIP_KEYS = {
     # a linked account's page (its identifiers, the site's own pages left out, are in its
     # "entities"), and what didn't open
     "website": {"profile", "problems"},
+    # OathNet: the breached sites, the sites a stealer log has logins for (and their login pages),
+    # the passwords, the sites Holehe says an email is registered on (each is an account card),
+    # every subdomain seen in stealer logs, pictures, and the API's own bookkeeping
+    "oathnet": {"databases", "url", "url_str", "path", "domain", "subdomain", "domains", "subdomains", "email_domains",
+                "services", "password", "log", "holehe", "avatar", "avatar_url", "banner_url", "picture",
+                "photos_url", "infection_path", "search_id", "lookups", "problems", "not_found", "next_cursor"},
 }
 
 
@@ -1111,6 +1122,11 @@ def entities_from_parameters(parameters: dict[str, Any], service: str = "") -> l
         for candidate in detect(str(flat.get("query") or flat.get("value"))):
             found.append(candidate)
             break
+    if service == "oathnet" and flat.get("query") and flat.get("kind") not in ("discord_id", "steam_id"):
+        if flat.get("kind") in ENTITY_TYPES:
+            found.append(make_entity(flat["kind"], flat["query"], typed=True))
+        else:
+            found.extend(detect(str(flat["query"]))[:1])
     if flat.get("plugin_id") and flat.get("value"):   # plugins: the type is optional
         if flat.get("type") in ENTITY_TYPES:
             found.append(make_entity(flat["type"], flat["value"], typed=True))

@@ -106,6 +106,12 @@ MODULES: list[Module] = [
            {"email": RunSpec("GET", "/api/cavalier/search", _q("query")),
             "username": RunSpec("GET", "/api/cavalier/search", _q("query"))},
            prefill={"input": "#usernameInput"}),
+    Module("oathnet", "OathNet", "/oathnet", "database",
+           {t: RunSpec("GET", "/api/oathnet/search",
+                       (lambda kind: lambda v: {"params": {"query": v, "kind": kind}})(t))
+            for t in ("email", "username", "phone", "ip", "domain", "name")},
+           cost=PAID, cost_note="One OathNet lookup from the plan's daily ones", keys=["OATHNET_API_KEY"],
+           speed="medium", prefill={"input": "#oathnetInput", "type_select": "#oathnetKind"}),
     Module("funstat", "Telegram user (Funstat)", "/funstat", "message",
            {"telegram_id": RunSpec("GET", "/funstat/users/basic_info_by_id", _q("id")),
             "telegram_username": RunSpec("GET", "/funstat/users/resolve_username", _q("name"))},
@@ -294,7 +300,12 @@ _balance_cache: dict[str, Any] = {}
 async def balances() -> dict[str, Any]:
     """Remaining credits where a free balance endpoint exists (cached 5 min)."""
     from services.funstat_service import last_tech
+    from services.oathnet_service import last_lookups
     funstat = {"funstat": f"{last_tech['balance']} credits"} if last_tech.get("balance") is not None else {}
+    if last_lookups.get("is_unlimited"):
+        funstat["oathnet"] = "unlimited lookups"
+    elif last_lookups.get("left_today") is not None:
+        funstat["oathnet"] = f"{last_lookups['left_today']} lookups left today"
     if _balance_cache and time.monotonic() - _balance_cache.get("_at", 0) < 300:
         return {**{k: v for k, v in _balance_cache.items() if k != "_at"}, **funstat}
     result: dict[str, Any] = {}

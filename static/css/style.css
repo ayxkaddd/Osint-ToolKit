@@ -378,3 +378,13 @@ select:focus-visible {
 /* keys work while the graph has focus: a quiet sign of it, not the browser's outline */
 .graph-root:focus { outline: none; }
 .graph-root:focus-visible { border-color: #6d28d9; }
+
+/* Country flags (lib/flags.js) */
+.country-flag {
+    display: inline-block;
+    width: 1rem;
+    height: 0.75rem;
+    vertical-align: -1px;
+    border-radius: 2px;
+    object-fit: cover;
+}

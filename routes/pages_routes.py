@@ -44,6 +44,10 @@ def oi_page(request: Request):
 def cavalier_page(request: Request):
     return templates.TemplateResponse(request=request, name="cavalier.html")
 
+@router.get('/oathnet')
+def oathnet_page(request: Request):
+    return templates.TemplateResponse(request=request, name="oathnet.html")
+
 @router.get('/website')
 def website_page(request: Request):
     return templates.TemplateResponse(request=request, name="website.html")

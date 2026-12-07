@@ -44,12 +44,13 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | GitHub (GitFive) | Real emails and names from commits, linked accounts | Free, needs GitFive |
 | VK profile history | Earlier names, photos and contacts of a VK profile | Free, needs a Telegram login |
 | OSINT Industries | Accounts registered to an email, phone or username | Paid |
+| OathNet | Breach records, logins stolen by infostealers and the infected computers (with their files and screenshots) for an email, username, phone, IP, domain, name or Discord ID | Paid (daily lookups) |
 | Telegram user (Funstat) | Name history, groups and messages of a Telegram user | Paid |
 | WHOIS history | Every archived WHOIS record of a domain | Paid (count is free) |
 | HLR lookup | Whether a number is live now, its network, ported, roaming | Paid |
 | Web dorking | Search engine dorks for a name, email, phone or username | Free links, paid to run |
 
-Plus a searchable directory of OSINT sites, and the bundled plugins: crt.sh, GitHub user, Gravatar, OathNet and Hunter.io.
+Plus a searchable directory of OSINT sites, and the bundled plugins: crt.sh, GitHub user, Gravatar and Hunter.io.
 
 ## Quick start
 

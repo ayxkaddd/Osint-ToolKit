@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 from models.auth_models import AuthDetails
 from routes import (
     cavalier_routes,
+    oathnet_routes,
     face_search_routes,
     investigation_routes,
     setup_routes,
@@ -349,6 +350,7 @@ class OsintFramework:
             (resources_routes.router, "Resources"),
             (settings_routes.router, "Settings"),
             (cavalier_routes.router, "Cavalier"),
+            (oathnet_routes.router, "OathNet"),
             (website_routes.website_router, "Website contacts"),
             (website_routes.payment_router, "Payment links"),
             (email_finder_routes.router, "Email finder"),
