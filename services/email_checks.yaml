@@ -24,6 +24,7 @@
 #       equals: x | in: [x, y] | exists: true | contains: text | empty: true
 #     body: text                           the whole answer, trimmed
 #     contains: text                       (without json:) somewhere in the answer
+#     all: [set, set]                      several sets that must all hold (two JSON fields)
 #   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
 #   reason: json path                      the site's own words when the answer is neither
 #   details: {label: json path}            kept from a registered answer
@@ -506,6 +507,26 @@ checks:
     registered: {status: 200, contains: "pub:"}
     not_registered: {status: 200, body: "info:1:0"}
     known: [support@proton.me]
+
+  - id: dropbox
+    name: Dropbox
+    site: dropbox.com
+    category: tech
+    method: signin
+    # the sign-in page's question; it also says whether the address is another account's
+    # recovery address (then it is someone's too) and whether the account has a passkey
+    tokens:
+      csrf: {url: "https://www.dropbox.com/", cookie: t}
+    request:
+      method: POST
+      url: https://www.dropbox.com/2/account/check_user_with_email_exists
+      json: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", Origin: "https://www.dropbox.com", Referer: "https://www.dropbox.com/"}
+    registered: [{json: exists, equals: true}, {json: exists_as_recovery_email, equals: true}]
+    not_registered: {all: [{json: exists, equals: false}, {json: exists_as_recovery_email, equals: false}]}
+    details: {Account's own address: exists, Recovery address of an account: exists_as_recovery_email, Passkey: has_passkey}
+    reason: error_summary
+    known: [test@gmail.com]
 
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format

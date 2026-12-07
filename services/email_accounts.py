@@ -112,6 +112,8 @@ def _path(data: Any, path: str) -> Any:
 
 def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> bool:
     """Every part of one condition set holds for the answer."""
+    if "all" in condition and not all(isinstance(c, dict) and _holds(c, response, data) for c in condition["all"]):
+        return False
     body = response.text
     if "status" in condition:
         wanted = condition["status"] if isinstance(condition["status"], list) else [condition["status"]]

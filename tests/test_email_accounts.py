@@ -88,6 +88,11 @@ TOKEN_ANSWERS = {
     "myspace": ((200, '<input name="csrf" type="hidden" value="CSRF4">'), "CSRF4",
                 (200, {"validationResult": "FailedDuplicateEmail", "message": "This email address was already used"}),
                 (200, {"validationResult": "Success"})),
+    "dropbox": ({"t": "CSRF7"}, "CSRF7",
+                (200, {"exists": True, "exists_as_recovery_email": False, "has_passkey": False,
+                       "show_login_reset_hint": False}),
+                (200, {"exists": False, "exists_as_recovery_email": False, "has_passkey": False,
+                       "show_login_reset_hint": False})),
     "eventbrite": ({"csrftoken": "CSRF6"}, "CSRF6",
                    (200, {"user_id": "7744837", "can_login": True, "exists": True, "sign_in_methods": ["password"]}),
                    (200, {"can_login": False, "exists": False, "sign_in_methods": []})),
@@ -206,6 +211,15 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
     if isinstance(TOKEN_ANSWERS[check_id][0], tuple):
         answer = _run(check, "nobody@gmail.com", gone)
         assert answer.status == ERROR and "needs updating" in answer.reason
+
+
+def test_dropbox_a_recovery_address_is_someones_too():
+    recovery = (200, {"exists": False, "exists_as_recovery_email": True, "has_passkey": False})
+    answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", recovery))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Account's own address": False, "Recovery address of an account": True, "Passkey": False}
+    half = (200, {"exists": False})     # one field missing: not enough to say "not registered"
+    assert _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", half)).status == ERROR
 
 
 def test_atlassian_an_account_that_also_signs_in_with_google():

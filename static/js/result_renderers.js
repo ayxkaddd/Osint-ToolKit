@@ -916,6 +916,7 @@ function mailboxIconFailed(img) {
 // opts.retry: a button to ask again the sites that couldn't tell.
 
 function emailAccountValue(label, value) {
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
     if (label === 'Name') return pivotText('name', String(value));
     if (label === 'Username') return pivotText('username', String(value));
     if (label === 'Gaia ID') return pivotText('gaia_id', String(value));
