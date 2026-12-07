@@ -225,7 +225,8 @@ export function decorate(data) {
             h: '20px',
             ox: 16,
         });
-        if (data.picture) add(data.picture, { ...side, fit: 'cover' });
+        // 'cover' would fill the whole card: Cytoscape ignores the size with it
+        if (data.picture) add(data.picture, side);
         if (data.flags?.includes('password')) badge(iconBadge('key', '#b91c1c'), 'top-right');
         else if (data.flags?.length && data.card === 'breach') badge(iconBadge('shield', '#9a3412'), 'top-right');
         if (data.found_by > 1) badge(pillBadge(`×${data.found_by}`, '#4c1d95'), 'top-left');
