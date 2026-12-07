@@ -1,0 +1,198 @@
+// Email accounts (/email-accounts): the sites an email address is registered on, as each site
+// answers (GET /api/email-accounts/stream, SSE). The view is result_renderers.js
+// renderEmailAccounts, as in the investigation.
+window.currentService = 'email_accounts';
+
+const emailAccountsEls = {
+    form: document.getElementById('emailAccountsForm'),
+    input: document.getElementById('emailAccountsInput'),
+    submit: document.getElementById('emailAccountsSubmit'),
+    result: document.getElementById('emailAccountsResult'),
+    checks: document.getElementById('emailAccountsChecks'),
+    checkList: document.getElementById('emailAccountsCheckList'),
+    selfTest: document.getElementById('emailAccountsSelfTest'),
+};
+
+// The check on screen: every answer so far by site (a re-check replaces one), and the stream
+const emailAccounts = { email: '', results: new Map(), leftOut: [], running: false, source: null, stats: {} };
+
+// The live answers in the saved result's shape, so one view shows both
+function emailAccountsData() {
+    const data = { email: emailAccounts.email, accounts: [], checks: {}, stats: emailAccounts.stats };
+    if (emailAccounts.leftOut.length) data.left_out = emailAccounts.leftOut;
+    emailAccounts.results.forEach((result) => {
+        if (result.status === 'registered') data.accounts.push(result);
+        else (data.checks[result.status] = data.checks[result.status] || []).push(result);
+    });
+    data.accounts.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return data;
+}
+
+function showEmailAccounts() {
+    const running = emailAccounts.running
+        ? '<div class="loading-line mt-0 mb-4"><i class="fas fa-spinner fa-spin mr-2"></i>Asking the sites…</div>'
+        : '';
+    replaceKeepingImages(
+        emailAccountsEls.result,
+        running + renderEmailAccounts(emailAccountsData(), { retry: true, running: emailAccounts.running })
+    );
+}
+
+let emailAccountsQueued = false;
+function queueEmailAccounts() {
+    if (emailAccountsQueued) return;
+    emailAccountsQueued = true;
+    requestAnimationFrame(() => {
+        emailAccountsQueued = false;
+        showEmailAccounts();
+    });
+}
+
+// checks: only these again (a re-check), keeping the other answers on screen
+function runEmailAccounts(checks = null) {
+    const email = checks ? emailAccounts.email : emailAccountsEls.input.value.trim();
+    if (!email || emailAccounts.running) return;
+    emailAccounts.source?.close();
+    if (!checks) {
+        emailAccounts.email = email;
+        emailAccounts.results = new Map();
+        emailAccounts.leftOut = [];
+        emailAccounts.stats = {};
+    }
+    const only = (checks || []).map((id) => `&checks=${encodeURIComponent(id)}`).join('');
+    const source = new EventSource(`/api/email-accounts/stream?email=${encodeURIComponent(email)}${only}`);
+    emailAccounts.source = source;
+    emailAccounts.running = true;
+    emailAccountsEls.submit.disabled = true;
+    queueEmailAccounts();
+    const finish = (problem) => {
+        source.close();
+        if (emailAccounts.source !== source) return;
+        emailAccounts.source = null;
+        emailAccounts.running = false;
+        emailAccountsEls.submit.disabled = false;
+        queueEmailAccounts();
+        recheckEarlierEmailAccounts();
+        if (problem) showTemporaryNotification(problem, 'error');
+        else if (checks) {
+            const still = [...emailAccounts.results.values()].filter((r) => r.status === 'error').length;
+            showTemporaryNotification(
+                still
+                    ? `Retried - ${still} site${still === 1 ? '' : 's'} still couldn't tell`
+                    : 'Retried - every site answered this time',
+                still ? 'info' : 'success'
+            );
+        }
+    };
+    source.onmessage = (message) => {
+        let event;
+        try {
+            event = JSON.parse(message.data);
+        } catch (error) {
+            return;
+        }
+        if (emailAccounts.source !== source) return source.close();
+        const data = event.data || {};
+        if (event.event_type === 'started') {
+            if (!checks) emailAccounts.leftOut = data.left_out || [];
+        } else if (event.event_type === 'site_result') {
+            emailAccounts.results.set(data.id, data);
+            queueEmailAccounts();
+        } else if (event.event_type === 'completed') {
+            if (!checks) emailAccounts.stats = { duration: data.duration };
+            finish();
+        } else if (event.event_type === 'error') finish(data.message || 'The check failed');
+    };
+    // a bad address is answered with 422 before the stream starts
+    source.onerror = () => finish("Couldn't check: give an email address, such as jdoe@example.com");
+}
+
+function emailAccountsRetry() {
+    const failed = [...emailAccounts.results.values()].filter((r) => r.status === 'error');
+    if (failed.length) runEmailAccounts(failed.map((r) => r.id));
+}
+
+registerActions({ emailAccountsRetry });
+
+// The sites and their self-test
+const EMAIL_CHECK_HEALTH = {
+    ok: ['text-emerald-300', 'works'],
+    says_yes: ['text-red-300', 'says yes to anything: left out'],
+    misses: ['text-amber-300', 'missed a registered address'],
+    blocked: ['text-amber-300', 'blocked or not answering'],
+    skipped: ['text-gray-500', 'not tested'],
+};
+
+function showEmailChecks(checks) {
+    emailAccountsEls.checkList.innerHTML = `<div class="grid md:grid-cols-2 gap-x-6 gap-y-1">${checks
+        .map((c) => {
+            const [cls, label] = EMAIL_CHECK_HEALTH[c.health] || [
+                'text-gray-500',
+                c.id === 'google' ? 'not tested (your Google session)' : 'not tested yet',
+            ];
+            const when = c.tested_at ? ` · ${timeAgo(new Date(c.tested_at * 1000).toISOString())}` : '';
+            return `<div class="flex items-center gap-2 min-w-0" title="${escapeAttr(c.health_detail || c.note || '')}">
+                ${mailboxIcon(c.name, `x@${c.site}`, 'w-3.5 h-3.5')}
+                <span class="text-gray-200 truncate">${escapeHtml(c.name)}</span>
+                <span class="text-xs ${cls} truncate">${escapeHtml(label)}${escapeHtml(when)}</span>
+            </div>`;
+        })
+        .join('')}</div>`;
+}
+
+async function loadEmailChecks() {
+    try {
+        const response = await fetch('/api/email-accounts/checks');
+        if (response.ok) showEmailChecks((await response.json()).checks || []);
+    } catch (error) {
+        // the list is extra: the page works without it
+    }
+}
+
+emailAccountsEls.selfTest.addEventListener('click', async () => {
+    const button = emailAccountsEls.selfTest;
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>Testing';
+    try {
+        const response = await fetch('/api/email-accounts/selftest', { method: 'POST' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        showEmailChecks((await response.json()).checks || []);
+    } catch (error) {
+        showTemporaryNotification(`The self-test failed: ${error.message}`, 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-vial mr-1.5"></i>Test the checks now';
+    }
+});
+emailAccountsEls.checks.addEventListener('toggle', () => emailAccountsEls.checks.open && loadEmailChecks());
+
+window.loadResultIntoView = (data) => {
+    if (!data || typeof data !== 'object') return;
+    emailAccounts.source?.close();
+    emailAccounts.source = null;
+    emailAccounts.running = false;
+    emailAccounts.email = data.email || '';
+    emailAccounts.stats = data.stats || {};
+    emailAccounts.leftOut = data.left_out || [];
+    emailAccounts.results = new Map();
+    (data.accounts || []).forEach((a) => emailAccounts.results.set(a.id, a));
+    Object.entries(data.checks || {}).forEach(([status, entries]) =>
+        (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }))
+    );
+    emailAccountsEls.input.value = emailAccounts.email;
+    showEmailAccounts();
+};
+
+emailAccountsEls.form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runEmailAccounts();
+});
+
+// Already looked up in this investigation
+const recheckEarlierEmailAccounts = watchEarlierLookups({
+    input: emailAccountsEls.input,
+    note: document.getElementById('earlierLookup'),
+    type: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? 'email' : null),
+    counts: (lookup) => lookup.service === 'email_accounts',
+    page: '/email-accounts',
+});

@@ -87,6 +87,19 @@
             ]
         },
         {
+            "name": "Email accounts",
+            "description": "The sites an email address is registered on, asked the way each site's sign-up or sign-in page asks: nothing reaches the owner",
+            "endpoint": "/email-accounts",
+            "icon": "at",
+            "icon_color": "teal",
+            "icon_type": "fas",
+            "tags": [
+                "Email",
+                "Accounts",
+                "OSINT"
+            ]
+        },
+        {
             "name": "Email finder",
             "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 20 more providers (66 addresses)",
             "endpoint": "/email-finder",

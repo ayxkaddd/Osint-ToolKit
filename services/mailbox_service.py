@@ -230,24 +230,28 @@ MS_DOMAINS = ["outlook.com", "hotmail.com", "live.com", "msn.com",
               "live.fr", "live.co.uk", "live.ru", "outlook.fr", "outlook.de"]
 
 
-async def check_microsoft(local: str, http: BrowserClient) -> list[MailboxResult]:
+async def microsoft_account(email: str, http: BrowserClient) -> bool:
+    """Is any address (not only Microsoft's own) a Microsoft account? The sign-in page's
+    question (also services/email_checks.py)."""
     # IfExistsResult: 0/5/6 a Microsoft account, 1 none; ThrottleStatus: answers can't be trusted
-    async def one(email: str) -> bool:
-        r = await http.request("POST", "https://login.microsoftonline.com/common/GetCredentialType",
-                               json={"Username": email, "isOtherIdpSupported": "true"},
-                               headers={"Origin": "https://login.microsoftonline.com",
-                                        "Referer": "https://login.microsoftonline.com/"})
-        d = _json(r, "Microsoft")
-        if not isinstance(d, dict) or r.status_code != 200:
-            raise _unexpected(r, "Microsoft")
-        if d.get("ThrottleStatus") not in (0, None):
-            raise CheckError("Rate limited by Microsoft - try again later")
-        if d.get("IfExistsResult") in (0, 5, 6):
-            return True
-        if d.get("IfExistsResult") == 1:
-            return False
-        raise CheckError(f"Unexpected answer from Microsoft (IfExistsResult {d.get('IfExistsResult')})")
-    return await _each_domain("Microsoft", local, MS_DOMAINS, one)
+    r = await http.request("POST", "https://login.microsoftonline.com/common/GetCredentialType",
+                           json={"Username": email, "isOtherIdpSupported": "true"},
+                           headers={"Origin": "https://login.microsoftonline.com",
+                                    "Referer": "https://login.microsoftonline.com/"})
+    d = _json(r, "Microsoft")
+    if not isinstance(d, dict) or r.status_code != 200:
+        raise _unexpected(r, "Microsoft")
+    if d.get("ThrottleStatus") not in (0, None):
+        raise CheckError("Rate limited by Microsoft - try again later")
+    if d.get("IfExistsResult") in (0, 5, 6):
+        return True
+    if d.get("IfExistsResult") == 1:
+        return False
+    raise CheckError(f"Unexpected answer from Microsoft (IfExistsResult {d.get('IfExistsResult')})")
+
+
+async def check_microsoft(local: str, http: BrowserClient) -> list[MailboxResult]:
+    return await _each_domain("Microsoft", local, MS_DOMAINS, lambda email: microsoft_account(email, http))
 
 
 async def check_gmail(local: str, http: BrowserClient) -> list[MailboxResult]:

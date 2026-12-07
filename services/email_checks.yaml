@@ -1,0 +1,190 @@
+# Email accounts (services/email_accounts.py): the sites an email address is registered on.
+#
+# Each check asks the site the way its own sign-up page ("is this email taken?") or sign-in
+# page ("does this account exist?") does. Never a password reset or recovery: nothing
+# reaches the address's owner. A site that only tells through a reset is left out.
+#
+#   id, name, site, category
+#   method: signup | signin                what the site is asked
+#   request:
+#     method: GET | POST
+#     url: ...                             {email} is the address (URL-encoded here)
+#     query / json / form: {...}           {email} is the address
+#     headers: {...}
+#   registered / not_registered: when the answer means it. A set of conditions that must
+#     all hold, or a list of such sets (any one):
+#     status: 200 | [200, 226]             the HTTP status
+#     json: a.b[0].c                       a value in the JSON answer, compared with
+#       equals: x | in: [x, y] | exists: true | contains: text | empty: true
+#     body: text                           the whole answer, trimmed
+#     contains: text                       (without json:) somewhere in the answer
+#   details: {label: json path}            kept from a registered answer
+#   known: [address]                       registered there, for the self-test: generic
+#                                          throwaway addresses only, never a real person's
+#
+# Sites that need more than one request or a computed value (Gravatar, Microsoft, Google)
+# are in services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py
+# with the answers the site gave when it was added (December 2026).
+
+checks:
+  - id: spotify
+    name: Spotify
+    site: spotify.com
+    category: music
+    method: signup
+    request:
+      method: GET
+      url: https://spclient.wg.spotify.com/signup/public/v1/account
+      query: {validate: "1", email: "{email}"}
+    registered: {json: status, equals: 20}
+    not_registered: {json: status, equals: 1}
+    known: [test@test.com, example@gmail.com]
+
+  - id: twitter
+    name: X (Twitter)
+    site: x.com
+    category: social
+    method: signup
+    request:
+      method: GET
+      url: https://api.x.com/i/users/email_available.json
+      query: {email: "{email}"}
+    registered: {json: taken, equals: true}
+    not_registered: {json: taken, equals: false}
+    known: [test@gmail.com]
+
+  - id: firefox
+    name: Firefox account
+    site: mozilla.org
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://api.accounts.firefox.com/v1/account/status
+      json: {email: "{email}"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    known: [test@gmail.com]
+
+  - id: chess
+    name: Chess.com
+    site: chess.com
+    category: gaming
+    method: signup
+    request:
+      method: GET
+      url: https://www.chess.com/callback/email/available
+      query: {email: "{email}"}
+    registered: {json: isEmailAvailable, equals: false}
+    not_registered: {json: isEmailAvailable, equals: true}
+    known: [test@gmail.com]
+
+  - id: adobe
+    name: Adobe
+    site: adobe.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://auth.services.adobe.com/signin/v2/users/accounts
+      json: {username: "{email}"}
+      headers: {X-IMS-ClientId: adobedotcom2}
+    registered: {status: 200, json: "[0].type", exists: true}
+    not_registered: {status: 200, body: "[]"}
+    details: {Account type: "[0].type"}
+    known: [test@gmail.com]
+
+  - id: snapchat
+    name: Snapchat (Bitmoji)
+    site: snapchat.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://bitmoji.api.snapchat.com/api/user/find
+      json: {email: "{email}"}
+    registered: {status: 200, json: account_type, exists: true}
+    not_registered: {status: 204}
+    details: {Account type: account_type}
+    known: [test@gmail.com]
+
+  - id: lastpass
+    name: LastPass
+    site: lastpass.com
+    category: tech
+    method: signup
+    request:
+      method: GET
+      url: https://lastpass.com/create_account.php
+      query: {check: avail, skipcontent: "1", mistype: "1", username: "{email}"}
+    registered: {status: 200, body: "no"}
+    not_registered: {status: 200, body: "ok"}
+    known: [test@gmail.com]
+
+  - id: freelancer
+    name: Freelancer
+    site: freelancer.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://www.freelancer.com/api/users/0.1/users/check
+      query: {compact: "true", new_errors: "true"}
+      json: {user: {email: "{email}"}}
+    registered: {status: 409, contains: EMAIL_ALREADY_IN_USE}
+    not_registered: {status: 200, json: status, equals: success}
+    known: [test@gmail.com]
+
+  - id: plurk
+    name: Plurk
+    site: plurk.com
+    category: social
+    method: signup
+    request:
+      method: POST
+      url: https://www.plurk.com/Users/isEmailFound
+      form: {email: "{email}"}
+    registered: {status: 200, body: "True"}
+    not_registered: {status: 200, body: "False"}
+    known: [test@gmail.com]
+
+  - id: replit
+    name: Replit
+    site: replit.com
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://replit.com/data/user/exists
+      json: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://replit.com/signup"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    known: [test@gmail.com]
+
+  - id: mewe
+    name: MeWe
+    site: mewe.com
+    category: social
+    method: signup
+    request:
+      method: GET
+      url: https://mewe.com/api/v2/auth/checkEmail
+      query: {email: "{email}"}
+    registered: {json: errorCode, equals: 109}
+    not_registered: {json: message, equals: ok}
+    known: [test@gmail.com]
+
+  - id: xvideos
+    name: XVideos
+    site: xvideos.com
+    category: adult
+    method: signup
+    request:
+      method: GET
+      url: https://www.xvideos.com/account/checkemail
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest}
+    registered: {json: code, equals: 1}
+    not_registered: {json: result, equals: true}
+    known: [test@gmail.com]

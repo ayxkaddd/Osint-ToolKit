@@ -22,6 +22,7 @@ const MODULES = {
     payment_link: { name: 'Payment link', icon: 'credit-card', page: '/payment' },
     oathnet: { name: 'OathNet', icon: 'database', page: '/oathnet' },
     email_finder: { name: 'Email finder', icon: 'envelope-open-text', page: '/email-finder' },
+    email_accounts: { name: 'Email accounts', icon: 'at', page: '/email-accounts' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
 };
@@ -73,6 +74,7 @@ const METHOD_LABELS = {
     search: 'Search',
     more: 'More results',
     find_emails: 'Email addresses',
+    check_email: 'Sites registered',
     phone_info: 'Offline analysis',
     enrich_links: 'Link enrichment',
     run: 'Lookup', // plugins
@@ -162,6 +164,7 @@ const RENDERERS = {
     ip: renderIpInfo,
     website: renderWebsiteContacts,
     email_finder: renderEmailFinder,
+    email_accounts: renderEmailAccounts,
     payment_link: renderPaymentLink,
     oathnet: renderOathNet,
     manual: renderManual,
@@ -905,6 +908,92 @@ window.mailboxIcon = mailboxIcon;
 function mailboxIconFailed(img) {
     img.nextElementSibling.hidden = false;
     img.remove();
+}
+
+// ----------------- Email accounts -----------------
+// The sites an email address is registered on (services/email_accounts.py), also the page's
+// own view (static/js/services/email_accounts.js). opts.running: answers still coming;
+// opts.retry: a button to ask again the sites that couldn't tell.
+
+function emailAccountValue(label, value) {
+    if (label === 'Name') return pivotText('name', String(value));
+    if (label === 'Username') return pivotText('username', String(value));
+    if (label === 'Gaia ID') return pivotText('gaia_id', String(value));
+    if (label === 'Verified accounts')
+        return (Array.isArray(value) ? value : [])
+            .map((a) => `<div>${escapeHtml(a.service || '')} ${webLink(a.url)}</div>`)
+            .join('');
+    return pivotInText(typeof value === 'object' ? JSON.stringify(value) : String(value));
+}
+
+function emailAccountCard(a) {
+    const details = a.details || {};
+    const open = a.url && safeUrl(a.url);
+    const picture = details.Picture && safeUrl(details.Picture);
+    return `<div class="panel min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+            ${mailboxIcon(a.name, `x@${a.site}`, 'w-4 h-4')}
+            <span class="font-semibold text-white truncate">${escapeHtml(a.name)}</span>
+            ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}
+            <span class="tag ml-auto shrink-0">${a.method === 'signup' ? 'sign-up check' : 'sign-in check'}</span>
+        </div>
+        <div class="flex gap-3">
+            ${picture ? `<img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-12 h-12 rounded-full object-cover shrink-0">` : ''}
+            <div class="min-w-0 flex-1">${Object.entries(details)
+                .filter(([label]) => label !== 'Picture')
+                .map(([label, value]) => webRow(label, emailAccountValue(label, value)))
+                .join('')}</div>
+        </div>
+    </div>`;
+}
+
+function renderEmailAccounts(data, opts = {}) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.accounts)) return renderValue(data);
+    const checks = data.checks || {};
+    const failed = checks.error || [];
+    const missing = checks.not_registered || [];
+    const skipped = checks.skipped || [];
+    const stats = data.stats || {};
+    const names = (entries, withReason) =>
+        entries
+            .map(
+                (e) =>
+                    `<div class="flex items-center gap-1.5 flex-wrap">${mailboxIcon(e.name, `x@${e.site}`, 'w-3.5 h-3.5')}<span class="text-gray-300">${escapeHtml(e.name || e.id)}</span>${withReason && e.reason ? ` <span class="text-gray-500">- ${escapeHtml(e.reason)}</span>` : ''}</div>`
+            )
+            .join('');
+    const list = (title, entries, withReason) =>
+        entries.length
+            ? `<details class="text-xs text-gray-400"><summary class="cursor-pointer w-fit hover:text-gray-200">${escapeHtml(title)} (${entries.length})</summary><div class="mt-1.5 space-y-0.5">${names(entries, withReason)}</div></details>`
+            : '';
+    return `<div class="space-y-5">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            ${stat('Email', data.email)}
+            ${stat('Registered on', data.accounts.length, data.accounts.length ? 'text-emerald-400' : 'text-white')}
+            ${stat("Couldn't tell", failed.length, failed.length ? 'text-amber-300' : 'text-white')}
+            ${stat('Duration', opts.running ? '…' : stats.duration != null ? `${stats.duration}s` : '—')}
+        </div>
+        ${
+            data.accounts.length
+                ? `<div class="grid md:grid-cols-2 gap-3">${data.accounts.map(emailAccountCard).join('')}</div>`
+                : opts.running
+                  ? ''
+                  : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
+        }
+        ${
+            opts.retry && failed.length && !opts.running
+                ? `<div class="flex items-center justify-between gap-3 flex-wrap bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-2 text-sm text-yellow-100">
+            <span>${failed.length} site${failed.length === 1 ? '' : 's'} couldn't tell (blocks, rate limits, timeouts) - that isn't proof there is no account.</span>
+            <button type="button" data-click="emailAccountsRetry" class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Retry ${failed.length}</button>
+        </div>`
+                : ''
+        }
+        <div class="space-y-1.5">
+            ${list("Couldn't tell", failed, true)}
+            ${list('Not registered', missing, false)}
+            ${list('Not asked', skipped, true)}
+            ${(data.left_out || []).length ? list('Left out: their self-test says yes to any address', data.left_out, true) : ''}
+        </div>
+    </div>`;
 }
 
 // The usernames a username search followed from found profiles: where each came from

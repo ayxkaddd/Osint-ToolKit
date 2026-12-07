@@ -922,6 +922,30 @@ def read_oathnet(result: dict, method: str, subject: list[str]) -> list[dict[str
     return cards
 
 
+def read_email_accounts(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    """An account card per site the address is registered on: the same card as username
+    search's or OSINT Industries' when the site says its username (Gravatar), else by the address."""
+    cards = []
+    for i, account in enumerate(result.get("accounts") or []):
+        if not isinstance(account, dict) or not account.get("site"):
+            continue
+        details = account.get("details") if isinstance(account.get("details"), dict) else {}
+        verified = [f"{a.get('service')}: {a.get('url')}" for a in details.get("Verified accounts") or []
+                    if isinstance(a, dict)]
+        site = host(account["site"])
+        cards.append(card(
+            "account", [f"accounts[{i}]"], account.get("name") or site,
+            key=f"account:{site_id(site)}:{_who(details.get('Username'), subject)}",
+            subtitle=_text(details.get("Name") or details.get("Username") or result.get("email"), 80) or None,
+            site=site, url=_text(account.get("url"), 2000) or None,
+            picture=_text(details.get("Picture"), 2000) or None, category=_text(account.get("category"), 60) or "other",
+            facts=facts_from([("Registered", f"yes ({'sign-up' if account.get('method') == 'signup' else 'sign-in'} check)"),
+                              *[(k, v) for k, v in details.items() if k not in ("Picture", "Verified accounts")],
+                              ("Verified accounts", verified)]),
+            own=[("url", account.get("url"))]))
+    return cards
+
+
 def _merchant_card(m: dict, path: str) -> dict[str, Any]:
     """Who a payment link pays: a person (Revolut, Lydia, a monobank jar) or a business. A Stripe merchant is
     one card per Stripe account, whichever link or site it was found by."""
@@ -1111,7 +1135,7 @@ READERS = {
     "dns_recon": read_dns_recon, "ip": read_ip, "phone": read_phone, "hlr": read_hlr, "cavalier": read_cavalier,
     "web_search": read_web_search, "sharetrace": read_sharetrace, "doxbin": read_doxbin, "manual": read_manual,
     "website": read_website, "payment_link": read_payment_link, "email_finder": read_email_finder,
-    "oathnet": read_oathnet,
+    "oathnet": read_oathnet, "email_accounts": read_email_accounts,
 }
 
 

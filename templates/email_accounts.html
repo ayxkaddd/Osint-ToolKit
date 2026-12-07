@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Email accounts - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-5xl">
+    <h1 class="page-title">Email accounts</h1>
+    <p class="page-lead">The sites an email address is registered on, asked the way each site's own sign-up or sign-in page asks: never a password reset, so nothing reaches the owner.</p>
+
+    <form id="emailAccountsForm" class="flex gap-3" autocomplete="off">
+        <input id="emailAccountsInput" type="search" name="osint-search-target" autocomplete="off" placeholder="jdoe@example.com" class="field flex-1">
+        <button type="submit" id="emailAccountsSubmit" class="btn-primary"><i class="fas fa-at"></i><span>Check</span></button>
+    </form>
+    <p id="earlierLookup" class="hidden text-xs text-amber-300/90 mt-2"></p>
+
+    <div id="emailAccountsResult" class="mt-6"></div>
+
+    <details id="emailAccountsChecks" class="mt-8 text-sm text-gray-400">
+        <summary class="cursor-pointer w-fit hover:text-gray-200">The sites checked and their self-test</summary>
+        <div class="mt-3 space-y-3">
+            <p class="text-xs text-gray-500">Each check is tested now and then with an address registered on the site and a made-up one. A check that says a made-up address is registered is left out until it passes again.</p>
+            <button type="button" id="emailAccountsSelfTest" class="btn-secondary !py-1 !px-3 text-xs"><i class="fas fa-vial mr-1.5"></i>Test the checks now</button>
+            <div id="emailAccountsCheckList"></div>
+        </div>
+    </details>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="{{ static_url('js/services/email_accounts.js') }}"></script>
+{% endblock %}
