@@ -1564,6 +1564,7 @@ function oathnetValue(key, value) {
     if (Array.isArray(value)) return value.map((v) => oathnetValue(key, v)).join(', ');
     if (typeof value === 'object') return renderValue(value);
     if (/^(password|password_hash|salt)$/.test(key)) return oathnetSecret(value);
+    if (key === 'country') return countryText(value);
     if (key === 'instagram') return pivotText('username', String(value).replace(/^@/, ''), value);
     if (/^(first_name|middle_name|last_name|discordid|iban|ssn)$/.test(key))
         return `<span class="font-mono">${escapeHtml(value)}</span>`;
@@ -1654,6 +1655,7 @@ function oathnetVictim(v, creds, searchId) {
     const place =
         [v.device_city, v.device_country].filter(Boolean).join(', ') ||
         [v.geo_city, v.geo_country].filter(Boolean).join(', ');
+    const flag = countryFlag(v.device_country) || countryFlag(v.geo_country);
     const ips = [...new Set([v.victim_ip, ...oathnetList(v.device_ips)].filter(Boolean))];
     const chipsOf = (type, values) =>
         oathnetList(values)
@@ -1663,10 +1665,10 @@ function oathnetVictim(v, creds, searchId) {
     const target = `oathnet-files-${String(v.log_id || '').replace(/[^\w-]/g, '_')}`;
     return `<div class="panel">
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-2">
-            <span class="font-semibold text-white"><i class="fas fa-laptop text-red-300 mr-2"></i>${escapeHtml(oathnetList(v.device_users)[0] || 'Infected computer')}${v.device_os ? ` <span class="text-xs font-normal text-gray-400">${escapeHtml(v.device_os)}</span>` : ''}</span>
+            <span class="font-semibold text-white">${flag ? `${flag} ` : ''}<i class="fas fa-laptop text-red-300 mr-2"></i>${escapeHtml(oathnetList(v.device_users)[0] || 'Infected computer')}${v.device_os ? ` <span class="text-xs font-normal text-gray-400">${escapeHtml(v.device_os)}</span>` : ''}</span>
             <span class="text-xs text-gray-400">${v.pwned_at ? `infected ${escapeHtml(oathnetDay(v.pwned_at))}` : ''}</span>
         </div>
-        ${webRow('Place', escapeHtml(place))}
+        ${webRow('Place', place ? `${flag ? `${flag} ` : ''}${escapeHtml(place)}` : '')}
         ${webRow('IP', ips.map((ip) => pivotText('ip', ip)).join(' '))}
         ${webRow('Computer users', mono(v.device_users))}
         ${webRow('Emails', chipsOf('email', v.device_emails))}
@@ -1773,7 +1775,7 @@ function oathnetExtras(extras, query) {
                         'Joined',
                         plain(a.joined || (a.created ? new Date(a.created * 1000).toISOString().slice(0, 10) : '')),
                     ],
-                    ['Location', plain(a.location || a.country)],
+                    ['Location', a.location ? plain(a.location) : a.country ? countryText(a.country) : ''],
                     ['Bio', plain(a.bio)],
                     ['Gamerscore', plain(a.gamerscore)],
                     ['Discord', plain(a.discord)],
@@ -1811,7 +1813,12 @@ function oathnetExtras(extras, query) {
                 'fa-location-dot',
                 'IP address',
                 [
-                    webRow('Place', plain([ip.city, ip.regionName, ip.country].filter(Boolean).join(', '))),
+                    webRow(
+                        'Place',
+                        [ip.city, ip.regionName, ip.country].some(Boolean)
+                            ? `${countryFlag(ip.countryCode || ip.country)} ${plain([ip.city, ip.regionName, ip.country].filter(Boolean).join(', '))}`
+                            : ''
+                    ),
                     webRow('ISP', plain(ip.isp)),
                     webRow('Organisation', plain(ip.org)),
                     webRow('AS', plain(ip.as)),

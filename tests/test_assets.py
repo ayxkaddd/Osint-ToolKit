@@ -113,3 +113,17 @@ def test_checks_add_headers_without_holding_a_stream_back():
 
     sent = _run(HTTPCheck(stream, check=refuse))
     assert sent[0]["status"] == 403
+
+
+def test_country_flags_are_the_files_shipped_and_hold_no_scripts(client):
+    # lib/flags.js lists the codes it has a flag for; static/vendor/flags has them
+    from pathlib import Path
+    folder = Path(__file__).resolve().parent.parent / "static" / "vendor" / "flags"
+    source = (folder.parent.parent / "js" / "lib" / "flags.js").read_text(encoding="utf-8")
+    listed = set(re.search(r"new Set\(\s*'([a-z ]+)'", source).group(1).split())
+    shipped = {p.stem for p in folder.glob("*.svg") if re.fullmatch(r"[a-z]{2}", p.stem)} - {"xx"}
+    assert listed == shipped and len(listed) > 240
+    for svg in folder.glob("*.svg"):   # served from the app's own origin
+        assert not re.search(r"<script|<foreignObject|\son\w+\s*=|javascript:", svg.read_text(encoding="utf-8"), re.I)
+    response = client.get("/static/vendor/flags/ua.svg")
+    assert response.status_code == 200 and response.headers["content-type"].startswith("image/svg")
