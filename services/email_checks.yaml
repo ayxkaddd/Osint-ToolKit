@@ -994,6 +994,8 @@ checks:
     registered: {contains: The signup email has already been taken}
     not_registered: {contains: The signup password field is required}
     known: [test@gmail.com]
+  # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
+  # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo
     name: Boo
     site: boo.world

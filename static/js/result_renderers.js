@@ -958,36 +958,38 @@ function emailAccountCard(a) {
     const open = a.url && safeUrl(a.url);
     const picture = details.Picture && safeUrl(details.Picture);
     const name = details.Name || details['Display name'];
+    const username = details.Username;
     const methods = details['Signs in with'];
     const methodTags = (Array.isArray(methods) ? methods : methods ? [methods] : [])
         .map((m) => `<span class="tag">${escapeHtml(String(m).toLowerCase().replace(/_/g, ' '))}</span>`)
         .join(' ');
     const facts = Object.entries(details).filter(([label]) => !EMAIL_ACCOUNT_HEAD.has(label));
-    const who =
-        name || details.Username
-            ? `<div class="flex items-center gap-3 mt-3">
-                ${picture ? `<img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-10 h-10 rounded-full object-cover shrink-0">` : ''}
-                <div class="min-w-0">
-                    ${name ? `<div class="text-sm text-white truncate">${emailAccountValue('Name', name)}</div>` : ''}
-                    ${details.Username ? `<div class="text-xs text-gray-400 truncate">@${emailAccountValue('Username', details.Username)}</div>` : ''}
-                </div>
-            </div>`
-            : picture
-              ? `<img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-10 h-10 rounded-full object-cover mt-3">`
-              : '';
-    return `<div class="card !p-4 min-w-0 flex flex-col">
+    // the account's own picture, with the site's icon on its corner; else the site's icon
+    const avatar = picture
+        ? `<div class="relative shrink-0">
+            <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-11 h-11 rounded-full object-cover bg-gray-800">
+            <span class="absolute -bottom-1 -right-1">${mailboxIcon(a.name, `x@${a.site}`, 'w-5 h-5')}</span>
+        </div>`
+        : mailboxIcon(a.name, `x@${a.site}`, 'w-9 h-9');
+    const title = name ? emailAccountValue('Name', name) : escapeHtml(a.name);
+    const subtitle = [
+        username ? `@${emailAccountValue('Username', username)}` : '',
+        name ? escapeHtml(a.name) : escapeHtml(a.site),
+    ]
+        .filter(Boolean)
+        .join(' <span class="text-gray-600">·</span> ');
+    return `<div class="card !p-4 min-w-0 break-inside-avoid mb-3">
         <div class="flex items-center gap-3">
-            ${mailboxIcon(a.name, `x@${a.site}`, 'w-8 h-8')}
+            ${avatar}
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="font-semibold text-white truncate">${escapeHtml(a.name)}</span>
+                    <span class="font-semibold text-white truncate">${title}</span>
                     ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white shrink-0" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}
                 </div>
-                <div class="text-xs text-gray-500 truncate">${escapeHtml(a.site)}</div>
+                <div class="text-xs text-gray-500 truncate">${subtitle}</div>
             </div>
             <i class="fas ${a.method === 'signup' ? 'fa-user-plus' : 'fa-right-to-bracket'} text-gray-600 text-xs shrink-0" title="${a.method === 'signup' ? 'Asked as the sign-up page does' : 'Asked as the sign-in page does'}"></i>
         </div>
-        ${who}
         ${methodTags ? `<div class="flex flex-wrap gap-1 mt-3">${methodTags}</div>` : ''}
         ${
             facts.length
@@ -1040,7 +1042,7 @@ function renderEmailAccounts(data, opts = {}) {
         .map(
             ([key, list]) => `<section>
                 <h3 class="text-xs uppercase tracking-wide text-gray-500 mb-2">${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])} <span class="text-gray-600">${list.length}</span></h3>
-                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map(emailAccountCard).join('')}</div>
+                <div class="columns-1 sm:columns-2 lg:columns-3 gap-3">${list.map(emailAccountCard).join('')}</div>
             </section>`
         )
         .join('');
