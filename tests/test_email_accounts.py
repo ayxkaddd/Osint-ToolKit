@@ -331,8 +331,10 @@ def test_a_request_to_a_sign_up_endpoint_says_why_it_cannot_make_an_account():
     for check in (c for c in email_accounts.all_checks() if c.spec):
         request = check.spec["request"]
         query = request.get("query") or {}
-        asked = [request["url"], *[str(v) for v in query.values()]]
-        if any(CREATES.search(a) for a in asked) and not ONLY_ASKS.search(" ".join([request["url"], *map(str, query), *asked[1:]])):
+        # a GET makes nothing unless its query asks to register (BeSoccer's req=register)
+        asked = [*([request["url"]] if request.get("method", "GET") != "GET" else []),
+                 *[str(v) for v in query.values()]]
+        if any(CREATES.search(a) for a in asked) and not ONLY_ASKS.search(" ".join([request["url"], *map(str, query), *map(str, query.values())])):
             assert check.spec.get("cannot_create"), f"{check.id}: say why it can't make an account"
     bunny = _check("bunny").spec["request"]["json"]
     assert len(bunny.get("Password", "")) == 1      # never without one: that sign-up goes through

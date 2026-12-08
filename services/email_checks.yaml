@@ -660,6 +660,22 @@ checks:
     details: {User ID: userId, Signs in with: loginTypes, Portal: portalId, SSO portal: ssoPortal, Last used: lastUsedAt|date}
     known: [test@gmail.com]
 
+  - id: telerik
+    name: Telerik / Progress
+    site: telerik.com
+    category: tech
+    method: signin
+    # the login page's account lookup: the name and industry the account gave, when it gave them
+    request:
+      method: GET
+      url: https://identity.telerik.com/client-api/users
+      query: {email: "{email}"}
+      headers: {Origin: "https://www.telerik.com", Referer: "https://www.telerik.com/login/"}
+    registered: {status: 200, json: hasPassword, exists: true}
+    not_registered: {status: 404}
+    details: {First name: firstName, Last name: lastName, Industry: industry, Single sign-on: ssoProvider, Password: hasPassword}
+    known: [test@gmail.com]
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo

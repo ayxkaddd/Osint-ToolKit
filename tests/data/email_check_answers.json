@@ -991,6 +991,18 @@
    {}
   ]
  },
+ "telerik": {
+  "registered": [
+   200,
+   {
+    "hasPassword": "x"
+   }
+  ],
+  "not_registered": [
+   404,
+   ""
+  ]
+ },
  "thegamer": {
   "registered": [
    200,
