@@ -715,6 +715,103 @@ async def microsoft_details(email: str, http: BrowserClient) -> dict:
     return details
 
 
+# AliExpress's login identifier step (the call its page makes when an address is typed and
+# Continue is pressed), which says whether the account exists. The code that follows is a
+# separate call (preCheckAndSendCode), never made here. The mtop gateway signs each request with
+# md5 over a token from a cookie it hands out first, so this can't be a YAML check.
+ALI_APP_KEY = "24815441"
+ALI_API = "mtop.aliexpress.account.login.nextprocedureaction.get"
+
+
+async def aliexpress(email: str, http: BrowserClient) -> Answer:
+    """Whether an address has an AliExpress account, from its login's "next step" call: the
+    account exists when AliExpress would log in, and doesn't when it would register. No profile;
+    the code AliExpress sends on an existing account is a separate call, never made here."""
+    await http.get("https://login.aliexpress.com/")
+    data = json.dumps({"passport": email.strip()}, separators=(",", ":"))
+    response = step = None
+    for _ in range(3):                                        # the first call seeds _m_h5_tk, then it works
+        tk = (http.cookie("_m_h5_tk") or "").split("_")[0]
+        t = str(int(time.time() * 1000))
+        sign = hashlib.md5(f"{tk}&{t}&{ALI_APP_KEY}&{data}".encode()).hexdigest()
+        url = (f"https://acs.aliexpress.com/h5/{ALI_API.lower()}/1.0/?jsv=2.5.1&appKey={ALI_APP_KEY}"
+               f"&t={t}&sign={sign}&v=1.0&api={ALI_API}&type=originaljson&dataType=json")
+        response = await http.request("POST", url, data={"data": data},
+                                      headers={"Origin": "https://login.aliexpress.com",
+                                               "Referer": "https://login.aliexpress.com/"})
+        try:
+            answer = json.loads(response.content)
+        except ValueError:
+            raise _unexpected(response, "AliExpress") from None
+        answer = answer if isinstance(answer, dict) else {}
+        ret = str((answer.get("ret") or [""])[0])
+        if "FAIL_SYS_TOKEN" in ret:                           # token empty or expired: retry with the new cookie
+            continue
+        step = (answer.get("data") or {}).get("returnObject")
+        break
+    if step == "LOGIN":
+        return Answer(REGISTERED)
+    if step == "REGISTER":
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "AliExpress") if response else CheckError("AliExpress did not answer")
+
+
+# npm's public registry search: it finds people who publish packages, by matching the address in a
+# package's publisher/maintainer/author email. A "found" means they publish on npm; no match can't
+# tell (an account with no packages, or one ranked past the page, is invisible), so never
+# "not registered" on a miss.
+def _npm_dict(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _npm_people(package: dict) -> list[dict]:
+    """Everyone named on a package who has an e-mail: publisher, approver, author, maintainers."""
+    publisher = _npm_dict(package.get("publisher"))
+    people = [publisher, _npm_dict(publisher.get("approver")), _npm_dict(package.get("author"))]
+    people += [_npm_dict(m) for m in package.get("maintainers") or []]
+    return [p for p in people if isinstance(p.get("email"), str)]
+
+
+async def npm(email: str, http: BrowserClient) -> Answer:
+    """The npm account that publishes under the address: its username, name and the packages and
+    repository tied to it. npm's registry has no e-mail lookup, so this searches and keeps only
+    the packages where the address is the publisher's, a maintainer's or the author's e-mail, and
+    only the username/name that go with that e-mail (not a co-maintainer's)."""
+    wanted = email.strip().lower()
+    response = await http.get('https://registry.npmjs.org/-/v1/search?size=250&text="' + quote(wanted) + '"')
+    if response.status_code != 200:
+        raise _unexpected(response, "npm")
+    try:
+        objects = json.loads(response.content).get("objects") or []
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "npm") from None
+    usernames: list[str] = []
+    names: list[str] = []
+    repos: list[str] = []
+    packages: list[str] = []
+    for obj in objects:
+        package = _npm_dict(obj.get("package") if isinstance(obj, dict) else None)
+        ours = [p for p in _npm_people(package) if p["email"].lower() == wanted]
+        if not ours:
+            continue
+        packages.append(str(package.get("name") or ""))
+        for person in ours:
+            if person.get("username") and str(person["username"]) not in usernames:
+                usernames.append(str(person["username"]))
+            if person.get("name") and str(person["name"]) not in names:
+                names.append(str(person["name"]))
+        repo = _npm_dict(package.get("links")).get("repository")
+        if repo and str(repo) not in repos:
+            repos.append(str(repo))
+    if not packages:
+        return Answer(NOT_REGISTERED)
+    details = {"Username": usernames[0] if usernames else None, "Other accounts": usernames[1:4] or None,
+               "Name": names[0] if names else None, "Repository": repos[0] if repos else None,
+               "Packages": [p for p in packages if p][:8] or None, "Package count": len(packages)}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url=f"https://www.npmjs.com/~{quote(usernames[0])}" if usernames else None)
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
     if not await mailbox_service.microsoft_account(email, http):
         return Answer(NOT_REGISTERED)
@@ -750,6 +847,12 @@ CODE_CHECKS = [
           note="Public keys for the address on the keyserver pool: names and other addresses"),
     Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
           note="Asked through Pandora's app API: its website lets only browsers in"),
+    Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
+          known=["test@test.com", "example@gmail.com"],
+          note="Whether the address has an AliExpress account (its login's next-step call)"),
+    # no known address: only people who publish packages are found, never a throwaway one
+    Check("npm", "npm", "npmjs.com", "tech", "signin", npm, known=[],
+          note="The npm account that publishes packages under the address: username, name, packages"),
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
           direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
