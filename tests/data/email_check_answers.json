@@ -486,6 +486,16 @@
    }
   ]
  },
+ "flipkart": {
+  "registered": [
+   200,
+   "\":\"NOT_VERIFIED\""
+  ],
+  "not_registered": [
+   200,
+   "\":\"NOT_FOUND\""
+  ]
+ },
  "gamejolt": {
   "registered": [
    404,

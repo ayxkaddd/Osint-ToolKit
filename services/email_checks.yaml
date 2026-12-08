@@ -754,6 +754,35 @@ checks:
     known:
     - test@gmail.com
 
+  - id: flipkart
+    name: Flipkart
+    site: flipkart.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://2.rome.api.flipkart.com/api/6/user/signup/status
+      json:
+        loginId:
+        - '{email}'
+        supportAllStates: true
+      headers:
+        X-User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36
+          FKUA/website/42/website/Desktop
+        Origin: https://www.flipkart.com
+        Referer: https://www.flipkart.com/
+    registered:
+    - contains: '":"NOT_VERIFIED"'
+    - contains: '":"VERIFIED"'
+    - contains: '":"BLOCKED"'
+    not_registered:
+      contains: '":"NOT_FOUND"'
+    unclear:
+    - contains: '":"GUEST"'
+      say: Flipkart knows this address only as a guest checkout, not an account
+    known:
+    - test@gmail.com
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo
