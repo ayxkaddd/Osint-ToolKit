@@ -449,6 +449,99 @@ async def pandora(email: str, http: BrowserClient) -> Answer:
     raise CheckError("Unexpected answer from Pandora")
 
 
+# MapMyWalk / the Under Armour MapMy apps (MapMyRun, MapMyRide, MapMyFitness). Anonymously the
+# login page only tells whether an address is registered; with the operator's own MapMy session
+# (a Bearer token and the web Api-Key, both read from the browser) the documented user API
+# (developer.mapmyfitness.com) searches by address and returns the account's profile.
+MAPMY_API = "https://web-api.mapmyfitness.com/v7.2"
+
+
+def _mapmy_details(user: dict) -> dict:
+    """The human-meaningful fields of a MapMy user record, each only when present."""
+    details: dict[str, Any] = {}
+    name = user.get("display_name") or " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p)
+    if name and name.strip():
+        details["Name"] = name.strip()
+    if user.get("username"):
+        details["Username"] = user["username"]
+    location = user.get("location")
+    if isinstance(location, dict):
+        place = ", ".join(str(v) for v in (location.get("locality"), location.get("region"),
+                                           location.get("country")) if v)
+        if place:
+            details["Location"] = place
+    elif isinstance(location, str) and location.strip():
+        details["Location"] = location.strip()
+    for keys, label in ((("date_joined", "datetime_joined", "time_created", "registration_datetime"), "Joined"),
+                        (("last_login", "last_login_datetime", "last_active", "last_activity"), "Last active")):
+        for key in keys:
+            when = _as_date(user.get(key))
+            if when:
+                details[label] = when
+                break
+    if user.get("gender"):
+        details["Gender"] = str(user["gender"])
+    return details
+
+
+def _as_date(value: Any) -> Optional[str]:
+    """A Unix time (seconds or ms) or an ISO-ish string as YYYY-MM-DD, else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)) and value > 0:
+        return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    if isinstance(value, str):
+        match = re.match(r"(\d{4}-\d{2}-\d{2})", value.strip())
+        return match.group(1) if match else None
+    return None
+
+
+async def mapmywalk(email: str, http: BrowserClient) -> Answer:
+    """With the operator's MapMy session (MAPMY_TOKEN + MAPMY_API_KEY), the account's profile from
+    the user API; otherwise only whether the address is registered (the login page's own check)."""
+    token, api_key = get_setting("MAPMY_TOKEN"), get_setting("MAPMY_API_KEY")
+    if token and api_key:
+        headers = {"Authorization": f"Bearer {token}", "Api-Key": api_key, "Accept": "application/json",
+                   "Origin": "https://www.mapmywalk.com", "Referer": "https://www.mapmywalk.com/"}
+        response = await http.get(f"{MAPMY_API}/user/?q={quote(email)}", headers=headers)
+        if response.status_code in (401, 403):
+            raise CheckError("Your MapMy session has expired: sign in at mapmywalk.com again and "
+                             "update MAPMY_TOKEN and MAPMY_API_KEY in Settings")
+        if response.status_code != 200:
+            raise _unexpected(response, "MapMy")
+        try:
+            users = json.loads(response.text).get("_embedded", {}).get("user") or []
+        except (ValueError, AttributeError):
+            raise _unexpected(response, "MapMy") from None
+        if not users:
+            return Answer(NOT_REGISTERED)
+        user = users[0]
+        details = _mapmy_details(user)
+        full = await http.get(f"{MAPMY_API}/user/{quote(str(user.get('id')))}/", headers=headers)
+        if full.status_code == 200:
+            try:
+                details = {**_mapmy_details(json.loads(full.text)), **details}
+            except ValueError:
+                pass
+        username = details.get("Username") or user.get("username")
+        return Answer(REGISTERED, details=details,
+                      url=f"https://www.mapmywalk.com/profile/{quote(str(username))}/" if username else None)
+    # no session: the sign-in page's own "is there an account for this address" call
+    await http.get("https://www.mapmywalk.com/auth/login/")      # its cookies
+    response = await http.get("https://www.mapmywalk.com/auth/find-user-by-email/" + quote(email),
+                              headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json",
+                                       "Referer": "https://www.mapmywalk.com/auth/login/"})
+    try:
+        exists = json.loads(response.text).get("userExists")
+    except (ValueError, AttributeError):
+        exists = None
+    if exists is True:
+        return Answer(REGISTERED)
+    if exists is False:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "MapMyWalk")
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
 
@@ -473,6 +566,9 @@ CODE_CHECKS = [
           note="Public keys for the address on the keyserver pool: names and other addresses"),
     Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
           note="Asked through Pandora's app API: its website lets only browsers in"),
+    # direct: the operator's MapMy token (when set) must never go through the proxy pool
+    Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
+          direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
     # not self-tested: every test would be a lookup on the operator's own Google session

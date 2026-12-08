@@ -906,20 +906,6 @@
    }
   ]
  },
- "mapmywalk": {
-  "registered": [
-   200,
-   {
-    "userExists": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "userExists": false
-   }
-  ]
- },
  "mixcloud": {
   "registered": [
    200,

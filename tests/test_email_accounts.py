@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -539,3 +539,45 @@ def test_pandora_asks_its_app_api():
     assert _run(_check("pandora"), "nobody@gmail.com", _pandora_client(True)).status == NOT_REGISTERED
     failed = _run(_check("pandora"), "nobody@gmail.com", _pandora_client(None))
     assert failed.status == ERROR and "Pandora says" in failed.reason
+
+
+def test_mapmywalk_without_a_session_only_says_whether_it_exists(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+
+    def answer(method, url, body, form):
+        if "find-user-by-email" in url:
+            return _response(200, {"userExists": "@test" in url or "test%40" in url})
+        return _response(200, "<html><title>login</title></html>")
+    assert _run(_check("mapmywalk"), "test@gmail.com", FakeClient(answer)).status == REGISTERED
+    assert _run(_check("mapmywalk"), "nobody@gmail.com", FakeClient(answer)).status == NOT_REGISTERED
+
+
+def test_mapmywalk_with_a_session_returns_the_profile(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting",
+                        lambda key, default=None: {"MAPMY_TOKEN": "US.TOK", "MAPMY_API_KEY": "KEY"}.get(key, default))
+    search = {"_embedded": {"user": [{"id": 94525078, "display_name": "Salvador L", "username": "salvador94525078"}]}}
+    full = {"id": 94525078, "username": "salvador94525078", "first_name": "Salvador",
+            "location": {"locality": "Austin", "region": "Texas", "country": "US"},
+            "date_joined": "2015-03-21T09:00:00+00:00", "last_login": "2026-11-30T12:00:00+00:00"}
+
+    def answer(method, url, body, form):
+        if url.rstrip("/").endswith("94525078"):
+            return _response(200, full)
+        if "/user/?q=" in url:
+            return _response(200, search if "nobody" not in url else {"_embedded": {"user": []}})
+        return _response(200, {})
+    client = FakeClient(answer)
+    found = _run(_check("mapmywalk"), "test@gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Name": "Salvador L", "Username": "salvador94525078",
+                             "Location": "Austin, Texas, US", "Joined": "2015-03-21", "Last active": "2026-11-30"}
+    assert found.url == "https://www.mapmywalk.com/profile/salvador94525078/"
+    assert "Authorization" in client.asked[0]["headers"] and client.asked[0]["headers"]["Api-Key"] == "KEY"
+    assert _run(_check("mapmywalk"), "nobody@gmail.com", client).status == NOT_REGISTERED
+
+
+def test_mapmywalk_an_expired_session_says_so(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting",
+                        lambda key, default=None: {"MAPMY_TOKEN": "US.OLD", "MAPMY_API_KEY": "KEY"}.get(key, default))
+    expired = _run(_check("mapmywalk"), "test@gmail.com", FakeClient(lambda *a: _response(401, {"error": "invalid_token"})))
+    assert expired.status == ERROR and "expired" in expired.reason

@@ -1,866 +1,884 @@
 {
-    "modules": [
-        {
-            "name": "GitFive",
-            "description": "A GitHub user's real emails and names from commits, linked accounts and SSH keys",
-            "endpoint": "/gitfive",
-            "icon": "github",
-            "icon_color": "orange",
-            "icon_type": "fab",
-            "tags": [
-                "Github",
-                "OSINT"
-            ],
-            "settings": {
-                "GITFIVE_VENV_PATH": {
-                    "type": "text",
-                    "label": "GitFive Virtual Environment Path"
-                },
-                "GITFIVE_SCRIPT_PATH": {
-                    "type": "text",
-                    "label": "GitFive Script Path"
-                }
-            }
+  "modules": [
+    {
+      "name": "GitFive",
+      "description": "A GitHub user's real emails and names from commits, linked accounts and SSH keys",
+      "endpoint": "/gitfive",
+      "icon": "github",
+      "icon_color": "orange",
+      "icon_type": "fab",
+      "tags": [
+        "Github",
+        "OSINT"
+      ],
+      "settings": {
+        "GITFIVE_VENV_PATH": {
+          "type": "text",
+          "label": "GitFive Virtual Environment Path"
         },
-        {
-            "name": "Shared NS Lookup",
-            "description": "Domains on the same name servers, grouped by who likely runs them",
-            "endpoint": "/ns",
-            "icon": "network-wired",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "DNS",
-                "Network",
-                "OSINT"
-            ],
-            "settings": {
-                "HACKER_TARGET_API_KEY": {
-                    "type": "password",
-                    "label": "Hacker Target API Key"
-                },
-                "WHOIS_SOURCE": {
-                    "type": "select",
-                    "label": "Where WHOIS lookups run",
-                    "options": [
-                        ["local", "On this computer (RDAP, or WHOIS where a domain has no RDAP)"],
-                        ["remote", "Remote server 78.46.239.70 (faster)"]
-                    ],
-                    "help": "The remote server is run by the toolkit's author. It answers faster, but every domain you look up is sent to it over plain, unencrypted HTTP."
-                },
-                "WHOIS_PROXY": {
-                    "type": "checkbox",
-                    "label": "Send WHOIS lookups through the proxy pool",
-                    "help": "Some WHOIS servers block whole networks. When no proxy answers, the lookup connects directly and says so."
-                }
-            }
-        },
-        {
-            "name": "OSINT Industries",
-            "description": "Accounts registered to an email, phone or username across hundreds of sites",
-            "endpoint": "/oi",
-            "icon": "code",
-            "icon_color": "green",
-            "icon_type": "fas",
-            "tags": [
-                "API",
-                "OSINT"
-            ],
-            "settings": {
-                "OSINT_INDUSTRIES_API_KEY": {
-                    "type": "password",
-                    "label": "OSINT Industries API Key"
-                }
-            }
-        },
-        {
-            "name": "Username Search",
-            "description": "Checks hundreds of sites for an account with a username",
-            "endpoint": "/username",
-            "icon": "user",
-            "icon_color": "green",
-            "icon_type": "fas",
-            "tags": [
-                "API",
-                "Username",
-                "OSINT"
-            ]
-        },
-        {
-            "name": "Email accounts",
-            "description": "The sites an email address is registered on, asked the way each site's sign-up or sign-in page asks: nothing reaches the owner",
-            "endpoint": "/email-accounts",
-            "icon": "at",
-            "icon_color": "teal",
-            "icon_type": "fas",
-            "tags": [
-                "Email",
-                "Accounts",
-                "OSINT"
-            ]
-        },
-        {
-            "name": "Email finder",
-            "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 20 more providers (66 addresses)",
-            "endpoint": "/email-finder",
-            "icon": "envelope-open-text",
-            "icon_color": "purple",
-            "icon_type": "fas",
-            "tags": [
-                "Username",
-                "Email",
-                "OSINT"
-            ],
-            "settings": {
-                "YANDEX_SESSION_COOKIES": {
-                    "type": "password",
-                    "label": "Yandex session cookies (optional)",
-                    "help": "For the full Yandex profile: Messenger, Reviews, Market and Zen. Sign in at yandex.ru, copy the Cookie header of any yandex.ru request (Session_id, sessionid2, yandexuid...) and paste it here. It is used only when you tick \"Use my Yandex session\" on the Email finder page, never through a proxy. Without it the profile comes from Yandex Music, which answers only from Russia and the other CIS countries."
-                }
-            }
-        },
-        {
-            "name": "Funstat",
-            "description": "Telegram users and groups: name history, groups, messages and members",
-            "endpoint": "/funstat",
-            "icon": "message",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "API",
-                "OSINT",
-                "Telegram"
-            ],
-            "settings": {
-                "FUNSTAT_API_KEY": {
-                    "type": "password",
-                    "label": "Funstat API Key"
-                }
-            }
-        },
-        {
-            "name": "Web Search",
-            "description": "Search-engine dorks for a username, name, email or phone",
-            "endpoint": "/websearch",
-            "icon": "search",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "Web",
-                "Dorks",
-                "OSINT"
-            ],
-            "settings": {
-                "SERPAPI_KEY": {
-                    "type": "password",
-                    "label": "SerpAPI Key"
-                }
-            }
-        },
-        {
-            "name": "GHunt",
-            "description": "The Google account behind an email or Gaia ID",
-            "endpoint": "/ghunt",
-            "icon": "person",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "API",
-                "Username",
-                "OSINT"
-            ],
-            "settings": {
-                "GHUNT_VENV_PATH": {
-                    "type": "text",
-                    "label": "GHunt Virtual Environment Path"
-                },
-                "GHUNT_SCRIPT_PATH": {
-                    "type": "text",
-                    "label": "GHunt Script Path (main.py)"
-                }
-            }
-        },
-        {
-            "name": "Cavalier",
-            "description": "Infostealer infections that leaked logins for an email or username",
-            "endpoint": "/cavalier",
-            "icon": "shield-virus",
-            "icon_color": "red",
-            "icon_type": "fas",
-            "tags": [
-                "API",
-                "Breach",
-                "Leaks",
-                "OSINT"
-            ]
-        },
-        {
-            "name": "WHOIS History",
-            "description": "Every archived WHOIS record of a domain - owners before privacy redaction",
-            "endpoint": "/whois",
-            "icon": "globe",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "Whois",
-                "OSINT"
-            ],
-            "settings": {
-                "WHOIS_XML_API_KEY": {
-                    "type": "password",
-                    "label": "Whois XML API Key"
-                }
-            }
-        },
-        {
-            "name": "DNS Recon",
-            "description": "Subdomains, providers, tracking IDs and DNS history of a domain",
-            "endpoint": "/dnsrecon",
-            "icon": "network-wired",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "DNS",
-                "Network",
-                "OSINT"
-            ],
-            "settings": {
-                "SECURITYTRAILS_API_KEY": {
-                    "type": "password",
-                    "label": "Security Trails API Key (Optional)"
-                },
-                "VIRUSTOTAL_API_KEY": {
-                    "type": "password",
-                    "label": "VirusTotal API Key (Optional)"
-                },
-                "HTTPX_PATH": {
-                    "type": "text",
-                    "label": "Path to HTTPX executable"
-                },
-                "SUBFINDER_PATH": {
-                    "type": "text",
-                    "label": "Path to Subfinder executable"
-                },
-                "NMAP_PATH": {
-                    "type": "text",
-                    "label": "Path to Nmap executable"
-                }
-            }
-        },
-        {
-            "name": "Phone Lookup",
-            "description": "Free offline phone analysis plus a paid HLR network lookup",
-            "endpoint": "/phone",
-            "icon": "phone",
-            "icon_color": "blue",
-            "icon_type": "fas",
-            "tags": [
-                "HLR",
-                "OSINT"
-            ],
-            "settings": {
-                "SEVEN_API_KEY": {
-                    "type": "password",
-                    "label": "seven.io API Key (HLR lookups)"
-                }
-            }
-        },
-        {
-            "name": "Face Search",
-            "description": "VK profiles with a similar face",
-            "endpoint": "/face-search",
-            "icon": "smile",
-            "icon_color": "green",
-            "icon_type": "fas",
-            "tags": [
-                "Face",
-                "Search",
-                "OSINT"
-            ]
-        },
-        {
-            "name": "VK Profile History",
-            "description": "Earlier names, photos and details of a VK profile (@VKHistoryRobot)",
-            "endpoint": "/vk",
-            "icon": "vk",
-            "icon_color": "blue",
-            "icon_type": "fab",
-            "tags": [
-                "VK",
-                "TG Bot",
-                "OSINT"
-            ],
-            "settings": {
-                "TG_API_ID": {
-                    "type": "password",
-                    "label": "Telegram API ID (https://my.telegram.org)"
-                },
-                "TG_API_HASH": {
-                    "type": "password",
-                    "label": "Telegram API HASH (https://my.telegram.org)"
-                }
-            }
-        },
-        {
-            "name": "IP Lookup",
-            "description": "Location, network owner, reverse DNS, abuse reports and exposed services",
-            "endpoint": "/ip",
-            "icon": "map-marker-alt",
-            "icon_color": "teal",
-            "icon_type": "fas",
-            "tags": [
-                "IP",
-                "Network",
-                "OSINT"
-            ],
-            "settings": {
-                "IPINFO_API_TOKEN": {
-                    "type": "password",
-                    "label": "ipinfo.io token (optional, raises rate limits)"
-                },
-                "ABUSEIPDB_API_KEY": {
-                    "type": "password",
-                    "label": "AbuseIPDB API key (optional)"
-                },
-                "SHODAN_API_KEY": {
-                    "type": "password",
-                    "label": "Shodan API key (optional)"
-                }
-            }
-        },
-        {
-            "name": "Website contacts",
-            "description": "Who runs a site: contacts, linked accounts, the company and how it is paid",
-            "endpoint": "/website",
-            "icon": "address-book",
-            "icon_color": "teal",
-            "icon_type": "fas",
-            "tags": [
-                "Domain",
-                "Contacts",
-                "OSINT"
-            ],
-            "settings": {
-                "GITHUB_TOKEN": {
-                    "type": "password",
-                    "label": "GitHub token (optional)",
-                    "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
-                }
-            }
-        },
-        {
-            "name": "Payment link",
-            "description": "Who a Stripe, SumUp, Revolut, Lydia or monobank jar link pays",
-            "endpoint": "/payment",
-            "icon": "credit-card",
-            "icon_color": "green",
-            "icon_type": "fas",
-            "tags": [
-                "Payments",
-                "Fraud",
-                "OSINT"
-            ]
-        },
-        {
-            "name": "OathNet",
-            "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
-            "endpoint": "/oathnet",
-            "icon": "database",
-            "icon_color": "red",
-            "icon_type": "fas",
-            "tags": [
-                "Breaches",
-                "Infostealers",
-                "OSINT"
-            ],
-            "settings": {
-                "OATHNET_API_KEY": {
-                    "type": "password",
-                    "label": "OathNet API key"
-                }
-            }
+        "GITFIVE_SCRIPT_PATH": {
+          "type": "text",
+          "label": "GitFive Script Path"
         }
-    ],
-    "ext_res": [
-        {
-            "name": "Have I Been Pwned",
-            "url": "https://haveibeenpwned.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=haveibeenpwned.com",
-            "description": "Which known data breaches an email address appears in",
-            "category": "breaches",
-            "cost": "free",
-            "types": [
-                "email"
-            ]
+      }
+    },
+    {
+      "name": "Shared NS Lookup",
+      "description": "Domains on the same name servers, grouped by who likely runs them",
+      "endpoint": "/ns",
+      "icon": "network-wired",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "DNS",
+        "Network",
+        "OSINT"
+      ],
+      "settings": {
+        "HACKER_TARGET_API_KEY": {
+          "type": "password",
+          "label": "Hacker Target API Key"
         },
-        {
-            "name": "OsintLeak",
-            "url": "https://osintleak.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=osintleak.com",
-            "description": "Search by email, username, HWID, IP, domain and more in compromised databases",
-            "category": "breaches",
-            "cost": "paid",
-            "types": [
-                "email",
-                "username",
-                "ip",
-                "domain"
-            ]
-        },
-        {
-            "name": "Intelligence X",
-            "url": "https://intelx.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=intelx.io",
-            "description": "Search engine and archive of leaks, pastes and the darknet by email, domain, IP, URL or crypto address",
-            "category": "breaches",
-            "cost": "freemium",
-            "types": [
-                "email",
-                "domain",
-                "ip",
-                "url",
-                "crypto_btc",
-                "crypto_eth"
+        "WHOIS_SOURCE": {
+          "type": "select",
+          "label": "Where WHOIS lookups run",
+          "options": [
+            [
+              "local",
+              "On this computer (RDAP, or WHOIS where a domain has no RDAP)"
             ],
-            "search": {
-                "email": "https://intelx.io/?s={value}",
-                "domain": "https://intelx.io/?s={value}",
-                "ip": "https://intelx.io/?s={value}",
-                "url": "https://intelx.io/?s={value}",
-                "crypto_btc": "https://intelx.io/?s={value}",
-                "crypto_eth": "https://intelx.io/?s={value}"
-            }
-        },
-        {
-            "name": "LeakCheck",
-            "url": "https://leakcheck.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=leakcheck.io",
-            "description": "Leaked logins and passwords by email, username or phone",
-            "category": "breaches",
-            "cost": "freemium",
-            "types": [
-                "email",
-                "username",
-                "phone"
+            [
+              "remote",
+              "Remote server 78.46.239.70 (faster)"
             ]
+          ],
+          "help": "The remote server is run by the toolkit's author. It answers faster, but every domain you look up is sent to it over plain, unencrypted HTTP."
         },
-        {
-            "name": "DeHashed",
-            "url": "https://dehashed.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=dehashed.com",
-            "description": "Search breach data by email, username, phone, name, IP or domain",
-            "category": "breaches",
-            "cost": "paid",
-            "types": [
-                "email",
-                "username",
-                "phone",
-                "ip",
-                "domain"
-            ]
-        },
-        {
-            "name": "WhatsMyName",
-            "url": "https://whatsmyname.app",
-            "favicon": "https://www.google.com/s2/favicons?domain=whatsmyname.app",
-            "description": "Where a username has an account, in the browser (the same site list as the Username Search module)",
-            "category": "accounts",
-            "cost": "free",
-            "types": [
-                "username"
-            ]
-        },
-        {
-            "name": "Epieos",
-            "url": "https://epieos.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=epieos.com",
-            "description": "Accounts and Google details behind an email or phone number",
-            "category": "accounts",
-            "cost": "freemium",
-            "types": [
-                "email",
-                "phone"
-            ]
-        },
-        {
-            "name": "SecurityTrails",
-            "url": "https://securitytrails.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=securitytrails.com",
-            "description": "Current and historical DNS records of a domain",
-            "category": "domains",
-            "cost": "freemium",
-            "types": [
-                "domain"
-            ],
-            "search": {
-                "domain": "https://securitytrails.com/domain/{value}/dns"
-            }
-        },
-        {
-            "name": "crt.sh",
-            "url": "https://crt.sh",
-            "favicon": "https://www.google.com/s2/favicons?domain=crt.sh",
-            "description": "Every TLS certificate issued for a domain: subdomains and dates",
-            "category": "domains",
-            "cost": "free",
-            "types": [
-                "domain"
-            ],
-            "search": {
-                "domain": "https://crt.sh/?q={value}"
-            }
-        },
-        {
-            "name": "DNSDumpster",
-            "url": "https://dnsdumpster.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=dnsdumpster.com",
-            "description": "Subdomains, mail and name servers of a domain, with a map",
-            "category": "domains",
-            "cost": "free",
-            "types": [
-                "domain"
-            ]
-        },
-        {
-            "name": "ViewDNS.info",
-            "url": "https://viewdns.info",
-            "favicon": "https://www.google.com/s2/favicons?domain=viewdns.info",
-            "description": "Reverse WHOIS (domains registered with an email or name), IP history and more",
-            "category": "domains",
-            "cost": "free",
-            "types": [
-                "email",
-                "domain",
-                "name",
-                "text"
-            ],
-            "search": {
-                "email": "https://viewdns.info/reversewhois/?q={value}",
-                "name": "https://viewdns.info/reversewhois/?q={value}",
-                "text": "https://viewdns.info/reversewhois/?q={value}"
-            }
-        },
-        {
-            "name": "BuiltWith",
-            "url": "https://builtwith.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=builtwith.com",
-            "description": "The technologies a website uses, and other sites sharing its analytics or ad IDs",
-            "category": "domains",
-            "cost": "freemium",
-            "types": [
-                "domain"
-            ],
-            "search": {
-                "domain": "https://builtwith.com/{value}"
-            }
-        },
-        {
-            "name": "Website Informer",
-            "url": "https://website.informer.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=website.informer.com",
-            "description": "General information about a website",
-            "category": "domains",
-            "cost": "free",
-            "types": [
-                "domain"
-            ]
-        },
-        {
-            "name": "urlscan.io",
-            "url": "https://urlscan.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=urlscan.io",
-            "description": "Screenshots, requests and links of a page as a browser loads it (searching needs an account)",
-            "category": "domains",
-            "cost": "freemium",
-            "types": [
-                "domain",
-                "url",
-                "ip"
-            ]
-        },
-        {
-            "name": "VirusTotal",
-            "url": "https://www.virustotal.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=www.virustotal.com",
-            "description": "What security vendors say about a domain or IP, with passive DNS and related files",
-            "category": "domains",
-            "cost": "free",
-            "types": [
-                "domain",
-                "ip"
-            ],
-            "search": {
-                "domain": "https://www.virustotal.com/gui/domain/{value}",
-                "ip": "https://www.virustotal.com/gui/ip-address/{value}"
-            }
-        },
-        {
-            "name": "Shodan",
-            "url": "https://www.shodan.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=www.shodan.io",
-            "description": "Open ports, services and banners of an IP address",
-            "category": "infrastructure",
-            "cost": "freemium",
-            "types": [
-                "ip"
-            ],
-            "search": {
-                "ip": "https://www.shodan.io/host/{value}"
-            }
-        },
-        {
-            "name": "Censys",
-            "url": "https://censys.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=censys.com",
-            "description": "Hosts, services and certificates seen on the internet",
-            "category": "infrastructure",
-            "cost": "freemium",
-            "types": [
-                "ip",
-                "domain"
-            ]
-        },
-        {
-            "name": "FOFA",
-            "url": "https://en.fofa.info",
-            "favicon": "https://www.google.com/s2/favicons?domain=en.fofa.info",
-            "description": "Internet search engine for hosts and services; sometimes finds the real IP behind a Cloudflare proxy",
-            "category": "infrastructure",
-            "cost": "freemium",
-            "types": [
-                "ip",
-                "domain"
-            ]
-        },
-        {
-            "name": "AbuseIPDB",
-            "url": "https://www.abuseipdb.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=www.abuseipdb.com",
-            "description": "Abuse reports about an IP address",
-            "category": "infrastructure",
-            "cost": "free",
-            "types": [
-                "ip"
-            ],
-            "search": {
-                "ip": "https://www.abuseipdb.com/check/{value}"
-            }
-        },
-        {
-            "name": "ipinfo",
-            "url": "https://ipinfo.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=ipinfo.io",
-            "description": "Location, network owner and hosting type of an IP address",
-            "category": "infrastructure",
-            "cost": "free",
-            "types": [
-                "ip"
-            ],
-            "search": {
-                "ip": "https://ipinfo.io/{value}"
-            }
-        },
-        {
-            "name": "GreyNoise",
-            "url": "https://viz.greynoise.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=viz.greynoise.io",
-            "description": "Whether an IP is a scanner or bot seen across the internet",
-            "category": "infrastructure",
-            "cost": "freemium",
-            "types": [
-                "ip"
-            ]
-        },
-        {
-            "name": "GrayhatWarfare buckets",
-            "url": "https://buckets.grayhatwarfare.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=buckets.grayhatwarfare.com",
-            "description": "Search files in public Amazon S3, Azure and Google Cloud buckets",
-            "category": "infrastructure",
-            "cost": "freemium"
-        },
-        {
-            "name": "Google Lens",
-            "url": "https://lens.google.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=lens.google.com",
-            "description": "Reverse image search: where a picture or similar ones appear",
-            "category": "images",
-            "cost": "free"
-        },
-        {
-            "name": "Yandex Images",
-            "url": "https://yandex.com/images",
-            "favicon": "https://www.google.com/s2/favicons?domain=yandex.com",
-            "description": "Reverse image search, strong on faces and places in Russia and the CIS",
-            "category": "images",
-            "cost": "free"
-        },
-        {
-            "name": "TinEye",
-            "url": "https://tineye.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=tineye.com",
-            "description": "Reverse image search for copies of an exact picture, with first-seen dates",
-            "category": "images",
-            "cost": "free"
-        },
-        {
-            "name": "PimEyes",
-            "url": "https://pimeyes.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=pimeyes.com",
-            "description": "Face search across the open web",
-            "category": "images",
-            "cost": "paid"
-        },
-        {
-            "name": "FaceCheck.ID",
-            "url": "https://facecheck.id",
-            "favicon": "https://www.google.com/s2/favicons?domain=facecheck.id",
-            "description": "Face search across social media and news sites",
-            "category": "images",
-            "cost": "freemium"
-        },
-        {
-            "name": "TeleSINT",
-            "url": "https://t.me/telesint_2025_bot",
-            "favicon": "https://www.google.com/s2/favicons?domain=t.me",
-            "description": "Telegram bot: find users in Telegram groups",
-            "category": "telegram",
-            "types": [
-                "telegram_username",
-                "telegram_id"
-            ]
-        },
-        {
-            "name": "Funstat bot",
-            "url": "https://t.me/coolstats_0s1nt_bot",
-            "favicon": "https://www.google.com/s2/favicons?domain=t.me",
-            "description": "Telegram bot: groups and messages of a Telegram user (the Funstat module uses its API)",
-            "category": "telegram",
-            "cost": "paid",
-            "types": [
-                "telegram_username",
-                "telegram_id"
-            ]
-        },
-        {
-            "name": "TGStat",
-            "url": "https://tgstat.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=tgstat.com",
-            "description": "Find Telegram channels and chats, with their statistics",
-            "category": "telegram",
-            "cost": "freemium",
-            "types": [
-                "text"
-            ]
-        },
-        {
-            "name": "Telegram profile",
-            "url": "https://t.me",
-            "favicon": "https://www.google.com/s2/favicons?domain=t.me",
-            "description": "The public t.me page of a username, channel or group",
-            "category": "telegram",
-            "cost": "free",
-            "types": [
-                "telegram_username"
-            ],
-            "search": {
-                "telegram_username": "https://t.me/{value}"
-            }
-        },
-        {
-            "name": "OpenCorporates",
-            "url": "https://opencorporates.com",
-            "favicon": "https://www.google.com/s2/favicons?domain=opencorporates.com",
-            "description": "Companies, officers and registrations from company registers worldwide",
-            "category": "companies",
-            "cost": "freemium",
-            "types": [
-                "name",
-                "text"
-            ],
-            "search": {
-                "name": "https://opencorporates.com/officers?q={value}",
-                "text": "https://opencorporates.com/companies?q={value}"
-            }
-        },
-        {
-            "name": "OpenDataBot",
-            "url": "https://opendatabot.ua",
-            "favicon": "https://www.google.com/s2/favicons?domain=opendatabot.ua",
-            "description": "Ukrainian people and companies (website)",
-            "category": "companies",
-            "cost": "freemium",
-            "types": [
-                "text",
-                "phone"
-            ]
-        },
-        {
-            "name": "Nomerogram",
-            "url": "https://nomerogram.ru",
-            "favicon": "https://www.google.com/s2/favicons?domain=nomerogram.ru",
-            "description": "Russian car plates: photos, history and ads of a vehicle",
-            "category": "companies",
-            "cost": "freemium",
-            "types": [
-                "text"
-            ]
-        },
-        {
-            "name": "Blockchain.com Explorer",
-            "url": "https://www.blockchain.com/explorer",
-            "favicon": "https://www.google.com/s2/favicons?domain=www.blockchain.com",
-            "description": "Balance and transactions of a Bitcoin address",
-            "category": "crypto",
-            "cost": "free",
-            "types": [
-                "crypto_btc"
-            ],
-            "search": {
-                "crypto_btc": "https://www.blockchain.com/explorer/addresses/btc/{value}"
-            }
-        },
-        {
-            "name": "Etherscan",
-            "url": "https://etherscan.io",
-            "favicon": "https://www.google.com/s2/favicons?domain=etherscan.io",
-            "description": "Balance, transactions and tokens of an Ethereum address",
-            "category": "crypto",
-            "cost": "free",
-            "types": [
-                "crypto_eth"
-            ],
-            "search": {
-                "crypto_eth": "https://etherscan.io/address/{value}"
-            }
-        },
-        {
-            "name": "Wayback Machine",
-            "url": "https://web.archive.org",
-            "favicon": "https://www.google.com/s2/favicons?domain=web.archive.org",
-            "description": "Earlier copies of a website or page",
-            "category": "archives",
-            "cost": "free",
-            "types": [
-                "domain",
-                "url"
-            ],
-            "search": {
-                "domain": "https://web.archive.org/web/*/{value}/*",
-                "url": "https://web.archive.org/web/*/{value}"
-            }
-        },
-        {
-            "name": "archive.today",
-            "url": "https://archive.ph",
-            "favicon": "https://www.google.com/s2/favicons?domain=archive.ph",
-            "description": "Snapshots of pages saved by users, often of deleted posts",
-            "category": "archives",
-            "cost": "free",
-            "types": [
-                "url",
-                "domain"
-            ]
+        "WHOIS_PROXY": {
+          "type": "checkbox",
+          "label": "Send WHOIS lookups through the proxy pool",
+          "help": "Some WHOIS servers block whole networks. When no proxy answers, the lookup connects directly and says so."
         }
-    ]
+      }
+    },
+    {
+      "name": "OSINT Industries",
+      "description": "Accounts registered to an email, phone or username across hundreds of sites",
+      "endpoint": "/oi",
+      "icon": "code",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "OSINT"
+      ],
+      "settings": {
+        "OSINT_INDUSTRIES_API_KEY": {
+          "type": "password",
+          "label": "OSINT Industries API Key"
+        }
+      }
+    },
+    {
+      "name": "Username Search",
+      "description": "Checks hundreds of sites for an account with a username",
+      "endpoint": "/username",
+      "icon": "user",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "Username",
+        "OSINT"
+      ]
+    },
+    {
+      "name": "Email accounts",
+      "description": "The sites an email address is registered on, asked the way each site's sign-up or sign-in page asks: nothing reaches the owner",
+      "endpoint": "/email-accounts",
+      "icon": "at",
+      "icon_color": "teal",
+      "icon_type": "fas",
+      "tags": [
+        "Email",
+        "Accounts",
+        "OSINT"
+      ],
+      "settings": {
+        "MAPMY_TOKEN": {
+          "type": "password",
+          "label": "MapMy session token (optional)",
+          "help": "For the profile behind a MapMyWalk / MapMyRun / MapMyFitness account (name, location, when they joined). Sign in at mapmywalk.com, open any request to web-api.mapmyfitness.com in your browser's network tab, and copy the part of its Authorization header after \"Bearer \". Used only for this check, never through a proxy. Without it the check only says whether the address is registered."
+        },
+        "MAPMY_API_KEY": {
+          "type": "password",
+          "label": "MapMy Api-Key",
+          "help": "The Api-Key header from the same web-api.mapmyfitness.com request. Needed together with the session token."
+        }
+      }
+    },
+    {
+      "name": "Email finder",
+      "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 20 more providers (66 addresses)",
+      "endpoint": "/email-finder",
+      "icon": "envelope-open-text",
+      "icon_color": "purple",
+      "icon_type": "fas",
+      "tags": [
+        "Username",
+        "Email",
+        "OSINT"
+      ],
+      "settings": {
+        "YANDEX_SESSION_COOKIES": {
+          "type": "password",
+          "label": "Yandex session cookies (optional)",
+          "help": "For the full Yandex profile: Messenger, Reviews, Market and Zen. Sign in at yandex.ru, copy the Cookie header of any yandex.ru request (Session_id, sessionid2, yandexuid...) and paste it here. It is used only when you tick \"Use my Yandex session\" on the Email finder page, never through a proxy. Without it the profile comes from Yandex Music, which answers only from Russia and the other CIS countries."
+        }
+      }
+    },
+    {
+      "name": "Funstat",
+      "description": "Telegram users and groups: name history, groups, messages and members",
+      "endpoint": "/funstat",
+      "icon": "message",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "OSINT",
+        "Telegram"
+      ],
+      "settings": {
+        "FUNSTAT_API_KEY": {
+          "type": "password",
+          "label": "Funstat API Key"
+        }
+      }
+    },
+    {
+      "name": "Web Search",
+      "description": "Search-engine dorks for a username, name, email or phone",
+      "endpoint": "/websearch",
+      "icon": "search",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "Web",
+        "Dorks",
+        "OSINT"
+      ],
+      "settings": {
+        "SERPAPI_KEY": {
+          "type": "password",
+          "label": "SerpAPI Key"
+        }
+      }
+    },
+    {
+      "name": "GHunt",
+      "description": "The Google account behind an email or Gaia ID",
+      "endpoint": "/ghunt",
+      "icon": "person",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "Username",
+        "OSINT"
+      ],
+      "settings": {
+        "GHUNT_VENV_PATH": {
+          "type": "text",
+          "label": "GHunt Virtual Environment Path"
+        },
+        "GHUNT_SCRIPT_PATH": {
+          "type": "text",
+          "label": "GHunt Script Path (main.py)"
+        }
+      }
+    },
+    {
+      "name": "Cavalier",
+      "description": "Infostealer infections that leaked logins for an email or username",
+      "endpoint": "/cavalier",
+      "icon": "shield-virus",
+      "icon_color": "red",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "Breach",
+        "Leaks",
+        "OSINT"
+      ]
+    },
+    {
+      "name": "WHOIS History",
+      "description": "Every archived WHOIS record of a domain - owners before privacy redaction",
+      "endpoint": "/whois",
+      "icon": "globe",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "Whois",
+        "OSINT"
+      ],
+      "settings": {
+        "WHOIS_XML_API_KEY": {
+          "type": "password",
+          "label": "Whois XML API Key"
+        }
+      }
+    },
+    {
+      "name": "DNS Recon",
+      "description": "Subdomains, providers, tracking IDs and DNS history of a domain",
+      "endpoint": "/dnsrecon",
+      "icon": "network-wired",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "DNS",
+        "Network",
+        "OSINT"
+      ],
+      "settings": {
+        "SECURITYTRAILS_API_KEY": {
+          "type": "password",
+          "label": "Security Trails API Key (Optional)"
+        },
+        "VIRUSTOTAL_API_KEY": {
+          "type": "password",
+          "label": "VirusTotal API Key (Optional)"
+        },
+        "HTTPX_PATH": {
+          "type": "text",
+          "label": "Path to HTTPX executable"
+        },
+        "SUBFINDER_PATH": {
+          "type": "text",
+          "label": "Path to Subfinder executable"
+        },
+        "NMAP_PATH": {
+          "type": "text",
+          "label": "Path to Nmap executable"
+        }
+      }
+    },
+    {
+      "name": "Phone Lookup",
+      "description": "Free offline phone analysis plus a paid HLR network lookup",
+      "endpoint": "/phone",
+      "icon": "phone",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "HLR",
+        "OSINT"
+      ],
+      "settings": {
+        "SEVEN_API_KEY": {
+          "type": "password",
+          "label": "seven.io API Key (HLR lookups)"
+        }
+      }
+    },
+    {
+      "name": "Face Search",
+      "description": "VK profiles with a similar face",
+      "endpoint": "/face-search",
+      "icon": "smile",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "Face",
+        "Search",
+        "OSINT"
+      ]
+    },
+    {
+      "name": "VK Profile History",
+      "description": "Earlier names, photos and details of a VK profile (@VKHistoryRobot)",
+      "endpoint": "/vk",
+      "icon": "vk",
+      "icon_color": "blue",
+      "icon_type": "fab",
+      "tags": [
+        "VK",
+        "TG Bot",
+        "OSINT"
+      ],
+      "settings": {
+        "TG_API_ID": {
+          "type": "password",
+          "label": "Telegram API ID (https://my.telegram.org)"
+        },
+        "TG_API_HASH": {
+          "type": "password",
+          "label": "Telegram API HASH (https://my.telegram.org)"
+        }
+      }
+    },
+    {
+      "name": "IP Lookup",
+      "description": "Location, network owner, reverse DNS, abuse reports and exposed services",
+      "endpoint": "/ip",
+      "icon": "map-marker-alt",
+      "icon_color": "teal",
+      "icon_type": "fas",
+      "tags": [
+        "IP",
+        "Network",
+        "OSINT"
+      ],
+      "settings": {
+        "IPINFO_API_TOKEN": {
+          "type": "password",
+          "label": "ipinfo.io token (optional, raises rate limits)"
+        },
+        "ABUSEIPDB_API_KEY": {
+          "type": "password",
+          "label": "AbuseIPDB API key (optional)"
+        },
+        "SHODAN_API_KEY": {
+          "type": "password",
+          "label": "Shodan API key (optional)"
+        }
+      }
+    },
+    {
+      "name": "Website contacts",
+      "description": "Who runs a site: contacts, linked accounts, the company and how it is paid",
+      "endpoint": "/website",
+      "icon": "address-book",
+      "icon_color": "teal",
+      "icon_type": "fas",
+      "tags": [
+        "Domain",
+        "Contacts",
+        "OSINT"
+      ],
+      "settings": {
+        "GITHUB_TOKEN": {
+          "type": "password",
+          "label": "GitHub token (optional)",
+          "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
+        }
+      }
+    },
+    {
+      "name": "Payment link",
+      "description": "Who a Stripe, SumUp, Revolut, Lydia or monobank jar link pays",
+      "endpoint": "/payment",
+      "icon": "credit-card",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "Payments",
+        "Fraud",
+        "OSINT"
+      ]
+    },
+    {
+      "name": "OathNet",
+      "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
+      "endpoint": "/oathnet",
+      "icon": "database",
+      "icon_color": "red",
+      "icon_type": "fas",
+      "tags": [
+        "Breaches",
+        "Infostealers",
+        "OSINT"
+      ],
+      "settings": {
+        "OATHNET_API_KEY": {
+          "type": "password",
+          "label": "OathNet API key"
+        }
+      }
+    }
+  ],
+  "ext_res": [
+    {
+      "name": "Have I Been Pwned",
+      "url": "https://haveibeenpwned.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=haveibeenpwned.com",
+      "description": "Which known data breaches an email address appears in",
+      "category": "breaches",
+      "cost": "free",
+      "types": [
+        "email"
+      ]
+    },
+    {
+      "name": "OsintLeak",
+      "url": "https://osintleak.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=osintleak.com",
+      "description": "Search by email, username, HWID, IP, domain and more in compromised databases",
+      "category": "breaches",
+      "cost": "paid",
+      "types": [
+        "email",
+        "username",
+        "ip",
+        "domain"
+      ]
+    },
+    {
+      "name": "Intelligence X",
+      "url": "https://intelx.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=intelx.io",
+      "description": "Search engine and archive of leaks, pastes and the darknet by email, domain, IP, URL or crypto address",
+      "category": "breaches",
+      "cost": "freemium",
+      "types": [
+        "email",
+        "domain",
+        "ip",
+        "url",
+        "crypto_btc",
+        "crypto_eth"
+      ],
+      "search": {
+        "email": "https://intelx.io/?s={value}",
+        "domain": "https://intelx.io/?s={value}",
+        "ip": "https://intelx.io/?s={value}",
+        "url": "https://intelx.io/?s={value}",
+        "crypto_btc": "https://intelx.io/?s={value}",
+        "crypto_eth": "https://intelx.io/?s={value}"
+      }
+    },
+    {
+      "name": "LeakCheck",
+      "url": "https://leakcheck.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=leakcheck.io",
+      "description": "Leaked logins and passwords by email, username or phone",
+      "category": "breaches",
+      "cost": "freemium",
+      "types": [
+        "email",
+        "username",
+        "phone"
+      ]
+    },
+    {
+      "name": "DeHashed",
+      "url": "https://dehashed.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=dehashed.com",
+      "description": "Search breach data by email, username, phone, name, IP or domain",
+      "category": "breaches",
+      "cost": "paid",
+      "types": [
+        "email",
+        "username",
+        "phone",
+        "ip",
+        "domain"
+      ]
+    },
+    {
+      "name": "WhatsMyName",
+      "url": "https://whatsmyname.app",
+      "favicon": "https://www.google.com/s2/favicons?domain=whatsmyname.app",
+      "description": "Where a username has an account, in the browser (the same site list as the Username Search module)",
+      "category": "accounts",
+      "cost": "free",
+      "types": [
+        "username"
+      ]
+    },
+    {
+      "name": "Epieos",
+      "url": "https://epieos.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=epieos.com",
+      "description": "Accounts and Google details behind an email or phone number",
+      "category": "accounts",
+      "cost": "freemium",
+      "types": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "name": "SecurityTrails",
+      "url": "https://securitytrails.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=securitytrails.com",
+      "description": "Current and historical DNS records of a domain",
+      "category": "domains",
+      "cost": "freemium",
+      "types": [
+        "domain"
+      ],
+      "search": {
+        "domain": "https://securitytrails.com/domain/{value}/dns"
+      }
+    },
+    {
+      "name": "crt.sh",
+      "url": "https://crt.sh",
+      "favicon": "https://www.google.com/s2/favicons?domain=crt.sh",
+      "description": "Every TLS certificate issued for a domain: subdomains and dates",
+      "category": "domains",
+      "cost": "free",
+      "types": [
+        "domain"
+      ],
+      "search": {
+        "domain": "https://crt.sh/?q={value}"
+      }
+    },
+    {
+      "name": "DNSDumpster",
+      "url": "https://dnsdumpster.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=dnsdumpster.com",
+      "description": "Subdomains, mail and name servers of a domain, with a map",
+      "category": "domains",
+      "cost": "free",
+      "types": [
+        "domain"
+      ]
+    },
+    {
+      "name": "ViewDNS.info",
+      "url": "https://viewdns.info",
+      "favicon": "https://www.google.com/s2/favicons?domain=viewdns.info",
+      "description": "Reverse WHOIS (domains registered with an email or name), IP history and more",
+      "category": "domains",
+      "cost": "free",
+      "types": [
+        "email",
+        "domain",
+        "name",
+        "text"
+      ],
+      "search": {
+        "email": "https://viewdns.info/reversewhois/?q={value}",
+        "name": "https://viewdns.info/reversewhois/?q={value}",
+        "text": "https://viewdns.info/reversewhois/?q={value}"
+      }
+    },
+    {
+      "name": "BuiltWith",
+      "url": "https://builtwith.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=builtwith.com",
+      "description": "The technologies a website uses, and other sites sharing its analytics or ad IDs",
+      "category": "domains",
+      "cost": "freemium",
+      "types": [
+        "domain"
+      ],
+      "search": {
+        "domain": "https://builtwith.com/{value}"
+      }
+    },
+    {
+      "name": "Website Informer",
+      "url": "https://website.informer.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=website.informer.com",
+      "description": "General information about a website",
+      "category": "domains",
+      "cost": "free",
+      "types": [
+        "domain"
+      ]
+    },
+    {
+      "name": "urlscan.io",
+      "url": "https://urlscan.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=urlscan.io",
+      "description": "Screenshots, requests and links of a page as a browser loads it (searching needs an account)",
+      "category": "domains",
+      "cost": "freemium",
+      "types": [
+        "domain",
+        "url",
+        "ip"
+      ]
+    },
+    {
+      "name": "VirusTotal",
+      "url": "https://www.virustotal.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=www.virustotal.com",
+      "description": "What security vendors say about a domain or IP, with passive DNS and related files",
+      "category": "domains",
+      "cost": "free",
+      "types": [
+        "domain",
+        "ip"
+      ],
+      "search": {
+        "domain": "https://www.virustotal.com/gui/domain/{value}",
+        "ip": "https://www.virustotal.com/gui/ip-address/{value}"
+      }
+    },
+    {
+      "name": "Shodan",
+      "url": "https://www.shodan.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=www.shodan.io",
+      "description": "Open ports, services and banners of an IP address",
+      "category": "infrastructure",
+      "cost": "freemium",
+      "types": [
+        "ip"
+      ],
+      "search": {
+        "ip": "https://www.shodan.io/host/{value}"
+      }
+    },
+    {
+      "name": "Censys",
+      "url": "https://censys.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=censys.com",
+      "description": "Hosts, services and certificates seen on the internet",
+      "category": "infrastructure",
+      "cost": "freemium",
+      "types": [
+        "ip",
+        "domain"
+      ]
+    },
+    {
+      "name": "FOFA",
+      "url": "https://en.fofa.info",
+      "favicon": "https://www.google.com/s2/favicons?domain=en.fofa.info",
+      "description": "Internet search engine for hosts and services; sometimes finds the real IP behind a Cloudflare proxy",
+      "category": "infrastructure",
+      "cost": "freemium",
+      "types": [
+        "ip",
+        "domain"
+      ]
+    },
+    {
+      "name": "AbuseIPDB",
+      "url": "https://www.abuseipdb.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=www.abuseipdb.com",
+      "description": "Abuse reports about an IP address",
+      "category": "infrastructure",
+      "cost": "free",
+      "types": [
+        "ip"
+      ],
+      "search": {
+        "ip": "https://www.abuseipdb.com/check/{value}"
+      }
+    },
+    {
+      "name": "ipinfo",
+      "url": "https://ipinfo.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=ipinfo.io",
+      "description": "Location, network owner and hosting type of an IP address",
+      "category": "infrastructure",
+      "cost": "free",
+      "types": [
+        "ip"
+      ],
+      "search": {
+        "ip": "https://ipinfo.io/{value}"
+      }
+    },
+    {
+      "name": "GreyNoise",
+      "url": "https://viz.greynoise.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=viz.greynoise.io",
+      "description": "Whether an IP is a scanner or bot seen across the internet",
+      "category": "infrastructure",
+      "cost": "freemium",
+      "types": [
+        "ip"
+      ]
+    },
+    {
+      "name": "GrayhatWarfare buckets",
+      "url": "https://buckets.grayhatwarfare.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=buckets.grayhatwarfare.com",
+      "description": "Search files in public Amazon S3, Azure and Google Cloud buckets",
+      "category": "infrastructure",
+      "cost": "freemium"
+    },
+    {
+      "name": "Google Lens",
+      "url": "https://lens.google.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=lens.google.com",
+      "description": "Reverse image search: where a picture or similar ones appear",
+      "category": "images",
+      "cost": "free"
+    },
+    {
+      "name": "Yandex Images",
+      "url": "https://yandex.com/images",
+      "favicon": "https://www.google.com/s2/favicons?domain=yandex.com",
+      "description": "Reverse image search, strong on faces and places in Russia and the CIS",
+      "category": "images",
+      "cost": "free"
+    },
+    {
+      "name": "TinEye",
+      "url": "https://tineye.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=tineye.com",
+      "description": "Reverse image search for copies of an exact picture, with first-seen dates",
+      "category": "images",
+      "cost": "free"
+    },
+    {
+      "name": "PimEyes",
+      "url": "https://pimeyes.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=pimeyes.com",
+      "description": "Face search across the open web",
+      "category": "images",
+      "cost": "paid"
+    },
+    {
+      "name": "FaceCheck.ID",
+      "url": "https://facecheck.id",
+      "favicon": "https://www.google.com/s2/favicons?domain=facecheck.id",
+      "description": "Face search across social media and news sites",
+      "category": "images",
+      "cost": "freemium"
+    },
+    {
+      "name": "TeleSINT",
+      "url": "https://t.me/telesint_2025_bot",
+      "favicon": "https://www.google.com/s2/favicons?domain=t.me",
+      "description": "Telegram bot: find users in Telegram groups",
+      "category": "telegram",
+      "types": [
+        "telegram_username",
+        "telegram_id"
+      ]
+    },
+    {
+      "name": "Funstat bot",
+      "url": "https://t.me/coolstats_0s1nt_bot",
+      "favicon": "https://www.google.com/s2/favicons?domain=t.me",
+      "description": "Telegram bot: groups and messages of a Telegram user (the Funstat module uses its API)",
+      "category": "telegram",
+      "cost": "paid",
+      "types": [
+        "telegram_username",
+        "telegram_id"
+      ]
+    },
+    {
+      "name": "TGStat",
+      "url": "https://tgstat.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=tgstat.com",
+      "description": "Find Telegram channels and chats, with their statistics",
+      "category": "telegram",
+      "cost": "freemium",
+      "types": [
+        "text"
+      ]
+    },
+    {
+      "name": "Telegram profile",
+      "url": "https://t.me",
+      "favicon": "https://www.google.com/s2/favicons?domain=t.me",
+      "description": "The public t.me page of a username, channel or group",
+      "category": "telegram",
+      "cost": "free",
+      "types": [
+        "telegram_username"
+      ],
+      "search": {
+        "telegram_username": "https://t.me/{value}"
+      }
+    },
+    {
+      "name": "OpenCorporates",
+      "url": "https://opencorporates.com",
+      "favicon": "https://www.google.com/s2/favicons?domain=opencorporates.com",
+      "description": "Companies, officers and registrations from company registers worldwide",
+      "category": "companies",
+      "cost": "freemium",
+      "types": [
+        "name",
+        "text"
+      ],
+      "search": {
+        "name": "https://opencorporates.com/officers?q={value}",
+        "text": "https://opencorporates.com/companies?q={value}"
+      }
+    },
+    {
+      "name": "OpenDataBot",
+      "url": "https://opendatabot.ua",
+      "favicon": "https://www.google.com/s2/favicons?domain=opendatabot.ua",
+      "description": "Ukrainian people and companies (website)",
+      "category": "companies",
+      "cost": "freemium",
+      "types": [
+        "text",
+        "phone"
+      ]
+    },
+    {
+      "name": "Nomerogram",
+      "url": "https://nomerogram.ru",
+      "favicon": "https://www.google.com/s2/favicons?domain=nomerogram.ru",
+      "description": "Russian car plates: photos, history and ads of a vehicle",
+      "category": "companies",
+      "cost": "freemium",
+      "types": [
+        "text"
+      ]
+    },
+    {
+      "name": "Blockchain.com Explorer",
+      "url": "https://www.blockchain.com/explorer",
+      "favicon": "https://www.google.com/s2/favicons?domain=www.blockchain.com",
+      "description": "Balance and transactions of a Bitcoin address",
+      "category": "crypto",
+      "cost": "free",
+      "types": [
+        "crypto_btc"
+      ],
+      "search": {
+        "crypto_btc": "https://www.blockchain.com/explorer/addresses/btc/{value}"
+      }
+    },
+    {
+      "name": "Etherscan",
+      "url": "https://etherscan.io",
+      "favicon": "https://www.google.com/s2/favicons?domain=etherscan.io",
+      "description": "Balance, transactions and tokens of an Ethereum address",
+      "category": "crypto",
+      "cost": "free",
+      "types": [
+        "crypto_eth"
+      ],
+      "search": {
+        "crypto_eth": "https://etherscan.io/address/{value}"
+      }
+    },
+    {
+      "name": "Wayback Machine",
+      "url": "https://web.archive.org",
+      "favicon": "https://www.google.com/s2/favicons?domain=web.archive.org",
+      "description": "Earlier copies of a website or page",
+      "category": "archives",
+      "cost": "free",
+      "types": [
+        "domain",
+        "url"
+      ],
+      "search": {
+        "domain": "https://web.archive.org/web/*/{value}/*",
+        "url": "https://web.archive.org/web/*/{value}"
+      }
+    },
+    {
+      "name": "archive.today",
+      "url": "https://archive.ph",
+      "favicon": "https://www.google.com/s2/favicons?domain=archive.ph",
+      "description": "Snapshots of pages saved by users, often of deleted posts",
+      "category": "archives",
+      "cost": "free",
+      "types": [
+        "url",
+        "domain"
+      ]
+    }
+  ]
 }
