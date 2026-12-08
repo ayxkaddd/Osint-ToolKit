@@ -643,6 +643,23 @@ checks:
     details: {Signs in with: login_methods, Company sign-in: enforce_idp}
     known: [test@gmail.com]
 
+  - id: hubspot
+    name: HubSpot
+    site: hubspot.com
+    category: work
+    method: signin
+    # the login page's first step (only the address): which ways the account can sign in
+    request:
+      method: POST
+      url: https://app.hubspot.com/api/login-requirements/login
+      query: {hs_static_app: LoginUI, hs_static_app_version: "1.16294"}
+      json: {email: "{email}"}
+      headers: {Origin: "https://app.hubspot.com", Referer: "https://app.hubspot.com/login"}
+    registered: {status: 200, json: userId, exists: true}
+    not_registered: {json: status, equals: INVALID_USER}
+    details: {User ID: userId, Signs in with: loginTypes, Portal: portalId, SSO portal: ssoPortal, Last used: lastUsedAt|date}
+    known: [test@gmail.com]
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo

@@ -519,6 +519,20 @@
    }
   ]
  },
+ "hubspot": {
+  "registered": [
+   200,
+   {
+    "userId": "x"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "status": "INVALID_USER"
+   }
+  ]
+ },
  "inkitt": {
   "registered": [
    200,
