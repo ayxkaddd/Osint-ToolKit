@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -150,7 +150,8 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
+        # Pornhub refuses the throwaway ones; Link needs a saved phone, so no throwaway one has it
+        assert check.known or not check.self_test or check.id in ("pornhub", "stripe_link")
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
 
@@ -582,3 +583,43 @@ def test_mapmywalk_an_expired_session_says_so(monkeypatch):
                         lambda key, default=None: {"MAPMY_TOKEN": "US.OLD", "MAPMY_API_KEY": "KEY"}.get(key, default))
     expired = _run(_check("mapmywalk"), "test@gmail.com", FakeClient(lambda *a: _response(401, {"error": "invalid_token"})))
     assert expired.status == ERROR and "expired" in expired.reason
+
+
+# A found account as Stripe's Android SDK reads it (its test fixture and models), with the
+# answer's other fields as Stripe gave them for an address without one
+STRIPE_LINK_FOUND = {
+    "exists": True, "account_id": "acct_1PwLink0000test", "avatar": None, "onboarded_to_balance": True,
+    "available_partner_accounts": [], "link_brand": "link", "experiments": [], "publishable_key": "pk_live_consumer",
+    "auth_session_client_secret": "secret", "error_message": None, "some_new_field": "kept",
+    "displayable_payment_details": {"default_card_brand": "VISA", "default_payment_type": "CARD", "last_4": "4242",
+                                    "number_of_saved_payment_details": 3},
+    "consumer_session": {"client_secret": "TA3Z", "email_address": "test@gmail.com",
+                         "redacted_phone_number": "+1********23", "redacted_formatted_phone_number": "(***) *** **23",
+                         "phone_number_country": "US", "verification_sessions": [], "link_session_key": "lsk",
+                         "support_payment_details_types": ["CARD", "BANK_ACCOUNT"],
+                         "available_verification_factors": [{"type": "SMS"}, {"type": "PASSKEY", "temporarily_disabled": True}]},
+}
+STRIPE_LINK_NONE = {"account_id": None, "avatar": None, "consumer_session": None, "exists": False,
+                    "error_message": "No consumer found for the given email address.", "link_brand": "link",
+                    "onboarded_to_balance": None, "publishable_key": None}
+
+
+def test_stripe_link_gives_the_account_and_only_looks_it_up():
+    client = FakeClient(lambda *a: _response(200, STRIPE_LINK_FOUND))
+    found = _run(_check("stripe_link"), "Test@Gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Account ID": "acct_1PwLink0000test", "Phone": "(***) *** **23", "Phone country": "US",
+                             "Default payment": "VISA •••• 4242", "Default payment type": "CARD",
+                             "Saved payment methods": 3, "Accepts": ["CARD", "BANK_ACCOUNT"], "Signs in with": ["SMS"],
+                             "Link balance": True, "Some new field": "kept"}
+    assert "secret" not in json.dumps(found.details) and "lsk" not in json.dumps(found.details)
+    [question] = client.asked       # only the lookup: never the call that sends the one-time code
+    assert question["url"].endswith("/consumers/sessions/lookup") and question["form"]["key"].startswith("pk_live_")
+    assert question["form"]["email_address"] == "test@gmail.com"
+    assert _run(_check("stripe_link"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, STRIPE_LINK_NONE))).status == NOT_REGISTERED
+    refused = FakeClient(lambda *a: _response(401, {"error": {"message": "Invalid API Key provided: pk_live_***XYZ"}}))
+    answer = _run(_check("stripe_link"), "nobody@gmail.com", refused)
+    assert answer.status == ERROR and "Invalid API Key" in answer.reason
+    for odd in (_response(200, {"something": "new"}), _response(403, "<title>Just a moment...</title>")):
+        assert _run(_check("stripe_link"), "nobody@gmail.com", FakeClient(lambda *a, odd=odd: odd)).status == ERROR

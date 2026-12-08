@@ -3,7 +3,7 @@
 Each site is asked the way its own sign-up page ("is this email taken?") or sign-in page
 ("does this account exist?") asks; never through a password reset or recovery, so
 nothing reaches the address's owner. Most checks are data (services/email_checks.yaml);
-the few that need code are below (Gravatar, Microsoft, Google).
+the few that need code are below (Gravatar, Link, Microsoft, Google).
 
 Every answer is one of: registered, not_registered, error (the site couldn't tell, and
 why: a bot check, a rate limit, an answer the check doesn't know), skipped (Google
@@ -34,6 +34,7 @@ import re
 import string
 import sys
 import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -545,6 +546,83 @@ async def mapmywalk(email: str, http: BrowserClient) -> Answer:
     raise _unexpected(response, "MapMyWalk")
 
 
+# Stripe's payment form asks this when an address is typed (Stripe.js, Stripe's Android SDK), with a
+# merchant's public key: Substack's, from its homepage. Any live key works; when Stripe refuses it, the
+# check says so and needs a new one from a site's pages.
+STRIPE_LINK_KEY = "pk_live_51QfnARLDSWi1i85FBpvw6YxfQHljOpWXw8IKi5qFWEzvW8HvoD8cqTulR9UWguYbYweLvA16P7LN6WZsGdZKrNkE00uGbFaOE3"
+# what a lookup answer holds that opens the account or is about the request, never kept
+STRIPE_LINK_SECRET = {"client_secret", "auth_session_client_secret", "link_session_key", "publishable_key",
+                      "mobile_fallback_webview_params", "link_auth_intent", "experiments", "verification_sessions",
+                      "error_message", "exists", "consumer_session", "sms_outage_message", "suggested_email"}
+
+
+def _stripe_link_details(data: dict) -> dict:
+    session, pay = ({**v} if isinstance(v := data.get(key), dict) else {}
+                    for key in ("consumer_session", "displayable_payment_details"))
+    avatar = data.get("avatar")
+    if isinstance(avatar, dict):
+        avatar = next((v for v in avatar.values() if isinstance(v, str) and v.startswith("https://")), None)
+    factors = [f.get("type") for f in session.get("available_verification_factors") or []
+               if isinstance(f, dict) and f.get("type") and not f.get("temporarily_disabled")]
+    brand, last4 = pay.get("default_card_brand"), pay.get("last_4")
+    partners = [p.get("name") or p.get("display_name") or p.get("id") if isinstance(p, dict) else p
+                for p in data.get("available_partner_accounts") or []]
+    details = {
+        "Picture": avatar if isinstance(avatar, str) else None,
+        "Account ID": data.get("account_id"),
+        "Phone": session.get("unredacted_phone_number") or session.get("redacted_formatted_phone_number")
+                 or session.get("redacted_phone_number"),
+        "Phone country": session.get("phone_number_country"),
+        "Default payment": " ".join(str(v) for v in (brand, f"•••• {last4}" if last4 else None) if v) or None,
+        "Default payment type": pay.get("default_payment_type"),
+        "Saved payment methods": pay.get("number_of_saved_payment_details"),
+        "Accepts": session.get("support_payment_details_types"),
+        "Signs in with": factors,
+        "Link balance": data.get("onboarded_to_balance"),
+        "Partner accounts": [p for p in partners if p],
+        "Brand": {"onelink": "Onelink"}.get(str(data.get("link_brand") or session.get("link_brand"))),
+    }
+    # anything else Stripe adds to the answer, so it is seen before the check knows it
+    known = {"account_id", "avatar", "displayable_payment_details", "available_partner_accounts",
+             "onboarded_to_balance", "link_brand"}
+    for where, fields in ((data, known | STRIPE_LINK_SECRET), (session, {
+            "email_address", "unredacted_phone_number", "redacted_formatted_phone_number", "redacted_phone_number",
+            "phone_number_country", "support_payment_details_types", "available_verification_factors", "link_brand",
+            "current_authentication_level", "minimum_authentication_level", "email_otp_requires_additional_info",
+            *STRIPE_LINK_SECRET})):
+        for key, value in where.items():
+            if key not in fields and isinstance(value, (str, int, float, bool)):
+                details.setdefault(key.replace("_", " ").capitalize(), value)
+    return {k: v for k, v in details.items() if v not in (None, "", [], {})}
+
+
+async def stripe_link(email: str, http: BrowserClient) -> Answer:
+    """Link, Stripe's saved-payment wallet: only the lookup Stripe's payment form makes when an
+    address is typed. The one-time code that follows on a checkout is another call
+    (consumers/sessions/start_verification), never made here; so is the phone-number login, the
+    only one that shows a masked email."""
+    response = await http.request(
+        "POST", "https://api.stripe.com/v1/consumers/sessions/lookup",
+        data={"email_address": email.strip().lower(), "request_surface": "web_link_authentication_in_payment_element",
+              "session_id": str(uuid.uuid4()), "do_not_log_consumer_funnel_event": "true", "key": STRIPE_LINK_KEY},
+        headers={"Origin": "https://js.stripe.com", "Referer": "https://js.stripe.com/"})
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "Stripe") from None
+    if not isinstance(data, dict):
+        raise _unexpected(response, "Stripe")
+    exists = data.get("exists")
+    if exists in (True, "true"):
+        return Answer(REGISTERED, details=_stripe_link_details(data))
+    if exists in (False, "false"):
+        return Answer(NOT_REGISTERED)
+    error = data.get("error")
+    if isinstance(error, dict) and error.get("message"):
+        raise CheckError("Stripe says: " + str(error["message"])[:200])
+    raise _unexpected(response, "Stripe")
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
 
@@ -572,6 +650,9 @@ CODE_CHECKS = [
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
           direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+    # no known address: Link needs a saved phone, so no throwaway address has an account
+    Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
+          note="Stripe's saved-payment wallet: the end of its phone number, the default card and how it signs in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
     # not self-tested: every test would be a lookup on the operator's own Google session
