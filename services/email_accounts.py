@@ -623,8 +623,86 @@ async def stripe_link(email: str, http: BrowserClient) -> Answer:
     raise _unexpected(response, "Stripe")
 
 
+# What login.live.com's own sign-in page sends when an address is typed (its GetCredentialType),
+# with everything that could reach the owner off: no Authenticator push, no passkey prompt, no
+# one-time code. That answer says how the account signs in.
+MS_LOGIN_PAGE = "https://login.live.com/login.srf"
+MS_SILENT = {"isOtherIdpSupported": True, "checkPhones": False, "isRemoteNGCSupported": False,
+             "isCookieBannerShown": False, "isFidoSupported": False, "forceotclogin": False,
+             "otclogindisallowed": True, "noPaOtcDisallowed": True, "isExternalFederationDisallowed": False,
+             "isRemoteConnectSupported": False, "federationFlags": 3, "isSignup": False, "isReactLoginRequest": True}
+MS_FEDERATED = {"HasGitHubFed": "GitHub", "HasGoogleFed": "Google", "HasLinkedInFed": "LinkedIn",
+                "HasAppleFed": "Apple", "HasFacebookFed": "Facebook"}
+MS_PROOF_EMAIL, MS_PROOF_PHONE = {1, 2}, {3}       # Email, AltEmail; SMS (the page's own numbers)
+
+
+async def _ms_credentials(http: BrowserClient, email: str, codes: bool) -> dict:
+    page = (await http.get(MS_LOGIN_PAGE)).text
+    url = re.search(r'urlGetCredentialType":"([^"]+)"', page)
+    token = re.search(r'name=\\"PPFT\\"[^>]*value=\\"([^"\\]+)', page)
+    uaid = re.search(r"uaid=([0-9a-f]{32})", url.group(1)) if url else None
+    if not (url and token and uaid):
+        raise CheckError("Microsoft's sign-in page changed: the check needs updating")
+    body = {**MS_SILENT, "username": email, "uaid": uaid.group(1), "flowToken": token.group(1)}
+    if codes:
+        body.update(otclogindisallowed=False, noPaOtcDisallowed=False)
+    r = await http.request("POST", json.loads(f'"{url.group(1)}"'), json=body,
+                           headers={"Origin": "https://login.live.com", "Referer": MS_LOGIN_PAGE,
+                                    "hpgid": "33", "hpgact": "0", "client-request-id": uaid.group(1)})
+    d = json.loads(r.text) if r.status_code == 200 and r.text.lstrip().startswith("{") else None
+    if not isinstance(d, dict):
+        raise _unexpected(r, "Microsoft")
+    credentials = d.get("Credentials")
+    return credentials if isinstance(credentials, dict) else {}
+
+
+async def microsoft_details(email: str, http: BrowserClient) -> dict:
+    """How a Microsoft account signs in, from the sign-in page's own question, and its sign-in
+    addresses and phones as Microsoft shows them (masked) to whoever types the address.
+
+    Those only come in the answer that also lets Microsoft send a one-time code by itself, which
+    it does for an account without a password. So it is asked only of an account that has a
+    password (the first, silent answer says so), where Microsoft waits for the user to ask for a
+    code (OTCNotAutoSent)."""
+    silent = await _ms_credentials(http, email, codes=False)
+    if not silent:
+        return {}
+    ways = [name for flag, name in (("HasPassword", "password"), ("HasRemoteNGC", "authenticator app"),
+                                    ("HasFido", "passkey")) if silent.get(flag)]
+    ways += [name for flag, name in MS_FEDERATED.items() if silent.get(flag)]
+    details: dict[str, Any] = {"Signs in with": ways}
+    if silent.get("IsPasswordDisabled") or not silent.get("HasPassword"):
+        details["Passwordless"] = True
+        details["Sign-in addresses"] = "Not read: Microsoft would send this account a code"
+        return details
+    shown = await _ms_credentials(http, email, codes=True)
+    proofs = [p for p in shown.get("OtcLoginEligibleProofs") or [] if isinstance(p, dict) and p.get("display")]
+    if any(p.get("otcSent") for p in proofs):
+        logger.warning("Microsoft says it sent a sign-in code for an address the Microsoft check looked up")
+        details["Code sent"] = "Microsoft says it sent the owner a sign-in code"
+    details["Sign-in addresses"] = [str(p["display"]) for p in proofs if p.get("type") in MS_PROOF_EMAIL
+                                    and str(p["display"]).lower() != email.lower()]
+    details["Phones"] = [str(p["display"]) for p in proofs if p.get("type") in MS_PROOF_PHONE]
+    if shown.get("HasPhone") and not details["Phones"]:
+        details["Has a phone"] = True
+    if proofs:
+        details["Signs in with"] = [*ways, "one-time code"]
+    return details
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
-    return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
+    if not await mailbox_service.microsoft_account(email, http):
+        return Answer(NOT_REGISTERED)
+    try:
+        # its own client: the page's cookies and its token go with the question, from one address
+        if isinstance(http, BrowserClient):
+            async with BrowserClient(timeout=15, sticky=True) as own:
+                details = await microsoft_details(email, own)
+        else:
+            details = await microsoft_details(email, http)
+    except (CheckError, RequestError, ValueError) as e:
+        details = {"Sign-in details": f"Couldn't read them ({e})"}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
 async def google(email: str, http: BrowserClient) -> Answer:
@@ -654,7 +732,8 @@ CODE_CHECKS = [
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           note="Stripe's saved-payment wallet: the end of its phone number, the default card and how it signs in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
-          note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
+          note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
+               "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
     Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
           note="Uses your GHunt session, once allowed in Email finder"),

@@ -623,3 +623,54 @@ def test_stripe_link_gives_the_account_and_only_looks_it_up():
     assert answer.status == ERROR and "Invalid API Key" in answer.reason
     for odd in (_response(200, {"something": "new"}), _response(403, "<title>Just a moment...</title>")):
         assert _run(_check("stripe_link"), "nobody@gmail.com", FakeClient(lambda *a, odd=odd: odd)).status == ERROR
+
+
+MS_PAGE = ('ServerData={"urlGetCredentialType":"https://login.live.com/GetCredentialType.srf?opid=AB&id=1&uaid='
+           '0123456789abcdef0123456789abcdef","sFTTag":"<input type=\\"hidden\\" name=\\"PPFT\\" id=\\"i0327\\" '
+           'value=\\"FLOW1\\"/>"}')
+
+
+def _microsoft_client(silent, shown, exists=0):
+    def answer(method, url, body, form):
+        if "microsoftonline.com" in url:
+            return _response(200, {"IfExistsResult": exists, "ThrottleStatus": 0})
+        if url.endswith("login.srf"):
+            return _response(200, MS_PAGE)
+        return _response(200, {"IfExistsResult": 0, "Credentials": silent if body["otclogindisallowed"] else shown})
+    return FakeClient(answer)
+
+
+def test_microsoft_shows_how_the_account_signs_in_and_its_masked_proofs():
+    silent = {"PrefCredential": 1, "HasPassword": 1, "IsPasswordDisabled": 0, "HasRemoteNGC": 1, "HasFido": 0,
+              "HasPhone": 0, "HasGoogleFed": 1}
+    shown = {**silent, "HasPhone": 1, "OTCNotAutoSent": 1, "OtcLoginEligibleProofs": [
+        {"type": 1, "display": "test@gmail.com", "otcSent": False},
+        {"type": 2, "display": "ar*****@outlook.com", "otcSent": False},
+        {"type": 3, "display": "*********23", "otcSent": False}]}
+    client = _microsoft_client(silent, shown)
+    found = _run(_check("microsoft"), "test@gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Signs in with": ["password", "authenticator app", "Google", "one-time code"],
+                             "Sign-in addresses": ["ar*****@outlook.com"], "Phones": ["*********23"]}
+    asks = [q for q in client.asked if "GetCredentialType.srf" in q["url"]]
+    # first the silent question (nothing can be sent), then the one with the proofs
+    assert [q["json"]["otclogindisallowed"] for q in asks] == [True, False]
+    assert all(q["json"]["isRemoteNGCSupported"] is False and q["json"]["isFidoSupported"] is False
+               and q["json"]["flowToken"] == "FLOW1" for q in asks)
+
+
+def test_microsoft_never_asks_for_the_proofs_of_a_passwordless_account():
+    silent = {"PrefCredential": 3, "HasPassword": 0, "IsPasswordDisabled": 1, "HasRemoteNGC": 0, "HasFido": 1}
+    client = _microsoft_client(silent, {"OtcLoginEligibleProofs": [{"type": 1, "display": "x", "otcSent": True}]})
+    found = _run(_check("microsoft"), "test@gmail.com", client)
+    assert found.status == REGISTERED and found.details["Passwordless"] is True
+    assert found.details["Signs in with"] == ["passkey"]
+    assert [q["json"]["otclogindisallowed"] for q in client.asked if "GetCredentialType.srf" in q["url"]] == [True]
+
+
+def test_microsoft_without_an_account_and_with_a_changed_page():
+    assert _run(_check("microsoft"), "nobody@gmail.com", _microsoft_client({}, {}, exists=1)).status == NOT_REGISTERED
+    changed = FakeClient(lambda method, url, *a: _response(200, {"IfExistsResult": 0, "ThrottleStatus": 0})
+                         if "microsoftonline" in url else _response(200, "<html>new page</html>"))
+    found = _run(_check("microsoft"), "test@gmail.com", changed)
+    assert found.status == REGISTERED and "needs updating" in found.details["Sign-in details"]
