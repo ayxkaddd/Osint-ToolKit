@@ -1,9 +1,9 @@
 """Who shared a link, or who owns what it points to.
 
 Many sites put the sharer into the link they hand out, or show the owner to anyone who
-opens it. The methods are the ones ShareTrace (github.com/loaded/sharetrace, fork
-github.com/soxoj/sharetrace, GPL-3.0) collected, written again here from what each site
-answers; none of its code is used.
+opens it. The methods are the ones ShareTrace (github.com/soxoj/sharetrace, started by
+loaded; GPL-3.0) collected, written again here from what each site answers; none of its
+code is used.
 
 - TikTok short links (vm./vt.tiktok.com, tiktok.com/t/): the page the link opens names the
   account that shared it (``shareUser``), the sharer's country, device and app, and when.
