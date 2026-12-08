@@ -162,18 +162,6 @@
    }
   ]
  },
- "bunny": {
-  "registered": [
-   400,
-   {
-    "Message": "This email address is already in use."
-   }
-  ],
-  "not_registered": [
-   204,
-   ""
-  ]
- },
  "cakeapp": {
   "registered": [
    200,

@@ -1880,29 +1880,6 @@ checks:
     reason: error
     known:
     - test@gmail.com
-  - id: bunny
-    name: Bunny.net
-    site: bunny.net
-    category: tech
-    method: signup
-    request:
-      method: POST
-      url: https://api.bunny.net/auth/register
-      json:
-        Email: '{email}'
-      headers:
-        Origin: https://dash.bunny.net
-        Referer: https://dash.bunny.net/
-    registered:
-      json: Message
-      contains: already in use
-    not_registered:
-    - status: 204
-    - json: Message
-      contains: asswords must have
-    reason: Message
-    known:
-    - test@gmail.com
   - id: kandideeri
     name: Kandideeri.ee
     site: kandideeri.ee
