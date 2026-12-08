@@ -21,7 +21,7 @@
 #     all hold, or a list of such sets (any one):
 #     status: 200 | [200, 226]             the HTTP status
 #     json: a.b[0].c                       a value in the JSON answer, compared with
-#       equals: x | in: [x, y] | exists: true | contains: text | empty: true
+#       equals: x | in: [x, y] | exists: true | contains: text | empty: true | gt: n | lt: n
 #     body: text                           the whole answer, trimmed
 #     contains: text                       (without json:) somewhere in the answer
 #     all: [set, set]                      several sets that must all hold (two JSON fields)
@@ -2072,3 +2072,189 @@ checks:
       equals: 'NO'
     known:
     - test@gmail.com
+  - id: rambler
+    name: Rambler ID
+    site: rambler.ru
+    category: email
+    method: signup
+    request:
+      method: POST
+      url: https://id.rambler.ru/jsonrpc
+      json: {method: "Rambler::Id::get_email_account_info", params: [{email: "{email}"}], rpc: "2.0"}
+      headers: {Origin: "https://id.rambler.ru", Referer: "https://id.rambler.ru/champ/registration"}
+    registered: {json: result.exists, equals: 1}
+    not_registered: {json: result.exists, equals: 0}
+    known: [test@gmail.com]
+  - id: hercul
+    name: Hercul
+    site: hercul.hr
+    category: work
+    method: signup
+    request: {method: GET, url: "https://api.hercul.hr/api/auth/email-available/{email}"}
+    registered: {json: isAvailable, equals: false}
+    not_registered: {json: isAvailable, equals: true}
+    known: [test@gmail.com]
+  - id: annaabi
+    name: Annaabi.ee
+    site: annaabi.ee
+    category: learning
+    method: signup
+    request: {method: GET, url: "https://annaabi.ee/register.php", query: {go: "1", emailcheck: "{email}"}, headers: {Referer: "https://annaabi.ee/register.php"}}
+    registered: {contains: 'value="2" id="psemail"'}
+    not_registered: {contains: 'value="1" id="psemail"'}
+    known: [test@gmail.com]
+  - id: getyourguide
+    name: GetYourGuide
+    site: getyourguide.com
+    category: travel
+    method: signin
+    note: An account that never signed in may also show no method
+    request:
+      method: POST
+      url: https://travelers-api.getyourguide.com/customer/action/v1/last-login-method
+      json: {email: "{email}"}
+      headers: {x-gyg-app-type: Web, Visitor-Id: "{md5}", Origin: "https://www.getyourguide.com", Referer: "https://www.getyourguide.com/"}
+    registered: {json: last_sign_in_method, empty: false}
+    not_registered: {json: last_sign_in_method, equals: ""}
+    details: {Last signed in with: last_sign_in_method}
+    known: [test@gmail.com]
+  - id: dailymotion
+    name: Dailymotion
+    site: dailymotion.com
+    category: social
+    method: signin
+    # its SSO lookup: an unknown address is "user_does_not_exist"; a known one goes on to the
+    # SSO question (no SSO for its domain, or not from an identity provider)
+    request:
+      method: GET
+      url: https://oauth2.dailymotion.com/v1/sso/login
+      query: {email: "{email}", origin_url: "https://www.dailymotion.com/partner", client_id: f1a362d288c1b98099c7}
+      headers: {Origin: "https://www.dailymotion.com", Referer: "https://www.dailymotion.com/"}
+    registered: {json: error_type, in: [sso_not_enabled, user_not_from_idp]}
+    not_registered: {json: error_type, equals: user_does_not_exist}
+    reason: error_message
+    known: [test@gmail.com]
+  - id: codecademy
+    name: Codecademy
+    site: codecademy.com
+    category: learning
+    method: signup
+    tokens:
+      csrf: {url: "https://www.codecademy.com/register", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.codecademy.com/register/validate
+      json: {user: {email: "{email}"}}
+      headers: {x-csrf-token: "{csrf}", Origin: "https://www.codecademy.com", Referer: "https://www.codecademy.com/register"}
+    registered: {json: errors.email, contains: already been taken}
+    not_registered: {status: 200, body: "{}"}
+    known: [test@gmail.com]
+  - id: gamejolt
+    name: Game Jolt
+    site: gamejolt.com
+    category: gaming
+    method: signup
+    # its sign-up form's field check: 404 when the address is taken, an empty 200 when free
+    request:
+      method: POST
+      url: https://gamejolt.com/site-api/web/auth/check-field-availability/email
+      json: {value: "{email}"}
+      headers: {Origin: "https://gamejolt.com", Referer: "https://gamejolt.com/join"}
+    registered: {status: 404, contains: '"payload"'}
+    not_registered: {status: 200, body: ""}
+    known: [test@gmail.com]
+  - id: instagram
+    name: Instagram
+    site: instagram.com
+    category: social
+    method: signup
+    # the sign-up form's email check, with the CSRF cookie Instagram's homepage sets
+    tokens:
+      csrf: {url: "https://www.instagram.com/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://www.instagram.com/api/v1/users/check_email/
+      form: {email: "{email}", sign_up_code: ""}
+      headers: {x-csrftoken: "{csrf}", X-IG-App-ID: "936619743392459", X-Requested-With: XMLHttpRequest, Origin: "https://www.instagram.com", Referer: "https://www.instagram.com/"}
+    registered: {json: error_type, equals: email_is_taken}
+    not_registered: {all: [{json: available, equals: true}, {json: valid, equals: true}]}
+    unclear:
+      - json: spam
+        equals: true
+        say: Instagram's anti-spam answered instead of saying whether the address is registered
+    known: [test@gmail.com]
+  - id: pinterest
+    name: Pinterest
+    site: pinterest.com
+    category: social
+    method: signup
+    # the sign-up step's "does a user exist" call (v3/register/exists, through its ApiResource)
+    request:
+      method: GET
+      url: https://www.pinterest.com/resource/ApiResource/get/
+      query: {source_url: /signup/step1/, data: '{"options":{"url":"/v3/register/exists/","data":{"email":"{email}"}},"context":{}}'}
+      headers: {X-Requested-With: XMLHttpRequest, X-Pinterest-PWS-Handler: www/signup/step1.js, Origin: "https://www.pinterest.com", Referer: "https://www.pinterest.com/"}
+    registered: {all: [{json: resource_response.endpoint_name, equals: v3_if_user_exists}, {json: resource_response.data, equals: true}]}
+    not_registered: {all: [{json: resource_response.endpoint_name, equals: v3_if_user_exists}, {json: resource_response.data, equals: false}]}
+    known: [test@gmail.com]
+  - id: monday
+    name: monday.com
+    site: monday.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://auth.monday.com/auth/login/email_first_login
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://auth.monday.com/login"}
+    # NEEDS ENGINE SUPPORT for `gt` (value > N) in _holds: without it the unknown key is ignored and EVERY
+    # address reads as registered. Do not add this entry before the engine knows `gt`.
+    registered: {json: accounts_count, gt: 0}
+    not_registered: {json: accounts_count, equals: 0}
+    details: {Workspaces: accounts_count}
+    known: [example@gmail.com]
+  - id: clickup
+    name: ClickUp
+    site: clickup.com
+    category: work
+    method: signin
+    note: An address with an account gets a "recaptcha" field the others don't, and its company workspaces with single sign-on
+    request:
+      method: GET
+      url: https://id.app.clickup.com/verification/v1/email
+      query: {email: "{email}"}
+      headers: {x-csrf: "1", Origin: "https://app.clickup.com", Referer: "https://app.clickup.com/"}
+    registered: {json: recaptcha, exists: true}
+    not_registered: {all: [{json: sso_required, exists: true}, {json: recaptcha, exists: false}]}
+    details: {Workspace: "policies[*].team_name", Company domain: "policies[*].org_id", Single sign-on required: sso_required}
+    known: [test@gmail.com]
+  - id: mural
+    name: Mural
+    site: mural.co
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://app.mural.co/api/v0/user/realm
+      json: {email: "{email}"}
+      headers: {Origin: "https://app.mural.co", Referer: "https://app.mural.co/signin"}
+    registered: {json: accountStatus, in: [1, 2]}
+    not_registered: {json: accountStatus, equals: 0}
+    details: {Account status: accountStatus, Company access: jitErrorHeading}
+    known: [test@gmail.com]
+  - id: girlslife
+    name: Girls' Life
+    site: girlslife.com
+    category: news
+    method: signup
+    cannot_create: "No password, no birth date: the Ultimate Member form refuses it (\"Password is required\")"
+    known: [test@gmail.com, test@test.com, example@gmail.com, test@outlook.com]
+    tokens:
+      nonce: {url: "https://girlslife.com/register/", pattern: 'name="_wpnonce" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://girlslife.com/register/
+      form: {user_email-291233: "{email}", user_password-291233: "", confirm_user_password-291233: "", birth_date-291233: "", form_id: "291233", um_request: "", _wpnonce: "{nonce}", _wp_http_referer: /register/}
+      headers: {Origin: "https://girlslife.com", Referer: "https://girlslife.com/register/"}
+    registered: {contains: The email you entered is incorrect}
+    not_registered: {contains: Password is required}

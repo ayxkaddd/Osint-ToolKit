@@ -112,6 +112,16 @@
    }
   ]
  },
+ "annaabi": {
+  "registered": [
+   200,
+   "value=\"2\" id=\"psemail\""
+  ],
+  "not_registered": [
+   200,
+   "value=\"1\" id=\"psemail\""
+  ]
+ },
  "aslbloom": {
   "registered": [
    200,
@@ -264,6 +274,35 @@
    }
   ]
  },
+ "clickup": {
+  "registered": [
+   200,
+   {
+    "recaptcha": "x",
+    "sso_required": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "sso_required": "x"
+   }
+  ]
+ },
+ "codecademy": {
+  "registered": [
+   400,
+   {
+    "errors": {
+     "email": "has already been taken"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {}
+  ]
+ },
  "collider": {
   "registered": [
    200,
@@ -305,6 +344,20 @@
    200,
    {
     "registered": false
+   }
+  ]
+ },
+ "dailymotion": {
+  "registered": [
+   406,
+   {
+    "error_type": "sso_not_enabled"
+   }
+  ],
+  "not_registered": [
+   406,
+   {
+    "error_type": "user_does_not_exist"
    }
   ]
  },
@@ -417,6 +470,16 @@
    }
   ]
  },
+ "gamejolt": {
+  "registered": [
+   404,
+   "\"payload\""
+  ],
+  "not_registered": [
+   200,
+   ""
+  ]
+ },
  "gamerant": {
   "registered": [
    200,
@@ -429,6 +492,30 @@
    {
     "userExists": false
    }
+  ]
+ },
+ "getyourguide": {
+  "registered": [
+   200,
+   {
+    "last_sign_in_method": "passwordless_email_otp"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "last_sign_in_method": ""
+   }
+  ]
+ },
+ "girlslife": {
+  "registered": [
+   200,
+   "The email you entered is incorrect … Password is required"
+  ],
+  "not_registered": [
+   200,
+   "Password is required"
   ]
  },
  "gitbook": {
@@ -491,6 +578,20 @@
    }
   ]
  },
+ "hercul": {
+  "registered": [
+   200,
+   {
+    "isAvailable": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "isAvailable": true
+   }
+  ]
+ },
  "hotcars": {
   "registered": [
    200,
@@ -544,6 +645,23 @@
    200,
    {
     "registered": false
+   }
+  ]
+ },
+ "instagram": {
+  "registered": [
+   200,
+   {
+    "error_type": "email_is_taken",
+    "available": false,
+    "valid": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "available": true,
+    "valid": true
    }
   ]
  },
@@ -652,6 +770,20 @@
    }
   ]
  },
+ "monday": {
+  "registered": [
+   200,
+   {
+    "accounts_count": 5
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "accounts_count": 0
+   }
+  ]
+ },
  "movieweb": {
   "registered": [
    200,
@@ -663,6 +795,20 @@
    200,
    {
     "userExists": false
+   }
+  ]
+ },
+ "mural": {
+  "registered": [
+   200,
+   {
+    "accountStatus": 2
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "accountStatus": 0
    }
   ]
  },
@@ -778,6 +924,26 @@
    }
   ]
  },
+ "pinterest": {
+  "registered": [
+   200,
+   {
+    "resource_response": {
+     "endpoint_name": "v3_if_user_exists",
+     "data": true
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "resource_response": {
+     "endpoint_name": "v3_if_user_exists",
+     "data": false
+    }
+   }
+  ]
+ },
  "pocketlint": {
   "registered": [
    200,
@@ -864,6 +1030,24 @@
    {
     "data": {
      "validateEmail": "OK"
+    }
+   }
+  ]
+ },
+ "rambler": {
+  "registered": [
+   200,
+   {
+    "result": {
+     "exists": 1
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": {
+     "exists": 0
     }
    }
   ]

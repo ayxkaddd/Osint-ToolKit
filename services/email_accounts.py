@@ -138,6 +138,10 @@ def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> b
             return False
         if "in" in condition and value not in condition["in"]:
             return False
+        for op, holds in (("gt", lambda a, b: a > b), ("lt", lambda a, b: a < b)):
+            if op in condition and not (isinstance(value, (int, float)) and not isinstance(value, bool)
+                                        and holds(value, condition[op])):
+                return False
         if "exists" in condition and (value is not None) != bool(condition["exists"]):
             return False
         # a field that isn't there is neither empty nor not: an answer without it says nothing
