@@ -676,6 +676,84 @@ checks:
     details: {First name: firstName, Last name: lastName, Industry: industry, Single sign-on: ssoProvider, Password: hasPassword}
     known: [test@gmail.com]
 
+  - id: zapier
+    name: Zapier
+    site: zapier.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://zapier.com/api/v4/account-discovery
+      query:
+        email: '{email}'
+      headers:
+        x-requested-with: XMLHttpRequest
+    registered:
+      json: account.id
+      exists: true
+    not_registered:
+      status: 200
+      contains: '"account":null'
+    details:
+      Single sign-on: account.sso_url
+    known:
+    - test@gmail.com
+  - id: box
+    name: Box
+    site: box.com
+    category: work
+    method: signup
+    tokens:
+      rt:
+        url: https://account.box.com/signup/personal
+        pattern: '"requestToken":"([0-9a-f]+)"'
+    request:
+      method: POST
+      url: https://account.box.com/app-api/onlinesalesapp/account/validate-new-email
+      json:
+        email: '{email}'
+      headers:
+        request-token: '{rt}'
+        x-request-token: '{rt}'
+        x-requesting-application: money-client
+    registered:
+      json: errors[0]
+      equals: email_taken
+    not_registered:
+      json: errors
+      empty: true
+    known:
+    - test@gmail.com
+  - id: loom
+    name: Loom
+    site: loom.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://id.atlassian.com/gateway/api/graphql
+      json:
+        operationName: GetPrimaryAuthTypeForEmail
+        variables:
+          email: '{email}'
+        query: 'query GetPrimaryAuthTypeForEmail($email: String!) { loomUnauthenticated_primaryAuthTypeForEmail(email: $email)
+          { authType redirectUri } }'
+      headers:
+        origin: https://www.loom.com
+        referer: https://www.loom.com/
+    registered:
+      json: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+      in:
+      - atlassian
+      - username
+    not_registered:
+      json: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+      equals: none
+    details:
+      Signs in with: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+    known:
+    - test@gmail.com
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo

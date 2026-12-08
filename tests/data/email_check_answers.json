@@ -172,6 +172,22 @@
    }
   ]
  },
+ "box": {
+  "registered": [
+   200,
+   {
+    "errors": [
+     "email_taken"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errors": []
+   }
+  ]
+ },
  "bunny": {
   "registered": [
    400,
@@ -714,6 +730,28 @@
    200,
    {
     "type": "register"
+   }
+  ]
+ },
+ "loom": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "loomUnauthenticated_primaryAuthTypeForEmail": {
+      "authType": "atlassian"
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "loomUnauthenticated_primaryAuthTypeForEmail": {
+      "authType": "none"
+     }
+    }
    }
   ]
  },
@@ -1332,6 +1370,20 @@
    {
     "userExists": false
    }
+  ]
+ },
+ "zapier": {
+  "registered": [
+   200,
+   {
+    "account": {
+     "id": "x"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   "\"account\":null"
   ]
  }
 }
