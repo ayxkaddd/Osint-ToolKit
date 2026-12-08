@@ -218,17 +218,17 @@ def test_a_google_file_names_its_owner():
     body = {"title": "Budget", "mimeType": "application/vnd.google-apps.spreadsheet",
             "createdDate": "2024-03-01T09:00:00.000Z", "modifiedDate": "2024-04-01T09:00:00.000Z",
             "permissions": [{"id": "anyoneWithLink", "type": "anyone", "role": "reader", "withLink": True},
-                            {"id": "112233445566778899001", "name": "Jane Doe", "emailAddress": "jane.doe@gmail.com",
+                            {"id": "112233445566778899001", "name": "Jane Doe", "emailAddress": "jane.doe@jdoe-mail.test",
                              "role": "owner", "photoLink": "https://lh3.test/j.jpg"},
                             {"id": "998877665544332211001", "name": "John Roe", "emailAddress": "jroe@example.org",
                              "role": "writer"}]}
     client = FakeClient({f"https://clients6.google.com/drive/v2beta/files/{file_id}": Answer(200, body)})
     r = asyncio.run(share_links.lookup(f"https://docs.google.com/spreadsheets/d/{file_id}/edit", client, FakeClient({})))
-    assert (r["name"], r["email"], r["user_id"]) == ("Jane Doe", "jane.doe@gmail.com", "112233445566778899001")
+    assert (r["name"], r["email"], r["user_id"]) == ("Jane Doe", "jane.doe@jdoe-mail.test", "112233445566778899001")
     assert r["details"]["File"] == "Budget" and r["details"]["Anyone with the link can"] == "reader"
     assert r["others"] == [{"name": "John Roe", "email": "jroe@example.org", "role": "writer"}]
     assert r["entities"]["gaia_id"] == ["112233445566778899001"]
-    assert set(r["entities"]["email"]) == {"jane.doe@gmail.com", "jroe@example.org"}
+    assert set(r["entities"]["email"]) == {"jane.doe@jdoe-mail.test", "jroe@example.org"}
     assert r["link"] == f"https://docs.google.com/spreadsheets/d/{file_id}"
     assert "isn't shared" in fails(f"https://drive.google.com/file/d/{file_id}/view", {"https://clients6": Answer(404, {})})
 
@@ -389,12 +389,12 @@ def test_cards_of_a_reading_and_of_sharetraces_old_results():
               "result": {"links": 2, "results": [
                   READING,
                   {"link": "https://docs.google.com/document/d/1JdoeDoc000000000000000000000000", "site": "Google",
-                   "relation": "owns the file", "name": "Jane Doe", "email": "jane.doe@gmail.com",
-                   "entities": {"email": ["jane.doe@gmail.com"]}}]}}
+                   "relation": "owns the file", "name": "Jane Doe", "email": "jane.doe@jdoe-mail.test",
+                   "entities": {"email": ["jane.doe@jdoe-mail.test"]}}]}}
     account, person = build_cards(record)
     assert account["kind"] == "account" and account["key"] == "account:discord:jdoe"
     assert account["under"] == "share_link:https://discord.gg/jdoe-club" and account["relation"] == "made the invite"
-    assert person["kind"] == "person" and "email:jane.doe@gmail.com" in person["own"]
+    assert person["kind"] == "person" and "email:jane.doe@jdoe-mail.test" in person["own"]
     old = {"result_id": "r2", "service_name": "sharetrace", "method_name": "enrich_links", "parameters": {"links": []},
            "result": {"total_links": 1, "results": [{"url": "https://vm.tiktok.com/ZMold", "platform": "tiktok",
                                                      "data": {"username": "jdoe.old", "nickname": "Jane"}}]}}
