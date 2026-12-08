@@ -400,3 +400,231 @@ def test_cards_of_a_reading_and_of_sharetraces_old_results():
                                                      "data": {"username": "jdoe.old", "nickname": "Jane"}}]}}
     (card,) = build_cards(old)
     assert card["key"] == "account:tiktok:jdoe.old" and card["subtitle"] == "Jane"
+
+
+# ---------------------------------------------------------------------------
+# Readers beyond ShareTrace's
+# ---------------------------------------------------------------------------
+FORM_ID = base64.urlsafe_b64encode(
+    UUID("a1b2c3d4-0000-4000-8000-00000000c0de").bytes_le + UUID("66666666-7777-4888-9999-aaaaaaaaaaaa").bytes_le
+    + b"T7V40FQPAMKS7PNDZWG6F1QJG8..").decode().rstrip("=")
+TENANT = "https://login.microsoftonline.com/"
+REGION = {TENANT: Answer(200, {"tenant_region_scope": "EU"})}
+
+
+def b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def test_new_share_links_keep_the_part_that_names_someone():
+    links = {
+        f"https://calendar.google.com/calendar/event?eid={b64('ev123abcdef456 jane.doe@m')}&ctz=Europe/Berlin": "google_calendar",
+        "https://teams.microsoft.com/l/chat/0/0?users=jane@contoso.test,bob@contoso.test": "teams",
+        f"https://forms.office.com/Pages/ResponsePage.aspx?id={FORM_ID}&embed=true": "forms",
+        "https://outlook.office365.com/owa/calendar/Sales@contoso.test/bookings/": "bookings",
+        "https://www.icloud.com/sharedalbum/#B0aGWZuqDGQnHrz": "icloud",
+        "https://www.icloud.com/iclouddrive/0abCDefGhIJkLmnOPqrsTUvwx#Plans": "icloud",
+        "https://1drv.ms/f/c/0123456789abcdef/EgJdoeToken?e=abc": "onedrive",
+        "https://s.team/p/cdfg-hjkm/ABCDEFGH": "steam",
+        "https://go.bsky.app/JdoePk1": "bluesky",
+        "https://xhslink.com/a/AbCd1234": "xiaohongshu",
+        "https://www.linkedin.com/posts/jdoe_plans-activity-7254000000000000000-AbCd?utm_source=share&rcm=ACoAAB0jdoe123456": "linkedin",
+    }
+    for link, site in links.items():
+        cut = norm_share_link(link)
+        assert cut and share_links.site_of(cut) == site, link
+    # what names the person stays in the link; what doesn't is cut
+    assert norm_share_link(next(iter(links))).endswith(b64("ev123abcdef456 jane.doe@m"))
+    assert "rcm=ACoAAB0jdoe123456" in norm_share_link(list(links)[-1])
+    assert norm_share_link("https://s.team/p/cdfg-hjkm/ABCDEFGH") == "https://s.team/p/cdfg-hjkm"
+    # a Xiaohongshu link keeps when it was copied (after appuid)
+    assert norm_share_link("https://www.xiaohongshu.com/user/profile/5a1b2c3d4e5f60718293a4b5?xhsshare=CopyLink"
+                           "&appuid=60a1b2c3d4e5f60718293a4c&apptime=1736785199").endswith("&apptime=1736785199")
+    # a LinkedIn post without its sharer, a calendar page and Teams' home are not share links
+    for link in ["https://www.linkedin.com/posts/jdoe_plans-activity-7254000000000000000-AbCd",
+                 "https://calendar.google.com/calendar/u/0/r", "https://teams.microsoft.com/",
+                 "https://www.icloud.com/", "https://bsky.app/profile/jdoe.test"]:
+        assert norm_share_link(link) is None, link
+
+
+def test_a_calendar_link_holds_the_address_it_was_copied_from():
+    r = read(f"https://calendar.google.com/calendar/event?eid={b64('ev123abcdef456 jane.doe@m')}", {})
+    assert r["email"] == "jane.doe@gmail.com" and r["relation"] == "copied it from their calendar"
+    assert r["details"]["Event ID"] == "ev123abcdef456" and r["entities"]["email"] == ["jane.doe@gmail.com"]
+    cal = read("https://calendar.google.com/calendar/u/0?cid=" + base64.b64encode(b"jdoe.cal@jdoe-mail.test").decode(), {})
+    assert cal["email"] == "jdoe.cal@jdoe-mail.test" and cal["relation"] == "owns the calendar"
+    group = read(f"https://calendar.google.com/calendar/event?eid={b64('ev1abcdef c_abc123@g')}", {})
+    assert "email" not in group and group["details"]["Calendar"] == "c_abc123@group.calendar.google.com"
+    assert "calendar's address" in fails("https://calendar.google.com/calendar/event?eid=!!!", {})
+
+
+def test_teams_links_name_the_organizer_or_the_people_in_the_chat():
+    context = json.dumps({"Tid": "a1b2c3d4-0000-4000-8000-00000000c0de", "Oid": "11111111-2222-3333-4444-555555555555"})
+    from urllib.parse import quote
+    meeting = read(f"https://teams.microsoft.com/l/meetup-join/19%3ameeting_Abc%40thread.v2/0?context={quote(context)}",
+                   REGION)
+    assert meeting["user_id"] == "11111111-2222-3333-4444-555555555555" and meeting["relation"] == "organized the meeting"
+    assert meeting["details"]["Organization (tenant) ID"] == "a1b2c3d4-0000-4000-8000-00000000c0de"
+    assert meeting["details"]["Organization's region"] == "Europe"
+    chat = read("https://teams.microsoft.com/l/chat/0/0?users=Jane@contoso.test,bob@contoso.test&topicName=Plans", {})
+    assert chat["email"] == "jane@contoso.test" and chat["others"] == [{"email": "bob@contoso.test", "role": "in the chat"}]
+    assert chat["entities"]["email"] == ["jane@contoso.test", "bob@contoso.test"]
+
+
+def test_a_form_id_holds_its_organization_and_owner():
+    r = read(f"https://forms.office.com/Pages/ResponsePage.aspx?id={FORM_ID}", REGION)
+    assert r["user_id"] == "66666666-7777-4888-9999-aaaaaaaaaaaa"
+    assert r["details"]["Organization (tenant) ID"] == "a1b2c3d4-0000-4000-8000-00000000c0de"
+    # a short link is followed to its form
+    short = read("https://forms.office.com/r/AbCd1234", REGION,
+                 {"https://forms.office.com/r/": moved(f"https://forms.office.com/Pages/ResponsePage.aspx?id={FORM_ID}")})
+    assert short["user_id"] == r["user_id"] and short["opened"].endswith(FORM_ID)
+    personal = base64.urlsafe_b64encode(UUID(share_links.CONSUMER_TENANT).bytes_le + bytes(8) + b"\x01" * 8 + b"x").decode()
+    mine = read(f"https://forms.office.com/Pages/ResponsePage.aspx?id={personal}", {})
+    assert mine["details"] == {"Account": "a personal Microsoft account"}
+
+
+def test_a_bookings_link_holds_its_mailbox():
+    r = read("https://outlook.office365.com/owa/calendar/Sales@contoso.test/bookings/", {})
+    assert r["email"] == "sales@contoso.test" and r["site"] == "Microsoft Bookings"
+
+
+ALBUM = "https://p36-sharedstreams.icloud.com/B0aGWZuqDGQnHrz/sharedstreams/webstream"
+
+
+def test_an_icloud_album_names_its_owner_and_who_added_photos():
+    calls = []
+
+    def album(method, url, body):
+        calls.append(url)
+        if url.startswith("https://p36-"):           # the album lives on another server
+            return Answer(330, {}, headers={"x-apple-mme-host": "p71-sharedstreams.icloud.com"})
+        return Answer(200, {"streamName": "Trip", "userFirstName": "Jane", "userLastName": "Doe", "photos": [
+            {"contributorFullName": "Jane Doe", "dateCreated": "2026-05-01T10:00:00Z"},
+            {"contributorFullName": "Bob Roe", "dateCreated": "2026-05-02T10:00:00Z"}]})
+    r = read("https://www.icloud.com/sharedalbum/#B0aGWZuqDGQnHrz", {"https://p": album})
+    assert calls[0] == ALBUM and calls[1].startswith("https://p71-sharedstreams.icloud.com/B0aGWZuqDGQnHrz/")
+    assert r["name"] == "Jane Doe" and r["details"]["Album"] == "Trip" and r["details"]["Photos"] == 2
+    assert r["others"] == [{"name": "Bob Roe", "role": "added photos"}]
+    assert "no such album" in fails("https://www.icloud.com/sharedalbum/#B0aGWZuqDGQnHrz", {"https://p": Answer(404, {})})
+
+
+def test_an_icloud_file_names_its_owner():
+    owner = {"userRecordName": "_abc123", "nameComponents": {"givenName": "Jane", "familyName": "Doe"},
+             "lookupInfo": {"emailAddress": "jane.doe@icloud.test"}}
+    answer = {"results": [{"ownerIdentity": owner, "share": {"participants": [
+        {"userIdentity": owner}, {"userIdentity": {"userRecordName": "_x", "nameComponents": {"givenName": "Bob", "familyName": "Roe"}}}]}}]}
+    r = read("https://www.icloud.com/iclouddrive/0abCDefGhIJkLmnOPqrsTUvwx#Plans_2026",
+             {"https://ckdatabasews.icloud.com/": Answer(200, answer)})
+    assert r["name"] == "Jane Doe" and r["email"] == "jane.doe@icloud.test" and r["details"]["Title"] == "Plans 2026"
+    assert r["others"] == [{"name": "Bob Roe", "role": "shared with"}] and r["entities"]["name"] == ["Jane Doe", "Bob Roe"]
+    assert "invited people" in fails("https://www.icloud.com/notes/0abCDefGhIJkLmnOPqrsTUvwx",
+                                     {"https://ckdatabasews.icloud.com/": Answer(200, {"results": [{}]})})
+
+
+def test_a_onedrive_link_names_its_owner():
+    item = {"name": "plans.docx", "createdDateTime": "2026-05-01T10:00:00Z",
+            "shared": {"owner": {"user": {"displayName": "Jane Doe", "id": "0123456789abcdef"}}},
+            "createdBy": {"user": {"displayName": "Jane Doe"}}, "lastModifiedBy": {"user": {"displayName": "Bob Roe"}}}
+    answers = {"https://api-badgerp.svc.ms/": Answer(200, {"token": "TKN"}),
+               "https://my.microsoftpersonalcontent.com/": Answer(200, item)}
+    r = read("https://1drv.ms/w/c/0123456789abcdef/EgJdoeToken?e=abc", answers)
+    assert r["user_id"] == "0123456789abcdef" and r["name"] == "Jane Doe"
+    assert r["details"] == {"File": "plans.docx", "Made": "2026-05-01 10:00:00 UTC", "Last changed by": "Bob Roe"}
+    # the CID is in the link even when OneDrive won't say more
+    bare = read("https://1drv.ms/w/c/0123456789abcdef/EgJdoeToken", {})
+    assert bare["user_id"] == "0123456789abcdef" and "name" not in bare
+
+
+def test_a_steam_invite_is_its_account():
+    assert share_links.steam_invite_id("cdfg-hjkm") == 76561198265685624      # each letter is one hex digit of the account ID
+    xml = ("<profile><steamID><![CDATA[jdoe]]></steamID><customURL><![CDATA[jdoe_games]]></customURL>"
+           "<avatarFull><![CDATA[https://avatars.test/j.jpg]]></avatarFull><realname><![CDATA[Jane]]></realname>"
+           "<memberSince>May 1, 2020</memberSince></profile>")
+    r = read("https://s.team/p/cdfg-hjkm/ABCDEFGH", {"https://steamcommunity.com/profiles/76561198265685624": Answer(200, xml)})
+    assert r["user_id"] == "76561198265685624" and r["username"] == "jdoe_games" and r["name"] == "jdoe"
+    assert r["profile_url"] == "https://steamcommunity.com/id/jdoe_games" and r["details"]["Account ID"] == 305419896
+    # without the profile, the decoded account still stands
+    assert read("https://s.team/p/cdfg-hjkm", {})["profile_url"] == "https://steamcommunity.com/profiles/76561198265685624"
+
+
+def test_a_bluesky_starter_pack_names_its_maker():
+    hops = {"https://go.bsky.app/JdoePk1": moved("https://bsky.app/start/did:plc:jdoe123/3kabc")}
+    answers = {"https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile": Answer(200, {
+                   "did": "did:plc:jdoe123", "handle": "jdoe.test", "displayName": "Jane", "followersCount": 40}),
+               "https://public.api.bsky.app/xrpc/app.bsky.graph.getStarterPack": Answer(200, {
+                   "starterPack": {"record": {"name": "Geology"}, "joinedAllTimeCount": 9}})}
+    r = read("https://go.bsky.app/JdoePk1", answers, hops)
+    assert r["username"] == "jdoe.test" and r["user_id"] == "did:plc:jdoe123" and r["relation"] == "made the starter pack"
+    assert r["details"] == {"Followers": 40, "Starter pack": "Geology", "Joined through it": 9}
+
+
+def test_a_xiaohongshu_link_names_who_copied_it():
+    target = ("https://www.xiaohongshu.com/discovery/item/5a1b2c3d4e5f60718293a4b5?xhsshare=CopyLink"
+              "&appuid=60a1b2c3d4e5f60718293a4c&apptime=1700000000")
+    r = read("https://xhslink.com/a/AbCd1234", {}, {"https://xhslink.com/": moved(target)})
+    assert r["user_id"] == "60a1b2c3d4e5f60718293a4c" and r["relation"] == "shared the link"
+    assert r["profile_url"].endswith("/60a1b2c3d4e5f60718293a4c") and r["date"] == "2023-11-14 22:13:20 UTC"
+    assert r["details"] == {"Shared via": "CopyLink", "Note shared": "5a1b2c3d4e5f60718293a4b5"}
+    assert "copied in the app" in fails("https://xhslink.com/a/AbCd1234", {}, {
+        "https://xhslink.com/": moved("https://www.xiaohongshu.com/discovery/item/5a1b2c3d4e5f60718293a4b5")})
+
+
+def test_a_linkedin_post_copied_with_its_share_button_names_the_copier():
+    link = ("https://www.linkedin.com/posts/jdoe_plans-activity-7254000000000000000-AbCd"
+            "?utm_source=share&utm_medium=member_desktop&rcm=ACoAAB0jdoe123456")
+    page = ('<script type="application/ld+json">{"author": {"name": "Jane Doe", "url": "https://www.linkedin.com/in/jdoe"},'
+            ' "headline": "Plans"}</script>')
+    r = read(link, {"https://www.linkedin.com/posts/": Answer(200, page)})
+    assert r["user_id"] == "ACoAAB0jdoe123456" and r["relation"] == "shared the link"
+    assert r["profile_url"] == "https://www.linkedin.com/in/ACoAAB0jdoe123456"
+    assert r["others"] == [{"name": "Jane Doe", "role": "posted it"}]
+    assert r["details"]["Posted"] == "2024-10-21 05:26:12 UTC" and r["details"]["Post"] == "Plans"
+    # LinkedIn's wall doesn't hide the copier
+    walled = read(link, {"https://www.linkedin.com/posts/": Answer(999, "")})
+    assert walled["user_id"] == "ACoAAB0jdoe123456" and "others" not in walled
+
+
+def test_cards_of_the_new_people_sites():
+    from services.investigations.cards import build_cards
+    record = {"result_id": "r3", "service_name": "share_link", "method_name": "lookup", "parameters": {},
+              "result": {"link": "https://teams.microsoft.com/l/chat/0/0?users=jane@contoso.test", "site": "Microsoft Teams",
+                         "relation": "the chat is with", "email": "jane@contoso.test",
+                         "entities": {"email": ["jane@contoso.test"]}}}
+    (card,) = build_cards(record)
+    assert card["kind"] == "person" and "email:jane@contoso.test" in card["own"]
+    steam = {"result_id": "r4", "service_name": "share_link", "method_name": "lookup", "parameters": {},
+             "result": {"link": "https://s.team/p/cdfg-hjkm", "site": "Steam", "relation": "made the invite",
+                        "user_id": "76561198265685624", "username": "jdoe_games", "entities": {}}}
+    (card,) = build_cards(steam)
+    assert card["kind"] == "account" and card["key"] == "account:steam:jdoe_games"
+
+
+LOOM_PAGE = ('<script>window.__APOLLO_STATE__ = {"RegularUserVideo:abc": {"owner_id": 77, "name": "Plans walkthrough",'
+             ' "createdAt": "2026-05-01T10:00:00Z", "owner": {"__ref": "RegularUser:77"}, "organization": null},'
+             ' "RegularUser:77": {"id": "77", "first_name": "Jane", "display_name": "Jane Doe", "avatars": [{"__ref":'
+             ' "Avatar:{\\"thumb\\":\\"https://secure.gravatar.com/avatar/0123456789abcdef0123456789abcdef?d=x\\"}"}]}};'
+             '</script>')
+
+
+def test_a_loom_video_names_who_recorded_it():
+    r = read("https://www.loom.com/share/0123456789abcdef0123456789abcdef?sid=x",
+             {"https://www.loom.com/share/": Answer(200, LOOM_PAGE)})
+    assert r["name"] == "Jane Doe" and r["user_id"] == "77" and r["relation"] == "recorded the video"
+    assert r["details"] == {"Video": "Plans walkthrough", "Recorded": "2026-05-01 10:00:00 UTC",
+                            "Gravatar hash": "0123456789abcdef0123456789abcdef"}
+    assert r["entities"]["name"] == ["Jane Doe"]
+    assert "no such video" in fails("https://www.loom.com/share/0123456789abcdef0123456789abcdef",
+                                    {"https://www.loom.com/share/": Answer(404, "gone")})
+
+
+def test_a_box_link_names_its_owners_box_account():
+    page = ('<script>Box.postStreamData = {"/app-api/enduserapp/shared-item": {"itemID": 5, "itemType": "file"},'
+            ' "/app-api/enduserapp/item/f_5": {"items": [{"type": "file", "name": "plans.pdf", "userID": 229000001,'
+            ' "ownerEnterpriseID": 4512}]}};</script>')
+    r = read("https://jdoe-corp.box.com/s/abcdefghij0123456789abcd", {"https://jdoe-corp.box.com/s/": Answer(200, page)})
+    assert r["user_id"] == "229000001" and r["relation"] == "owns the file"
+    assert r["details"] == {"Name": "plans.pdf", "Organization": "jdoe-corp", "Enterprise ID": 4512}
+    assert norm_share_link("https://app.box.com/s/abcdefghij0123456789abcd") == "https://app.box.com/s/abcdefghij0123456789abcd"
+    assert "owns it" in fails("https://app.box.com/s/abcdefghij0123456789abcd",
+                              {"https://app.box.com/s/": Answer(200, '<script>Box.postStreamData = {"x": {}};</script>')})

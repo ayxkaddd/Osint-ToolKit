@@ -451,6 +451,16 @@ const SHARE_LINK_ICONS = {
     'Hugging Face': 'fas fa-face-smile',
     YouTube: 'fab fa-youtube',
     LinkedIn: 'fab fa-linkedin',
+    'Google Calendar': 'fas fa-calendar-days',
+    'Microsoft Teams': 'fab fa-microsoft',
+    'Microsoft Forms': 'fas fa-clipboard-list',
+    'Microsoft Bookings': 'fas fa-calendar-check',
+    iCloud: 'fab fa-apple',
+    Steam: 'fab fa-steam',
+    Bluesky: 'fas fa-cloud',
+    Xiaohongshu: 'fas fa-book-open',
+    Loom: 'fas fa-video',
+    Box: 'fas fa-box',
 };
 
 function shareTraceRow(row) {

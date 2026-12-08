@@ -68,8 +68,11 @@ PAYMENT_LINK_RE = re.compile(
 # A link that says who shared it or who owns what it points to (services/share_links.py reads
 # it): a TikTok, Instagram (with its share code), Pinterest, Substack, Suno or Reddit share link,
 # a Discord or Telegram invite, a shared ChatGPT, Claude or Perplexity chat, a OneDrive/SharePoint
-# file, a Google Docs/Drive file, a Notion page, a GitHub or GitLab commit. Profile links are not
-# share links: those are read on the module's page only
+# file, a Google Docs/Drive file, a Notion page, a GitHub or GitLab commit, a LinkedIn post copied
+# with its share button, a Google Calendar event or calendar, a Teams meeting or chat, a Microsoft
+# Form or Bookings page, an iCloud or personal OneDrive share, a Steam quick invite, a Bluesky
+# starter pack, a Xiaohongshu link, a Loom video, a Box file. Profile links are not share links: those are read on the
+# module's page only
 SHARE_LINK_RE = re.compile(
     r"(?:https?://)?(?:"
     r"(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+"
@@ -92,6 +95,26 @@ SHARE_LINK_RE = re.compile(
     r"|(?:www\.)?notion\.so/[^\s?#\"'<>]*[a-f0-9]{32}|[a-z0-9-]+\.notion\.site(?:/[^\s?#\"'<>]*)?"
     r"|github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/(?:commit|pull/\d+/commits)/[0-9a-f]{7,40}"
     r"|gitlab\.com/(?:[A-Za-z0-9._-]+/)+-/commit/[0-9a-f]{7,40}"
+    # the parameter that names the person is part of the link: the reading needs it
+    r"|(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:posts/[^\s?#\"'<>]+|feed/update/urn:li:[A-Za-z]+:\d+/?)"
+    r"\?(?:[^\s#\"'<>]*?&)?rcm=ACoAA[A-Za-z0-9_-]+"
+    r"|(?:calendar\.google\.com|(?:www\.)?google\.com)/calendar/[^\s?#\"'<>]*"
+    r"(?:\?(?:[^\s#\"'<>]*?&)?(?:eid|cid|src)=[A-Za-z0-9%._@=+-]+|/eventedit/[A-Za-z0-9_=-]{16,})"
+    r"|calendar\.google\.com/calendar/ical/[^\s/\"'<>]+(?:@|%40)[^\s/\"'<>]+/"
+    r"|teams\.microsoft\.com/l/(?:meetup-join|chat|channel|team|message)/[^\s\"'<>]+"
+    r"|forms\.(?:office\.com|microsoft\.com|cloud\.microsoft)/(?:pages/responsepage\.aspx\?(?:[^\s#\"'<>]*?&)?"
+    r"id=[A-Za-z0-9_-]{40,}|[re]/[A-Za-z0-9]{6,})"
+    r"|outlook\.(?:office365|office)\.com/(?:owa/calendar/[^\s/\"'<>]+(?:@|%40)[^\s/\"'<>]+/bookings"
+    r"|book/[^\s/\"'<>]+(?:@|%40)[^\s/?\"'<>]+|bookwithme/user/[0-9a-f]{32}(?:@|%40)[^\s/?\"'<>]+)"
+    r"|(?:www\.)?icloud\.com/(?:sharedalbum/#[AB][A-Za-z0-9]{10,}"
+    r"|(?:iclouddrive|notes|pages|numbers|keynote|freeform)/[0-9A-Za-z_-]{20,}(?:#[^\s\"'<>]*)?)"
+    r"|1drv\.ms/[a-z]/(?:s![A-Za-z0-9_-]+|c/[0-9a-f]{16}/[A-Za-z0-9_-]+)(?:\?e=[A-Za-z0-9_-]+)?"
+    r"|onedrive\.live\.com/[^\s?#\"'<>]*\?[^\s#\"'<>]*?(?:cid|resid|redeem)=[^\s#\"'<>]+"
+    r"|s\.team/p/[bcdfghjkmnpqrtvw]{1,6}-[bcdfghjkmnpqrtvw]{1,6}"
+    r"|go\.bsky\.app/[A-Za-z0-9]{5,}|bsky\.app/(?:starter-pack|start)/[^\s/\"'<>]+/[A-Za-z0-9]+"
+    r"|xhslink\.com/(?:[a-z]/)?[A-Za-z0-9]{4,}"
+    r"|(?:www\.)?xiaohongshu\.com/[^\s?#\"'<>]+\?(?:[^\s#\"'<>]*?&)?appuid=[0-9a-f]{24}[^\s#\"'<>]*"
+    r"|(?:www\.)?loom\.com/(?:share|embed)/[0-9a-f]{32}|(?:[a-z0-9-]+\.)*box\.com/s/[a-z0-9]{20,}"
     r")", re.I)
 # IDs that tie websites to one owner: a Stripe account, Google Analytics (the account, not
 # the property: UA-123-1 and UA-123-2 are one owner's), GA4, Tag Manager, AdSense, Meta pixel,

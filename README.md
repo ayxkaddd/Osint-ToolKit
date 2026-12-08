@@ -35,7 +35,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | Email accounts | Which of ~150 sites an email is registered on, asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries: for Stripe's Link and Microsoft, the masked phone, other sign-in addresses and how the account signs in | Free |
 | Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages, and the GitHub account behind a GitHub Pages site | Free (a GitHub token adds more) |
 | Payment link | Who a Stripe, SumUp, Revolut, Lydia or monobank link pays, without paying | Free |
-| Share link | Who shared a TikTok, Instagram, Pinterest, Substack or Suno link, who made a Discord or Telegram invite or shared a ChatGPT, Claude or Perplexity chat, who owns a Google Doc, OneDrive file or Notion page, who wrote a commit. Share links found in any other result are read on their own | Free |
+| Share link | Who shared a TikTok, Instagram, Pinterest, Substack, Suno, Xiaohongshu or LinkedIn link, who made a Discord, Telegram or Steam invite, a Bluesky starter pack or a Loom video, who shared a ChatGPT, Claude or Perplexity chat, who owns a Google Doc, OneDrive, iCloud or Box file or a Notion page, the address in a Google Calendar event link, a Teams meeting's organizer or a Microsoft Form's owner, who wrote a commit. Share links found in any other result are read on their own | Free |
 | DNS recon | Subdomains, hosting, mail and DNS providers, analytics IDs shared with other sites | Free (keys add more) |
 | Shared NS lookup | Other domains on the same name servers, grouped by likely owner | Free |
 | IP lookup | Location, network, abuse reports, open services | Free (keys add more) |
