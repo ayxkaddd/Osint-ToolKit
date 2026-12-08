@@ -622,6 +622,54 @@ checks:
     details: {Password: password_set, Google: google, Facebook: facebook, Apple: apple}
     known: [test@gmail.com]
 
+  # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
+  # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
+  - id: boo
+    name: Boo
+    site: boo.world
+    category: dating
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0"}
+      json: {identifier: "{email}", continueUri: "https://boo.world/"}
+      headers: {Origin: "https://boo.world", Referer: "https://boo.world/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@test.com]
+  - id: inkitt
+    name: Inkitt
+    site: inkitt.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAuIEemKjahqN3uMSD5mdAJQ5rT_t3aFSU"}
+      json: {identifier: "{email}", continueUri: "https://inkitt.com/"}
+      headers: {Origin: "https://inkitt.com", Referer: "https://inkitt.com/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: quillbot
+    name: QuillBot
+    site: quillbot.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAhX7hgWsGjY-Lo6eqwJmuRU2xxNRTY7kQ"}
+      json: {identifier: "{email}", continueUri: "https://quillbot.com/"}
+      headers: {Origin: "https://quillbot.com", Referer: "https://quillbot.com/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette

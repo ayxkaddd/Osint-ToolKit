@@ -148,6 +148,20 @@
    }
   ]
  },
+ "boo": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
  "bunny": {
   "registered": [
    400,
@@ -503,6 +517,20 @@
    }
   ]
  },
+ "inkitt": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
  "jiosaavn": {
   "registered": [
    200,
@@ -759,6 +787,20 @@
    200,
    {
     "is_unique": true
+   }
+  ]
+ },
+ "quillbot": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
    }
   ]
  },
