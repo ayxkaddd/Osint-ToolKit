@@ -101,6 +101,34 @@ def reduce_email_finder(events: list[Any]) -> dict[str, Any]:
     return out
 
 
+def reduce_email_accounts(events: list[Any]) -> dict[str, Any]:
+    """Email accounts (services/email_accounts.py): the sites the address is registered on,
+    with what each said; the others by answer (the ones that couldn't tell with why)."""
+    out: dict[str, Any] = {"email": None, "accounts": [], "checks": {}}
+    stats: dict[str, Any] = {"completed": False}
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        kind, data = event.get("event_type"), event.get("data") or {}
+        if kind == "started":
+            out["email"] = data.get("email")
+            stats["sites"] = len(data.get("checks") or [])
+            if data.get("left_out"):
+                out["left_out"] = data["left_out"]
+        elif kind == "site_result":
+            if data.get("status") == "registered":
+                out["accounts"].append(data)
+            else:
+                entry = {k: data.get(k) for k in ("id", "name", "site", "reason") if data.get(k)}
+                out["checks"].setdefault(data.get("status") or "error", []).append(entry)
+        elif kind == "completed":
+            stats.update(duration=data.get("duration"), completed=True)
+    out["accounts"].sort(key=lambda a: str(a.get("name") or "").lower())
+    stats["registered"] = len(out["accounts"])
+    out["stats"] = stats
+    return out
+
+
 def reduce_username_search(events: list[Any]) -> dict[str, Any]:
     """Keep only found profiles (with extracted profile data) and the summary."""
     username = None

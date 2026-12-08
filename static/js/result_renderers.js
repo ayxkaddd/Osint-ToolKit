@@ -22,6 +22,7 @@ const MODULES = {
     payment_link: { name: 'Payment link', icon: 'credit-card', page: '/payment' },
     oathnet: { name: 'OathNet', icon: 'database', page: '/oathnet' },
     email_finder: { name: 'Email finder', icon: 'envelope-open-text', page: '/email-finder' },
+    email_accounts: { name: 'Email accounts', icon: 'at', page: '/email-accounts' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
 };
@@ -73,6 +74,7 @@ const METHOD_LABELS = {
     search: 'Search',
     more: 'More results',
     find_emails: 'Email addresses',
+    check_email: 'Sites registered',
     phone_info: 'Offline analysis',
     enrich_links: 'Link enrichment',
     run: 'Lookup', // plugins
@@ -162,6 +164,7 @@ const RENDERERS = {
     ip: renderIpInfo,
     website: renderWebsiteContacts,
     email_finder: renderEmailFinder,
+    email_accounts: renderEmailAccounts,
     payment_link: renderPaymentLink,
     oathnet: renderOathNet,
     manual: renderManual,
@@ -905,6 +908,195 @@ window.mailboxIcon = mailboxIcon;
 function mailboxIconFailed(img) {
     img.nextElementSibling.hidden = false;
     img.remove();
+}
+
+// ----------------- Email accounts -----------------
+// The sites an email address is registered on (services/email_accounts.py), also the page's
+// own view (static/js/services/email_accounts.js). opts.running: answers still coming;
+// opts.retry: a button to ask again the sites that couldn't tell.
+
+function emailAccountValue(label, value) {
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    if (label === 'Name') return pivotText('name', String(value));
+    if (label === 'Username') return pivotText('username', String(value));
+    if (label === 'Gaia ID') return pivotText('gaia_id', String(value));
+    if (label === 'Verified accounts')
+        return (Array.isArray(value) ? value : [])
+            .map((a) => `<div>${escapeHtml(a.service || '')} ${webLink(a.url)}</div>`)
+            .join('');
+    return pivotInText(typeof value === 'object' ? JSON.stringify(value) : String(value));
+}
+
+// Profile fields shown at the top of a card, not in its facts
+const EMAIL_ACCOUNT_HEAD = new Set(['Picture', 'Name', 'Username', 'Display name', 'Signs in with']);
+const EMAIL_ACCOUNT_CATEGORIES = {
+    social: 'Social',
+    dating: 'Dating',
+    adult: 'Adult',
+    tech: 'Tech and developers',
+    work: 'Work',
+    shopping: 'Shopping',
+    music: 'Music',
+    entertainment: 'Entertainment',
+    gaming: 'Gaming',
+    learning: 'Learning',
+    news: 'News',
+    sport: 'Sport',
+    health: 'Health',
+    travel: 'Travel',
+    email: 'Email',
+    other: 'Other',
+};
+
+const emailAccountRich = (a) => {
+    const d = a.details || {};
+    return Boolean(d.Picture || d.Name || d.Username || d['Display name']);
+};
+
+function emailAccountCard(a) {
+    const details = a.details || {};
+    const open = a.url && safeUrl(a.url);
+    const picture = details.Picture && safeUrl(details.Picture);
+    const name = details.Name || details['Display name'];
+    const username = details.Username;
+    const methods = details['Signs in with'];
+    const methodTags = (Array.isArray(methods) ? methods : methods ? [methods] : [])
+        .map((m) => `<span class="tag">${escapeHtml(String(m).toLowerCase().replace(/_/g, ' '))}</span>`)
+        .join(' ');
+    const facts = Object.entries(details).filter(([label]) => !EMAIL_ACCOUNT_HEAD.has(label));
+    // the account's own picture, with the site's icon on its corner; else the site's icon
+    const avatar = picture
+        ? `<div class="relative shrink-0">
+            <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-11 h-11 rounded-full object-cover bg-gray-800">
+            <span class="absolute -bottom-1 -right-1">${mailboxIcon(a.name, `x@${a.site}`, 'w-5 h-5')}</span>
+        </div>`
+        : mailboxIcon(a.name, `x@${a.site}`, 'w-9 h-9');
+    const title = name ? emailAccountValue('Name', name) : escapeHtml(a.name);
+    const subtitle = [
+        username ? `@${emailAccountValue('Username', username)}` : '',
+        name ? escapeHtml(a.name) : escapeHtml(a.site),
+    ]
+        .filter(Boolean)
+        .join(' <span class="text-gray-600">·</span> ');
+    return `<div class="card !p-4 min-w-0 break-inside-avoid mb-3">
+        <div class="flex items-center gap-3">
+            ${avatar}
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-semibold text-white truncate">${title}</span>
+                    ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white shrink-0" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}
+                </div>
+                <div class="text-xs text-gray-500 truncate">${subtitle}</div>
+            </div>
+            <i class="fas ${a.method === 'signup' ? 'fa-user-plus' : 'fa-right-to-bracket'} text-gray-600 text-xs shrink-0" title="${a.method === 'signup' ? 'Asked as the sign-up page does' : 'Asked as the sign-in page does'}"></i>
+        </div>
+        ${methodTags ? `<div class="flex flex-wrap gap-1 mt-3">${methodTags}</div>` : ''}
+        ${
+            facts.length
+                ? `<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 mt-3 text-xs">${facts
+                      .map(
+                          ([label, value]) =>
+                              `<dt class="text-gray-500">${escapeHtml(label)}</dt><dd class="text-gray-200 break-words min-w-0">${emailAccountValue(label, value)}</dd>`
+                      )
+                      .join('')}</dl>`
+                : ''
+        }
+    </div>`;
+}
+
+// Sites as a wall of icons, each named on hover (the ones that said no)
+function emailAccountIcons(entries) {
+    return `<div class="flex flex-wrap gap-1.5">${entries
+        .map(
+            (e) =>
+                `<span class="inline-flex" title="${escapeAttr(`${e.name || e.id} (${e.site || ''})${e.reason ? ` - ${e.reason}` : ''}`)}">${mailboxIcon(e.name, `x@${e.site}`, 'w-6 h-6')}</span>`
+        )
+        .join('')}</div>`;
+}
+
+function renderEmailAccounts(data, opts = {}) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.accounts)) return renderValue(data);
+    const checks = data.checks || {};
+    const failed = checks.error || [];
+    const missing = checks.not_registered || [];
+    const skipped = checks.skipped || [];
+    const stats = data.stats || {};
+    const answered = data.accounts.length + failed.length + missing.length + skipped.length;
+    const total = opts.total || stats.sites || answered;
+    const progress =
+        opts.running && total
+            ? `<div class="h-1 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-purple-500 transition-all" style="width:${Math.min(100, Math.round((answered / total) * 100))}%"></div></div>`
+            : '';
+    // grouped by category, the ones with a profile first within each
+    const groups = new Map();
+    [...data.accounts]
+        .sort((a, b) => emailAccountRich(b) - emailAccountRich(a) || String(a.name).localeCompare(String(b.name)))
+        .forEach((a) => {
+            const key = EMAIL_ACCOUNT_CATEGORIES[a.category] ? a.category : 'other';
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(a);
+        });
+    const order = Object.keys(EMAIL_ACCOUNT_CATEGORIES);
+    const accounts = [...groups]
+        .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+        .map(
+            ([key, list]) => `<section>
+                <h3 class="text-xs uppercase tracking-wide text-gray-500 mb-2">${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])} <span class="text-gray-600">${list.length}</span></h3>
+                <div class="columns-1 sm:columns-2 lg:columns-3 gap-3">${list.map(emailAccountCard).join('')}</div>
+            </section>`
+        )
+        .join('');
+    const count = (n, label, cls) =>
+        `<span><b class="${cls}">${n}</b> <span class="text-gray-400">${label}</span></span>`;
+    return `<div class="space-y-5">
+        <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                <span class="font-mono text-white">${data.email ? pivotText('email', data.email) : ''}</span>
+                ${count(data.accounts.length, 'registered', data.accounts.length ? 'text-emerald-400' : 'text-white')}
+                ${count(failed.length, "couldn't tell", failed.length ? 'text-amber-300' : 'text-white')}
+                ${count(missing.length, 'not registered', 'text-white')}
+                <span class="text-gray-500 ml-auto">${opts.running ? `asked ${answered} of ${total}` : stats.duration != null ? `${escapeHtml(stats.duration)}s` : ''}</span>
+            </div>
+            ${progress}
+        </div>
+        ${
+            data.accounts.length
+                ? `<div class="space-y-5">${accounts}</div>`
+                : opts.running
+                  ? ''
+                  : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
+        }
+        ${
+            failed.length && !opts.running
+                ? `<div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-3 text-sm space-y-2">
+            <div class="flex items-center justify-between gap-3 flex-wrap text-yellow-100">
+                <span>${failed.length} site${failed.length === 1 ? '' : 's'} couldn't tell (blocks, rate limits, timeouts): that isn't proof there is no account.</span>
+                ${opts.retry ? `<button type="button" data-click="emailAccountsRetry" class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Retry ${failed.length}</button>` : ''}
+            </div>
+            <div class="space-y-0.5 text-xs">${failed
+                .map(
+                    (e) =>
+                        `<div class="flex items-center gap-2">${mailboxIcon(e.name, `x@${e.site}`, 'w-4 h-4')}<span class="text-gray-200">${escapeHtml(e.name || e.id)}</span><span class="text-gray-500 truncate">${escapeHtml(e.reason || '')}</span></div>`
+                )
+                .join('')}</div>
+        </div>`
+                : ''
+        }
+        ${
+            missing.length
+                ? `<details class="text-sm"><summary class="cursor-pointer w-fit text-gray-400 hover:text-gray-200">Not registered on ${missing.length} sites</summary><div class="mt-2">${emailAccountIcons(missing)}${
+                      missing.some((e) => e.reason)
+                          ? `<div class="mt-2 space-y-0.5 text-xs text-gray-400">${missing
+                                .filter((e) => e.reason)
+                                .map((e) => `<div>${escapeHtml(e.name)}: ${escapeHtml(e.reason)}</div>`)
+                                .join('')}</div>`
+                          : ''
+                  }</div></details>`
+                : ''
+        }
+        ${skipped.length ? `<p class="text-xs text-gray-500">Not asked: ${skipped.map((e) => `${escapeHtml(e.name)} (${escapeHtml(e.reason || '')})`).join(', ')}</p>` : ''}
+        ${(data.left_out || []).length ? `<p class="text-xs text-gray-500">Left out, their self-test says yes to any address: ${data.left_out.map((e) => escapeHtml(e.name)).join(', ')}</p>` : ''}
+    </div>`;
 }
 
 // The usernames a username search followed from found profiles: where each came from

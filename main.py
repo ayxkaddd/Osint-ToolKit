@@ -40,6 +40,7 @@ from routes import (
     web_search_routes,
     website_routes,
     email_finder_routes,
+    email_accounts_routes,
     whois_routes,
     telegram_routes,
     funstat_routes,
@@ -110,9 +111,13 @@ async def lifespan(app: FastAPI):
     from routes.username_routes import search_service
     from services import site_health
     sites_task = asyncio.create_task(site_health.run_forever(search_service))
+    # Email accounts' checks, tested the same way (services/email_accounts.py)
+    from services import email_accounts
+    email_checks_task = asyncio.create_task(email_accounts.run_forever())
     yield
     proxy_task.cancel()
     sites_task.cancel()
+    email_checks_task.cancel()
     from routes.funstat_routes import telethon_service
     await telethon_service.stop()
     single_process.release()
@@ -354,6 +359,7 @@ class OsintFramework:
             (website_routes.website_router, "Website contacts"),
             (website_routes.payment_router, "Payment links"),
             (email_finder_routes.router, "Email finder"),
+            (email_accounts_routes.router, "Email accounts"),
             (lookup_routes.router, "Lookup & jobs"),
             (updates_routes.router, "Updates"),
             (pages_routes.router, "Pages"),

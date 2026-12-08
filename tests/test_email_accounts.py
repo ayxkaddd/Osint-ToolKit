@@ -1,0 +1,584 @@
+"""Email accounts: the sites an email address is registered on. No network: each check gets
+the answers its site gave when it was added (December 2026), from a fake client."""
+import asyncio
+import hashlib
+import json
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from services import email_accounts
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, Health
+from services.entities import extract_entities
+from services.investigations.cards import build_cards
+from utils.browser_client import BrowserResponse
+from utils.stream_reducers import reduce_email_accounts
+
+# check id -> (registered answer, not-registered answer), each (status, body)
+ANSWERS = {
+    "spotify": ((200, {"status": 20, "errors": {"email": "That email is already registered to an account."}}),
+                (200, {"status": 1, "country": "DE"})),
+    "twitter": ((200, {"valid": False, "msg": "Email has already been taken.", "taken": True}),
+                (200, {"valid": True, "msg": "Available!", "taken": False})),
+    "firefox": ((200, {"exists": True}), (200, {"exists": False})),
+    "chess": ((226, {"isEmailAvailable": False, "reason": "Email In Use"}),
+              (200, {"isEmailAvailable": True, "reason": "Email Available"})),
+    "adobe": ((200, [{"type": "individual", "authenticationMethods": [{"id": "password"}]}]), (200, [])),
+    "snapchat": ((200, {"account_type": "bitmoji"}), (204, "")),
+    "lastpass": ((200, "no"), (200, "ok")),
+    "freelancer": ((409, {"status": "error", "message": "This email already exists, please choose another",
+                          "error_code": "UserExceptionCodes.EMAIL_TAKEN", "error": {"code": "EMAIL_ALREADY_IN_USE"}}),
+                   (200, {"status": "success", "request_id": "f2b0"})),
+    "plurk": ((200, "True"), (200, "False")),
+    "replit": ((200, {"exists": True}), (200, {"exists": False})),
+    "mewe": ((200, {"message": "Email already taken", "errorCode": 109, "otherErrors": []}), (200, {"message": "ok"})),
+    "xvideos": ((200, {"result": False, "code": 1, "message": "This email is already in use"}),
+                (200, {"result": True, "code": 0})),
+    "xnxx": ((200, {"result": False, "code": 1, "message": "This email is already in use or its owner has excluded it"}),
+             (200, {"result": True, "code": 0})),
+    "wordpress": ((403, {"error": "email_login_not_allowed",
+                         "message": "Please log in using your WordPress.com username instead of your email address."}),
+                  (404, {"error": "unknown_user", "message": "User does not exist."})),
+    "atlassian": ((200, {"social": "allowed", "action": "no_action"}), (200, {"action": "signup"})),
+    "insightly": ((200, {"Status": "error", "Message": "An account exists for this address. Use another address or "
+                                                       "<a href=\"https://login.insightly.com/User/Login\">Log in</a>"}),
+                  (200, "true")),
+    "edx": ((200, {"validation_decisions": {"email": "This email is already associated with an existing account"}}),
+            (200, {"validation_decisions": {"email": ""}})),
+    "devrant": ((200, {"success": False, "error": "The email specified is already registered to an account.",
+                       "error_field": "email"}),
+                (200, {"success": False, "error": "You must enter a username.", "error_field": "username"})),
+    "vrbo": ((200, {"authType": ["LOGIN_UMS"]}), (200, {"authType": ["SIGNUP"]})),
+    "elmundo": ((400, {"status": "NOK", "data": {"codigo": "176", "descripcion": "Ya existe una cuenta con este correo"}}),
+                (400, {"status": "NOK", "data": {"codigo": "001", "descripcion": "Error en la validación"}})),
+    "diigo": ((200, "0"), (200, "1")),
+    "proton": ((200, "info:1:1\npub:726640c25f9563a589b1b42b1bea3223586c0d6f:22::1665916108::\n"
+                     "uid:support@proton.me <support@proton.me>:1665916108::"), (200, "info:1:0")),
+}
+
+# The other sites' answers, recorded live and pruned to what each check's rules read
+RECORDED = {k: v for k, v in json.loads((Path(__file__).parent / "data" / "email_check_answers.json")
+                                        .read_text(encoding="utf-8")).items() if not k.startswith("_")}
+
+# Two-step sites: (what the sign-up page hands out: a page or a cookie, registered, not registered)
+TOKEN_ANSWERS = {
+    "pornhub": ((200, 'checkAccountUrl&quot;:&quot;https:\\/\\/www.pornhub.com\\/api\\/v1\\/user\\/'
+                      'create_account_check?token=TOK123.&quot;'), "TOK123.",
+                (200, {"email": "create_account_failed", "error_message": "Email has been taken."}),
+                (200, {"email": "create_account_passed", "error_message": ""})),
+    "tumblr": ((200, '{"API_TOKEN":"KEY1","other":1}'), "KEY1",
+               (400, {"meta": {"status": 400}, "response": {"error": "User already exists", "code": 2}}),
+               (400, {"meta": {"status": 400}, "response": {"error": "Password must be at least 8 characters long",
+                                                            "code": 1030}})),
+    "zoho": ({"iamcsr": "CSRF1"}, "CSRF1",
+             (200, {"lookup": {"identifier": "438580", "loginid": "test@gmail.com"}}),
+             (200, {"status_code": 400, "errors": [{"code": "U401", "message": "User does not exists"}]})),
+    "treehouse": ((200, '<meta name="csrf-token" content="CSRF2" />'), "CSRF2",
+                  (422, {"error": "Sorry, that email address is taken."}), (200, {"success": True})),
+    "codepen": ((200, '<meta name="csrf-token" content="CSRF5" />'), "CSRF5",
+                (200, {"success": True, "payload": {"errors": {"email": ["That Email is already taken. Please choose another!"]}}}),
+                (200, {"success": True, "payload": {"errors": {"email": []}}})),
+    "smule": ((200, '<meta content="authenticity_token" name="csrf-param" />\n<meta content="CSRF3" name="csrf-token" />'),
+              "CSRF3", (200, {"email": True}), (200, {"email": False})),
+    "deezer": ((200, {"error": [], "results": {"checkForm": "API1", "USER": {"USER_ID": 0}}}), "API1",
+               (200, {"error": [], "results": {"availability": False, "domain_validity": True}}),
+               (200, {"error": [], "results": {"availability": True, "domain_validity": True}})),
+    "myspace": ((200, '<input name="csrf" type="hidden" value="CSRF4">'), "CSRF4",
+                (200, {"validationResult": "FailedDuplicateEmail", "message": "This email address was already used"}),
+                (200, {"validationResult": "Success"})),
+    "dropbox": ({"t": "CSRF7"}, "CSRF7",
+                (200, {"exists": True, "exists_as_recovery_email": False, "has_passkey": False,
+                       "show_login_reset_hint": False}),
+                (200, {"exists": False, "exists_as_recovery_email": False, "has_passkey": False,
+                       "show_login_reset_hint": False})),
+    "eventbrite": ({"csrftoken": "CSRF6"}, "CSRF6",
+                   (200, {"user_id": "7744837", "can_login": True, "exists": True, "sign_in_methods": ["password"]}),
+                   (200, {"can_login": False, "exists": False, "sign_in_methods": []})),
+}
+
+GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
+            "avatar_url": "https://0.gravatar.com/avatar/b642", "job_title": "",
+            "verified_accounts": [{"service_label": "GitHub", "url": "https://github.com/steve88", "is_hidden": False},
+                                  {"service_label": "X", "url": "https://x.com/hidden", "is_hidden": True}]}
+
+
+def _response(status: int, body) -> BrowserResponse:
+    content = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+    kind = "text/plain" if isinstance(body, str) else "application/json"
+    return BrowserResponse(status_code=status, headers={"content-type": kind}, content=content)
+
+
+class FakeClient:
+    """Answers by a function of (method, url, json, form); keeps what was asked."""
+
+    def __init__(self, answer, cookies=None):
+        self.answer = answer
+        self.asked = []
+        self.cookies = cookies or {}
+
+    def cookie(self, name):
+        return self.cookies.get(name)
+
+    async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+        self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+        return self.answer(method, url, json, data)
+
+    async def get(self, url, **kwargs):
+        return await self.request("GET", url, **kwargs)
+
+
+def _check(check_id):
+    [check] = email_accounts.find_checks([check_id])
+    return check
+
+
+def _run(check, email, client):
+    return asyncio.run(email_accounts._ask(check, email, client))
+
+
+def test_the_check_list_is_quiet_and_complete():
+    checks = email_accounts.all_checks()
+    ids = [c.id for c in checks]
+    assert len(ids) == len(set(ids)) >= 15
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk"} == set(ids)
+    assert not set(ANSWERS) & set(RECORDED)
+    # quiet: no check asks a password reset, recovery or reminder page
+    urls = [c.spec["request"]["url"] for c in checks if c.spec]
+    urls += [step["url"] for c in checks if c.spec for step in (c.spec.get("tokens") or {}).values()]
+    assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
+    for check in checks:
+        assert check.method in ("signup", "signin") and check.site and check.name
+        assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
+        # throwaway or an organisation's role addresses, never a real person's
+        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
+
+
+@pytest.mark.parametrize("check_id", sorted(ANSWERS))
+def test_each_site_reads_its_answers(check_id):
+    registered, missing = ANSWERS[check_id]
+    check = _check(check_id)
+    assert _run(check, "test@gmail.com", FakeClient(lambda *a: _response(*registered))).status == REGISTERED
+    assert _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(*missing))).status == NOT_REGISTERED
+    # anything else is "couldn't tell", never "not registered"
+    odd = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"something": "new"})))
+    assert odd.status == ERROR and "Unexpected answer" in odd.reason
+    blocked = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
+    assert blocked.status == ERROR and "bot check" in blocked.reason
+
+
+@pytest.mark.parametrize("check_id", sorted(RECORDED))
+def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
+    async def token(name, step, values, http):
+        return "TOKEN"      # the token steps: tested with the two-step sites below
+    monkeypatch.setattr(email_accounts, "_token", token)
+    check = _check(check_id)
+    for expected, (status, body) in ((REGISTERED, RECORDED[check_id]["registered"]),
+                                     (NOT_REGISTERED, RECORDED[check_id]["not_registered"])):
+        answer = FakeClient(lambda *a, status=status, body=body: _response(status, body))
+        assert _run(check, "test@gmail.com", answer).status == expected
+    odd = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"something": "new"})))
+    assert odd.status == ERROR
+    page = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
+    assert page.status == ERROR      # a bot check's page is never "not registered"
+
+
+def _two_step(check_id, answer):
+    """The sign-up page (or its cookie) for the first request, then ``answer``."""
+    page, token, _, _ = TOKEN_ANSWERS[check_id]
+    check = _check(check_id)
+    question = check.spec["request"]["url"].split("{")[0]
+
+    def route(method, url, body, form):
+        if url.startswith(question) and (method == check.spec["request"].get("method", "GET")):
+            return _response(*answer)
+        return _response(*page) if isinstance(page, tuple) else _response(200, "<html></html>")
+    return FakeClient(route, cookies=page if isinstance(page, dict) else None)
+
+
+@pytest.mark.parametrize("check_id", sorted(TOKEN_ANSWERS))
+def test_each_two_step_site_takes_its_token_then_asks(check_id):
+    _, token, registered, missing = TOKEN_ANSWERS[check_id]
+    check = _check(check_id)
+    client = _two_step(check_id, registered)
+    assert _run(check, "test@gmail.com", client).status == REGISTERED
+    question = client.asked[-1]
+    assert token in json.dumps([question["url"], question["json"], question["form"], question["headers"]])
+    assert _run(check, "nobody@gmail.com", _two_step(check_id, missing)).status == NOT_REGISTERED
+    # a page that no longer hands the token out: "couldn't tell", saying the check needs updating
+    gone = FakeClient(lambda *a: _response(200, "<html>changed</html>"))
+    if isinstance(TOKEN_ANSWERS[check_id][0], tuple):
+        answer = _run(check, "nobody@gmail.com", gone)
+        assert answer.status == ERROR and "needs updating" in answer.reason
+
+
+def test_a_token_page_behind_a_bot_check_says_so():
+    walled = FakeClient(lambda *a: _response(200, '<form action="/errors/validateCaptcha">captcha</form>'))
+    answer = _run(_check("amazon"), "nobody@gmail.com", walled)
+    assert answer.status == ERROR and "bot check" in answer.reason
+
+
+def test_dropbox_a_recovery_address_is_someones_too():
+    recovery = (200, {"exists": False, "exists_as_recovery_email": True, "has_passkey": False})
+    answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", recovery))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Account's own address": False, "Recovery address of an account": True, "Passkey": False}
+    half = (200, {"exists": False})     # one field missing: not enough to say "not registered"
+    assert _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", half)).status == ERROR
+
+
+def test_atlassian_an_account_that_also_signs_in_with_google():
+    social = (200, {"identities": {"google": True, "microsoft": False, "apple": False, "slack": False, "password": True},
+                    "action": "social_login"})
+    answer = _run(_check("atlassian"), "jdoe@gmail.com", FakeClient(lambda *a: _response(*social)))
+    assert answer.status == REGISTERED and answer.details == {"Signs in with": ["google", "password"]}
+    new = _run(_check("atlassian"), "jdoe@gmail.com", FakeClient(lambda *a: _response(200, {"action": "passkey"})))
+    assert new.status == ERROR and new.reason == "Atlassian (Jira, Trello, Bitbucket) says: passkey"
+
+
+def test_atlassian_says_when_a_company_login_hides_the_answer():
+    sso = (200, {"redirect_uri": "https://id.atlassian.com/login/saml/start?connection=saml-1", "action": "redirect",
+                 "redirect_type": "sso"})
+    answer = _run(_check("atlassian"), "anyone@bigcorp.test", FakeClient(lambda *a: _response(*sso)))
+    assert answer.status == ERROR and "company's own login (SSO)" in answer.reason
+
+
+def test_a_site_that_cannot_tell_says_why_in_its_own_words():
+    delivery = (200, {"email": "create_account_failed",
+                      "error_message": "\u201c<strong>test@gmail.com</strong>\u201d is experiencing email delivery issues."})
+    answer = _run(_check("pornhub"), "test@gmail.com", _two_step("pornhub", delivery))
+    assert answer.status == ERROR and answer.reason == ("Pornhub says: \u201ctest@gmail.com\u201d is experiencing "
+                                                        "email delivery issues.")
+
+
+def _github(commits, users=None, profiles=None):
+    """A stand-in GitHub API: commit search, user search, profiles by login."""
+    def route(method, url, body, form):
+        if "/search/commits" in url:
+            return _response(200, commits)
+        if "/search/users" in url:
+            return _response(200, users or {"total_count": 0, "items": []})
+        login = url.rsplit("/", 1)[-1]
+        return _response(200, (profiles or {}).get(login, {"login": login}))
+    return FakeClient(route)
+
+
+def test_github_the_account_its_commits_are_linked_to_with_its_profile(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    commits = {"total_count": 3, "items": [
+        {"author": {"login": "jdoe", "avatar_url": "https://avatars.githubusercontent.com/u/1"},
+         "commit": {"author": {"name": "John Doe", "email": "jdoe@mail.test"}}, "repository": {"full_name": "jdoe/app"}},
+        {"author": None, "commit": {"author": {"name": "J. Doe"}}, "repository": {"full_name": "acme/site"}}]}
+    profile = {"login": "jdoe", "name": "John Doe", "company": "Acme", "location": "Kyiv", "bio": "builds things",
+               "blog": "https://jdoe.test", "twitter_username": "jdoe_x", "public_repos": 12, "followers": 5,
+               "created_at": "2015-03-01T10:00:00Z", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4"}
+    client = _github(commits, profiles={"jdoe": profile})
+    answer = _run(_check("github"), "jdoe@mail.test", client)
+    assert answer.status == REGISTERED and answer.url == "https://github.com/jdoe"
+    assert answer.details == {"Username": "jdoe", "Found by": "commits", "Name": "John Doe", "Company": "Acme",
+                              "Location": "Kyiv", "Bio": "builds things", "Website": "https://jdoe.test",
+                              "X (Twitter)": "jdoe_x", "Repositories": 12, "Followers": 5, "Joined": "2015-03-01",
+                              "Names on commits": ["J. Doe"], "Commits": 3, "Committed to": ["jdoe/app", "acme/site"],
+                              "Picture": "https://avatars.githubusercontent.com/u/1?v=4"}
+    assert "author-email%3Ajdoe%40mail.test" in client.asked[0]["url"]
+
+
+def test_github_an_account_that_shows_the_address_as_its_public_email(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    users = {"total_count": 2, "items": [{"login": "someone_else"}, {"login": "jdoe"}]}
+    profiles = {"someone_else": {"login": "someone_else", "email": "other@mail.test"},   # the search matches loosely
+                "jdoe": {"login": "jdoe", "email": "JDoe@mail.test", "name": "John Doe"}}
+    answer = _run(_check("github"), "jdoe@mail.test", _github({"total_count": 0, "items": []}, users, profiles))
+    assert answer.status == REGISTERED and answer.details["Found by"] == "public email"
+    assert answer.details["Username"] == "jdoe" and answer.details["Public email"] == "JDoe@mail.test"
+    loose = {"total_count": 1, "items": [{"login": "someone_else"}]}
+    nothing = _run(_check("github"), "jdoe@mail.test", _github({"total_count": 0, "items": []}, loose, profiles))
+    assert nothing.status == NOT_REGISTERED
+
+
+def test_github_commits_not_linked_to_an_account_and_rate_limits(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    unlinked = {"total_count": 2, "items": [{"author": None, "commit": {"author": {"name": "John Doe"}}}]}
+    answer = _run(_check("github"), "jdoe@mail.test", _github(unlinked))
+    assert answer.status == NOT_REGISTERED and answer.reason == "Used in 2 public commits by John Doe, not linked to an account"
+    limited = _run(_check("github"), "jdoe@mail.test", FakeClient(lambda *a: _response(403, {"message": "rate limit"})))
+    assert limited.status == ERROR and "GitHub token" in limited.reason
+
+
+def test_pgp_keys_give_the_names_and_other_addresses_on_them():
+    index = ("info:1:2\npub:A19FC5A53A2DC42A:1:4096:1519943982::\n"
+             "uid:John Doe %3Cjdoe@mail.test%3E:1519943982::\nuid:John Doe %3Cjohn@work.test%3E:1519943982::\n"
+             "pub:48CCF8E56EB84BB3:17:1024:1267974245::\nuid:Johnny %3Cjdoe@mail.test%3E:1267974245::")
+    answer = _run(_check("pgp"), "jdoe@mail.test", FakeClient(lambda *a: _response(200, index)))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "John Doe", "Other names": ["Johnny"], "Other addresses": ["john@work.test"],
+                              "Keys": 2, "First key": "2010-03-07"}
+    missing = _run(_check("pgp"), "nobody@mail.test", FakeClient(lambda *a: _response(404, "Not Found")))
+    assert missing.status == NOT_REGISTERED
+
+
+def test_details_from_any_item_of_a_list_and_dates_and_flags():
+    wix = {"accountsData": [{"accountId": "a"}, {"accountId": "b", "accountDisplayData": {"name": "Ann Lee"}}]}
+    assert email_accounts._path(wix, "accountsData[*].accountDisplayData.name") == "Ann Lee"
+    assert email_accounts._path(wix, "accountsData[*].nothing") is None
+    assert email_accounts._detail({"create_date": 1284869046}, "create_date|date") == "2010-09-19"
+    assert email_accounts._detail({"t": 1284869046000}, "t|date") == "2010-09-19"     # milliseconds
+    assert email_accounts._detail({"m": {"google": True, "apple": False}}, "m") == ["google"]
+
+
+CREATES = re.compile(r"regist|sign-?up|sign_up|create|/join|/users/?$|^register$", re.I)
+ONLY_ASKS = re.compile(r"check|valid|status|createAuthUri|guest-flow|lookup|exist|availab|unique", re.I)
+
+
+def test_a_request_to_a_sign_up_endpoint_says_why_it_cannot_make_an_account():
+    # Bunny's check once sent only the address to its registration: an address with no
+    # account got a passwordless sign-up and a confirmation email
+    for check in (c for c in email_accounts.all_checks() if c.spec):
+        request = check.spec["request"]
+        query = request.get("query") or {}
+        # a GET makes nothing unless its query asks to register (BeSoccer's req=register)
+        asked = [*([request["url"]] if request.get("method", "GET") != "GET" else []),
+                 *[str(v) for v in query.values()]]
+        if any(CREATES.search(a) for a in asked) and not ONLY_ASKS.search(" ".join([request["url"], *map(str, query), *map(str, query.values())])):
+            assert check.spec.get("cannot_create"), f"{check.id}: say why it can't make an account"
+    bunny = _check("bunny").spec["request"]["json"]
+    assert len(bunny.get("Password", "")) == 1      # never without one: that sign-up goes through
+
+
+def test_the_address_is_sent_as_each_site_wants_it():
+    client = FakeClient(lambda *a: _response(*ANSWERS["spotify"][1]))
+    _run(_check("spotify"), "j.doe+osint@mail.test", client)
+    query = parse_qs(urlsplit(client.asked[0]["url"]).query)
+    assert query == {"validate": ["1"], "email": ["j.doe+osint@mail.test"]}
+    client = FakeClient(lambda *a: _response(*ANSWERS["freelancer"][1]))
+    _run(_check("freelancer"), "jdoe@mail.test", client)
+    assert client.asked[0]["json"] == {"user": {"email": "jdoe@mail.test"}} and client.asked[0]["method"] == "POST"
+    client = FakeClient(lambda *a: _response(*ANSWERS["plurk"][1]))
+    _run(_check("plurk"), "jdoe@mail.test", client)
+    assert client.asked[0]["form"] == {"email": "jdoe@mail.test"}
+    client = FakeClient(lambda *a: _response(*ANSWERS["adobe"][0]))
+    assert _run(_check("adobe"), "jdoe@mail.test", client).details == {"Account type": "individual"}
+    assert client.asked[0]["headers"] == {"X-IMS-ClientId": "adobedotcom2"}
+
+
+def test_gravatar_gives_the_profile_and_the_accounts_it_verified(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    answer = _run(_check("gravatar"), "Test@Test.com", FakeClient(lambda *a: _response(200, GRAVATAR)))
+    assert answer.status == REGISTERED and answer.url == "https://gravatar.com/steve88"
+    assert answer.details == {"Name": "Steve", "Username": "steve88", "Location": "Berlin",
+                              "Picture": "https://0.gravatar.com/avatar/b642",
+                              "Verified accounts": [{"service": "GitHub", "url": "https://github.com/steve88"}]}
+    client = FakeClient(lambda *a: _response(404, {"error": "Profile not found"}))
+    assert _run(_check("gravatar"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    # the address's SHA-256, lower-cased
+    assert client.asked[0]["url"].endswith("/v3/profiles/" + hashlib.sha256(b"nobody@gmail.com").hexdigest())
+
+
+def _two_answers(registered_for):
+    """Registered only for these addresses."""
+    def answer(method, url, body, form):
+        asked = (body or {}).get("email") or parse_qs(urlsplit(url).query).get("email", [""])[0]
+        return _response(200, {"exists": asked in registered_for})
+    return FakeClient(answer)
+
+
+def test_the_self_test_says_which_checks_to_trust(tmp_path, monkeypatch):
+    check = _check("firefox")
+    ok = asyncio.run(email_accounts.test_check(check, _two_answers({"test@gmail.com"})))
+    assert ok["status"] == email_accounts.OK
+    says_yes = asyncio.run(email_accounts.test_check(check, FakeClient(lambda *a: _response(200, {"exists": True}))))
+    assert says_yes["status"] == email_accounts.SAYS_YES
+    misses = asyncio.run(email_accounts.test_check(check, _two_answers(set())))
+    assert misses["status"] == email_accounts.MISSES
+    blocked = asyncio.run(email_accounts.test_check(check, FakeClient(lambda *a: _response(429, ""))))
+    assert blocked["status"] == email_accounts.BLOCKED and "Rate limited" in blocked["detail"]
+
+    health = Health(tmp_path / "health.json")
+    health.entries = {"firefox": says_yes, "chess": misses}
+    health.save()
+    again = Health(tmp_path / "health.json")
+    assert not again.usable(check) and again.usable(_check("chess")) and again.usable(_check("spotify"))
+    assert again.due(_check("spotify")) and not again.due(check)
+
+
+def _fake_checks(monkeypatch, tmp_path):
+    async def yes(email, http):
+        return email_accounts.Answer(REGISTERED, details={"Username": "jdoe"}, url="https://site-a.test/jdoe")
+
+    async def no(email, http):
+        return email_accounts.Answer(NOT_REGISTERED)
+
+    async def broken(email, http):
+        raise email_accounts.CheckError("Rate limited (HTTP 429) - try again later")
+
+    async def liar(email, http):
+        return email_accounts.Answer(REGISTERED)
+
+    checks = [email_accounts.Check("a", "Site A", "site-a.test", "social", "signup", yes, known=["test@gmail.com"]),
+              email_accounts.Check("b", "Site B", "site-b.test", "tech", "signin", no, known=["test@gmail.com"]),
+              email_accounts.Check("c", "Site C", "site-c.test", "tech", "signup", broken, known=["test@gmail.com"]),
+              email_accounts.Check("d", "Site D", "site-d.test", "tech", "signup", liar, known=["test@gmail.com"])]
+    monkeypatch.setattr(email_accounts, "all_checks", lambda: checks)
+    health = Health(tmp_path / "health.json")
+    health.entries = {"d": {"status": email_accounts.SAYS_YES, "detail": "A made-up address came back as registered",
+                            "at": 9e9}}
+    monkeypatch.setattr(email_accounts, "health", health)
+
+
+async def _events(email, ids=None):
+    return [e async for e in email_accounts.search(email, ids)]
+
+
+def test_a_search_streams_each_answer_and_leaves_out_a_check_that_says_yes(monkeypatch, tmp_path):
+    _fake_checks(monkeypatch, tmp_path)
+    events = asyncio.run(_events("jdoe@mail.test"))
+    assert events[0]["event_type"] == "started" and events[0]["data"]["checks"] == ["a", "b", "c"]
+    # a check whose self-test missed a registered address: its "no" isn't trusted
+    email_accounts.health.entries["b"] = {"status": email_accounts.MISSES, "at": 9e9}
+    doubted = {e["data"]["id"]: e["data"] for e in asyncio.run(_events("jdoe@mail.test")) if e["event_type"] == "site_result"}
+    assert doubted["b"]["status"] == ERROR and "self-test missed" in doubted["b"]["reason"]
+    del email_accounts.health.entries["b"]
+    assert [x["id"] for x in events[0]["data"]["left_out"]] == ["d"]
+    results = {e["data"]["id"]: e["data"] for e in events if e["event_type"] == "site_result"}
+    assert results["a"]["status"] == REGISTERED and results["a"]["details"] == {"Username": "jdoe"}
+    assert results["c"] == {**results["c"], "status": ERROR, "reason": "Rate limited (HTTP 429) - try again later"}
+    assert events[-1]["event_type"] == "completed" and events[-1]["data"]["registered"] == 1
+    again = asyncio.run(_events("jdoe@mail.test", ["c"]))
+    assert [e["data"]["id"] for e in again if e["event_type"] == "site_result"] == ["c"]
+
+    saved = reduce_email_accounts(events)
+    assert saved["email"] == "jdoe@mail.test" and [a["id"] for a in saved["accounts"]] == ["a"]
+    assert saved["checks"]["not_registered"] == [{"id": "b", "name": "Site B", "site": "site-b.test"}]
+    assert saved["checks"]["error"][0]["reason"].startswith("Rate limited")
+    assert saved["stats"]["registered"] == 1 and saved["stats"]["completed"]
+
+
+def test_cards_and_identifiers_of_a_saved_check():
+    result = {"email": "jdoe@mail.test", "accounts": [
+        {"id": "gravatar", "name": "Gravatar", "site": "gravatar.com", "category": "social", "method": "signin",
+         "status": "registered", "url": "https://gravatar.com/steve88",
+         "details": {"Name": "Steve Smith", "Username": "steve88", "Picture": "https://0.gravatar.com/avatar/b642",
+                     "Verified accounts": [{"service": "GitHub", "url": "https://github.com/steve88"}]}},
+        {"id": "spotify", "name": "Spotify", "site": "spotify.com", "category": "music", "method": "signup",
+         "status": "registered"}],
+        "checks": {"not_registered": [{"id": "replit", "name": "Replit", "site": "replit.com"}]}}
+    record = {"result_id": "r1", "service_name": "email_accounts", "method_name": "check_email",
+              "parameters": {"email": "jdoe@mail.test"}, "result": result, "timestamp": "2026-12-07T10:00:00",
+              "children": []}
+    cards = {c["key"]: c for c in build_cards(record)}
+    spotify = cards["account:spotify:email:jdoe@mail.test"]
+    assert spotify["kind"] == "account" and ["Registered", "yes (sign-up check)"] in spotify["facts"]
+    gravatar = cards["account:gravatar:steve88"]     # the same card as username search's for steve88
+    assert gravatar["picture"].startswith("https://0.gravatar.com") and gravatar["subtitle"] == "Steve Smith"
+    assert "url:https://github.com/steve88" in gravatar["exposed"]
+    keys = {e.key for e, _ in extract_entities(result, "email_accounts")}
+    assert {"username:steve88", "name:Steve Smith", "url:https://github.com/steve88"} <= keys
+    assert not {k for k in keys if k.startswith("domain:")} - {"domain:mail.test"}   # not the sites asked
+    assert not any("avatar" in k for k in keys)
+
+
+def test_the_route_checks_an_address_and_saves_it(monkeypatch, tmp_path, client, investigation):
+    _fake_checks(monkeypatch, tmp_path)
+    assert client.get("/api/email-accounts/stream", params={"email": "not an email"}).status_code == 422
+    response = client.get("/api/email-accounts/stream", params={"email": "jdoe@mail.test",
+                                                               "investigation_id": investigation})
+    assert response.status_code == 200 and "site_result" in response.text
+    result_id = response.headers["X-Investigation-Result-ID"]
+    saved = client.get(f"/api/investigations/{investigation}/results/{result_id}").json()["result"]
+    assert saved["service_name"] == "email_accounts" and saved["result"]["accounts"][0]["id"] == "a"
+    checks = client.get("/api/email-accounts/checks").json()["checks"]
+    assert {c["id"]: c["health"] for c in checks}["d"] == email_accounts.SAYS_YES
+    assert client.get("/email-accounts").status_code == 200
+
+
+def test_recorded_answer_keeps_a_list_read_item_by_item():
+    spec = {"registered": {"json": "errors[*].code", "contains": "1011"},
+            "not_registered": {"json": "errors[*].field", "equals": "password"}}
+    body = json.dumps({"errors": [{"code": 1011, "message": "taken", "field": "email"},
+                                  {"code": 1032, "message": "too short", "field": "password"}]})
+    assert email_accounts.pruned_answer(spec, 422, body) == [
+        422, {"errors": [{"code": 1011, "field": "email"}, {"code": 1032, "field": "password"}]}]
+
+
+def test_recorded_answer_keeps_the_text_of_the_rule_that_decided():
+    spec = {"registered": {"all": [{"contains": "mase-error"}, {"contains": "already"}]},
+            "not_registered": {"contains": "at least 6 characters"}}
+    page = "<div>mase-error: an account already exists</div><div hidden>at least 6 characters</div>"
+    assert email_accounts.pruned_answer(spec, 200, page) == [200, "mase-error … already"]
+    assert email_accounts.pruned_answer(spec, 200, "<b>at least 6 characters</b>") == [200, "at least 6 characters"]
+
+
+def test_airtable_a_failed_request_is_not_an_account(monkeypatch):
+    async def token(name, step, values, http):
+        return "TOKEN"
+    monkeypatch.setattr(email_accounts, "_token", token)
+    login_page = FakeClient(lambda *a: _response(200, "<html><title>Sign in - Airtable</title>{\"query\":{}}</html>"))
+    assert _run(_check("airtable"), "test@gmail.com", login_page).status == ERROR
+
+
+def _pandora_client(unique):
+    from utils.blowfish import Blowfish
+    sync = Blowfish(email_accounts.PANDORA_KEYS[1]).encrypt(b"abcd1796727999\0\0").hex()
+
+    def answer(method, url, body, form):
+        if "auth.partnerLogin" in url:
+            return _response(200, {"stat": "ok", "result": {"partnerAuthToken": "VAT/ok=", "partnerId": "42",
+                                                             "syncTime": sync}})
+        if unique is None:
+            return _response(200, {"stat": "fail", "message": "An unexpected error occurred", "code": 0})
+        return _response(200, {"stat": "ok", "result": {"isUnique": unique, "isValid": True}})
+    return FakeClient(answer)
+
+
+def test_pandora_asks_its_app_api():
+    client = _pandora_client(False)
+    assert _run(_check("pandora"), "test@gmail.com", client).status == REGISTERED
+    question = client.asked[-1]
+    assert "method=user.validateUsername" in question["url"] and "auth_token=VAT%2Fok%3D" in question["url"]
+    assert _run(_check("pandora"), "nobody@gmail.com", _pandora_client(True)).status == NOT_REGISTERED
+    failed = _run(_check("pandora"), "nobody@gmail.com", _pandora_client(None))
+    assert failed.status == ERROR and "Pandora says" in failed.reason
+
+
+def test_mapmywalk_without_a_session_only_says_whether_it_exists(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+
+    def answer(method, url, body, form):
+        if "find-user-by-email" in url:
+            return _response(200, {"userExists": "@test" in url or "test%40" in url})
+        return _response(200, "<html><title>login</title></html>")
+    assert _run(_check("mapmywalk"), "test@gmail.com", FakeClient(answer)).status == REGISTERED
+    assert _run(_check("mapmywalk"), "nobody@gmail.com", FakeClient(answer)).status == NOT_REGISTERED
+
+
+def test_mapmywalk_with_a_session_returns_the_profile(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting",
+                        lambda key, default=None: {"MAPMY_TOKEN": "US.TOK", "MAPMY_API_KEY": "KEY"}.get(key, default))
+    search = {"_embedded": {"user": [{"id": 94525078, "display_name": "Salvador L", "username": "salvador94525078"}]}}
+    full = {"id": 94525078, "username": "salvador94525078", "first_name": "Salvador",
+            "location": {"locality": "Austin", "region": "Texas", "country": "US"},
+            "date_joined": "2015-03-21T09:00:00+00:00", "last_login": "2026-11-30T12:00:00+00:00"}
+
+    def answer(method, url, body, form):
+        if url.rstrip("/").endswith("94525078"):
+            return _response(200, full)
+        if "/user/?q=" in url:
+            return _response(200, search if "nobody" not in url else {"_embedded": {"user": []}})
+        return _response(200, {})
+    client = FakeClient(answer)
+    found = _run(_check("mapmywalk"), "test@gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Name": "Salvador L", "Username": "salvador94525078",
+                             "Picture": "https://cdn01.mapmyfitness.com/profile/94525078/picture?size=medium",
+                             "Location": "Austin, Texas, US", "Joined": "2015-03-21", "Last active": "2026-11-30"}
+    assert found.url == "https://www.mapmywalk.com/profile/salvador94525078/"
+    assert "Authorization" in client.asked[0]["headers"] and client.asked[0]["headers"]["Api-Key"] == "KEY"
+    assert _run(_check("mapmywalk"), "nobody@gmail.com", client).status == NOT_REGISTERED
+
+
+def test_mapmywalk_an_expired_session_says_so(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting",
+                        lambda key, default=None: {"MAPMY_TOKEN": "US.OLD", "MAPMY_API_KEY": "KEY"}.get(key, default))
+    expired = _run(_check("mapmywalk"), "test@gmail.com", FakeClient(lambda *a: _response(401, {"error": "invalid_token"})))
+    assert expired.status == ERROR and "expired" in expired.reason

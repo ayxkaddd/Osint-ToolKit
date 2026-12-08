@@ -1,0 +1,936 @@
+"""Email accounts: the sites an email address is registered on, like holehe or blackbird.
+
+Each site is asked the way its own sign-up page ("is this email taken?") or sign-in page
+("does this account exist?") asks; never through a password reset or recovery, so
+nothing reaches the address's owner. Most checks are data (services/email_checks.yaml);
+the few that need code are below (Gravatar, Microsoft, Google).
+
+Every answer is one of: registered, not_registered, error (the site couldn't tell, and
+why: a bot check, a rate limit, an answer the check doesn't know), skipped (Google
+without the operator's permission). An error is never taken for "not registered".
+
+Self-test (as username search's sites, services/site_health.py): each check is asked an
+address known to be registered there (``known``, generic throwaway addresses) and a
+made-up one. A check that says a made-up address is registered is left out of searches
+until it passes again; the others only show their state. Results in
+assets/email-check-health.json; tested again after RETEST_DAYS in the app's background
+(SITE_SELF_TEST=false turns it off) or with the page's button.
+
+Many checks were found through user-scanner (https://github.com/kaifcodec/user-scanner, MIT
+License, copyright Kaif) and holehe (https://github.com/megadose/holehe), each tried live and
+written again in this format; the ones there that reset a password, send a reminder, try a
+login or send a sign-up form that could succeed are not used.
+
+Run from the command line: python -m services.email_accounts check EMAIL
+                           python -m services.email_accounts selftest [CHECK-ID...]
+                           python -m services.email_accounts record CHECK-ID... (answers for the tests)
+"""
+import asyncio
+import hashlib
+import json
+import logging
+import random
+import re
+import string
+import sys
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional
+from urllib.parse import quote, unquote, urlsplit
+
+import yaml
+
+from services import mailbox_service
+from services.mailbox_service import CheckError, _unexpected
+from utils.blowfish import Blowfish
+from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
+from utils.config import get_setting
+
+logger = logging.getLogger(__name__)
+
+CHECKS_FILE = Path(__file__).with_name("email_checks.yaml")
+HEALTH_FILE = Path("assets/email-check-health.json")
+
+REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
+CHECK_TIMEOUT = 20.0
+MAX_PARALLEL = 16
+
+# Self-test states
+OK, SAYS_YES, MISSES, BLOCKED = "ok", "says_yes", "misses", "blocked"
+RETEST_DAYS = 7
+START_DELAY = 150            # seconds after the app starts
+ROUND_EVERY = 6 * 3600
+
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+@dataclass
+class Answer:
+    status: str
+    reason: Optional[str] = None
+    details: dict[str, Any] = field(default_factory=dict)
+    url: Optional[str] = None          # the account's page, when the site says it
+
+
+@dataclass
+class Check:
+    id: str
+    name: str
+    site: str
+    category: str
+    method: str                        # signup / signin
+    run: Callable[[str, BrowserClient], Awaitable[Answer]]
+    known: list[str] = field(default_factory=list)
+    note: str = ""
+    direct: bool = False               # never through the proxy pool (a session of the operator's)
+    self_test: bool = True             # False: not tested in the background (the operator's own session)
+    steps: bool = False                # a token first, then the question: its own client, one address
+    spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
+
+    def info(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
+                "method": self.method, **({"note": self.note} if self.note else {})}
+
+
+# ---------------------------------------------------------------------------
+# Checks as data (services/email_checks.yaml)
+# ---------------------------------------------------------------------------
+
+def _path(data: Any, path: str) -> Any:
+    """``a.b[0].c`` in a JSON answer; None when it isn't there. ``[*]``: the first item of a
+    list where the rest of the path is there."""
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", str(path))
+    for i, part in enumerate(parts):
+        if part == "[*]":
+            rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
+            for item in data if isinstance(data, list) else []:
+                found = _path(item, rest) if rest else item
+                if found is not None:
+                    return found
+            return None
+        if part.startswith("["):
+            index = int(part[1:-1])
+            data = data[index] if isinstance(data, list) and -len(data) <= index < len(data) else None
+        else:
+            data = data.get(part) if isinstance(data, dict) else None
+        if data is None:
+            return None
+    return data
+
+
+def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> bool:
+    """Every part of one condition set holds for the answer."""
+    if "all" in condition and not all(isinstance(c, dict) and _holds(c, response, data) for c in condition["all"]):
+        return False
+    body = response.text
+    if "status" in condition:
+        wanted = condition["status"] if isinstance(condition["status"], list) else [condition["status"]]
+        if response.status_code not in wanted:
+            return False
+    if "body" in condition and body.strip() != str(condition["body"]):
+        return False
+    if "json" in condition:
+        if data is None:
+            return False        # not a JSON answer (a bot check's page): no JSON condition holds
+        value = _path(data, condition["json"])
+        if "equals" in condition and value != condition["equals"]:
+            return False
+        if "in" in condition and value not in condition["in"]:
+            return False
+        for op, holds in (("gt", lambda a, b: a > b), ("lt", lambda a, b: a < b)):
+            if op in condition and not (isinstance(value, (int, float)) and not isinstance(value, bool)
+                                        and holds(value, condition[op])):
+                return False
+        if "exists" in condition and (value is not None) != bool(condition["exists"]):
+            return False
+        # a field that isn't there is neither empty nor not: an answer without it says nothing
+        if "empty" in condition and (value is None or (value in ("", [], {})) != bool(condition["empty"])):
+            return False
+        if "contains" in condition and str(condition["contains"]) not in str(value if value is not None else ""):
+            return False
+    elif "contains" in condition and str(condition["contains"]) not in body:
+        return False
+    return True
+
+
+def _matches(rule: Any, response: BrowserResponse, data: Any) -> bool:
+    if not rule:
+        return False
+    rules = rule if isinstance(rule, list) else [rule]
+    return any(isinstance(r, dict) and _holds(r, response, data) for r in rules)
+
+
+PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+
+
+def _values(email: str) -> dict[str, str]:
+    """What a check's request can use: {email}, its hashes, a made-up {random} name."""
+    low = email.strip().lower()
+    return {"email": email, "md5": hashlib.md5(low.encode()).hexdigest(),
+            "sha256": hashlib.sha256(low.encode()).hexdigest(),
+            "random": "".join(random.choices(string.ascii_lowercase, k=10))}
+
+
+# Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL)
+ENCODED_IN_URL = {"email", "md5", "sha256", "random"}
+
+
+def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
+    if isinstance(value, str):
+        return PLACEHOLDER_RE.sub(lambda m: (quote(values[m.group(1)], safe="@")
+                                             if in_url and m.group(1) in ENCODED_IN_URL else values[m.group(1)])
+                                  if m.group(1) in values else m.group(0), value)
+    if isinstance(value, dict):
+        return {k: _fill(v, values) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fill(v, values) for v in value]
+    return value
+
+
+async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
+    """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
+    key in its script) that the question must carry."""
+    response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
+                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("json"), values),
+                                  data=_fill(step.get("form"), values))
+    found = None
+    if step.get("cookie"):
+        found = http.cookie(step["cookie"])
+        found = unquote(found) if found else found     # XSRF-TOKEN cookies are URL-encoded
+    elif step.get("pattern"):
+        match = re.search(step["pattern"], response.text)
+        found = match.group(1) if match else None
+    elif step.get("json"):
+        try:
+            found = _path(json.loads(response.content), step["json"])
+        except ValueError:
+            found = None
+    if not found:
+        problem = _unexpected(response, name)
+        # a bot check or rate limit in place of the page says so, not "the check needs updating"
+        if response.status_code >= 400 or str(problem).startswith(("Blocked by a bot check", "Rate limited")):
+            raise problem
+        raise CheckError("The sign-up page no longer hands out what the check needs: the check needs updating")
+    return str(found)
+
+
+def _detail(data: Any, path: str) -> Any:
+    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date)."""
+    path, _, how = str(path).partition("|")
+    value = _flags(_path(data, path))
+    if how == "date" and isinstance(value, (int, float)) and value > 0:
+        return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    return value
+
+
+def _flags(value: Any) -> Any:
+    """{"google": true, "apple": false, "password": true} -> ["google", "password"]: the ones on."""
+    if isinstance(value, dict) and value and all(isinstance(v, bool) for v in value.values()):
+        return [k for k, v in value.items() if v]
+    return value
+
+
+def data_check(spec: dict[str, Any]) -> Check:
+    request = spec["request"]
+    tokens = spec.get("tokens") or {}
+
+    async def run(email: str, http: BrowserClient) -> Answer:
+        values = _values(email)
+        for name, step in tokens.items():
+            values[name] = await _token(spec["name"], step, values, http)
+        url = _fill(request["url"], values, in_url=True)
+        query = _fill(request.get("query"), values)
+        if query:
+            url += ("&" if "?" in url else "?") + "&".join(f"{quote(str(k))}={quote(str(v), safe='@')}"
+                                                         for k, v in query.items())
+        response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
+                                      data=_fill(request.get("form"), values),
+                                      headers=_fill(request.get("headers"), values))
+        try:
+            data = json.loads(response.content) if response.content.strip()[:1] in (b"{", b"[") else None
+        except ValueError:
+            data = None
+        if _matches(spec.get("registered"), response, data):
+            details = {label: _detail(data, path) for label, path in (spec.get("details") or {}).items()}
+            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+        if _matches(spec.get("not_registered"), response, data):
+            return Answer(NOT_REGISTERED)
+        # answers that mean the site can't tell, with why (a company's own sign-in, ...)
+        for rule in spec.get("unclear") or []:
+            if isinstance(rule, dict) and _holds(rule, response, data):
+                raise CheckError(str(rule.get("say") or "The site doesn't say"))
+        # neither: the site's own words when it says why ("this address has delivery issues")
+        said = _path(data, spec["reason"]) if spec.get("reason") else None
+        if isinstance(said, str) and said.strip():
+            raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^>]+>", "", said).strip()[:200])
+        raise _unexpected(response, spec["name"])
+
+    return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
+                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens),
+                 direct=bool(spec.get("direct")), spec=spec)
+
+
+# ---------------------------------------------------------------------------
+# Checks that need code
+# ---------------------------------------------------------------------------
+
+async def gravatar(email: str, http: BrowserClient) -> Answer:
+    """A public profile, found by the address's hash: the name, place, and the accounts
+    its owner verified on Gravatar (links to their other profiles)."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    key = get_setting("GRAVATAR_API_KEY")
+    response = await http.get(f"https://api.gravatar.com/v3/profiles/{digest}",
+                              headers={"Authorization": f"Bearer {key}"} if key else None)
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    if response.status_code != 200:
+        raise _unexpected(response, "Gravatar")
+    try:
+        p = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "Gravatar") from None
+    profile = str(p.get("profile_url") or "")
+    accounts = [{"service": a.get("service_label") or a.get("service_type"), "url": a.get("url")}
+                for a in p.get("verified_accounts") or [] if isinstance(a, dict) and not a.get("is_hidden") and a.get("url")]
+    details = {"Name": p.get("display_name"), "Username": urlsplit(profile).path.strip("/") or None,
+               "Location": p.get("location"), "Job": p.get("job_title"), "Company": p.get("company"),
+               "About": p.get("description"), "Picture": p.get("avatar_url"), "Verified accounts": accounts}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url=profile or None)
+
+
+async def _github_get(http: BrowserClient, path: str, headers: dict[str, str]) -> Any:
+    """GitHub's API answer as JSON; CheckError on a rate limit."""
+    response = await http.get("https://api.github.com" + path, headers=headers)
+    if response.status_code in (403, 429):
+        raise CheckError("Rate limited by GitHub - try again in a minute"
+                         + ("" if "Authorization" in headers else " (a GitHub token in Settings raises the limit)"))
+    if response.status_code != 200:
+        raise _unexpected(response, "GitHub")
+    try:
+        return json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "GitHub") from None
+
+
+GITHUB_PROFILE = (("Name", "name"), ("Company", "company"), ("Location", "location"), ("Bio", "bio"),
+                  ("Website", "blog"), ("X (Twitter)", "twitter_username"), ("Public email", "email"),
+                  ("Repositories", "public_repos"), ("Followers", "followers"), ("Joined", "created_at"))
+
+
+async def github(email: str, http: BrowserClient) -> Answer:
+    """The GitHub account behind the address and its profile: the account its public commits
+    are linked to (GitHub links a commit only when the address is verified on that account),
+    else the account that shows the address as its public email (user search, each match
+    confirmed on its profile, as the search also matches parts of it)."""
+    token = get_setting("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    wanted = email.strip().lower()
+    data = await _github_get(http, "/search/commits?per_page=20&q=" + quote(f"author-email:{email}"), headers)
+    items = [i for i in data.get("items") or [] if isinstance(i, dict)]
+    logins = list(dict.fromkeys(str(i["author"]["login"]) for i in items
+                                if isinstance(i.get("author"), dict) and i["author"].get("login")))
+    names = list(dict.fromkeys(n for n in (str(((i.get("commit") or {}).get("author") or {}).get("name") or "")
+                                            for i in items) if n))
+    repos = [r for r in dict.fromkeys(str((i.get("repository") or {}).get("full_name") or "") for i in items) if r][:5]
+    total = data.get("total_count") or 0
+    profile, how = None, "commits"
+    try:
+        if logins:
+            profile = await _github_get(http, f"/users/{quote(logins[0])}", headers)
+        else:
+            found = await _github_get(http, "/search/users?per_page=5&q=" + quote(f"{email} in:email"), headers)
+            for item in (found.get("items") or [])[:3]:
+                candidate = await _github_get(http, f"/users/{quote(str(item.get('login')))}", headers)
+                if str(candidate.get("email") or "").strip().lower() == wanted:
+                    profile, how = candidate, "public email"
+                    logins = [str(candidate.get("login"))]
+                    break
+    except CheckError:
+        if not logins:
+            raise
+    if not logins:
+        if total:
+            return Answer(NOT_REGISTERED, f"Used in {total} public commit{'s' if total != 1 else ''}"
+                                          f"{' by ' + ', '.join(names[:3]) if names else ''}, not linked to an account")
+        return Answer(NOT_REGISTERED)
+    profile = profile if isinstance(profile, dict) else {}
+    details: dict[str, Any] = {"Username": logins[0], "Found by": how}
+    for label, key in GITHUB_PROFILE:
+        value = profile.get(key)
+        details[label] = str(value)[:10] if key == "created_at" and value else value
+    details.update({"Other accounts": logins[1:] or None,
+                    "Names on commits": [n for n in names if n != profile.get("name")][:4] or None,
+                    "Commits": total or None, "Committed to": repos or None,
+                    "Picture": profile.get("avatar_url") or next((i["author"].get("avatar_url") for i in items
+                                                                  if isinstance(i.get("author"), dict)), None)})
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {}, 0)},
+                  url=f"https://github.com/{logins[0]}")
+
+
+async def pgp_keys(email: str, http: BrowserClient) -> Answer:
+    """Public PGP keys for the address (keyserver.ubuntu.com, which syncs the SKS pool): the
+    names and other addresses on them, and when they were made."""
+    response = await http.get("https://keyserver.ubuntu.com/pks/lookup?op=index&options=mr&search=" + quote(email))
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    if response.status_code != 200:
+        raise _unexpected(response, "PGP keyserver")
+    wanted = email.strip().lower()
+    keys, names, others, created = 0, [], [], []
+    for line in response.text.splitlines():
+        parts = line.split(":")
+        if parts[0] == "pub":
+            keys += 1
+            if len(parts) > 4 and parts[4].isdigit():
+                created.append(int(parts[4]))
+        elif parts[0] == "uid" and len(parts) > 1:
+            uid = unquote(parts[1])
+            match = re.match(r"\s*(.*?)\s*<([^>]+)>", uid)
+            name, address = (match.group(1), match.group(2).lower()) if match else (uid, "")
+            if name and name not in names:
+                names.append(name)
+            if address and address != wanted and address not in others:
+                others.append(address)
+    if not keys or wanted not in response.text.lower().replace("%40", "@"):
+        return Answer(NOT_REGISTERED)
+    details = {"Name": names[0] if names else None, "Other names": names[1:5] or None,
+               "Other addresses": others[:10] or None, "Keys": keys,
+               "First key": time.strftime("%Y-%m-%d", time.gmtime(min(created))) if created else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url="https://keyserver.ubuntu.com/pks/lookup?op=index&search=" + quote(email))
+
+
+# Pandora's app API (tuner.pandora.com, the one its apps and open-source players such as pianobar
+# use), not its website, which PerimeterX keeps from anything but a browser. The Android app's
+# partner login is public; requests after it are Blowfish-encrypted with the partner's keys.
+PANDORA_API = "https://tuner.pandora.com/services/json/"
+PANDORA_PARTNER = {"username": "android", "password": "AC7IBG09A3DTSYM4R41UJWL07VLN8JI7",
+                   "deviceModel": "android-generic", "version": "5"}
+PANDORA_KEYS = (b"6#26FRL$ZWD", b"R=U!LH$O2B#")     # encrypt, decrypt
+
+
+def _pandora_answer(response: BrowserResponse) -> dict:
+    try:
+        data = json.loads(response.text)
+    except ValueError:
+        raise _unexpected(response, "Pandora") from None
+    if not isinstance(data, dict) or data.get("stat") != "ok" or not isinstance(data.get("result"), dict):
+        message = data.get("message") if isinstance(data, dict) else None
+        raise CheckError(f"Pandora says: {message}" if message else "Unexpected answer from Pandora")
+    return data["result"]
+
+
+async def pandora(email: str, http: BrowserClient) -> Answer:
+    """Whether the address is taken as a Pandora username (user.validateUsername, which the app's
+    sign-up asks before it registers anything)."""
+    partner = _pandora_answer(await http.request(
+        "POST", PANDORA_API + "?method=auth.partnerLogin", content=json.dumps(PANDORA_PARTNER).encode(),
+        headers={"Content-Type": "text/plain"}))
+    encrypt, decrypt = (Blowfish(key) for key in PANDORA_KEYS)
+    try:
+        server_time = int(decrypt.decrypt(bytes.fromhex(partner["syncTime"]))[4:14])
+        token, partner_id = partner["partnerAuthToken"], partner["partnerId"]
+    except (KeyError, TypeError, ValueError):
+        raise CheckError("Unexpected answer from Pandora") from None
+    body = json.dumps({"username": email, "partnerAuthToken": token, "syncTime": server_time}).encode()
+    body += b"\0" * (-len(body) % 8)
+    result = _pandora_answer(await http.request(
+        "POST", f"{PANDORA_API}?method=user.validateUsername&partner_id={partner_id}&auth_token={quote(token, safe='')}",
+        content=encrypt.encrypt(body).hex().encode(), headers={"Content-Type": "text/plain"}))
+    if result.get("isValid") is False:
+        raise CheckError("Pandora doesn't take this address as a username")
+    if result.get("isUnique") is False:
+        return Answer(REGISTERED)
+    if result.get("isUnique") is True:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Unexpected answer from Pandora")
+
+
+# MapMyWalk / the Under Armour MapMy apps (MapMyRun, MapMyRide, MapMyFitness). Anonymously the
+# login page only tells whether an address is registered; with the operator's own MapMy session
+# (a Bearer token and the web Api-Key, both read from the browser) the documented user API
+# (developer.mapmyfitness.com) searches by address and returns the account's profile.
+MAPMY_API = "https://web-api.mapmyfitness.com/v7.2"
+
+
+def _mapmy_details(user: dict) -> dict:
+    """The human-meaningful fields of a MapMy user record, each only when present."""
+    details: dict[str, Any] = {}
+    name = user.get("display_name") or " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p)
+    if name and name.strip():
+        details["Name"] = name.strip()
+    if user.get("username"):
+        details["Username"] = user["username"]
+    if user.get("id"):
+        # the public profile photo CDN, built from the id (a default avatar when none, hidden on error)
+        details["Picture"] = f"https://cdn01.mapmyfitness.com/profile/{quote(str(user['id']))}/picture?size=medium"
+    location = user.get("location")
+    if isinstance(location, dict):
+        place = ", ".join(str(v) for v in (location.get("locality"), location.get("region"),
+                                           location.get("country")) if v)
+        if place:
+            details["Location"] = place
+    elif isinstance(location, str) and location.strip():
+        details["Location"] = location.strip()
+    for keys, label in ((("date_joined", "datetime_joined", "time_created", "registration_datetime"), "Joined"),
+                        (("last_login", "last_login_datetime", "last_active", "last_activity"), "Last active")):
+        for key in keys:
+            when = _as_date(user.get(key))
+            if when:
+                details[label] = when
+                break
+    if user.get("gender"):
+        details["Gender"] = str(user["gender"])
+    return details
+
+
+def _as_date(value: Any) -> Optional[str]:
+    """A Unix time (seconds or ms) or an ISO-ish string as YYYY-MM-DD, else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)) and value > 0:
+        return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    if isinstance(value, str):
+        match = re.match(r"(\d{4}-\d{2}-\d{2})", value.strip())
+        return match.group(1) if match else None
+    return None
+
+
+async def mapmywalk(email: str, http: BrowserClient) -> Answer:
+    """With the operator's MapMy session (MAPMY_TOKEN + MAPMY_API_KEY), the account's profile from
+    the user API; otherwise only whether the address is registered (the login page's own check)."""
+    token, api_key = get_setting("MAPMY_TOKEN"), get_setting("MAPMY_API_KEY")
+    if token and api_key:
+        headers = {"Authorization": f"Bearer {token}", "Api-Key": api_key, "Accept": "application/json",
+                   "Origin": "https://www.mapmywalk.com", "Referer": "https://www.mapmywalk.com/"}
+        response = await http.get(f"{MAPMY_API}/user/?q={quote(email)}", headers=headers)
+        if response.status_code in (401, 403):
+            raise CheckError("Your MapMy session has expired: sign in at mapmywalk.com again and "
+                             "update MAPMY_TOKEN and MAPMY_API_KEY in Settings")
+        if response.status_code != 200:
+            raise _unexpected(response, "MapMy")
+        try:
+            users = json.loads(response.text).get("_embedded", {}).get("user") or []
+        except (ValueError, AttributeError):
+            raise _unexpected(response, "MapMy") from None
+        if not users:
+            return Answer(NOT_REGISTERED)
+        user = users[0]
+        details = _mapmy_details(user)
+        full = await http.get(f"{MAPMY_API}/user/{quote(str(user.get('id')))}/", headers=headers)
+        if full.status_code == 200:
+            try:
+                details = {**_mapmy_details(json.loads(full.text)), **details}
+            except ValueError:
+                pass
+        username = details.get("Username") or user.get("username")
+        return Answer(REGISTERED, details=details,
+                      url=f"https://www.mapmywalk.com/profile/{quote(str(username))}/" if username else None)
+    # no session: the sign-in page's own "is there an account for this address" call
+    await http.get("https://www.mapmywalk.com/auth/login/")      # its cookies
+    response = await http.get("https://www.mapmywalk.com/auth/find-user-by-email/" + quote(email),
+                              headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json",
+                                       "Referer": "https://www.mapmywalk.com/auth/login/"})
+    try:
+        exists = json.loads(response.text).get("userExists")
+    except (ValueError, AttributeError):
+        exists = None
+    if exists is True:
+        return Answer(REGISTERED)
+    if exists is False:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "MapMyWalk")
+
+
+async def microsoft(email: str, http: BrowserClient) -> Answer:
+    return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
+
+
+async def google(email: str, http: BrowserClient) -> Answer:
+    """With the operator's GHunt session, only once allowed (as Email finder's Gmail check)."""
+    result = await mailbox_service.google_account(email)
+    if result.status == mailbox_service.SKIPPED:
+        return Answer(SKIPPED, result.reason)
+    if result.status == mailbox_service.FOUND:
+        gaia = (result.details or {}).get("gaia_id")
+        return Answer(REGISTERED, details={"Gaia ID": gaia} if gaia else {})
+    return Answer(NOT_REGISTERED)
+
+
+CODE_CHECKS = [
+    Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
+          note="A public profile: name, place and the accounts its owner verified"),
+    Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
+          note="The account its public commits with the address are linked to (verified addresses only)"),
+    Check("pgp", "PGP keys", "keyserver.ubuntu.com", "tech", "signin", pgp_keys, known=["test@gmail.com"],
+          note="Public keys for the address on the keyserver pool: names and other addresses"),
+    Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
+          note="Asked through Pandora's app API: its website lets only browsers in"),
+    # direct: the operator's MapMy token (when set) must never go through the proxy pool
+    Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
+          direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+    Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
+          note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
+    # not self-tested: every test would be a lookup on the operator's own Google session
+    Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
+          note="Uses your GHunt session, once allowed in Email finder"),
+]
+
+
+# ---------------------------------------------------------------------------
+# The list of checks
+# ---------------------------------------------------------------------------
+
+_loaded: dict[str, Any] = {"mtime": None, "checks": []}
+
+
+def all_checks() -> list[Check]:
+    """The data checks (read again when the file changes) and the ones in code."""
+    try:
+        mtime = CHECKS_FILE.stat().st_mtime
+    except OSError:
+        mtime = None
+    if _loaded["mtime"] != mtime:
+        checks = []
+        try:
+            for spec in (yaml.safe_load(CHECKS_FILE.read_text(encoding="utf-8")) or {}).get("checks") or []:
+                try:
+                    checks.append(data_check(spec))
+                except (KeyError, TypeError) as e:
+                    logger.warning("Email check %s can't be read: %s", spec.get("id") if isinstance(spec, dict) else spec, e)
+        except (OSError, yaml.YAMLError) as e:
+            logger.warning("Email checks can't be read: %s", e)
+        _loaded.update(mtime=mtime, checks=checks)
+    return _loaded["checks"] + CODE_CHECKS
+
+
+def find_checks(ids: Optional[list[str]]) -> list[Check]:
+    checks = all_checks()
+    if not ids:
+        return checks
+    wanted = {i.strip().lower() for i in ids}
+    return [c for c in checks if c.id in wanted]
+
+
+# ---------------------------------------------------------------------------
+# Self-test
+# ---------------------------------------------------------------------------
+
+class Health:
+    def __init__(self, path: Path = HEALTH_FILE):
+        self.path = path
+        self.entries: dict[str, dict[str, Any]] = {}
+        self.loaded_mtime: Optional[float] = None
+
+    def load(self) -> None:
+        try:
+            mtime = self.path.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self.loaded_mtime:
+            return
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            self.entries = data if isinstance(data, dict) else {}
+            self.loaded_mtime = mtime
+        except (OSError, ValueError):
+            logger.warning("%s can't be read; the checks are tested again", self.path)
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.entries, indent=1, sort_keys=True), encoding="utf-8")
+        tmp.replace(self.path)
+        self.loaded_mtime = self.path.stat().st_mtime
+
+    def get(self, check_id: str) -> Optional[dict[str, Any]]:
+        self.load()
+        return self.entries.get(check_id)
+
+    def usable(self, check: Check) -> bool:
+        """Left out only when it said a made-up address is registered (every answer false). One that
+        missed a registered address is asked, but its "not registered" counts as couldn't tell."""
+        entry = self.get(check.id)
+        return not (entry and entry.get("status") == SAYS_YES)
+
+    def due(self, check: Check) -> bool:
+        entry = self.get(check.id)
+        return not entry or time.time() - float(entry.get("at") or 0) >= RETEST_DAYS * 86400
+
+
+health = Health()
+
+
+def made_up_address() -> str:
+    return "".join(random.choices(string.ascii_lowercase, k=10)) + "".join(random.choices(string.digits, k=4)) + \
+        "@gmail.com"
+
+
+async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
+    if check.steps and isinstance(http, BrowserClient):
+        # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
+        async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct) as own:
+            return await check.run(email, own)
+    return await check.run(email, http)
+
+
+async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
+    try:
+        return await asyncio.wait_for(_run(check, email, http), CHECK_TIMEOUT)
+    except (asyncio.TimeoutError, RequestTimeout):
+        return Answer(ERROR, "Timeout")
+    except CheckError as e:
+        return Answer(ERROR, str(e))
+    except RequestError:
+        return Answer(ERROR, "The site could not be reached")
+    except Exception as e:  # noqa: BLE001 - a broken check never stops the others
+        logger.warning("Email check %s failed", check.id, exc_info=True)
+        return Answer(ERROR, f"The check failed ({type(e).__name__})")
+
+
+async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
+    """What the self-test says about one check (also saved)."""
+    fake = await _ask(check, made_up_address(), http)
+    if fake.status == SKIPPED:
+        return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
+    known = None
+    for address in check.known:
+        known = await _ask(check, address, http)
+        if known.status == REGISTERED:
+            break
+    if fake.status == REGISTERED:
+        status, detail = SAYS_YES, "A made-up address came back as registered: every answer would be wrong"
+    elif fake.status == ERROR or (known and known.status == ERROR):
+        status, detail = BLOCKED, (fake.reason if fake.status == ERROR else known.reason if known else None)
+    elif known is None:
+        status, detail = OK, "No known address to test with: only made-up ones are checked"
+    elif known.status != REGISTERED:
+        status, detail = MISSES, "An address registered there came back as not registered"
+    else:
+        status, detail = OK, None
+    return {"status": status, "at": time.time(), **({"detail": detail} if detail else {})}
+
+
+async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))]
+    if not checks:
+        return {}
+    results: dict[str, dict[str, Any]] = {}
+    async with BrowserClient(timeout=15) as http, BrowserClient(timeout=15, direct=True) as direct:
+        limit = asyncio.Semaphore(6)
+
+        async def one(check: Check):
+            async with limit:
+                results[check.id] = await test_check(check, direct if check.direct else http)
+
+        await asyncio.gather(*(one(c) for c in checks))
+    health.load()
+    health.entries.update(results)
+    await asyncio.to_thread(health.save)
+    return results
+
+
+async def run_forever() -> None:
+    """In the app's background: test the checks that are due now and then."""
+    from services import site_health
+    await asyncio.sleep(START_DELAY)
+    while True:
+        if site_health.enabled():
+            try:
+                await self_test(only_due=True)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Email checks self-test failed: %s", e)
+        await asyncio.sleep(ROUND_EVERY)
+
+
+def checks_status() -> list[dict[str, Any]]:
+    """Each check with what its last self-test said."""
+    out = []
+    for check in all_checks():
+        entry = health.get(check.id) or {}
+        out.append({**check.info(), "health": entry.get("status"), "health_detail": entry.get("detail"),
+                    "tested_at": entry.get("at")})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------------------
+
+def sse(event_type: str, data: dict[str, Any]) -> str:
+    return f"data: {json.dumps({'event_type': event_type, 'data': data})}\n\n"
+
+
+def _result(check: Check, answer: Answer, ms: int) -> dict[str, Any]:
+    out = {**check.info(), "status": answer.status, "ms": ms}
+    if answer.reason:
+        out["reason"] = answer.reason
+    if answer.details:
+        out["details"] = answer.details
+    if answer.url:
+        out["url"] = answer.url
+    return out
+
+
+async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[dict[str, Any]]:
+    """Events as the sites answer: started, site_result (one per check), completed.
+    ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
+    email = email.strip()
+    checks = find_checks(ids)
+    left_out = [c for c in checks if not health.usable(c)]
+    checks = [c for c in checks if health.usable(c)]
+    started = time.monotonic()
+    yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks],
+                                             "left_out": [{**c.info(), "reason": (health.get(c.id) or {}).get("detail")}
+                                                          for c in left_out]}}
+    counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
+    queue: asyncio.Queue = asyncio.Queue()
+    async with BrowserClient(timeout=15) as http, BrowserClient(timeout=15, direct=True) as direct:
+        limit = asyncio.Semaphore(MAX_PARALLEL)
+
+        async def one(check: Check):
+            async with limit:
+                began = time.monotonic()
+                answer = await _ask(check, email, direct if check.direct else http)
+                if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
+                    # its self-test saw it miss a registered address: its "no" proves nothing
+                    answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
+                                           "registered there, so that isn't trusted")
+                await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
+
+        tasks = [asyncio.create_task(one(c)) for c in checks]
+        try:
+            for _ in tasks:
+                result = await queue.get()
+                counts[result["status"]] = counts.get(result["status"], 0) + 1
+                yield {"event_type": "site_result", "data": result}
+        finally:
+            for task in tasks:
+                task.cancel()
+    yield {"event_type": "completed", "data": {**counts, "email": email,
+                                               "duration": round(time.monotonic() - started, 1)}}
+
+
+def valid_email(value: str) -> Optional[str]:
+    value = (value or "").strip()
+    return value if EMAIL_RE.match(value) and len(value) <= 254 else None
+
+
+def _set_path(target: Any, path: str, value: Any) -> None:
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]", path)
+    node = target
+    for i, part in enumerate(parts):
+        last, nxt = i == len(parts) - 1, None if i == len(parts) - 1 else ([] if parts[i + 1].startswith("[") else {})
+        if part.startswith("["):
+            index = int(part[1:-1])
+            node.extend([None] * (index + 1 - len(node)))
+            if last:
+                node[index] = value
+            else:
+                node[index] = node[index] if node[index] is not None else nxt
+                node = node[index]
+        elif last:
+            node[part] = value
+        else:
+            node = node.setdefault(part, nxt)
+
+
+def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
+    """[status, body] with only what the check's rules read (no names, usernames or profiles),
+    for tests/data/email_check_answers.json."""
+    rules = []
+    for key in ("registered", "not_registered", "unclear"):
+        value = spec.get(key) or []
+        rules += [r for r in (value if isinstance(value, list) else [value]) if isinstance(r, dict)]
+    top = list(rules)
+    rules += [inner for r in rules for inner in r.get("all") or [] if isinstance(inner, dict)]
+    try:
+        data = json.loads(body) if body.strip()[:1] in ("{", "[") else None
+    except ValueError:
+        data = None
+    # a rule on the text itself that this answer meets, in the order they are tried: keep its texts
+    for rule in top:
+        parts = [r for r in rule.get("all") or [rule] if isinstance(r, dict)]
+        if parts and all("json" not in r and "contains" in r and str(r["contains"]) in body for r in parts):
+            return [status, " … ".join(str(r["contains"]) for r in parts)]
+    if data is not None and any("json" in r for r in rules):
+        out: Any = [] if isinstance(data, list) else {}
+        paths = [str(r["json"]) for r in rules if "json" in r]
+        for rule in (r for r in rules if "json" in r):
+            if "[*]." in str(rule["json"]):
+                # a list read item by item: keep each item's read field, as a list
+                head, rest = str(rule["json"]).split("[*].", 1)
+                items = _path(data, head)
+                if isinstance(items, list):
+                    kept = _path(out, head) if isinstance(_path(out, head), list) else [{} for _ in items]
+                    for item, keep in zip(items, kept, strict=False):
+                        if isinstance(item, dict) and _path(item, rest) is not None:
+                            _set_path(keep, rest, _path(item, rest))
+                    _set_path(out, head, kept)
+                continue
+            value = _path(data, rule["json"])
+            if value not in ([], {}) and any(other.startswith((str(rule["json"]) + ".", str(rule["json"]) + "["))
+                                             for other in paths):
+                continue    # a deeper rule keeps what is under it
+            if value is None:
+                continue
+            if isinstance(value, (dict, list)) and not ("contains" in rule and isinstance(value, list)
+                                                         and all(isinstance(v, str) for v in value)):
+                value = ([] if not value else ["x"]) if "empty" in rule else "x"
+            elif "exists" in rule:
+                value = "x"
+            _set_path(out, rule["json"], value[:200] if isinstance(value, str) else value)
+        return [status, out]
+    for rule in rules:
+        if "body" in rule and body.strip() == str(rule["body"]):
+            return [status, body.strip()]
+    return [status, " … ".join(str(r["contains"]) for r in rules
+                               if "contains" in r and "json" not in r and str(r["contains"]) in body)]
+
+
+async def record(ids: list[str]) -> dict[str, Any]:
+    """Each data check's answer for its known address and a made-up one, pruned."""
+    out: dict[str, Any] = {}
+    for check in [c for c in find_checks(ids) if c.spec]:
+        row: dict[str, Any] = {}
+        for label, address in ((REGISTERED, (check.known or ["test@gmail.com"])[0]), (NOT_REGISTERED, made_up_address())):
+            seen: list[BrowserResponse] = []
+            async with BrowserClient(timeout=15, sticky=True) as http:
+                asked = http.request
+
+                async def keep(*a, asked=asked, seen=seen, **k):
+                    response = await asked(*a, **k)
+                    seen.append(response)
+                    return response
+                http.request = keep     # type: ignore[method-assign]
+                answer = await _ask(Check(**{**check.__dict__, "steps": False}), address, http)
+            if answer.status != label or not seen:
+                row = {"problem": f"{label}: {answer.status} {answer.reason or ''}".strip()}
+                break
+            row[label] = pruned_answer(check.spec, seen[-1].status_code, seen[-1].text)
+        out[check.id] = row
+    return out
+
+
+async def _cli(args: list[str]) -> None:
+    if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
+        async for event in search(args[1]):
+            if event["event_type"] == "site_result":
+                d = event["data"]
+                print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")
+    elif args[:1] == ["record"] and len(args) > 1:
+        print(json.dumps(await record(args[1:]), ensure_ascii=False, indent=1))
+    elif args[:1] == ["selftest"]:
+        for check_id, entry in sorted((await self_test(args[1:] or None)).items()):
+            print(f"{check_id:14} {entry['status']:10} {entry.get('detail') or ''}")
+    else:
+        print((__doc__ or "").split("Run from the command line:")[1])
+
+
+if __name__ == "__main__":
+    asyncio.run(_cli(sys.argv[1:]))

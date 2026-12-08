@@ -1,0 +1,2678 @@
+# Email accounts (services/email_accounts.py): the sites an email address is registered on.
+#
+# Each check asks the site the way its own sign-up page ("is this email taken?") or sign-in
+# page ("does this account exist?") does. Never a password reset or recovery: nothing
+# reaches the address's owner. A site that only tells through a reset is left out, and so is
+# one that would need a sign-up form that could succeed: a form is only sent when it can't
+# (no username, a one-character password), so no account is ever made.
+#
+#   id, name, site, category
+#   method: signup | signin                what the site is asked
+#   tokens:                                what the sign-up page hands out first, in order
+#     name: {url, cookie: name | pattern: regex (its first group) | json: path}
+#                                          then {name} in the request (one client: same cookies, one IP)
+#   request:
+#     method: GET | POST
+#     url: ...                             {email} the address (URL-encoded here), {md5},
+#                                          {sha256} its hashes, {random} a made-up name
+#     query / json / form: {...}           the same, and the tokens
+#     headers: {...}
+#   registered / not_registered: when the answer means it. A set of conditions that must
+#     all hold, or a list of such sets (any one):
+#     status: 200 | [200, 226]             the HTTP status
+#     json: a.b[0].c                       a value in the JSON answer, compared with
+#       equals: x | in: [x, y] | exists: true | contains: text | empty: true | gt: n | lt: n
+#     body: text                           the whole answer, trimmed
+#     contains: text                       (without json:) somewhere in the answer
+#     all: [set, set]                      several sets that must all hold (two JSON fields)
+#   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
+#   reason: json path                      the site's own words when the answer is neither
+#   details: {label: json path}            kept from a registered answer
+#   cannot_create: why                     required for a request to a register, sign-up, create or
+#                                          join endpoint: why it can't make an account (no username,
+#                                          a password the site refuses...). A sign-up that went through
+#                                          would email the owner (Bunny's did: no password was sent)
+#   known: [address]                       registered there, for the self-test: generic
+#                                          throwaway addresses only, never a real person's
+#
+# Sites that need code (Gravatar, GitHub, PGP keys, Microsoft, Google) are in
+# services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py with
+# the answers the site gave when it was added (December 2026): to add a site, write it here,
+# run python -m services.email_accounts selftest <id>, then record <id> and put the answers
+# in tests/data/email_check_answers.json.
+#
+# Many were found through user-scanner (https://github.com/kaifcodec/user-scanner, MIT License,
+# copyright Kaif) and holehe; each was tried live and written again here.
+
+checks:
+  - id: spotify
+    name: Spotify
+    site: spotify.com
+    category: music
+    method: signup
+    request:
+      method: GET
+      url: https://spclient.wg.spotify.com/signup/public/v1/account
+      query: {validate: "1", email: "{email}"}
+    registered: {json: status, equals: 20}
+    not_registered: {json: status, equals: 1}
+    known: [test@test.com, example@gmail.com]
+
+  - id: twitter
+    name: X (Twitter)
+    site: x.com
+    category: social
+    method: signup
+    request:
+      method: GET
+      url: https://api.x.com/i/users/email_available.json
+      query: {email: "{email}"}
+    registered: {json: taken, equals: true}
+    not_registered: {json: taken, equals: false}
+    known: [test@gmail.com]
+
+  - id: firefox
+    name: Firefox account
+    site: mozilla.org
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://api.accounts.firefox.com/v1/account/status
+      json: {email: "{email}"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    known: [test@gmail.com]
+
+  - id: chess
+    name: Chess.com
+    site: chess.com
+    category: gaming
+    method: signup
+    request:
+      method: GET
+      url: https://www.chess.com/callback/email/available
+      query: {email: "{email}"}
+    registered: {json: isEmailAvailable, equals: false}
+    not_registered: {json: isEmailAvailable, equals: true}
+    known: [test@gmail.com]
+
+  - id: adobe
+    name: Adobe
+    site: adobe.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://auth.services.adobe.com/signin/v2/users/accounts
+      json: {username: "{email}"}
+      headers: {X-IMS-ClientId: adobedotcom2}
+    registered: {status: 200, json: "[0].type", exists: true}
+    not_registered: {status: 200, body: "[]"}
+    details:
+      Account type: '[0].type'
+      Status: '[0].status.code'
+      Picture: '[0].images.230'
+    known: [test@gmail.com]
+
+  - id: snapchat
+    name: Snapchat (Bitmoji)
+    site: snapchat.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://bitmoji.api.snapchat.com/api/user/find
+      json: {email: "{email}"}
+    registered: {status: 200, json: account_type, exists: true}
+    not_registered: {status: 204}
+    details: {Account type: account_type}
+    known: [test@gmail.com]
+
+  - id: lastpass
+    name: LastPass
+    site: lastpass.com
+    category: tech
+    method: signup
+    request:
+      method: GET
+      url: https://lastpass.com/create_account.php
+      query: {check: avail, skipcontent: "1", mistype: "1", username: "{email}"}
+    registered: {status: 200, body: "no"}
+    not_registered: {status: 200, body: "ok"}
+    known: [test@gmail.com]
+
+  - id: freelancer
+    name: Freelancer
+    site: freelancer.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://www.freelancer.com/api/users/0.1/users/check
+      query: {compact: "true", new_errors: "true"}
+      json: {user: {email: "{email}"}}
+    registered: {status: 409, contains: EMAIL_ALREADY_IN_USE}
+    not_registered: {status: 200, json: status, equals: success}
+    known: [test@gmail.com]
+
+  - id: plurk
+    name: Plurk
+    site: plurk.com
+    category: social
+    method: signup
+    request:
+      method: POST
+      url: https://www.plurk.com/Users/isEmailFound
+      form: {email: "{email}"}
+    registered: {status: 200, body: "True"}
+    not_registered: {status: 200, body: "False"}
+    known: [test@gmail.com]
+
+  - id: replit
+    name: Replit
+    site: replit.com
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://replit.com/data/user/exists
+      json: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://replit.com/signup"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    known: [test@gmail.com]
+
+  - id: mewe
+    name: MeWe
+    site: mewe.com
+    category: social
+    method: signup
+    request:
+      method: GET
+      url: https://mewe.com/api/v2/auth/checkEmail
+      query: {email: "{email}"}
+    registered: {json: errorCode, equals: 109}
+    not_registered: {json: message, equals: ok}
+    known: [test@gmail.com]
+
+  - id: xvideos
+    name: XVideos
+    site: xvideos.com
+    category: adult
+    method: signup
+    request:
+      method: GET
+      url: https://www.xvideos.com/account/checkemail
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest}
+    registered: {json: code, equals: 1}
+    not_registered: {json: result, equals: true}
+    known: [test@gmail.com]
+
+  - id: xnxx
+    name: XNXX
+    site: xnxx.com
+    category: adult
+    method: signup
+    request:
+      method: GET
+      url: https://www.xnxx.com/account/checkemail
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest}
+    registered: {json: code, equals: 1}
+    not_registered: {json: result, equals: true}
+    known: [test@gmail.com]
+
+  - id: pornhub
+    name: Pornhub
+    site: pornhub.com
+    category: adult
+    method: signup
+    note: Says nothing about addresses it treats as undeliverable (test@gmail.com among them)
+    tokens:
+      token: {url: "https://www.pornhub.com/signup", pattern: 'create_account_check\?token=([A-Za-z0-9_.-]+)'}
+    request:
+      method: POST
+      url: https://www.pornhub.com/api/v1/user/create_account_check
+      query: {token: "{token}"}
+      form: {check_what: email, email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://www.pornhub.com/signup"}
+    registered: [{json: error_message, contains: taken}, {json: error_message, contains: already}]
+    not_registered: {json: email, equals: create_account_passed}
+    reason: error_message
+    known: []
+
+  - id: tumblr
+    name: Tumblr
+    site: tumblr.com
+    category: social
+    method: signup
+    # the sign-up form's validation only (nothing is created): a registered address is refused
+    # first ("User already exists"); a free one gets as far as the password, left too short
+    tokens:
+      key: {url: "https://www.tumblr.com/register", pattern: '"API_TOKEN":"([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.tumblr.com/api/v2/register/account/validate
+      json: {email: "{email}", tumblelog: "{random}", password: "{random}{random}"}
+      headers: {Authorization: "Bearer {key}", Origin: "https://www.tumblr.com", Referer: "https://www.tumblr.com/register"}
+    registered: {json: response.code, equals: 2}
+    not_registered: {json: response.code, equals: 1030}
+    reason: response.error
+    known: [test@gmail.com]
+
+  - id: wordpress
+    name: WordPress.com
+    site: wordpress.com
+    category: social
+    method: signin
+    request:
+      method: GET
+      url: https://public-api.wordpress.com/rest/v1.1/users/{email}/auth-options
+    registered: {json: error, equals: email_login_not_allowed}
+    not_registered: {status: 404, json: error, equals: unknown_user}
+    known: [test@gmail.com]
+
+  - id: atlassian
+    name: Atlassian (Jira, Trello, Bitbucket)
+    site: atlassian.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://id.atlassian.com/rest/check-username
+      json: {username: "{email}"}
+    # a password account answers no_action; one that can also sign in with Google, Microsoft,
+    # Apple or Slack answers social_login, with which ones in "identities"
+    registered: {json: action, in: [no_action, social_login]}
+    not_registered: {json: action, equals: signup}
+    details: {Signs in with: identities}
+    # an address on a domain that signs in through its company's own login (SSO): Atlassian
+    # sends every address there, made-up ones too, to that login and says nothing more
+    unclear:
+      - json: redirect_type
+        equals: sso
+        say: "The address's domain signs in to Atlassian through its company's own login (SSO), so Atlassian doesn't say whether this address has an account"
+      - json: action
+        equals: redirect
+        say: Atlassian sends this address to another sign-in and doesn't say whether it has an account
+    reason: action
+    known: [test@gmail.com]
+
+  - id: zoho
+    name: Zoho
+    site: zoho.com
+    category: work
+    method: signin
+    tokens:
+      csrf: {url: "https://accounts.zoho.com/signin", cookie: iamcsr}
+    request:
+      method: POST
+      url: https://accounts.zoho.com/signin/v2/lookup/{email}
+      form: {mode: primary, servicename: ZohoCRM}
+      headers: {X-ZCSRF-TOKEN: "iamcsrcoo={csrf}", Origin: "https://accounts.zoho.com", Referer: "https://accounts.zoho.com/signin"}
+    registered: {json: lookup.loginid, exists: true}
+    not_registered: {json: "errors[0].code", equals: U401}
+    details:
+      Organisation: 'lookup.org_name'
+      Admin: 'lookup.admin'
+      Signs in with: 'lookup.modes.allowed_modes'
+    known: [test@gmail.com]
+
+  - id: insightly
+    name: Insightly
+    site: insightly.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://accounts.insightly.com/signup/isemailvalid
+      form: {emailaddress: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://accounts.insightly.com/?plan=trial", Origin: "https://accounts.insightly.com"}
+    registered: {contains: An account exists for this address}
+    not_registered: {status: 200, body: "true"}
+    known: [test@gmail.com]
+
+  - id: edx
+    name: edX
+    site: edx.org
+    category: learning
+    method: signup
+    request:
+      method: POST
+      url: https://courses.edx.org/api/user/v1/validation/registration
+      form: {email: "{email}"}
+    registered: {json: validation_decisions.email, contains: existing account}
+    not_registered: {json: validation_decisions.email, equals: ""}
+    known: [test@gmail.com]
+
+  - id: treehouse
+    name: Treehouse
+    site: teamtreehouse.com
+    category: learning
+    method: signup
+    tokens:
+      csrf: {url: "https://teamtreehouse.com/subscribe/new?trial=yes", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://teamtreehouse.com/account/email_address
+      form: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://teamtreehouse.com/subscribe/new?trial=yes"}
+    registered: {status: 422, contains: email address is taken}
+    not_registered: {json: success, equals: true}
+    known: [test@gmail.com]
+
+  - id: codepen
+    name: CodePen
+    site: codepen.io
+    category: tech
+    method: signup
+    tokens:
+      csrf: {url: "https://codepen.io/accounts/signup/user/free", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://codepen.io/accounts/duplicate_check
+      form: {attribute: email, value: "{email}", context: user}
+      headers: {X-CSRF-Token: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://codepen.io/accounts/signup/user/free"}
+    registered: {json: "payload.errors.email[0]", contains: already taken}
+    not_registered: {json: payload.errors.email, empty: true}
+    known: [test@gmail.com]
+
+  - id: devrant
+    name: devRant
+    site: devrant.com
+    category: tech
+    method: signup
+    cannot_create: 'No username and no password: devRant refuses it ("You must enter a username")'
+    # the sign-up form with no username or password: it can't create an account, and a
+    # registered address is refused before the missing username
+    request:
+      method: POST
+      url: https://devrant.com/api/users
+      form: {app: "3", type: "1", email: "{email}", username: "", password: "", guid: "", plat: "3", sid: "", seid: ""}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://devrant.com", Referer: "https://devrant.com/feed/top/month?login=1"}
+    registered: {json: error, contains: already registered}
+    not_registered: {json: error_field, equals: username}
+    reason: error
+    known: [test@gmail.com]
+
+  - id: smule
+    name: Smule
+    site: smule.com
+    category: music
+    method: signup
+    tokens:
+      csrf: {url: "https://www.smule.com/user/check_email", pattern: 'name="csrf-param" />\s*<meta content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.smule.com/user/check_email
+      form: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", Origin: "https://www.smule.com"}
+    registered: {json: email, equals: true}
+    not_registered: {json: email, equals: false}
+    known: [test@gmail.com]
+
+  - id: deezer
+    name: Deezer
+    site: deezer.com
+    category: music
+    method: signup
+    tokens:
+      api: {url: "https://www.deezer.com/ajax/gw-light.php?method=deezer.getUserData&input=3&api_version=1.0&api_token=", json: results.checkForm}
+    request:
+      method: POST
+      url: https://www.deezer.com/ajax/gw-light.php
+      query: {method: deezer.emailCheck, input: "3", api_version: "1.0", api_token: "{api}"}
+      json: {EMAIL: "{email}"}
+    registered: {json: results.availability, equals: false}
+    not_registered: {json: results.availability, equals: true}
+    known: [test@gmail.com]
+
+  - id: myspace
+    name: Myspace
+    site: myspace.com
+    category: social
+    method: signup
+    tokens:
+      csrf: {url: "https://myspace.com/signup/email", pattern: '<input name="csrf" type="hidden" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://myspace.com/ajax/account/validateemail
+      form: {email: "{email}"}
+      headers: {Hash: "{csrf}", X-Requested-With: XMLHttpRequest, Referer: "https://myspace.com/signup/email", Origin: "https://myspace.com"}
+    registered: {json: validationResult, equals: FailedDuplicateEmail}
+    not_registered: {json: validationResult, equals: Success}
+    reason: message
+    known: [test@gmail.com]
+
+  - id: eventbrite
+    name: Eventbrite
+    site: eventbrite.com
+    category: other
+    method: signin
+    tokens:
+      csrf: {url: "https://www.eventbrite.com/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://www.eventbrite.com/api/v3/users/lookup/
+      json: {email: "{email}", source_user_id: "", source_provider: ""}
+      headers: {X-Csrftoken: "{csrf}", Referer: "https://www.eventbrite.com/"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    details: {User ID: user_id, Signs in with: sign_in_methods}
+    known: [test@gmail.com]
+
+  - id: vrbo
+    name: Vrbo (Expedia Group)
+    site: vrbo.com
+    category: travel
+    method: signin
+    request:
+      method: POST
+      url: https://www.vrbo.com/auth/aam/v3/status
+      json: {emailAddress: "{email}"}
+      headers: {x-homeaway-site: vrbo, Origin: "https://www.vrbo.com"}
+    registered: {json: "authType[0]", equals: LOGIN_UMS}
+    not_registered: {json: "authType[0]", equals: SIGNUP}
+    known: [test@gmail.com]
+
+  - id: elmundo
+    name: El Mundo, Marca, Expansión
+    site: elmundo.es
+    category: news
+    method: signup
+    cannot_create: 'A one-character password, which Unidad Editorial always refuses'
+    # Unidad Editorial's registration with a one-character password, which it always refuses:
+    # a registered address is refused first (176), a free one for the password (001)
+    request:
+      method: POST
+      url: https://seguro.elmundo.es/ueregistro/v2/usuarios/registro
+      json: {email: "{email}", pass: "1", portal: 8, aceptaCondicionesLegales: true, aceptaEsMayorDeDieciseis: true, comunicacionesComerciales: []}
+    registered: {json: data.codigo, equals: "176"}
+    not_registered: {json: data.codigo, equals: "001"}
+    reason: data.descripcion
+    known: [test@gmail.com]
+
+  - id: diigo
+    name: Diigo
+    site: diigo.com
+    category: learning
+    method: signup
+    request:
+      method: GET
+      url: https://www.diigo.com/user_mana2/check_email
+      query: {email: "{email}"}
+    registered: {status: 200, body: "0"}
+    not_registered: {status: 200, body: "1"}
+    known: [test@gmail.com]
+
+  - id: proton
+    name: Proton Mail
+    site: proton.me
+    category: email
+    method: signin
+    note: Also an address on a custom domain hosted at Proton
+    request:
+      method: GET
+      url: https://api.protonmail.ch/pks/lookup
+      query: {op: index, search: "{email}"}
+    registered: {status: 200, contains: "pub:"}
+    not_registered: {status: 200, body: "info:1:0"}
+    known: [support@proton.me]
+
+  - id: dropbox
+    name: Dropbox
+    site: dropbox.com
+    category: tech
+    method: signin
+    # the sign-in page's question; it also says whether the address is another account's
+    # recovery address (then it is someone's too) and whether the account has a passkey
+    tokens:
+      csrf: {url: "https://www.dropbox.com/", cookie: t}
+    request:
+      method: POST
+      url: https://www.dropbox.com/2/account/check_user_with_email_exists
+      json: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", Origin: "https://www.dropbox.com", Referer: "https://www.dropbox.com/"}
+    registered: [{json: exists, equals: true}, {json: exists_as_recovery_email, equals: true}]
+    not_registered: {all: [{json: exists, equals: false}, {json: exists_as_recovery_email, equals: false}]}
+    details: {Account's own address: exists, Recovery address of an account: exists_as_recovery_email, Passkey: has_passkey}
+    reason: error_summary
+    known: [test@gmail.com]
+
+  - id: openpgp
+    name: keys.openpgp.org
+    site: keys.openpgp.org
+    category: tech
+    method: signin
+    note: Lists a key only for an address its owner verified by email, so a key here is theirs
+    request: {method: GET, url: "https://keys.openpgp.org/vks/v1/by-email/{email}"}
+    registered: {status: 200, contains: BEGIN PGP PUBLIC KEY BLOCK}
+    not_registered: {status: 404, contains: No key found}
+    known: [torbrowser@torproject.org]
+
+  - id: fiverr
+    name: Fiverr
+    site: fiverr.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://www.fiverr.com/validate_email
+      json: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://www.fiverr.com/join"}
+    registered: {json: "errorKeys[0][1]", equals: email_exists}
+    not_registered: {json: status, equals: success}
+    reason: "errors[0][1]"
+    known: [test@gmail.com]
+
+  - id: gitbook
+    name: GitBook
+    site: gitbook.com
+    category: tech
+    method: signin
+    request: {method: GET, url: "https://api.gitbook.com/v1/internal/signin/{email}/methods"}
+    registered: {json: "methods[0]", exists: true}
+    not_registered: {json: methods, empty: true}
+    details: {Signs in with: methods}
+    known: [test@gmail.com]
+
+  # found by watching each site's own login page check a made-up address
+  - id: grammarly
+    name: Grammarly
+    site: grammarly.com
+    category: work
+    method: signin
+    tokens:
+      csrf: {url: "https://www.grammarly.com/signin", cookie: csrf-token}
+    request:
+      method: POST
+      url: https://auth.grammarly.com/auth/v3/auth/info
+      json: {email: "{email}"}
+      headers: {x-csrf-token: "{csrf}", x-client-type: funnel, x-client-version: "1.3.296", Origin: "https://www.grammarly.com", Referer: "https://www.grammarly.com/signin"}
+    registered: {json: accountExists, equals: true}
+    not_registered: {json: accountExists, equals: false}
+    details: {Signs in with: loginType, Social login: hasSocialLogin, Passwordless: isPasswordlessUser}
+    known: [test@gmail.com]
+
+  - id: calendly
+    name: Calendly
+    site: calendly.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://calendly.com/api/authentication/lookup
+      query: {flow: login, email: "{email}", lang: en-US}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://calendly.com/login"}
+    registered: {json: authentication.type, exists: true}
+    not_registered: {all: [{json: flow, equals: login}, {json: authentication, exists: false}]}
+    details: {Name: name, Signs in with: authentication.name, Account: state}
+    known: [test@gmail.com]
+
+  - id: ted
+    name: TED
+    site: ted.com
+    category: learning
+    method: signin
+    tokens:
+      tok: {url: "https://auth.ted.com/users/new", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: GET
+      url: https://auth.ted.com/users/status.json
+      query: {cp: "0", authenticity_token: "{tok}", email: "{email}", context: ted.auth/sign-up}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://auth.ted.com/users/new"}
+    registered: {json: password_set, exists: true}
+    not_registered: {status: 200, body: "{}"}
+    details: {Password: password_set, Google: google, Facebook: facebook, Apple: apple}
+    known: [test@gmail.com]
+
+  - id: ubiquiti
+    name: Ubiquiti (UniFi)
+    site: ui.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://sso.ui.com/api/sso/v1/login/email
+      json: {user: "{email}", return_to: "https://account.ui.com/login", remember_me: true}
+      headers: {Origin: "https://account.ui.com", Referer: "https://account.ui.com/"}
+    registered: {json: user_exists, equals: true}
+    not_registered: {json: user_exists, equals: false}
+    details: {Signs in with: login_methods, Company sign-in: enforce_idp}
+    known: [test@gmail.com]
+
+  - id: hubspot
+    name: HubSpot
+    site: hubspot.com
+    category: work
+    method: signin
+    # the login page's first step (only the address): which ways the account can sign in
+    request:
+      method: POST
+      url: https://app.hubspot.com/api/login-requirements/login
+      query: {hs_static_app: LoginUI, hs_static_app_version: "1.16294"}
+      json: {email: "{email}"}
+      headers: {Origin: "https://app.hubspot.com", Referer: "https://app.hubspot.com/login"}
+    registered: {status: 200, json: userId, exists: true}
+    not_registered: {json: status, equals: INVALID_USER}
+    details: {User ID: userId, Signs in with: loginTypes, Portal: portalId, SSO portal: ssoPortal, Last used: lastUsedAt|date}
+    known: [test@gmail.com]
+
+  - id: telerik
+    name: Telerik / Progress
+    site: telerik.com
+    category: tech
+    method: signin
+    # the login page's account lookup: the name and industry the account gave, when it gave them
+    request:
+      method: GET
+      url: https://identity.telerik.com/client-api/users
+      query: {email: "{email}"}
+      headers: {Origin: "https://www.telerik.com", Referer: "https://www.telerik.com/login/"}
+    registered: {status: 200, json: hasPassword, exists: true}
+    not_registered: {status: 404}
+    details: {First name: firstName, Last name: lastName, Industry: industry, Single sign-on: ssoProvider, Password: hasPassword}
+    known: [test@gmail.com]
+
+  - id: zapier
+    name: Zapier
+    site: zapier.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://zapier.com/api/v4/account-discovery
+      query:
+        email: '{email}'
+      headers:
+        x-requested-with: XMLHttpRequest
+    registered:
+      json: account.id
+      exists: true
+    not_registered:
+      status: 200
+      contains: '"account":null'
+    details:
+      Single sign-on: account.sso_url
+    known:
+    - test@gmail.com
+  - id: box
+    name: Box
+    site: box.com
+    category: work
+    method: signup
+    tokens:
+      rt:
+        url: https://account.box.com/signup/personal
+        pattern: '"requestToken":"([0-9a-f]+)"'
+    request:
+      method: POST
+      url: https://account.box.com/app-api/onlinesalesapp/account/validate-new-email
+      json:
+        email: '{email}'
+      headers:
+        request-token: '{rt}'
+        x-request-token: '{rt}'
+        x-requesting-application: money-client
+    registered:
+      json: errors[0]
+      equals: email_taken
+    not_registered:
+      json: errors
+      empty: true
+    known:
+    - test@gmail.com
+  - id: loom
+    name: Loom
+    site: loom.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://id.atlassian.com/gateway/api/graphql
+      json:
+        operationName: GetPrimaryAuthTypeForEmail
+        variables:
+          email: '{email}'
+        query: 'query GetPrimaryAuthTypeForEmail($email: String!) { loomUnauthenticated_primaryAuthTypeForEmail(email: $email)
+          { authType redirectUri } }'
+      headers:
+        origin: https://www.loom.com
+        referer: https://www.loom.com/
+    registered:
+      json: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+      in:
+      - atlassian
+      - username
+    not_registered:
+      json: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+      equals: none
+    details:
+      Signs in with: data.loomUnauthenticated_primaryAuthTypeForEmail.authType
+    known:
+    - test@gmail.com
+
+  - id: flipkart
+    name: Flipkart
+    site: flipkart.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://2.rome.api.flipkart.com/api/6/user/signup/status
+      json:
+        loginId:
+        - '{email}'
+        supportAllStates: true
+      headers:
+        X-User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36
+          FKUA/website/42/website/Desktop
+        Origin: https://www.flipkart.com
+        Referer: https://www.flipkart.com/
+    registered:
+    - contains: '":"NOT_VERIFIED"'
+    - contains: '":"VERIFIED"'
+    - contains: '":"BLOCKED"'
+    not_registered:
+      contains: '":"NOT_FOUND"'
+    unclear:
+    - contains: '":"GUEST"'
+      say: Flipkart knows this address only as a guest checkout, not an account
+    known:
+    - test@gmail.com
+
+  - id: hackerearth
+    name: HackerEarth
+    site: hackerearth.com
+    category: dev
+    method: signup
+    request:
+      method: POST
+      url: https://www.hackerearth.com/api/v1/sparta/auth/signup/
+      query:
+        sxhr: 'true'
+        next: /community/dashboard/
+      json:
+        first_name: Dex
+        last_name: Code
+        email: '{email}'
+        password: ''
+        policy_accepted: true
+        next: /community/dashboard/
+      headers:
+        Origin: https://www.hackerearth.com
+        Referer: https://www.hackerearth.com
+    cannot_create: the password is empty, which the site refuses ("This field is required")
+    registered:
+      json: errors.email
+      contains: already registered
+    not_registered:
+      json: errors.password
+      exists: true
+    known:
+    - test@gmail.com
+  - id: wondershare
+    name: Wondershare
+    site: wondershare.com
+    category: dev
+    method: signup
+    tokens:
+      csrf:
+        url: https://accounts.wondershare.com/api/v3/csrf-token
+        cookie: req_identity
+    request:
+      method: PUT
+      url: https://accounts.wondershare.com/api/v3/account/inspect
+      json:
+        email: '{email}'
+      headers:
+        x-csrf-token: '{csrf}'
+        Origin: https://accounts.wondershare.com
+        Referer: https://accounts.wondershare.com/m/register
+        x-lang: en-us
+    registered:
+      json: data.exist
+      equals: 1
+    not_registered:
+      json: data.exist
+      equals: 2
+    known:
+    - test@gmail.com
+  - id: fitnessblender
+    name: Fitness Blender
+    site: fitnessblender.com
+    category: fitness
+    method: signup
+    tokens:
+      csrf:
+        url: https://www.fitnessblender.com
+        cookie: XSRF-TOKEN
+    request:
+      method: POST
+      url: https://www.fitnessblender.com/api/v1/validate/unique-email
+      json:
+        email: '{email}'
+        force: 0
+      headers:
+        x-csrf-token: '{csrf}'
+        X-Requested-With: XMLHttpRequest
+        Origin: https://www.fitnessblender.com
+        Referer: https://www.fitnessblender.com/join
+    registered:
+      json: message
+      contains: already registered
+    not_registered:
+      json: status
+      equals: success
+    known:
+    - test@gmail.com
+  - id: secondline
+    name: SecondLine
+    site: autobizline.com
+    category: other
+    method: signin
+    request:
+      method: POST
+      url: https://autobizline.com/secondline/user/has_user/
+      form:
+        api_token: S(FNMSLDFKSD)FLKSlsdflkladf09asdfsafdasdf90123iksf=!@*#
+        from_channel: android
+        device_id: '{random}'
+        user_number: '{email}'
+    registered:
+      all:
+      - json: result
+        equals: success
+      - json: has_user
+        equals: 'yes'
+    not_registered:
+      all:
+      - json: result
+        equals: success
+      - json: has_user
+        equals: 'no'
+      - json: has_account
+        equals: 'no'
+    known:
+    - test@test.com
+  - id: femometer
+    name: Femometer
+    site: femometer.com
+    category: health
+    method: signin
+    request:
+      method: GET
+      url: https://api.femometer.com/v1/user_location
+      query:
+        country_code: '0'
+        phone_no: '0'
+        email: '{email}'
+        app_flag: '1'
+        language: '2'
+        localTimezone: UTC
+        app_version: 5.43.5(4260)
+        platform_type: '1'
+        isGooglePlay: 'true'
+    registered:
+      json: userId
+      gt: 0
+    not_registered:
+      json: userId
+      equals: 0
+    details:
+      User id: userId
+      Server: url
+    known:
+    - test@gmail.com
+  - id: huggingface
+    name: Hugging Face
+    site: huggingface.co
+    category: dev
+    method: signup
+    request:
+      method: POST
+      url: https://huggingface.co/api/check-user-email
+      json:
+        email: '{email}'
+      headers:
+        Referer: https://huggingface.co/join
+    registered:
+      json: error
+      contains: already exists
+    not_registered:
+      json: success
+      contains: available
+    known:
+    - test@gmail.com
+  - id: babbel
+    name: Babbel
+    site: babbel.com
+    category: learning
+    method: signup
+    request:
+      method: POST
+      url: https://api.babbel.io/gamma/v2/en/users/
+      json:
+        user:
+          email: '{email}'
+          locale: ''
+          learn_language_alpha3: QMS
+          email_validated: false
+          privacy_policy: false
+          terms_and_conditions: false
+          password: ''
+          firstname: nopi
+          captcha: {}
+      headers:
+        Accept: application/json
+        x-device-udid: '{random}'
+    cannot_create: no password, and the privacy policy and terms are not accepted, so the site refuses (422)
+    registered:
+      status: 422
+      contains: already r
+    not_registered:
+      status: 422
+      contains: '"attribute":"password"'
+    known:
+    - test@gmail.com
+
+  - id: alison
+    name: Alison
+    site: alison.com
+    category: learning
+    method: signup
+    cannot_create: "No first or last name and no password: Alison refuses the form (\"... field is required\")"
+    tokens:
+      tok: {url: "https://alison.com/register", pattern: 'name="_token"\s+value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://alison.com/register
+      form: {_token: "{tok}", firstname: "", lastname: "", signup_email: "{email}", signup_password: "", signup_tc_social: "1", current: "https://alison.com", route_name: site.home}
+      headers: {Origin: "https://alison.com", Referer: "https://alison.com/"}
+    registered: {contains: The signup email has already been taken}
+    not_registered: {contains: The signup password field is required}
+    known: [test@gmail.com]
+  # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
+  # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
+  - id: boo
+    name: Boo
+    site: boo.world
+    category: dating
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0"}
+      json: {identifier: "{email}", continueUri: "https://boo.world/"}
+      headers: {Origin: "https://boo.world", Referer: "https://boo.world/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@test.com]
+  - id: inkitt
+    name: Inkitt
+    site: inkitt.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAuIEemKjahqN3uMSD5mdAJQ5rT_t3aFSU"}
+      json: {identifier: "{email}", continueUri: "https://inkitt.com/"}
+      headers: {Origin: "https://inkitt.com", Referer: "https://inkitt.com/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: quillbot
+    name: QuillBot
+    site: quillbot.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAhX7hgWsGjY-Lo6eqwJmuRU2xxNRTY7kQ"}
+      json: {identifier: "{email}", continueUri: "https://quillbot.com/"}
+      headers: {Origin: "https://quillbot.com", Referer: "https://quillbot.com/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+
+  - id: bunny
+    name: Bunny.net
+    site: bunny.net
+    category: tech
+    method: signup
+    # Bunny's registration with a one-character password. Bunny checks the address first
+    # ("already in use"), then the password; with no password at all it accepts a
+    # passwordless sign-up and emails the address, so the password is never left out
+    # (checked with a Gmail alias, December 2026: no mail with it, a confirmation without).
+    cannot_create: Bunny wants passwords of 12+ characters; the check sends one character
+    request:
+      method: POST
+      url: https://api.bunny.net/auth/register
+      json: {Email: "{email}", Password: "1"}
+      headers: {Origin: "https://dash.bunny.net", Referer: "https://dash.bunny.net/"}
+    registered: {json: Message, contains: already in use}
+    not_registered: {json: Message, contains: Passwords must be at least}
+    reason: Message
+    known: [test@gmail.com]
+
+  - id: plex
+    name: Plex
+    site: plex.tv
+    category: entertainment
+    method: signup
+    # Plex's own sign-up call with a one-character password: it reports a taken address next
+    # to the password error (checked with a Gmail alias, December 2026: no mail).
+    cannot_create: Plex wants passwords of 10+ characters; the check sends one character
+    request:
+      method: POST
+      url: https://plex.tv/api/v2/users
+      form: {email: "{email}", password: "1"}
+      headers: {X-Plex-Client-Identifier: "{random}", X-Plex-Product: Plex Web, Accept: application/json, Origin: "https://app.plex.tv"}
+    registered: {json: "errors[*].code", contains: "1011"}
+    not_registered: {json: "errors[*].field", equals: password}
+    known: [test@gmail.com]
+
+  - id: zoom
+    name: Zoom
+    site: zoom.us
+    category: work
+    method: signin
+    # The sign-in page's first step (the address only, before the password): how the account
+    # signs in, or "having trouble signing in with this email"
+    tokens:
+      csrf: {method: POST, url: "https://zoom.us/csrf_js", headers: {FETCH-CSRF-TOKEN: "1", X-Requested-With: XMLHttpRequest}, pattern: 'ZOOM-CSRFTOKEN:(\S+)'}
+    request:
+      method: POST
+      url: https://zoom.us/signin/credential_type
+      form: {style: new, email: "{email}", snsType: "100", captcha: ""}
+      headers: {ZOOM-CSRFTOKEN: "{csrf}", X-Requested-With: "XMLHttpRequest, OWASP CSRFGuard Project", Origin: "https://zoom.us", Referer: "https://zoom.us/signin"}
+    registered: {json: status, equals: true}
+    not_registered: {json: errorCode, equals: 5513}
+    details: {Signs in with: result.authList}
+    known: [test@gmail.com]
+
+  - id: goodreads
+    name: Goodreads
+    site: goodreads.com
+    category: entertainment
+    method: signup
+    # Goodreads' own registration (Amazon's sign-in system) with a one-character password: a
+    # taken address is reported first, else "passwords must be at least 6 characters" (checked
+    # with Gmail aliases, December 2026: no mail).
+    cannot_create: Goodreads wants passwords of 6+ characters; the check sends one character
+    tokens:
+      action: {url: "https://www.goodreads.com/ap/register?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&language=en_US&pageId=amzn_goodreads_web_na&openid.return_to=https%3A%2F%2Fwww.goodreads.com%2Fap-handler%2Fsign-in&openid.assoc_handle=amzn_goodreads_web_na&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="appActionToken" value="([^"]+)"'}
+      workflow: {url: "https://www.goodreads.com/ap/register?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&language=en_US&pageId=amzn_goodreads_web_na&openid.return_to=https%3A%2F%2Fwww.goodreads.com%2Fap-handler%2Fsign-in&openid.assoc_handle=amzn_goodreads_web_na&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="workflowState" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.goodreads.com/ap/register
+      form: {appActionToken: "{action}", appAction: REGISTER, workflowState: "{workflow}", customerName: Reader, email: "{email}", password: "1", passwordCheck: "1"}
+      headers: {Origin: "https://www.goodreads.com", Referer: "https://www.goodreads.com/ap/register"}
+    registered: {all: [{contains: register-mase-inlineerror}, {contains: already}]}
+    not_registered: {contains: Passwords must be at least 6 characters}
+    # after several checks from one IP Amazon puts a new address through its puzzle first (no mail)
+    unclear:
+      - contains: cvf
+        say: Goodreads asks for a puzzle after several checks from this IP - try again later
+    known: [test@gmail.com]
+
+  - id: amazon
+    name: Amazon
+    site: amazon.com
+    category: shopping
+    method: signin
+    # The sign-in page's first step (the address only): the password page, or "looks like
+    # you're new to Amazon" (nothing is created until that page's button is pressed)
+    tokens:
+      csrf: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="anti-csrftoken-a2z" value="([^"]+)"'}
+      arb: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'ap_login_form"[^>]*action="[^"]*arb=([0-9a-f-]+)'}
+    request:
+      method: POST
+      url: "https://www.amazon.com/ax/claim?openid.assoc_handle=usflex&openid.mode=checkid_setup&policy_handle=Retail-Checkout&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&arb={arb}"
+      form: {appAction: SIGNIN_CLAIM_COLLECT, subPageType: FullPageUnifiedClaimCollect, claimCollectionWorkflow: unified, isServerSideRouting: "true", anti-csrftoken-a2z: "{csrf}", email: "{email}"}
+      headers: {Origin: "https://www.amazon.com", Referer: "https://www.amazon.com/ap/signin"}
+    registered: {contains: SIGNIN_PWD_COLLECT}
+    not_registered: {contains: new to Amazon}
+    known: [test@gmail.com]
+
+  - id: airtable
+    name: Airtable
+    site: airtable.com
+    category: work
+    method: signin
+    # The sign-in page's first step (the address only): the site goes on to the password page for an
+    # account, to the sign-up page for an address it doesn't know
+    tokens:
+      csrf: {url: "https://airtable.com/login", pattern: 'name="_csrf" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://airtable.com/auth/getLoginTypeForEmail
+      form: {_csrf: "{csrf}", email: "{email}", shouldRedirectUnregisteredEmailToSignup: "1"}
+      headers: {Origin: "https://airtable.com", Referer: "https://airtable.com/login"}
+    # the password step carries the address in the page's query; a failed request lands on the
+    # same sign-in page without it
+    registered: {all: [{contains: "<title>Sign in - Airtable</title>"}, {contains: '"query":{"email":'}]}
+    not_registered: {contains: "<title>Sign up - Airtable</title>"}
+    known: [test@gmail.com]
+
+  # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
+  # each tried live and rewritten in this format
+  - id: faproulette
+    name: FapRoulette
+    site: faproulette.co
+    category: adult
+    method: signup
+    request:
+      method: POST
+      url: https://faproulette.co/api/userCheckEmail
+      form:
+        email: '{email}'
+      headers:
+        X-Requested-With: XMLHttpRequest
+        Origin: https://faproulette.co
+        Referer: https://faproulette.co/
+    registered:
+      json: error
+      contains: already in use
+    not_registered:
+      json: success
+      equals: 1
+    reason: error
+    known:
+    - test@gmail.com
+  - id: superporn
+    name: SuperPorn
+    site: superporn.com
+    category: adult
+    method: signup
+    request:
+      method: POST
+      url: https://api.superporn.com/signup/check-email
+      form:
+        lang: en_US
+        email: '{email}'
+      headers:
+        Origin: https://www.superporn.com
+        Referer: https://www.superporn.com/signup
+    registered:
+      json: message
+      contains: Email is in use
+    not_registered:
+      json: result
+      equals: ok
+    reason: message
+    known:
+    - test@gmail.com
+  - id: quora
+    name: Quora
+    site: quora.com
+    category: social
+    method: signup
+    tokens:
+      formkey:
+        url: https://www.quora.com
+        pattern: '"formkey":\s*"([a-f0-9]+)"'
+    request:
+      method: POST
+      url: https://www.quora.com/graphql/gql_para_POST
+      query:
+        q: SignupEmailForm_validateEmail_Query
+      json:
+        queryName: SignupEmailForm_validateEmail_Query
+        variables:
+          email: '{email}'
+        extensions:
+          hash: 1db80096407be846d5581fe1b42b12fd05e0b40a5d3095ed40a0b4bd28f49fe7
+      headers:
+        quora-formkey: '{formkey}'
+    registered:
+      json: data.validateEmail
+      in:
+      - IN_USE
+      - NOT_CONFIRMED
+    not_registered:
+      json: data.validateEmail
+      equals: OK
+    details:
+      State: data.validateEmail
+    known:
+    - test@gmail.com
+  - id: figma
+    name: Figma
+    site: figma.com
+    category: work
+    method: signin
+    request:
+      url: https://www.figma.com/api/session/available_auth_methods
+      query:
+        email: '{email}'
+        form_intent: sign_up
+      headers:
+        Referer: https://www.figma.com/signup
+    registered:
+      json: meta.available_methods
+      contains: sign_in
+    not_registered:
+      json: meta.available_methods
+      contains: sign_up
+    known:
+    - test@gmail.com
+  - id: canva
+    name: Canva
+    site: canva.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://www.canva.com/_ajax/authnflow/user-authentication-methods
+      json:
+        C: Linux / Chrome
+        A?: E
+        L: '{email}'
+      headers:
+        Referer: https://www.canva.com/login
+        X-Requested-With: XMLHttpRequest
+    registered:
+      contains: '"B":{"A?":"A"'
+    not_registered:
+      contains: '"B":{"A?":"B"'
+    known:
+    - test@gmail.com
+  - id: patreon
+    name: Patreon
+    site: patreon.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://www.patreon.com/api/auth
+      query:
+        include: user.null
+        fields[user]: '[]'
+        json-api-version: '1.0'
+        json-api-use-default-includes: 'false'
+      json:
+        data:
+          type: genericPatreonApi
+          attributes:
+            patreon_auth:
+              email: '{email}'
+              allow_account_creation: false
+            auth_context: auth
+            ru: https://www.patreon.com/home
+          relationships: {}
+      headers:
+        Content-Type: application/vnd.api+json
+        Origin: https://www.patreon.com
+        Referer: https://www.patreon.com/login
+    registered:
+      json: data.attributes.next_auth_step
+      in:
+      - password
+      - sso_required
+    not_registered:
+      json: data.attributes.next_auth_step
+      equals: signup
+    details:
+      Signs in with: 'data.attributes.next_auth_step'
+      Single sign-on: 'data.attributes.supported_sso_providers'
+      Phone ends in: 'data.attributes.tfa_sms_phone_last_three'
+    known:
+    - test@gmail.com
+  - id: threadless
+    name: Threadless
+    site: threadless.com
+    category: shopping
+    method: signup
+    tokens:
+      csrf:
+        url: https://profile.threadless.com/artist/shops/
+        pattern: name=['"]csrfmiddlewaretoken['"]\s+value=['"]([^'"]+)
+    request:
+      method: POST
+      url: https://profile.threadless.com/artist/shops/
+      form:
+        validate: 'true'
+        email: '{email}'
+        csrfmiddlewaretoken: '{csrf}'
+      headers:
+        X-Requested-With: XMLHttpRequest
+        Referer: https://profile.threadless.com/artist/shops/
+    registered:
+      json: is_valid
+      equals: false
+    not_registered:
+      json: is_valid
+      equals: true
+    known:
+    - test@gmail.com
+  - id: ekontakti
+    name: E-kontakti
+    site: e-kontakti.fi
+    category: dating
+    method: signup
+    request:
+      method: POST
+      url: https://e-kontakti.fi/api/members/validate-email-address
+      json:
+        text: '{email}'
+    registered:
+      json: response.addressAlreadyInUse
+      equals: true
+    not_registered:
+      json: response.addressAlreadyInUse
+      equals: false
+    known:
+    - test@test.com
+  - id: happypancake
+    name: HappyPancake
+    site: happypancake.se
+    category: dating
+    method: signup
+    request:
+      url: https://api.happypancake.se/accounts/validateemail/{email}
+    registered:
+      json: message
+      equals: in-use
+    not_registered:
+      json: valid
+      equals: true
+    known:
+    - test@test.com
+  - id: justwatch
+    name: JustWatch
+    site: justwatch.com
+    category: entertainment
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query:
+        key: AIzaSyDv6JIzdDvbTBS-JWdR4Kl22UvgWGAyuo8
+      json:
+        identifier: '{email}'
+        continueUri: https://www.justwatch.com/
+      headers:
+        x-client-version: Chrome/JsCore/10.14.1/FirebaseCore-web
+        Origin: https://www.justwatch.com
+        Referer: https://www.justwatch.com/
+    registered:
+      json: registered
+      equals: true
+    not_registered:
+      json: registered
+      equals: false
+    details:
+      Signs in with: 'signinMethods'
+    known:
+    - test@gmail.com
+  - id: wix
+    name: Wix
+    site: wix.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://users.wix.com/wix-users/v1/userAccountsByEmail
+      json:
+        email: '{email}'
+      headers:
+        x-wix-client-artifact-id: login-react-app
+        Origin: https://users.wix.com
+        Referer: https://users.wix.com/signin/signup
+    registered:
+      status: 200
+      json: accountsData[0]
+      exists: true
+    not_registered:
+    - status: 404
+    - status: 200
+      json: accountsData
+      empty: true
+    details:
+      Name: 'accountsData[*].accountDisplayData.name'
+      Picture: 'accountsData[*].accountDisplayData.imageUrl'
+      Verified email: 'emailVerified'
+    known:
+    - test@gmail.com
+  - id: myanimelist
+    name: MyAnimeList
+    site: myanimelist.net
+    category: entertainment
+    method: signup
+    request:
+      method: POST
+      url: https://myanimelist.net/signup/email/validate
+      form:
+        email: '{email}'
+      headers:
+        X-Requested-With: XMLHttpRequest
+        Origin: https://myanimelist.net
+        Referer: https://myanimelist.net/register.php?
+    registered:
+      json: errors[0].message
+      contains: already have an account
+    not_registered:
+      json: data
+      empty: true
+    known:
+    - test@gmail.com
+  - id: hackerrank
+    name: HackerRank
+    site: hackerrank.com
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://www.hackerrank.com/auth/valid_email
+      json:
+        email: '{email}'
+      headers:
+        Origin: https://www.hackerrank.com
+        Referer: https://www.hackerrank.com/
+    registered:
+    - json: status
+      equals: false
+    - json: internal_status_code
+      equals: already_registered
+    not_registered:
+      json: status
+      equals: true
+    known:
+    - test@gmail.com
+  - id: rubygems
+    name: RubyGems
+    site: rubygems.org
+    category: tech
+    method: signup
+    cannot_create: 'No handle and no password: RubyGems refuses it ("prohibited this user from being saved")'
+    tokens:
+      csrf:
+        url: https://rubygems.org/sign_up
+        pattern: name="authenticity_token" value="([^"]+)"
+    request:
+      method: POST
+      url: https://rubygems.org/users
+      form:
+        authenticity_token: '{csrf}'
+        user[full_name]: ''
+        user[email]: '{email}'
+        user[handle]: ''
+        user[password]: ''
+        user[public_email]: '0'
+        commit: Sign up
+      headers:
+        Origin: https://rubygems.org
+        Referer: https://rubygems.org/sign_up
+    registered:
+      contains: has already been taken
+    not_registered:
+    - contains: prohibited this user from being saved
+    - contains: Password can&#39;t be blank
+    - contains: Password can't be blank
+    known:
+    - test@gmail.com
+
+  # Valnet's sites: each its own accounts (the same addresses answer differently on each),
+  # asked through the check its sign-up dialog uses (found by user-scanner)
+  - id: howtogeek
+    name: How-To Geek
+    site: howtogeek.com
+    category: tech
+    method: signup
+    request: {method: GET, url: "https://www.howtogeek.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.howtogeek.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: xda
+    name: XDA
+    site: xda-developers.com
+    category: tech
+    method: signup
+    request: {method: GET, url: "https://www.xda-developers.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.xda-developers.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: screenrant
+    name: Screen Rant
+    site: screenrant.com
+    category: entertainment
+    method: signup
+    request: {method: GET, url: "https://screenrant.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://screenrant.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: makeuseof
+    name: MakeUseOf
+    site: makeuseof.com
+    category: tech
+    method: signup
+    request: {method: GET, url: "https://www.makeuseof.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.makeuseof.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@test.com]
+  - id: gamerant
+    name: Game Rant
+    site: gamerant.com
+    category: gaming
+    method: signup
+    request: {method: GET, url: "https://gamerant.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://gamerant.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: cbr
+    name: CBR
+    site: cbr.com
+    category: entertainment
+    method: signup
+    request: {method: GET, url: "https://www.cbr.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.cbr.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: collider
+    name: Collider
+    site: collider.com
+    category: entertainment
+    method: signup
+    request: {method: GET, url: "https://collider.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://collider.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: thegamer
+    name: TheGamer
+    site: thegamer.com
+    category: gaming
+    method: signup
+    request: {method: GET, url: "https://www.thegamer.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.thegamer.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: androidpolice
+    name: Android Police
+    site: androidpolice.com
+    category: tech
+    method: signup
+    request: {method: GET, url: "https://www.androidpolice.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.androidpolice.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: movieweb
+    name: MovieWeb
+    site: movieweb.com
+    category: entertainment
+    method: signup
+    request: {method: GET, url: "https://movieweb.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://movieweb.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@test.com]
+  - id: hotcars
+    name: HotCars
+    site: hotcars.com
+    category: other
+    method: signup
+    request: {method: GET, url: "https://www.hotcars.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.hotcars.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: carbuzz
+    name: CarBuzz
+    site: carbuzz.com
+    category: other
+    method: signup
+    request: {method: GET, url: "https://carbuzz.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://carbuzz.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@test.com]
+  - id: topspeed
+    name: TopSpeed
+    site: topspeed.com
+    category: other
+    method: signup
+    request: {method: GET, url: "https://www.topspeed.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.topspeed.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: simpleflying
+    name: Simple Flying
+    site: simpleflying.com
+    category: travel
+    method: signup
+    request: {method: GET, url: "https://simpleflying.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://simpleflying.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: thetravel
+    name: TheTravel
+    site: thetravel.com
+    category: travel
+    method: signup
+    request: {method: GET, url: "https://www.thetravel.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.thetravel.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@test.com]
+  - id: pocketlint
+    name: Pocket-lint
+    site: pocket-lint.com
+    category: tech
+    method: signup
+    request: {method: GET, url: "https://www.pocket-lint.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.pocket-lint.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@test.com]
+  - id: thesportster
+    name: TheSportster
+    site: thesportster.com
+    category: sport
+    method: signup
+    request: {method: GET, url: "https://www.thesportster.com/check-user-exists/", query: {email: "{email}"}, headers: {Referer: "https://www.thesportster.com/"}}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+  - id: cakeapp
+    name: Cake
+    site: cakeapp.me
+    category: learning
+    method: signup
+    request:
+      url: https://api.cakeapp.me/gw/auth/email/validate
+      query:
+        timezone: '330'
+        lang: en
+        languageToLearn: en
+        appVersion: 6.8.0
+        os: android
+        osVersion: '11'
+        email: '{email}'
+    registered:
+      json: data.errorType
+      equals: DUPLICATED
+    not_registered:
+      json: data.hasError
+      equals: false
+    known:
+    - test@gmail.com
+  - id: classdojo
+    name: ClassDojo
+    site: classdojo.com
+    category: learning
+    method: signup
+    request:
+      url: https://api.classdojo.com/api/user/emailValidation/{email}
+      query:
+        skipDomainValidation: 'false'
+      headers:
+        x-client-identifier: Android
+        x-client-version: 8.80.0
+        x-client-os-version: '33'
+        x-client-language: en-US
+        x-rn-request: 'true'
+    registered:
+      json: isAvailableForSignUp
+      equals: false
+    not_registered:
+      json: isAvailableForSignUp
+      equals: true
+    details:
+      Account type: entityType
+    known:
+    - test@gmail.com
+  - id: coursera
+    name: Coursera
+    site: coursera.org
+    category: learning
+    method: signin
+    request:
+      method: POST
+      url: https://www.coursera.org/api/userAccounts.v1
+      query:
+        action: getLoginMethods
+        email: '{email}'
+      json: {}
+      headers:
+        X-Requested-With: XMLHttpRequest
+        X-Coursera-Application: front-page
+        Origin: https://www.coursera.org
+        Referer: https://www.coursera.org/?authMode=signup
+    registered:
+      json: loginMethods[0]
+      exists: true
+    not_registered:
+      json: loginMethods
+      empty: true
+    details:
+      Signs in with: loginMethods
+    known:
+    - test@gmail.com
+  - id: quizlet
+    name: Quizlet
+    site: quizlet.com
+    category: learning
+    method: signup
+    request:
+      url: https://api.quizlet.com/3.11/validate-email
+      query:
+        client_id: XbSGGchEnA
+        email: '{email}'
+    registered:
+      json: responses[0].data.validateEmail.isValid
+      equals: false
+    not_registered:
+      json: responses[0].data.validateEmail.isValid
+      equals: true
+    details:
+      Signs in with: responses[0].data.validateEmail.existingAccount
+    known:
+    - test@gmail.com
+  - id: speak
+    name: Speak
+    site: speak.com
+    category: learning
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query:
+        key: AIzaSyAbB_C9TGxqWryYcmx74MeTTeUXdUB4HU4
+      json:
+        identifier: '{email}'
+        continueUri: https://www.speak.com/us-en/register/email
+      headers:
+        Origin: https://www.speak.com
+    registered:
+      json: registered
+      equals: true
+    not_registered:
+      json: registered
+      equals: false
+    details:
+      Signs in with: 'signinMethods'
+    known:
+    - test@gmail.com
+  - id: aljazeera
+    name: Al Jazeera
+    site: aljazeera.com
+    category: news
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query:
+        key: AIzaSyDWz9TZvPscN7qFdG6z1bvLh98eXVBSUPM
+      json:
+        identifier: '{email}'
+        continueUri: https://www.aljazeera.com/account/sign-up
+      headers:
+        Origin: https://www.aljazeera.com
+        Referer: https://www.aljazeera.com/
+    registered:
+      json: registered
+      equals: true
+    not_registered:
+      json: registered
+      equals: false
+    details:
+      Signs in with: 'signinMethods'
+    known:
+    - test@gmail.com
+  - id: timesinternet
+    name: Times of India, Gaana
+    site: indiatimes.com
+    category: news
+    method: signin
+    request:
+      method: POST
+      url: https://jsso.indiatimes.com/sso/crossapp/identity/web/checkUserExists
+      json:
+        identifier: '{email}'
+      headers:
+        sdkversion: 0.8.1
+        channel: toi
+        platform: WAP
+        Origin: https://timesofindia.indiatimes.com
+        Referer: https://timesofindia.indiatimes.com/
+    registered:
+      json: data.status
+      in:
+      - VERIFIED_EMAIL
+      - UNVERIFIED_EMAIL
+    not_registered:
+      json: data.status
+      equals: UNREGISTERED_EMAIL
+    details:
+      Status: data.status
+    known:
+    - test@gmail.com
+  - id: mixcloud
+    name: Mixcloud
+    site: mixcloud.com
+    category: music
+    method: signup
+    cannot_create: 'No username and no password: Mixcloud refuses it'
+    request:
+      method: POST
+      url: https://app.mixcloud.com/authentication/email-register/
+      form:
+        email: '{email}'
+        username: ''
+        password: ''
+        ch: y
+      headers:
+        X-Requested-With: XMLHttpRequest
+        x-mixcloud-platform: www
+        Origin: https://www.mixcloud.com
+        Referer: https://www.mixcloud.com/
+    registered:
+      json: data.$errors.email[0]
+      contains: already in use
+    not_registered:
+      json: data.$errors.password
+      exists: true
+    known:
+    - test@gmail.com
+  - id: jiosaavn
+    name: JioSaavn
+    site: jiosaavn.com
+    category: music
+    method: signup
+    request:
+      method: POST
+      url: https://www.saavn.com/api.php
+      form:
+        __call: user.isRegisteredEmail
+        _format: json
+        ctx: android
+        api_version: '4'
+        app_version: 10.7.1
+        email: '{email}'
+    registered:
+      json: status
+      equals: true
+    not_registered:
+      json: status
+      equals: false
+    known:
+    - test@gmail.com
+  - id: etsy
+    name: Etsy
+    site: etsy.com
+    category: shopping
+    method: signin
+    request:
+      url: https://www.etsy.com/api/v3/ajax/public/users/by-identity-optional
+      query:
+        identity: '{email}'
+        features: api.oauth2.consent_page:on,design_systems.signin_flow_experiment:on
+      headers:
+        x-etsy-protection: '1'
+        x-requested-with: com.etsy.android
+        Referer: https://www.etsy.com/oauth2/signin
+    registered:
+      json: user_id
+      exists: true
+    not_registered:
+      status: 200
+      body: 'null'
+    details:
+      Username: 'login_name'
+      Name: 'real_name'
+      First name: 'first_name'
+      Last name: 'last_name'
+      Display name: 'display_name'
+      Gender: 'gender'
+      Location: 'location'
+      Bio: 'bio'
+      Joined: 'create_date|date'
+      Last update: 'update_date|date'
+      Seller: 'is_seller'
+      Followers: 'follower_count'
+      Picture: 'avatar_url'
+    known:
+    - test@gmail.com
+  - id: skyscanner
+    name: Skyscanner
+    site: skyscanner.net
+    category: travel
+    method: signin
+    request:
+      method: POST
+      url: https://mobile.ds.skyscanner.net/g/traveller-auth-service/accounts/v2/search
+      json:
+        email: '{email}'
+      headers:
+        Origin: https://www.skyscanner.net
+        x-skyscanner-client: skyscanner_android_app
+        x-skyscanner-client-version: '7.198'
+        x-skyscanner-authenticated: 'false'
+        x-skyscanner-device-os-type: Android
+        x-skyscanner-locale: en-US
+        x-skyscanner-market: US
+        x-skyscanner-currency: USD
+    registered:
+      json: providers[0]
+      exists: true
+    not_registered:
+    - json: code
+      equals: 404
+    - json: message
+      contains: Not Found
+    known:
+    - test@gmail.com
+  - id: polarsteps
+    name: Polarsteps
+    site: polarsteps.com
+    category: travel
+    method: signup
+    request:
+      method: POST
+      url: https://www.polarsteps.com/api/users/validation/unique
+      form:
+        field: email
+        value: '{email}'
+      headers:
+        polarsteps-api-version: '73'
+        polarsteps-app-version: 10.6.0
+        polarsteps-device-platform: '1'
+        polarsteps-device-id: '{random}'
+    registered:
+      json: is_unique
+      equals: false
+    not_registered:
+      json: is_unique
+      equals: true
+    known:
+    - test@gmail.com
+  - id: komoot
+    name: Komoot
+    site: komoot.com
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://www.komoot.com/v1/signin
+      json:
+        email: '{email}'
+        reason: header
+        new_tab: false
+      headers:
+        Origin: https://www.komoot.com
+        Referer: https://www.komoot.com/signin?reason=header
+    registered:
+      json: type
+      equals: login
+    not_registered:
+      json: type
+      equals: register
+    known:
+    - test@gmail.com
+  - id: disney
+    name: Disney account (ESPN, Disney+, Hulu)
+    site: espn.com
+    category: entertainment
+    method: signin
+    request:
+      method: POST
+      url: https://registerdisney.go.com/jgc/v8/client/ESPN-ONESITE.WEB-PROD/guest-flow
+      query:
+        langPref: en
+        feature: no-password-reuse
+      json:
+        email: '{email}'
+      headers:
+        Origin: https://cdn.registerdisney.go.com
+        Referer: https://cdn.registerdisney.go.com/
+    registered:
+      json: data.guestFlow
+      in:
+      - LOGIN_FLOW
+      - RECOVERY_FLOW
+    not_registered:
+      json: data.guestFlow
+      equals: REGISTRATION_FLOW
+    known:
+    - test@test.com
+  - id: nba
+    name: NBA
+    site: nba.com
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://identity.nba.com/api/v1/profile/registrationStatus
+      json:
+        email: '{email}'
+      headers:
+        x-client-platform: web
+        Origin: https://www.nba.com
+        Referer: https://www.nba.com/
+    registered:
+      status: 200
+      json: status
+      equals: success
+    not_registered:
+    - json: errorCodes
+      contains: INVALID_PROFILE_STATUS
+    - json: data.message
+      contains: Profile not found
+    details:
+      Full profile: data.isFull
+    known:
+    - test@test.com
+  - id: tindie
+    name: Tindie
+    site: tindie.com
+    category: shopping
+    method: signup
+    tokens:
+      csrf:
+        url: https://www.tindie.com/accounts/signup/
+        cookie: csrftoken
+    request:
+      method: POST
+      url: https://www.tindie.com/accounts/check_email/
+      form:
+        email: '{email}'
+      headers:
+        X-CSRFToken: '{csrf}'
+        Referer: https://www.tindie.com/accounts/signup/
+    registered:
+      json: errors[0]
+      contains: already registered
+    not_registered:
+      json: valid
+      equals: true
+    known:
+    - test@gmail.com
+  - id: besoccer
+    name: BeSoccer
+    site: besoccer.com
+    category: sport
+    method: signup
+    cannot_create: 'An empty password: BeSoccer refuses it'
+    request:
+      url: https://fast.okcats.com/scripts/api/api.php
+      query:
+        key: b3fcd6725e03f4e5d588f6624cac5522
+        format: json
+        site: ResultadosAndroid
+        lang: en-US
+        req: register
+        device: android
+        user: '{random}'
+        email: '{email}'
+        password: ''
+    registered:
+      contains: Email is already in use
+    not_registered:
+      json: errors[0].message
+      exists: true
+    known:
+    - test@gmail.com
+  - id: startme
+    name: start.me
+    site: start.me
+    category: other
+    method: signup
+    request:
+      url: https://start.me/users/check_email
+      query:
+        email: '{email}'
+      headers:
+        Referer: https://start.me/users/sign_up
+    registered:
+      json: exists
+      equals: true
+    not_registered:
+      json: exists
+      equals: false
+    known:
+    - test@gmail.com
+  - id: lovenudge
+    name: LoveNudge
+    site: lovenudgeapp.com
+    category: dating
+    method: signup
+    request:
+      url: https://api.lovenudgeapp.com/api/register/check
+      query:
+        email: '{email}'
+        time_zone: UTC
+        app_version: 5.2.10
+    registered:
+      json: data
+      equals: true
+    not_registered:
+      json: data
+      equals: false
+    known:
+    - test@gmail.com
+  - id: alza_cz
+    name: Alza.cz
+    site: alza.cz
+    category: shopping
+    method: signin
+    note: 'Also an address only used for an order, without an account (Account: 2)'
+    tokens:
+      page:
+        url: https://www.alza.cz/
+        pattern: (?i)(<html)
+    request:
+      method: POST
+      url: https://www.alza.cz/Services/EShopService.svc/CheckLoginAvailability
+      json:
+        login: '{email}'
+      headers:
+        Referer: https://www.alza.cz
+        Origin: https://www.alza.cz
+    registered:
+      json: LoginAvailabilityType
+      in:
+      - 1
+      - 2
+    not_registered:
+      json: LoginAvailabilityType
+      equals: 0
+    details:
+      Account: LoginAvailabilityType
+    known:
+    - test@gmail.com
+  - id: alza_sk
+    name: Alza.sk
+    site: alza.sk
+    category: shopping
+    method: signin
+    note: 'Also an address only used for an order, without an account (Account: 2)'
+    tokens:
+      page:
+        url: https://www.alza.sk/
+        pattern: (?i)(<html)
+    request:
+      method: POST
+      url: https://www.alza.sk/Services/EShopService.svc/CheckLoginAvailability
+      json:
+        login: '{email}'
+      headers:
+        Referer: https://www.alza.sk
+        Origin: https://www.alza.sk
+    registered:
+      json: LoginAvailabilityType
+      in:
+      - 1
+      - 2
+    not_registered:
+      json: LoginAvailabilityType
+      equals: 0
+    details:
+      Account: LoginAvailabilityType
+    known:
+    - test@gmail.com
+  - id: alza_hu
+    name: Alza.hu
+    site: alza.hu
+    category: shopping
+    method: signin
+    note: 'Also an address only used for an order, without an account (Account: 2)'
+    tokens:
+      page:
+        url: https://www.alza.hu/
+        pattern: (?i)(<html)
+    request:
+      method: POST
+      url: https://www.alza.hu/Services/EShopService.svc/CheckLoginAvailability
+      json:
+        login: '{email}'
+      headers:
+        Referer: https://www.alza.hu
+        Origin: https://www.alza.hu
+    registered:
+      json: LoginAvailabilityType
+      in:
+      - 1
+      - 2
+    not_registered:
+      json: LoginAvailabilityType
+      equals: 0
+    details:
+      Account: LoginAvailabilityType
+    known:
+    - test@gmail.com
+  - id: alza_at
+    name: Alza.at
+    site: alza.at
+    category: shopping
+    method: signin
+    note: 'Also an address only used for an order, without an account (Account: 2)'
+    tokens:
+      page:
+        url: https://www.alza.at/
+        pattern: (?i)(<html)
+    request:
+      method: POST
+      url: https://www.alza.at/Services/EShopService.svc/CheckLoginAvailability
+      json:
+        login: '{email}'
+      headers:
+        Referer: https://www.alza.at
+        Origin: https://www.alza.at
+    registered:
+      json: LoginAvailabilityType
+      in:
+      - 1
+      - 2
+    not_registered:
+      json: LoginAvailabilityType
+      equals: 0
+    details:
+      Account: LoginAvailabilityType
+    known:
+    - test@gmail.com
+  - id: alza_de
+    name: Alza.de
+    site: alza.de
+    category: shopping
+    method: signin
+    note: 'Also an address only used for an order, without an account (Account: 2)'
+    tokens:
+      page:
+        url: https://www.alza.de/
+        pattern: (?i)(<html)
+    request:
+      method: POST
+      url: https://www.alza.de/Services/EShopService.svc/CheckLoginAvailability
+      json:
+        login: '{email}'
+      headers:
+        Referer: https://www.alza.de
+        Origin: https://www.alza.de
+    registered:
+      json: LoginAvailabilityType
+      in:
+      - 1
+      - 2
+    not_registered:
+      json: LoginAvailabilityType
+      equals: 0
+    details:
+      Account: LoginAvailabilityType
+    known:
+    - test@gmail.com
+  - id: crazygames
+    name: CrazyGames
+    site: crazygames.com
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query:
+        key: AIzaSyAkBGn9sKEUBSMQ9CTFyHHxXas0tdcpts8
+      json:
+        identifier: '{email}'
+        continueUri: https://www.crazygames.com/
+      headers:
+        Origin: https://www.crazygames.com
+        Referer: https://www.crazygames.com/
+    registered:
+      json: registered
+      equals: true
+    not_registered:
+      json: registered
+      equals: false
+    details:
+      Signs in with: 'signinMethods'
+    known:
+    - test@gmail.com
+  - id: myfitnesspal
+    name: MyFitnessPal
+    site: myfitnesspal.com
+    category: sport
+    method: signin
+    request:
+      url: https://www.myfitnesspal.com/api/idm/user-exists
+      query:
+        email: '{email}'
+      headers:
+        Referer: https://www.myfitnesspal.com/account/create
+    registered:
+      json: emailExists
+      equals: true
+    not_registered:
+      json: emailExists
+      equals: false
+    known:
+    - test@gmail.com
+  - id: neocities
+    name: Neocities
+    site: neocities.org
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://neocities.org/create_validate
+      form:
+        field: email
+        value: '{email}'
+        is_education: 'false'
+      headers:
+        Origin: https://neocities.org
+        Referer: https://neocities.org/
+    registered:
+      json: error
+      contains: already exists
+    not_registered:
+      json: result
+      equals: ok
+    unclear:
+    - json: error
+      contains: disposable
+      say: Neocities refuses addresses it takes for disposable ones, so it doesn't say
+    reason: error
+    known:
+    - test@gmail.com
+  - id: kandideeri
+    name: Kandideeri.ee
+    site: kandideeri.ee
+    category: work
+    method: signup
+    cannot_create: 'validate_username: the form only checks the field'
+    tokens:
+      csrf:
+        url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
+        pattern: <meta name="csrf-token" content="([^"]+)"
+    request:
+      method: POST
+      url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
+      form:
+        username: '{email}'
+        validate_username: ✓
+      headers:
+        X-CSRF-Token: '{csrf}'
+        X-Requested-With: XMLHttpRequest
+        Referer: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
+    registered:
+      body: NOT_UNIQUE_VALUE
+    not_registered:
+      status: 200
+      body: ''
+    known:
+    - test@gmail.com
+  - id: periodtracker
+    name: Period Tracker
+    site: period-tracker.com
+    category: health
+    method: signup
+    request:
+      method: POST
+      url: https://data.period-tracker.com/databackup/data.php
+      query:
+        action: checkAccount
+      form:
+        email: '{email}'
+        app_type: calendar
+        app_platform: android
+        data_version: '33'
+        app_version: 12.7.6
+    registered:
+      json: status
+      equals: Success
+    not_registered:
+      json: status
+      equals: NoAccount
+    known:
+    - test@gmail.com
+  - id: sunnxt
+    name: Sun NXT
+    site: sunnxt.com
+    category: entertainment
+    method: signin
+    request:
+      url: https://api.sunnxt.com/user/v2/userAccountStatus/
+      query:
+        userid: '{email}'
+        partner_id: ''
+        source: ''
+      headers:
+        contentlanguage: english
+        appversion: '200380'
+    registered:
+      json: user_available
+      equals: true
+    not_registered:
+      json: user_available
+      equals: false
+    details:
+      Subscription: 'subscription_status'
+      Account type: 'login_account_type'
+    known:
+    - test@gmail.com
+  - id: allen
+    name: ALLEN
+    site: allen.in
+    category: learning
+    method: signin
+    request:
+      url: https://api.allen-live.in/api/v1/user/identities/{email}
+      query:
+        communicable: 'true'
+        identity_type: EMAIL
+      headers:
+        Origin: https://allen.in
+        Referer: https://allen.in/
+    registered:
+      json: reason
+      equals: OK
+    not_registered:
+      json: reason
+      contains: Invalid email
+    known:
+    - test@gmail.com
+  - id: aslbloom
+    name: ASL Bloom
+    site: aslbloom.com
+    category: learning
+    method: signin
+    request:
+      method: POST
+      url: https://app.aslbloom.com/api/searchForUser
+      json:
+        email: '{email}'
+    registered:
+      json: foundUser
+      equals: 'YES'
+    not_registered:
+      json: foundUser
+      equals: 'NO'
+    known:
+    - test@gmail.com
+  - id: rambler
+    name: Rambler ID
+    site: rambler.ru
+    category: email
+    method: signup
+    request:
+      method: POST
+      url: https://id.rambler.ru/jsonrpc
+      json: {method: "Rambler::Id::get_email_account_info", params: [{email: "{email}"}], rpc: "2.0"}
+      headers: {Origin: "https://id.rambler.ru", Referer: "https://id.rambler.ru/champ/registration"}
+    registered: {json: result.exists, equals: 1}
+    not_registered: {json: result.exists, equals: 0}
+    known: [test@gmail.com]
+  - id: hercul
+    name: Hercul
+    site: hercul.hr
+    category: work
+    method: signup
+    request: {method: GET, url: "https://api.hercul.hr/api/auth/email-available/{email}"}
+    registered: {json: isAvailable, equals: false}
+    not_registered: {json: isAvailable, equals: true}
+    known: [test@gmail.com]
+  - id: annaabi
+    name: Annaabi.ee
+    site: annaabi.ee
+    category: learning
+    method: signup
+    request: {method: GET, url: "https://annaabi.ee/register.php", query: {go: "1", emailcheck: "{email}"}, headers: {Referer: "https://annaabi.ee/register.php"}}
+    registered: {contains: 'value="2" id="psemail"'}
+    not_registered: {contains: 'value="1" id="psemail"'}
+    known: [test@gmail.com]
+  - id: getyourguide
+    name: GetYourGuide
+    site: getyourguide.com
+    category: travel
+    method: signin
+    note: An account that never signed in may also show no method
+    request:
+      method: POST
+      url: https://travelers-api.getyourguide.com/customer/action/v1/last-login-method
+      json: {email: "{email}"}
+      headers: {x-gyg-app-type: Web, Visitor-Id: "{md5}", Origin: "https://www.getyourguide.com", Referer: "https://www.getyourguide.com/"}
+    registered: {json: last_sign_in_method, empty: false}
+    not_registered: {json: last_sign_in_method, equals: ""}
+    details: {Last signed in with: last_sign_in_method}
+    known: [test@gmail.com]
+  - id: dailymotion
+    name: Dailymotion
+    site: dailymotion.com
+    category: social
+    method: signin
+    # its SSO lookup: an unknown address is "user_does_not_exist"; a known one goes on to the
+    # SSO question (no SSO for its domain, or not from an identity provider)
+    request:
+      method: GET
+      url: https://oauth2.dailymotion.com/v1/sso/login
+      query: {email: "{email}", origin_url: "https://www.dailymotion.com/partner", client_id: f1a362d288c1b98099c7}
+      headers: {Origin: "https://www.dailymotion.com", Referer: "https://www.dailymotion.com/"}
+    registered: {json: error_type, in: [sso_not_enabled, user_not_from_idp]}
+    not_registered: {json: error_type, equals: user_does_not_exist}
+    reason: error_message
+    known: [test@gmail.com]
+  - id: codecademy
+    name: Codecademy
+    site: codecademy.com
+    category: learning
+    method: signup
+    tokens:
+      csrf: {url: "https://www.codecademy.com/register", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.codecademy.com/register/validate
+      json: {user: {email: "{email}"}}
+      headers: {x-csrf-token: "{csrf}", Origin: "https://www.codecademy.com", Referer: "https://www.codecademy.com/register"}
+    registered: {json: errors.email, contains: already been taken}
+    not_registered: {status: 200, body: "{}"}
+    known: [test@gmail.com]
+  - id: gamejolt
+    name: Game Jolt
+    site: gamejolt.com
+    category: gaming
+    method: signup
+    # its sign-up form's field check: 404 when the address is taken, an empty 200 when free
+    request:
+      method: POST
+      url: https://gamejolt.com/site-api/web/auth/check-field-availability/email
+      json: {value: "{email}"}
+      headers: {Origin: "https://gamejolt.com", Referer: "https://gamejolt.com/join"}
+    registered: {status: 404, contains: '"payload"'}
+    not_registered: {status: 200, body: ""}
+    known: [test@gmail.com]
+  - id: instagram
+    name: Instagram
+    site: instagram.com
+    category: social
+    method: signup
+    # the sign-up form's email check, with the CSRF cookie Instagram's homepage sets
+    tokens:
+      csrf: {url: "https://www.instagram.com/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://www.instagram.com/api/v1/users/check_email/
+      form: {email: "{email}", sign_up_code: ""}
+      headers: {x-csrftoken: "{csrf}", X-IG-App-ID: "936619743392459", X-Requested-With: XMLHttpRequest, Origin: "https://www.instagram.com", Referer: "https://www.instagram.com/"}
+    registered: {json: error_type, equals: email_is_taken}
+    not_registered: {all: [{json: available, equals: true}, {json: valid, equals: true}]}
+    unclear:
+      - json: spam
+        equals: true
+        say: Instagram's anti-spam answered instead of saying whether the address is registered
+    known: [test@gmail.com]
+  - id: pinterest
+    name: Pinterest
+    site: pinterest.com
+    category: social
+    method: signup
+    # the sign-up step's "does a user exist" call (v3/register/exists, through its ApiResource)
+    request:
+      method: GET
+      url: https://www.pinterest.com/resource/ApiResource/get/
+      query: {source_url: /signup/step1/, data: '{"options":{"url":"/v3/register/exists/","data":{"email":"{email}"}},"context":{}}'}
+      headers: {X-Requested-With: XMLHttpRequest, X-Pinterest-PWS-Handler: www/signup/step1.js, Origin: "https://www.pinterest.com", Referer: "https://www.pinterest.com/"}
+    registered: {all: [{json: resource_response.endpoint_name, equals: v3_if_user_exists}, {json: resource_response.data, equals: true}]}
+    not_registered: {all: [{json: resource_response.endpoint_name, equals: v3_if_user_exists}, {json: resource_response.data, equals: false}]}
+    known: [test@gmail.com]
+  - id: monday
+    name: monday.com
+    site: monday.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://auth.monday.com/auth/login/email_first_login
+      query: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://auth.monday.com/login"}
+    # NEEDS ENGINE SUPPORT for `gt` (value > N) in _holds: without it the unknown key is ignored and EVERY
+    # address reads as registered. Do not add this entry before the engine knows `gt`.
+    registered: {json: accounts_count, gt: 0}
+    not_registered: {json: accounts_count, equals: 0}
+    details: {Workspaces: accounts_count}
+    known: [example@gmail.com]
+  - id: clickup
+    name: ClickUp
+    site: clickup.com
+    category: work
+    method: signin
+    note: An address with an account gets a "recaptcha" field the others don't, and its company workspaces with single sign-on
+    request:
+      method: GET
+      url: https://id.app.clickup.com/verification/v1/email
+      query: {email: "{email}"}
+      headers: {x-csrf: "1", Origin: "https://app.clickup.com", Referer: "https://app.clickup.com/"}
+    registered: {json: recaptcha, exists: true}
+    not_registered: {all: [{json: sso_required, exists: true}, {json: recaptcha, exists: false}]}
+    details: {Workspace: "policies[*].team_name", Company domain: "policies[*].org_id", Single sign-on required: sso_required}
+    known: [test@gmail.com]
+  - id: mural
+    name: Mural
+    site: mural.co
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://app.mural.co/api/v0/user/realm
+      json: {email: "{email}"}
+      headers: {Origin: "https://app.mural.co", Referer: "https://app.mural.co/signin"}
+    registered: {json: accountStatus, in: [1, 2]}
+    not_registered: {json: accountStatus, equals: 0}
+    details: {Account status: accountStatus, Company access: jitErrorHeading}
+    known: [test@gmail.com]
+  - id: girlslife
+    name: Girls' Life
+    site: girlslife.com
+    category: news
+    method: signup
+    cannot_create: "No password, no birth date: the Ultimate Member form refuses it (\"Password is required\")"
+    known: [test@gmail.com, test@test.com, example@gmail.com, test@outlook.com]
+    tokens:
+      nonce: {url: "https://girlslife.com/register/", pattern: 'name="_wpnonce" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://girlslife.com/register/
+      form: {user_email-291233: "{email}", user_password-291233: "", confirm_user_password-291233: "", birth_date-291233: "", form_id: "291233", um_request: "", _wpnonce: "{nonce}", _wp_http_referer: /register/}
+      headers: {Origin: "https://girlslife.com", Referer: "https://girlslife.com/register/"}
+    registered: {contains: The email you entered is incorrect}
+    not_registered: {contains: Password is required}
