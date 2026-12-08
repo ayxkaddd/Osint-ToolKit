@@ -546,6 +546,32 @@ checks:
     not_registered: {status: 404, contains: No key found}
     known: [torbrowser@torproject.org]
 
+  - id: fiverr
+    name: Fiverr
+    site: fiverr.com
+    category: work
+    method: signup
+    request:
+      method: POST
+      url: https://www.fiverr.com/validate_email
+      json: {email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://www.fiverr.com/join"}
+    registered: {json: "errorKeys[0][1]", equals: email_exists}
+    not_registered: {json: status, equals: success}
+    reason: "errors[0][1]"
+    known: [test@gmail.com]
+
+  - id: gitbook
+    name: GitBook
+    site: gitbook.com
+    category: tech
+    method: signin
+    request: {method: GET, url: "https://api.gitbook.com/v1/internal/signin/{email}/methods"}
+    registered: {json: "methods[0]", exists: true}
+    not_registered: {json: methods, empty: true}
+    details: {Signs in with: methods}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette
@@ -1149,6 +1175,8 @@ checks:
     not_registered:
       json: responses[0].data.validateEmail.isValid
       equals: true
+    details:
+      Signs in with: responses[0].data.validateEmail.existingAccount
     known:
     - test@gmail.com
   - id: speak

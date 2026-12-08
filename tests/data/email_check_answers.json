@@ -364,6 +364,26 @@
    }
   ]
  },
+ "fiverr": {
+  "registered": [
+   200,
+   {
+    "errorKeys": [
+     [
+      null,
+      "email_exists"
+     ]
+    ],
+    "status": "failure"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": "success"
+   }
+  ]
+ },
  "gamerant": {
   "registered": [
    200,
@@ -375,6 +395,22 @@
    200,
    {
     "userExists": false
+   }
+  ]
+ },
+ "gitbook": {
+  "registered": [
+   200,
+   {
+    "methods": [
+     "x"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "methods": []
    }
   ]
  },
