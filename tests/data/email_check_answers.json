@@ -1,5 +1,15 @@
 {
  "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "airtable": {
+  "registered": [
+   200,
+   "<title>Sign in - Airtable</title> … \"query\":{\"email\":"
+  ],
+  "not_registered": [
+   200,
+   "<title>Sign up - Airtable</title>"
+  ]
+ },
  "alison": {
   "registered": [
    200,
@@ -883,6 +893,20 @@
   ]
  },
  "makeuseof": {
+  "registered": [
+   200,
+   {
+    "userExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userExists": false
+   }
+  ]
+ },
+ "mapmywalk": {
   "registered": [
    200,
    {

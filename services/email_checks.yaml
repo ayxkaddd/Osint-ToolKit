@@ -1142,6 +1142,42 @@ checks:
     not_registered: {contains: new to Amazon}
     known: [test@gmail.com]
 
+  - id: airtable
+    name: Airtable
+    site: airtable.com
+    category: work
+    method: signin
+    # The sign-in page's first step (the address only): the site goes on to the password page for an
+    # account, to the sign-up page for an address it doesn't know
+    tokens:
+      csrf: {url: "https://airtable.com/login", pattern: 'name="_csrf" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://airtable.com/auth/getLoginTypeForEmail
+      form: {_csrf: "{csrf}", email: "{email}", shouldRedirectUnregisteredEmailToSignup: "1"}
+      headers: {Origin: "https://airtable.com", Referer: "https://airtable.com/login"}
+    # the password step carries the address in the page's query; a failed request lands on the
+    # same sign-in page without it
+    registered: {all: [{contains: "<title>Sign in - Airtable</title>"}, {contains: '"query":{"email":'}]}
+    not_registered: {contains: "<title>Sign up - Airtable</title>"}
+    known: [test@gmail.com]
+
+  - id: mapmywalk
+    name: MapMyWalk
+    site: mapmywalk.com
+    category: health
+    method: signin
+    # The sign-in page's own "is there an account for this address" call (Under Armour's MapMy apps)
+    tokens:
+      page: {url: "https://www.mapmywalk.com/auth/login/", pattern: '(<title>)'}     # only its cookies
+    request:
+      method: GET
+      url: https://www.mapmywalk.com/auth/find-user-by-email/{email}
+      headers: {X-Requested-With: XMLHttpRequest, Accept: application/json, Referer: "https://www.mapmywalk.com/auth/login/"}
+    registered: {json: userExists, equals: true}
+    not_registered: {json: userExists, equals: false}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette

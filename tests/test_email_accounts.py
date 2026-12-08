@@ -507,3 +507,11 @@ def test_recorded_answer_keeps_the_text_of_the_rule_that_decided():
     page = "<div>mase-error: an account already exists</div><div hidden>at least 6 characters</div>"
     assert email_accounts.pruned_answer(spec, 200, page) == [200, "mase-error … already"]
     assert email_accounts.pruned_answer(spec, 200, "<b>at least 6 characters</b>") == [200, "at least 6 characters"]
+
+
+def test_airtable_a_failed_request_is_not_an_account(monkeypatch):
+    async def token(name, step, values, http):
+        return "TOKEN"
+    monkeypatch.setattr(email_accounts, "_token", token)
+    login_page = FakeClient(lambda *a: _response(200, "<html><title>Sign in - Airtable</title>{\"query\":{}}</html>"))
+    assert _run(_check("airtable"), "test@gmail.com", login_page).status == ERROR
