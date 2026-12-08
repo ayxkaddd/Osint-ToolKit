@@ -628,6 +628,21 @@ checks:
     details: {Password: password_set, Google: google, Facebook: facebook, Apple: apple}
     known: [test@gmail.com]
 
+  - id: ubiquiti
+    name: Ubiquiti (UniFi)
+    site: ui.com
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://sso.ui.com/api/sso/v1/login/email
+      json: {user: "{email}", return_to: "https://account.ui.com/login", remember_me: true}
+      headers: {Origin: "https://account.ui.com", Referer: "https://account.ui.com/"}
+    registered: {json: user_exists, equals: true}
+    not_registered: {json: user_exists, equals: false}
+    details: {Signs in with: login_methods, Company sign-in: enforce_idp}
+    known: [test@gmail.com]
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo

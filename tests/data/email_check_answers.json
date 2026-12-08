@@ -1082,6 +1082,20 @@
    }
   ]
  },
+ "ubiquiti": {
+  "registered": [
+   200,
+   {
+    "user_exists": true
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "user_exists": false
+   }
+  ]
+ },
  "wix": {
   "registered": [
    200,
