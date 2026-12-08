@@ -23,7 +23,24 @@ code is used.
 - Notion public pages: the people who edited them (names, addresses, photos).
 - GitHub and GitLab commits: the author's name and address (the commit's .patch).
 - Profiles (GitHub, GitLab, Hugging Face, YouTube, LinkedIn, TikTok): what the profile shows,
-  and for GitHub the addresses of the account's recent public commits.
+  and for GitHub the addresses of the account's recent public commits. A LinkedIn post copied
+  with its share button holds the copier's member ID (rcm); its activity ID, when it was posted.
+
+Not from ShareTrace:
+- Google Calendar event links: the address of the calendar the link was copied from (eid is
+  base64 of the event's ID and that address); calendar links: the calendar's address.
+- Microsoft Teams meeting links: the organizer's Entra object ID and organization (tenant) ID;
+  chat links: the addresses of the people in the chat. Microsoft Forms: the form's
+  organization and owner IDs (the form ID is base64 of both). Bookings: the page's mailbox.
+- iCloud shared albums and shared iCloud Drive, Notes, Pages, Numbers, Keynote and Freeform
+  files: the owner's name (what iCloud shows anyone with the link).
+- OneDrive personal links: the owner's Microsoft account ID (in the link) and name.
+- Steam quick invites (s.team/p/...): the code is the inviter's account ID; their profile.
+- Bluesky starter packs (go.bsky.app/...): who made the pack.
+- Xiaohongshu (RED) links copied in its app: the copier's account ID (appuid).
+- Loom videos: who recorded them (name, ID, the Gravatar hash of their address), from the
+  page's data only (the player, which counts views, never runs).
+- Box shared links: the owner's Box user ID and organization (no name).
 
 Requests go through utils.browser_client (Chrome's fingerprint, the proxy pool).
 
@@ -36,11 +53,12 @@ import json
 import re
 import sys
 import time
+import uuid
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from html import unescape
 from typing import Any, Optional
-from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlsplit
 
 from services.entities import make_entity, norm_share_link, telegram_invite
 from utils.browser_client import BrowserClient, RequestError
@@ -801,7 +819,39 @@ async def _youtube(link: str, ask: _Ask) -> dict:
                         "Links": [x for x in links if x][:10]}}
 
 
+def linkedin_posted(link: str) -> Optional[str]:
+    """When a LinkedIn post was made: its activity ID's first 41 bits are milliseconds."""
+    match = re.search(r"(?:activity|ugcPost|share)[:-](\d{18,20})", link)
+    return _utc((int(match.group(1)) >> 22) / 1000) if match else None
+
+
 async def _linkedin(link: str, ask: _Ask) -> dict:
+    """A post or profile as the page shows it. A link copied with LinkedIn's share button also
+    holds the copier's member ID (rcm), which opens their profile for anyone signed in."""
+    sharer = _first(parse_qs(urlsplit(link).query), "rcm")
+    sharer = sharer if sharer and re.fullmatch(r"ACoAA[A-Za-z0-9_-]{10,}", sharer) else None
+    posted = linkedin_posted(link)
+    page = None
+    if re.search(r"linkedin\.com/(?:in|posts|pulse)/", link):
+        try:
+            page = await _linkedin_page(link, ask)
+        except ShareLinkError:
+            if not sharer:
+                raise
+    if not sharer:
+        if page is None:
+            raise ShareLinkError("LinkedIn's page for this link can't be read")
+        page["details"] = {**(page.get("details") or {}), "Posted": posted}
+        return page
+    author = [{"name": page["name"], "role": page.get("relation")}] if page and page.get("name") else []
+    return {"site": "LinkedIn", "relation": "shared the link", "user_id": sharer,
+            "profile_url": f"https://www.linkedin.com/in/{sharer}", "others": author,
+            "details": {**((page or {}).get("details") or {}), "Posted": posted},
+            "note": "From the link itself: LinkedIn's share button adds the ID of the member who copied the link "
+                    "(rcm); their profile opens while you're signed in to LinkedIn"}
+
+
+async def _linkedin_page(link: str, ask: _Ask) -> dict:
     match = re.search(r"linkedin\.com/(in|posts|pulse)/([A-Za-z0-9_%-]+)", link)
     url = f"https://www.linkedin.com/{match.group(1)}/{match.group(2)}"
     response = await ask.get(url, "LinkedIn", headers=LANGUAGE)
@@ -845,6 +895,477 @@ async def _google_short(link: str, ask: _Ask) -> dict:
     return {**await _read(current, ask), "opened": current}
 
 
+# ---------------------------------------------------------------------------
+# Links that hold the person themselves: Google Calendar, Microsoft Teams, Forms, Bookings
+# ---------------------------------------------------------------------------
+
+def _b64decode(text: str) -> Optional[bytes]:
+    """Base64 in either alphabet, with or without its padding; None when it isn't."""
+    text = re.sub(r"[^A-Za-z0-9+/_-]", "", unquote(str(text or "")))
+    try:
+        return base64.urlsafe_b64decode(text.replace("+", "-").replace("/", "_") + "=" * (-len(text) % 4))
+    except ValueError:
+        return None
+
+
+# Google shortens the calendar's domain in an event's eid
+CALENDAR_SHORT = {"m": "gmail.com", "g": "group.calendar.google.com", "v": "group.v.calendar.google.com",
+                  "i": "import.calendar.google.com"}
+
+
+def calendar_address(raw: Any) -> Optional[str]:
+    local, at, domain = str(raw or "").strip().rpartition("@")
+    if not at or not local or not domain:
+        return None
+    return f"{local}@{CALENDAR_SHORT.get(domain, domain)}".lower()
+
+
+def _google_calendar(link: str) -> dict:
+    """An event's eid is base64 of "<event id> <calendar>": the calendar the link was copied
+    from, its organizer's or a guest's own. A calendar's cid is base64 of its address; src and
+    the iCal path hold it as it is."""
+    parts = urlsplit(link)
+    query = parse_qs(parts.query)
+    event_id = address = None
+    eid = (query.get("eid") or [None])[0]
+    if not eid:
+        match = re.search(r"/(?:eventedit|event)/([A-Za-z0-9_=-]{16,})", parts.path)
+        eid = match.group(1) if match else None
+    if eid:
+        raw = _b64decode(eid)
+        event_id, _, calendar = (raw.decode("utf-8", "replace") if raw else "").partition(" ")
+        address = calendar_address(calendar)
+    for value in [] if address else (query.get("cid") or []) + (query.get("src") or []):
+        raw = value if "@" in value else (_b64decode(value) or b"").decode("utf-8", "replace")
+        address = calendar_address(raw)
+        if address:
+            break
+    if not address:
+        match = re.search(r"/calendar/ical/([^/]+)/", parts.path)
+        address = calendar_address(unquote(match.group(1))) if match else None
+    if not address:
+        raise ShareLinkError("The link doesn't hold a calendar's address")
+    personal = not address.endswith("calendar.google.com")
+    return {"site": "Google Calendar", "relation": "copied it from their calendar" if event_id else "owns the calendar",
+            "email": address if personal else None,
+            "details": {"Calendar": None if personal else address, "Event ID": event_id or None},
+            "note": "From the link itself: an event link holds the address of the calendar it was copied from "
+                    "(the organizer's, or a guest's own copy); a calendar link holds the calendar's address"}
+
+
+TENANT_REGIONS = {"NA": "North America", "EU": "Europe", "AS": "Asia", "OC": "Oceania", "SA": "South America",
+                  "AF": "Africa", "ME": "Middle East", "WW": "worldwide"}
+# The tenant personal Microsoft accounts are in
+CONSUMER_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+
+async def _tenant_region(tenant: Optional[str], ask: _Ask) -> Optional[str]:
+    """Where an organization's Microsoft tenant is, from its public sign-in configuration."""
+    if not tenant or not re.fullmatch(UUID, tenant.lower()):
+        return None
+    try:
+        response = await ask.get(f"https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration",
+                                 "Microsoft")
+    except ShareLinkError:
+        return None
+    body = _json(response)
+    region = body.get("tenant_region_scope") if isinstance(body, dict) else None
+    return TENANT_REGIONS.get(str(region), _clean(region))
+
+
+def _first(query: dict, key: str) -> Optional[str]:
+    return _clean((query.get(key) or [None])[0])
+
+
+async def _teams(link: str, ask: _Ask) -> dict:
+    """A meeting link's context names its organizer (Entra object ID) and organization; a chat
+    link the addresses of the people it opens a chat with; channel and message links the team."""
+    parts = urlsplit(link)
+    query = parse_qs(parts.query)
+    path = unquote(parts.path)
+    context: dict = {}
+    for raw in query.get("context") or []:
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            context = value
+            break
+    tenant = _clean(context.get("Tid")) or _first(query, "tenantId")
+    organizer = _clean(context.get("Oid"))
+    users = [u.strip().lower() for value in query.get("users") or [] for u in value.split(",") if "@" in u]
+    created = _first(query, "createdTime")
+    thread = re.search(r"19:[^/]+@thread\.[a-z0-9]+", path)
+    details = {"Organization (tenant) ID": tenant, "Organization's region": await _tenant_region(tenant, ask),
+               "Team": _first(query, "teamName"), "Channel": _first(query, "channelName"),
+               "Group ID": _first(query, "groupId"), "Topic": _first(query, "topicName"),
+               "Thread": thread.group(0) if thread else None,
+               "Posted": _utc(int(created) / 1000) if created and created.isdigit() else None}
+    note = "From the link itself"
+    if "/meetup-join/" in path and organizer:
+        return {"site": "Microsoft Teams", "relation": "organized the meeting", "user_id": organizer,
+                "details": details, "note": note + ": a Teams meeting link holds its organizer's Microsoft Entra "
+                                                   "object ID and their organization's (tenant) ID"}
+    if users:
+        return {"site": "Microsoft Teams", "relation": "the chat is with", "email": users[0],
+                "others": [{"email": u, "role": "in the chat"} for u in users[1:]], "details": details,
+                "note": note + ": a Teams chat link holds the addresses of the people it opens a chat with"}
+    if tenant:
+        return {"site": "Microsoft Teams", "relation": "decoded", "details": details, "note": note}
+    raise ShareLinkError("The Teams link doesn't name anyone")
+
+
+def forms_owner(form_id: str) -> Optional[tuple[str, str]]:
+    """A Forms ID is base64: the tenant's GUID, the owner's (both in .NET's byte order), then
+    the form's own code."""
+    raw = _b64decode(form_id)
+    if not raw or len(raw) < 32:
+        return None
+    return str(uuid.UUID(bytes_le=raw[:16])), str(uuid.UUID(bytes_le=raw[16:32]))
+
+
+async def _forms(link: str, ask: _Ask) -> dict:
+    target = link
+    for _ in range(MAX_HOPS):
+        if "id=" in urlsplit(target).query:
+            break
+        nxt = await ask.location(target, "Microsoft Forms")
+        if not nxt:
+            break
+        target = nxt
+    form_id = _first(parse_qs(urlsplit(target).query), "id")
+    decoded = forms_owner(form_id) if form_id else None
+    if not decoded:
+        raise ShareLinkError("The link doesn't hold a form ID")
+    tenant, owner = decoded
+    personal = tenant == CONSUMER_TENANT
+    return {"site": "Microsoft Forms", "relation": "made the form",
+            "user_id": None if owner == str(uuid.UUID(int=0)) else owner,
+            "details": {"Organization (tenant) ID": None if personal else tenant,
+                        "Organization's region": None if personal else await _tenant_region(tenant, ask),
+                        "Account": "a personal Microsoft account" if personal else None},
+            "opened": target if target != link else None,
+            "note": "From the link itself: a form's ID holds its organization's (tenant) ID and its owner's "
+                    "Microsoft Entra object ID"}
+
+
+def _bookings(link: str) -> dict:
+    path = unquote(urlsplit(link).path)
+    match = re.search(r"/(?:owa/calendar|book)/([^/@\s]+@[^/\s]+?)(?:/|$)", path)
+    if match:
+        return {"site": "Microsoft Bookings", "relation": "the booking page's mailbox", "email": match.group(1).lower(),
+                "note": "From the link itself: a Bookings page's link holds its mailbox's address"}
+    match = re.search(r"/bookwithme/user/([0-9a-f]{32})@([a-z0-9.-]+)", path, re.I)
+    if match:
+        return {"site": "Microsoft Bookings", "relation": "the booking page's owner",
+                "user_id": str(uuid.UUID(hex=match.group(1))), "details": {"Domain": match.group(2).lower()},
+                "note": "From the link itself: a personal booking page's link holds its owner's Microsoft Entra "
+                        "object ID and their organization's domain"}
+    raise ShareLinkError("The Bookings link doesn't hold an address")
+
+
+# ---------------------------------------------------------------------------
+# iCloud, OneDrive (personal)
+# ---------------------------------------------------------------------------
+
+BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+ICLOUD_KINDS = {"iclouddrive": "iCloud Drive", "notes": "Notes", "pages": "Pages", "numbers": "Numbers",
+                "keynote": "Keynote", "freeform": "Freeform"}
+ICLOUD_HEADERS = {"Origin": "https://www.icloud.com", "Referer": "https://www.icloud.com/"}
+
+
+def icloud_album_host(token: str) -> Optional[str]:
+    """The server of a shared album: its token's first one or two characters after the
+    first, in base 62."""
+    try:
+        if token[:1] == "A":
+            part = BASE62.index(token[1])
+        elif token[:1] == "B":
+            part = BASE62.index(token[1]) * 62 + BASE62.index(token[2])
+        else:
+            return None
+    except (IndexError, ValueError):
+        return None
+    return f"p{part:02d}-sharedstreams.icloud.com"
+
+
+async def _icloud(link: str, ask: _Ask) -> dict:
+    parts = urlsplit(link)
+    path = parts.path.strip("/").split("/")
+    if path[0].lower() == "sharedalbum":
+        return await _icloud_album(parts.fragment.split(";")[0], ask)
+    guid = path[1] if len(path) > 1 else ""
+    if not re.fullmatch(r"[0-9A-Za-z_-]{20,}", guid):
+        raise ShareLinkError("This isn't an iCloud share link")
+    response = await ask.request(
+        "POST", "https://ckdatabasews.icloud.com/database/1/com.apple.cloudkit/production/public/records/resolve",
+        "iCloud", json={"shortGUIDs": [{"value": guid}]}, headers=ICLOUD_HEADERS)
+    body = _json(response)
+    results = body.get("results") if isinstance(body, dict) else None
+    result = results[0] if isinstance(results, list) and results and isinstance(results[0], dict) else {}
+    owner = result.get("ownerIdentity") if isinstance(result.get("ownerIdentity"), dict) else {}
+    if not owner:
+        raise ShareLinkError("iCloud doesn't share this with anyone who has the link (removed, or only for invited people)")
+
+    def person(identity: Any) -> dict:
+        identity = identity if isinstance(identity, dict) else {}
+        names = identity.get("nameComponents") if isinstance(identity.get("nameComponents"), dict) else {}
+        lookup = identity.get("lookupInfo") if isinstance(identity.get("lookupInfo"), dict) else {}
+        return {"name": " ".join(n for n in (_clean(names.get("givenName")), _clean(names.get("middleName")),
+                                             _clean(names.get("familyName"))) if n) or None,
+                "email": _clean(lookup.get("emailAddress")), "phone": _clean(lookup.get("phoneNumber")),
+                "user_id": _clean(identity.get("userRecordName"))}
+
+    who = person(owner)
+    share = result.get("share") if isinstance(result.get("share"), dict) else {}
+    others = []
+    for participant in share.get("participants") or []:
+        other = person((participant or {}).get("userIdentity") if isinstance(participant, dict) else None)
+        if (other["name"] or other["email"]) and other["user_id"] != who["user_id"]:
+            others.append({k: v for k, v in (("name", other["name"]), ("email", other["email"]),
+                                             ("role", "shared with")) if v})
+    title = unquote(parts.fragment).replace("_", " ").strip() or None
+    return {"site": "iCloud", "relation": "owns the file", "name": who["name"], "email": who["email"],
+            "user_id": who["user_id"], "others": others,
+            "details": {"Kind": ICLOUD_KINDS.get(path[0].lower()), "Title": title, "Phone": who["phone"]}}
+
+
+async def _icloud_album(token: str, ask: _Ask) -> dict:
+    host = icloud_album_host(token)
+    if not host:
+        raise ShareLinkError("This isn't a shared album's link")
+    response = None
+    for _ in range(2):
+        response = await ask.request("POST", f"https://{host}/{token}/sharedstreams/webstream", "iCloud",
+                                     json={"streamCtag": None}, headers=ICLOUD_HEADERS)
+        moved = response.headers.get("x-apple-mme-host")
+        if response.status_code != 330 or not moved:
+            break
+        host = moved                                         # the album lives on another server: ask it there
+    body = _json(response) if response is not None else None
+    if not isinstance(body, dict) or not (body.get("userFirstName") or body.get("userLastName") or body.get("streamName")):
+        raise ShareLinkError("iCloud has no such album (it was removed, or isn't shared on the web)")
+    name = " ".join(n for n in (_clean(body.get("userFirstName")), _clean(body.get("userLastName"))) if n) or None
+    photos = [p for p in body.get("photos") or [] if isinstance(p, dict)]
+    contributors = list(dict.fromkeys(c for c in (_clean(p.get("contributorFullName")) for p in photos) if c and c != name))
+    dates = sorted(d for d in (_clean(p.get("dateCreated")) for p in photos) if d)
+    return {"site": "iCloud", "relation": "owns the album", "name": name,
+            "others": [{"name": c, "role": "added photos"} for c in contributors],
+            "details": {"Album": _clean(body.get("streamName")), "Photos": len(photos) or None,
+                        "Newest photo": _iso(dates[-1]) if dates else None}}
+
+
+# The app ID OneDrive's own web viewer asks an anonymous ("badger") token with
+ONEDRIVE_APP = "5cbed6ac-a083-4e14-b191-b4ba07653de2"
+
+
+def onedrive_cid(link: str) -> Optional[str]:
+    """A personal OneDrive link's owner: the Microsoft account's ID (CID), when the link holds it."""
+    match = (re.search(r"1drv\.ms/[a-z]/c/([0-9a-f]{16})/", link, re.I)
+             or re.search(r"[?&](?:cid|resid)=([0-9a-f]{16})\b", link, re.I))
+    return match.group(1).lower() if match else None
+
+
+async def _onedrive(link: str, ask: _Ask) -> dict:
+    cid, target = onedrive_cid(link), link
+    if not cid and "1drv.ms" in link:
+        target = await ask.location(link, "OneDrive") or link
+        cid = onedrive_cid(target)
+    share = "u!" + base64.urlsafe_b64encode(link.encode()).decode().rstrip("=")
+    item = None
+    try:
+        token = _json(await ask.request("POST", "https://api-badgerp.svc.ms/v1.0/token", "OneDrive",
+                                        json={"appId": ONEDRIVE_APP}))
+        if isinstance(token, dict) and token.get("token"):
+            response = await ask.get(f"https://my.microsoftpersonalcontent.com/_api/v2.0/shares/{share}/driveitem",
+                                     "OneDrive", headers={"Authorization": f"Badger {token['token']}",
+                                                          "Prefer": "autoredeem"})
+            item = _json(response) if response.status_code == 200 else None
+    except ShareLinkError:
+        item = None
+    if not isinstance(item, dict):
+        response = await ask.get(f"https://api.onedrive.com/v1.0/shares/{share}/driveItem", "OneDrive")
+        item = _json(response) if response.status_code == 200 else None
+    item = item if isinstance(item, dict) else {}
+
+    def user(field: Any) -> dict:
+        value = (field or {}).get("user") if isinstance(field, dict) else None
+        return value if isinstance(value, dict) else {}
+
+    shared = item.get("shared") if isinstance(item.get("shared"), dict) else {}
+    owner, maker, changer = user(shared.get("owner")), user(item.get("createdBy")), user(item.get("lastModifiedBy"))
+    name = _clean(owner.get("displayName") or maker.get("displayName"))
+    cid = cid or _clean(owner.get("id") or maker.get("id"))
+    if not (cid or name):
+        raise ShareLinkError("OneDrive didn't say whose file it is (the link may need signing in)")
+    changed = _clean(changer.get("displayName"))
+    return {"site": "OneDrive", "relation": "owns the file", "name": name, "user_id": cid,
+            "details": {"File": _clean(item.get("name")), "Made": _iso(item.get("createdDateTime")),
+                        "Last changed by": changed if changed != name else None},
+            "note": "A personal OneDrive link holds its owner's Microsoft account ID (CID); the name is what "
+                    "OneDrive shows anyone who opens the link"}
+
+
+# ---------------------------------------------------------------------------
+# Steam, Bluesky, Xiaohongshu
+# ---------------------------------------------------------------------------
+
+# A quick invite's code is the account ID in hex, written with these letters for 0-f
+STEAM_INVITE = "bcdfghjkmnpqrtvw"
+STEAM_BASE = 76561197960265728
+
+
+def steam_invite_id(code: str) -> Optional[int]:
+    """The SteamID64 a quick invite code (s.team/p/cdfg-hjkm) names."""
+    code = str(code or "").replace("-", "").lower()
+    if not 1 <= len(code) <= 12 or any(c not in STEAM_INVITE for c in code):
+        return None
+    return STEAM_BASE + int("".join(f"{STEAM_INVITE.index(c):x}" for c in code), 16)
+
+
+async def _steam_invite(link: str, ask: _Ask) -> dict:
+    match = re.search(r"s\.team/p/([a-z-]+)", link, re.I)
+    steam_id = steam_invite_id(match.group(1)) if match else None
+    if not steam_id:
+        raise ShareLinkError("This isn't a Steam quick invite")
+    reading: dict[str, Any] = {
+        "site": "Steam", "relation": "made the invite", "user_id": str(steam_id),
+        "profile_url": f"https://steamcommunity.com/profiles/{steam_id}",
+        "details": {"Account ID": steam_id - STEAM_BASE},
+        "note": "From the link itself: a quick invite's code is the account's ID"}
+    try:
+        xml = (await ask.get(f"https://steamcommunity.com/profiles/{steam_id}/?xml=1", "Steam")).text
+    except ShareLinkError:
+        return reading
+
+    def tag(name: str) -> Optional[str]:
+        found = re.search(rf"<{name}>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</{name}>", xml, re.S)
+        return _clean(found.group(1)) if found else None
+
+    custom = tag("customURL")
+    reading.update(name=tag("steamID"), username=custom, avatar_url=tag("avatarFull"),
+                   profile_url=f"https://steamcommunity.com/id/{custom}" if custom else reading["profile_url"])
+    reading["details"].update({"Real name": tag("realname"), "Location": tag("location"),
+                               "Joined": tag("memberSince"), "Profile": tag("privacyState")})
+    return reading
+
+
+BSKY_API = "https://public.api.bsky.app/xrpc"
+
+
+async def _bluesky(link: str, ask: _Ask) -> dict:
+    target = link
+    if (urlsplit(link).hostname or "").lower() == "go.bsky.app":
+        target = await ask.location(link, "Bluesky") or ""
+    match = re.search(r"/(?:starter-pack|start)/([^/?#]+)/([^/?#]+)", target)
+    if not match:
+        raise ShareLinkError("The link doesn't open a starter pack")
+    actor, rkey = unquote(match.group(1)), match.group(2)
+    profile = _json(await ask.get(f"{BSKY_API}/app.bsky.actor.getProfile?actor={quote(actor)}", "Bluesky"))
+    if not isinstance(profile, dict) or not profile.get("did"):
+        raise ShareLinkError("Bluesky doesn't know the starter pack's maker")
+    pack: Any = {}
+    try:
+        uri = f"at://{profile['did']}/app.bsky.graph.starterpack/{rkey}"
+        pack = (_json(await ask.get(f"{BSKY_API}/app.bsky.graph.getStarterPack?starterPack={quote(uri)}",
+                                    "Bluesky")) or {}).get("starterPack") or {}
+    except (ShareLinkError, AttributeError):
+        pack = {}
+    record = pack.get("record") if isinstance(pack, dict) and isinstance(pack.get("record"), dict) else {}
+    handle = _clean(profile.get("handle"))
+    return {"site": "Bluesky", "relation": "made the starter pack", "username": handle,
+            "user_id": _clean(profile.get("did")), "name": _clean(profile.get("displayName")),
+            "avatar_url": _clean(profile.get("avatar")), "bio": _clean(profile.get("description")),
+            "profile_url": f"https://bsky.app/profile/{handle or profile['did']}", "date": _iso(profile.get("createdAt")),
+            "opened": target if target != link else None,
+            "details": {"Followers": profile.get("followersCount"), "Starter pack": _clean(record.get("name")),
+                        "Joined through it": pack.get("joinedAllTimeCount") if isinstance(pack, dict) else None}}
+
+
+async def _xiaohongshu(link: str, ask: _Ask) -> dict:
+    """A link copied in the Xiaohongshu (RED) app opens an address whose appuid is the ID of
+    the account that copied it."""
+    target = link
+    for _ in range(MAX_HOPS):
+        if "xiaohongshu.com" in (urlsplit(target).hostname or ""):
+            break
+        nxt = await ask.location(target, "Xiaohongshu", headers={"User-Agent": MOBILE_UA})
+        if not nxt:
+            break
+        target = nxt
+    query = parse_qs(urlsplit(target).query)
+    sharer = _first(query, "appuid")
+    if not sharer or not re.fullmatch(r"[0-9a-f]{24}", sharer):
+        raise ShareLinkError("The link doesn't name who shared it (only links copied in the app do)")
+    shown = re.search(r"/(discovery/item|explore|user/profile)/([0-9a-f]{24})", target)
+    when = _first(query, "apptime")
+    return {"site": "Xiaohongshu", "relation": "shared the link", "user_id": sharer,
+            "profile_url": f"https://www.xiaohongshu.com/user/profile/{sharer}",
+            "date": _utc(int(when) / (1000 if int(when) > 1e11 else 1)) if when and when.isdigit() else None,
+            "opened": target if target != link else None,
+            "details": {"Shared via": _first(query, "xhsshare"),
+                        "Profile shared": shown.group(2) if shown and shown.group(1) == "user/profile" else None,
+                        "Note shared": shown.group(2) if shown and shown.group(1) != "user/profile" else None}}
+
+
+# ---------------------------------------------------------------------------
+# Loom, Box
+# ---------------------------------------------------------------------------
+
+async def _loom(link: str, ask: _Ask) -> dict:
+    """A shared video's owner, from the page's own data (only the page: the player, which
+    counts views, never runs)."""
+    match = re.search(r"loom\.com/(?:share|embed)/([0-9a-f]{32})", link)
+    if not match:
+        raise ShareLinkError("This isn't a Loom video's link")
+    response = await ask.get(f"https://www.loom.com/share/{match.group(1)}", "Loom", headers=LANGUAGE)
+    state = _blob(response.text, "window.__APOLLO_STATE__")
+    if response.status_code == 404 or not isinstance(state, dict):
+        raise ShareLinkError("Loom has no such video, or only its workspace can watch it")
+    video = next((v for v in state.values() if isinstance(v, dict) and v.get("owner_id")
+                  and isinstance(v.get("owner"), dict)), None)
+    owner = state.get(str((video or {}).get("owner", {}).get("__ref") or ""))
+    if not isinstance(owner, dict):
+        raise ShareLinkError("Loom's page didn't say whose video it is")
+    avatar = None
+    for ref in owner.get("avatars") or []:
+        key = str(ref.get("__ref") or "") if isinstance(ref, dict) else ""
+        try:
+            avatar = json.loads(key.partition(":")[2]).get("thumb") if key.startswith("Avatar:") else None
+        except (ValueError, AttributeError):
+            avatar = None
+        if avatar:
+            break
+    gravatar = re.search(r"gravatar\.com/avatar/([0-9a-f]{32})", str(avatar or ""))
+    workspace = state.get(str(((video or {}).get("organization") or {}).get("__ref") or "")) \
+        if isinstance((video or {}).get("organization"), dict) else None
+    return {"site": "Loom", "relation": "recorded the video", "user_id": _clean(owner.get("id")),
+            "name": _clean(owner.get("display_name")), "avatar_url": _clean(avatar),
+            "details": {"Video": _clean(video.get("name")) if video else None,
+                        "Recorded": _iso(video.get("createdAt")) if video else None,
+                        "Workspace": _clean(workspace.get("name")) if isinstance(workspace, dict) else None,
+                        "Gravatar hash": gravatar.group(1) if gravatar else None}}
+
+
+async def _box(link: str, ask: _Ask) -> dict:
+    """A Box shared link's page names the owner's Box user ID and their organization; no name."""
+    response = await ask.get(link, "Box", headers=LANGUAGE)
+    data = _blob(response.text, "Box.postStreamData")
+    if response.status_code == 404 or not isinstance(data, dict):
+        raise ShareLinkError("Box has no such shared item, or it isn't open to anyone with the link")
+    item = next((i for value in data.values() if isinstance(value, dict)
+                 for i in value.get("items") or [] if isinstance(i, dict) and i.get("userID")), None)
+    if not item:
+        raise ShareLinkError("Box's page didn't say who owns it")
+    org = (urlsplit(link).hostname or "").lower().removesuffix(".box.com").removesuffix(".app")
+    return {"site": "Box", "relation": "owns the file" if item.get("type") == "file" else "owns the folder",
+            "user_id": str(item["userID"]),
+            "details": {"Name": _clean(item.get("name")), "Organization": org if org not in ("", "app", "www") else None,
+                        "Enterprise ID": item.get("ownerEnterpriseID")},
+            "note": "The owner's Box user ID: the same ID on other shared links means the same owner"}
+
+
 # The links this reads: (pattern, site, reader); the first that matches reads it
 READERS: list[tuple[re.Pattern, str]] = [(re.compile(p, re.I), s) for p, s in (
     (r"^https?://(?:vm|vt)\.tiktok\.com/|^https?://(?:www\.|m\.)?tiktok\.com/t/", "tiktok_share"),
@@ -861,6 +1382,7 @@ READERS: list[tuple[re.Pattern, str]] = [(re.compile(p, re.I), s) for p, s in (
     (rf"^https?://claude\.ai/share/{UUID}", "claude"),
     (r"^https?://(?:www\.)?perplexity\.ai/search/", "perplexity"),
     (r"^https?://[a-z0-9-]+-my\.sharepoint\.com/:[a-z]:/g/personal/", "sharepoint"),
+    (r"^https?://(?:calendar\.google\.com|(?:www\.)?google\.com)/calendar/", "google_calendar"),
     (r"^https?://(?:docs|drive|script|jamboard)\.google\.com/|^https?://(?:www\.)?google\.com/maps/d/", "google"),
     (r"^https?://(?:share\.google/|(?:www\.)?google\.com/share\.google)", "google_short"),
     (r"^https?://(?:www\.)?notion\.so/|^https?://[a-z0-9-]+\.notion\.site", "notion"),
@@ -869,7 +1391,17 @@ READERS: list[tuple[re.Pattern, str]] = [(re.compile(p, re.I), s) for p, s in (
     (r"^https?://(?:www\.)?gitlab\.com/[A-Za-z0-9][A-Za-z0-9._-]*/?$", "gitlab"),
     (r"^https?://(?:www\.)?huggingface\.co/[A-Za-z0-9][A-Za-z0-9._-]*(?:/[^/?#]+)?/?(?:[?#].*)?$", "huggingface"),
     (r"^https?://(?:youtu\.be/[A-Za-z0-9_-]{11}|(?:www\.|m\.)?youtube\.com/(?:watch\?|shorts/|live/|embed/|@|channel/UC))", "youtube"),
-    (r"^https?://(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:in|posts|pulse)/", "linkedin"),
+    (r"^https?://(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:in|posts|pulse|feed/update)/", "linkedin"),
+    (r"^https?://teams\.microsoft\.com/l/", "teams"),
+    (r"^https?://forms\.(?:office\.com|microsoft\.com|cloud\.microsoft)/", "forms"),
+    (r"^https?://outlook\.(?:office365|office)\.com/(?:owa/calendar/|book/|bookwithme/)", "bookings"),
+    (r"^https?://(?:www\.)?icloud\.com/(?:sharedalbum|iclouddrive|notes|pages|numbers|keynote|freeform)/", "icloud"),
+    (r"^https?://1drv\.ms/|^https?://onedrive\.live\.com/", "onedrive"),
+    (r"^https?://s\.team/p/", "steam"),
+    (r"^https?://go\.bsky\.app/|^https?://bsky\.app/(?:starter-pack|start)/", "bluesky"),
+    (r"^https?://xhslink\.com/|^https?://(?:www\.)?xiaohongshu\.com/.*[?&]appuid=", "xiaohongshu"),
+    (r"^https?://(?:www\.)?loom\.com/(?:share|embed)/", "loom"),
+    (r"^https?://(?:[a-z0-9-]+\.)*box\.com/s/", "box"),
 )]
 # GitHub, GitLab and Hugging Face pages that aren't anyone's profile
 NOT_PROFILES = {"explore", "users", "help", "admin", "api", "dashboard", "profile", "groups", "projects", "search",
@@ -881,7 +1413,10 @@ SITE_NAMES = {"tiktok_share": "TikTok", "tiktok": "TikTok", "instagram": "Instag
               "discord_channel": "Discord", "telegram": "Telegram", "chatgpt": "ChatGPT", "claude": "Claude",
               "perplexity": "Perplexity", "sharepoint": "OneDrive", "google": "Google", "google_short": "Google",
               "notion": "Notion", "commit": "Commit", "github": "GitHub", "gitlab": "GitLab",
-              "huggingface": "Hugging Face", "youtube": "YouTube", "linkedin": "LinkedIn"}
+              "huggingface": "Hugging Face", "youtube": "YouTube", "linkedin": "LinkedIn",
+              "google_calendar": "Google Calendar", "teams": "Microsoft Teams", "forms": "Microsoft Forms",
+              "bookings": "Microsoft Bookings", "icloud": "iCloud", "onedrive": "OneDrive", "steam": "Steam",
+              "bluesky": "Bluesky", "xiaohongshu": "Xiaohongshu", "loom": "Loom", "box": "Box"}
 
 
 def normalize(link: str) -> str:
@@ -917,7 +1452,8 @@ async def _read(link: str, ask: _Ask) -> dict:
     site = site_of(link)
     if site is None:
         raise ShareLinkError("Not a link this can read")
-    offline = {"discord_channel": _discord_channel, "sharepoint": _sharepoint}
+    offline = {"discord_channel": _discord_channel, "sharepoint": _sharepoint, "google_calendar": _google_calendar,
+               "bookings": _bookings}
     if site in offline:
         return offline[site](link)
     readers = {"tiktok_share": _tiktok_share, "tiktok": _tiktok_page, "instagram": _instagram,
@@ -925,7 +1461,9 @@ async def _read(link: str, ask: _Ask) -> dict:
                "discord": _discord_invite, "telegram": _telegram, "chatgpt": _chatgpt, "claude": _claude,
                "perplexity": _perplexity, "google": _google, "google_short": _google_short, "notion": _notion,
                "commit": _commit, "github": _github_profile, "gitlab": _gitlab_profile,
-               "huggingface": _huggingface, "youtube": _youtube, "linkedin": _linkedin}
+               "huggingface": _huggingface, "youtube": _youtube, "linkedin": _linkedin, "teams": _teams,
+               "forms": _forms, "icloud": _icloud, "onedrive": _onedrive, "steam": _steam_invite,
+               "bluesky": _bluesky, "xiaohongshu": _xiaohongshu, "loom": _loom, "box": _box}
     return await readers[site](link, ask)
 
 
@@ -943,7 +1481,7 @@ def reading_entities(reading: dict) -> dict[str, list[str]]:
     for person in people:
         add("email", person.get("email"))
         add("name", person.get("name") if site in ("Google", "Notion", "GitHub", "GitLab", "Commit", "LinkedIn",
-                                                    "ChatGPT", "Claude") else None)
+                                                    "ChatGPT", "Claude", "iCloud", "OneDrive", "Loom") else None)
     if site == "Telegram":
         add("telegram_id", reading.get("user_id"))
         add("telegram_username", reading.get("username"))

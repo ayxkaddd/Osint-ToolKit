@@ -1032,7 +1032,8 @@ def read_web_search(result: dict, method: str, subject: list[str]) -> list[dict[
 
 
 # Sites whose sharer is a person rather than an account there
-SHARE_PEOPLE = {"Google", "Notion", "OneDrive", "GitHub", "GitLab", "ChatGPT", "Claude", "LinkedIn"}
+SHARE_PEOPLE = {"Google", "Notion", "OneDrive", "GitHub", "GitLab", "ChatGPT", "Claude", "LinkedIn", "iCloud",
+                "Google Calendar", "Microsoft Teams", "Microsoft Forms", "Microsoft Bookings", "Loom"}
 
 
 def _share_row(row: dict) -> dict:

@@ -38,8 +38,20 @@
                 <dd>The people who edited a public page (names, emails, photos) and the workspace.</dd></div>
             <div><dt class="text-gray-300">Commits <span class="font-mono text-gray-500">github.com/…/commit/…, gitlab.com/…/-/commit/…</span></dt>
                 <dd>The author's name and email.</dd></div>
+            <div><dt class="text-gray-300">Google Calendar <span class="font-mono text-gray-500">calendar.google.com/calendar/event?eid=…, …?cid=…</span></dt>
+                <dd>The address of the calendar an event link was copied from (the organizer's, or a guest's own); a calendar link's address. Read from the link itself.</dd></div>
+            <div><dt class="text-gray-300">Microsoft Teams, Forms, Bookings <span class="font-mono text-gray-500">teams.microsoft.com/l/meetup-join/…, /l/chat/…, forms.office.com/…, outlook.office365.com/…/bookings</span></dt>
+                <dd>A meeting's organizer (Microsoft Entra ID) and organization; the addresses a chat link opens a chat with; a form's owner and organization IDs; a booking page's mailbox. Read from the link itself.</dd></div>
+            <div><dt class="text-gray-300">iCloud <span class="font-mono text-gray-500">icloud.com/sharedalbum/#…, icloud.com/iclouddrive/…, /notes/…, /pages/…</span></dt>
+                <dd>The owner's name, as iCloud shows anyone with the link; the album's name and who else added photos.</dd></div>
+            <div><dt class="text-gray-300">OneDrive <span class="font-mono text-gray-500">1drv.ms/…, onedrive.live.com/…</span></dt>
+                <dd>The owner's Microsoft account ID (in the link) and name.</dd></div>
+            <div><dt class="text-gray-300">Steam, Bluesky, Xiaohongshu <span class="font-mono text-gray-500">s.team/p/…, go.bsky.app/…, xhslink.com/…</span></dt>
+                <dd>The account behind a Steam quick invite (its code is the account's ID), who made a Bluesky starter pack, and the account that copied a Xiaohongshu link in the app.</dd></div>
+            <div><dt class="text-gray-300">Loom, Box <span class="font-mono text-gray-500">loom.com/share/…, app.box.com/s/…</span></dt>
+                <dd>Who recorded a Loom video (name, account ID, the Gravatar hash of their email), read from the page only, so no view is counted. A Box file's owner as their Box user ID and organization (Box shows no name).</dd></div>
             <div><dt class="text-gray-300">Profiles <span class="font-mono text-gray-500">github.com/name, gitlab.com/name, huggingface.co/name, youtube.com/@name, linkedin.com/in/…</span></dt>
-                <dd>What the profile shows; for GitHub also the emails in the account's recent public commits. These are read only here, never automatically.</dd></div>
+                <dd>What the profile shows; for GitHub also the emails in the account's recent public commits. These are read only here, never automatically. A LinkedIn post copied with its share button (…?rcm=…) also names the member who copied it, and every post link says when it was posted.</dd></div>
         </dl>
     </details>
 
