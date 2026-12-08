@@ -162,6 +162,20 @@
    }
   ]
  },
+ "bunny": {
+  "registered": [
+   400,
+   {
+    "Message": "This email address is already in use."
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "Message": "Passwords must be at least 12 characters. Passwords must have at least one non letter or digit character. Passwords must have at least one lowercase ('a'-'z'). Passwords must have at least one upperca"
+   }
+  ]
+ },
  "cakeapp": {
   "registered": [
    200,

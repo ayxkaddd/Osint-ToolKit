@@ -321,6 +321,23 @@ def test_details_from_any_item_of_a_list_and_dates_and_flags():
     assert email_accounts._detail({"m": {"google": True, "apple": False}}, "m") == ["google"]
 
 
+CREATES = re.compile(r"regist|sign-?up|sign_up|create|/join|/users/?$|^register$", re.I)
+ONLY_ASKS = re.compile(r"check|valid|status|createAuthUri|guest-flow|lookup|exist|availab|unique", re.I)
+
+
+def test_a_request_to_a_sign_up_endpoint_says_why_it_cannot_make_an_account():
+    # Bunny's check once sent only the address to its registration: an address with no
+    # account got a passwordless sign-up and a confirmation email
+    for check in (c for c in email_accounts.all_checks() if c.spec):
+        request = check.spec["request"]
+        query = request.get("query") or {}
+        asked = [request["url"], *[str(v) for v in query.values()]]
+        if any(CREATES.search(a) for a in asked) and not ONLY_ASKS.search(" ".join([request["url"], *map(str, query), *asked[1:]])):
+            assert check.spec.get("cannot_create"), f"{check.id}: say why it can't make an account"
+    bunny = _check("bunny").spec["request"]["json"]
+    assert len(bunny.get("Password", "")) == 1      # never without one: that sign-up goes through
+
+
 def test_the_address_is_sent_as_each_site_wants_it():
     client = FakeClient(lambda *a: _response(*ANSWERS["spotify"][1]))
     _run(_check("spotify"), "j.doe+osint@mail.test", client)

@@ -28,6 +28,10 @@
 #   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
 #   reason: json path                      the site's own words when the answer is neither
 #   details: {label: json path}            kept from a registered answer
+#   cannot_create: why                     required for a request to a register, sign-up, create or
+#                                          join endpoint: why it can't make an account (no username,
+#                                          a password the site refuses...). A sign-up that went through
+#                                          would email the owner (Bunny's did: no password was sent)
 #   known: [address]                       registered there, for the self-test: generic
 #                                          throwaway addresses only, never a real person's
 #
@@ -380,6 +384,7 @@ checks:
     site: devrant.com
     category: tech
     method: signup
+    cannot_create: 'No username and no password: devRant refuses it ("You must enter a username")'
     # the sign-up form with no username or password: it can't create an account, and a
     # registered address is refused before the missing username
     request:
@@ -477,6 +482,7 @@ checks:
     site: elmundo.es
     category: news
     method: signup
+    cannot_create: 'A one-character password, which Unidad Editorial always refuses'
     # Unidad Editorial's registration with a one-character password, which it always refuses:
     # a registered address is refused first (176), a free one for the password (001)
     request:
@@ -668,6 +674,26 @@ checks:
     registered: {json: registered, equals: true}
     not_registered: {json: registered, equals: false}
     details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+
+  - id: bunny
+    name: Bunny.net
+    site: bunny.net
+    category: tech
+    method: signup
+    # Bunny's registration with a one-character password. Bunny checks the address first
+    # ("already in use"), then the password; with no password at all it accepts a
+    # passwordless sign-up and emails the address, so the password is never left out
+    # (checked with a Gmail alias, December 2026: no mail with it, a confirmation without).
+    cannot_create: Bunny wants passwords of 12+ characters; the check sends one character
+    request:
+      method: POST
+      url: https://api.bunny.net/auth/register
+      json: {Email: "{email}", Password: "1"}
+      headers: {Origin: "https://dash.bunny.net", Referer: "https://dash.bunny.net/"}
+    registered: {json: Message, contains: already in use}
+    not_registered: {json: Message, contains: Passwords must be at least}
+    reason: Message
     known: [test@gmail.com]
 
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
@@ -1000,6 +1026,7 @@ checks:
     site: rubygems.org
     category: tech
     method: signup
+    cannot_create: 'No handle and no password: RubyGems refuses it ("prohibited this user from being saved")'
     tokens:
       csrf:
         url: https://rubygems.org/sign_up
@@ -1361,6 +1388,7 @@ checks:
     site: mixcloud.com
     category: music
     method: signup
+    cannot_create: 'No username and no password: Mixcloud refuses it'
     request:
       method: POST
       url: https://app.mixcloud.com/authentication/email-register/
@@ -1600,6 +1628,7 @@ checks:
     site: besoccer.com
     category: sport
     method: signup
+    cannot_create: 'An empty password: BeSoccer refuses it'
     request:
       url: https://fast.okcats.com/scripts/api/api.php
       query:
@@ -1885,6 +1914,7 @@ checks:
     site: kandideeri.ee
     category: work
     method: signup
+    cannot_create: 'validate_username: the form only checks the field'
     tokens:
       csrf:
         url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
