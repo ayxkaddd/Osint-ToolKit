@@ -978,8 +978,22 @@ checks:
     known:
     - test@gmail.com
 
-  # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
-  # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
+  - id: alison
+    name: Alison
+    site: alison.com
+    category: learning
+    method: signup
+    cannot_create: "No first or last name and no password: Alison refuses the form (\"... field is required\")"
+    tokens:
+      tok: {url: "https://alison.com/register", pattern: 'name="_token"\s+value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://alison.com/register
+      form: {_token: "{tok}", firstname: "", lastname: "", signup_email: "{email}", signup_password: "", signup_tc_social: "1", current: "https://alison.com", route_name: site.home}
+      headers: {Origin: "https://alison.com", Referer: "https://alison.com/"}
+    registered: {contains: The signup email has already been taken}
+    not_registered: {contains: The signup password field is required}
+    known: [test@gmail.com]
   - id: boo
     name: Boo
     site: boo.world

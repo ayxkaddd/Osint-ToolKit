@@ -1,5 +1,15 @@
 {
  "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "alison": {
+  "registered": [
+   200,
+   "The signup email has already been taken"
+  ],
+  "not_registered": [
+   200,
+   "The signup password field is required"
+  ]
+ },
  "aljazeera": {
   "registered": [
    200,
