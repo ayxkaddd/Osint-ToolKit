@@ -136,6 +136,16 @@
    }
   ]
  },
+ "babbel": {
+  "registered": [
+   422,
+   "already r"
+  ],
+  "not_registered": [
+   422,
+   "\"attribute\":\"password\""
+  ]
+ },
  "besoccer": {
   "registered": [
    200,
@@ -440,6 +450,20 @@
    }
   ]
  },
+ "femometer": {
+  "registered": [
+   200,
+   {
+    "userId": 600160163
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userId": 0
+   }
+  ]
+ },
  "figma": {
   "registered": [
    200,
@@ -463,6 +487,22 @@
       "saml"
      ]
     }
+   }
+  ]
+ },
+ "fitnessblender": {
+  "registered": [
+   200,
+   {
+    "message": "That email is already registered.",
+    "status": "error"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "message": "ok",
+    "status": "success"
    }
   ]
  },
@@ -574,6 +614,25 @@
    }
   ]
  },
+ "hackerearth": {
+  "registered": [
+   400,
+   {
+    "errors": {
+     "email": "A user is already registered with this e-mail address.",
+     "password": "x"
+    }
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "errors": {
+     "password": "x"
+    }
+   }
+  ]
+ },
  "hackerrank": {
   "registered": [
    200,
@@ -657,6 +716,20 @@
    400,
    {
     "status": "INVALID_USER"
+   }
+  ]
+ },
+ "huggingface": {
+  "registered": [
+   200,
+   {
+    "error": "A user with this email address already exists."
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": "This email address is available."
    }
   ]
  },
@@ -1124,6 +1197,24 @@
    }
   ]
  },
+ "secondline": {
+  "registered": [
+   200,
+   {
+    "result": "success",
+    "has_user": "yes",
+    "has_account": "yes"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": "success",
+    "has_user": "no",
+    "has_account": "no"
+   }
+  ]
+ },
  "simpleflying": {
   "registered": [
    200,
@@ -1366,6 +1457,24 @@
   "not_registered": [
    404,
    {}
+  ]
+ },
+ "wondershare": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "exist": 1
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "exist": 2
+    }
+   }
   ]
  },
  "xda": {

@@ -783,6 +783,201 @@ checks:
     known:
     - test@gmail.com
 
+  - id: hackerearth
+    name: HackerEarth
+    site: hackerearth.com
+    category: dev
+    method: signup
+    request:
+      method: POST
+      url: https://www.hackerearth.com/api/v1/sparta/auth/signup/
+      query:
+        sxhr: 'true'
+        next: /community/dashboard/
+      json:
+        first_name: Dex
+        last_name: Code
+        email: '{email}'
+        password: ''
+        policy_accepted: true
+        next: /community/dashboard/
+      headers:
+        Origin: https://www.hackerearth.com
+        Referer: https://www.hackerearth.com
+    cannot_create: the password is empty, which the site refuses ("This field is required")
+    registered:
+      json: errors.email
+      contains: already registered
+    not_registered:
+      json: errors.password
+      exists: true
+    known:
+    - test@gmail.com
+  - id: wondershare
+    name: Wondershare
+    site: wondershare.com
+    category: dev
+    method: signup
+    tokens:
+      csrf:
+        url: https://accounts.wondershare.com/api/v3/csrf-token
+        cookie: req_identity
+    request:
+      method: PUT
+      url: https://accounts.wondershare.com/api/v3/account/inspect
+      json:
+        email: '{email}'
+      headers:
+        x-csrf-token: '{csrf}'
+        Origin: https://accounts.wondershare.com
+        Referer: https://accounts.wondershare.com/m/register
+        x-lang: en-us
+    registered:
+      json: data.exist
+      equals: 1
+    not_registered:
+      json: data.exist
+      equals: 2
+    known:
+    - test@gmail.com
+  - id: fitnessblender
+    name: Fitness Blender
+    site: fitnessblender.com
+    category: fitness
+    method: signup
+    tokens:
+      csrf:
+        url: https://www.fitnessblender.com
+        cookie: XSRF-TOKEN
+    request:
+      method: POST
+      url: https://www.fitnessblender.com/api/v1/validate/unique-email
+      json:
+        email: '{email}'
+        force: 0
+      headers:
+        x-csrf-token: '{csrf}'
+        X-Requested-With: XMLHttpRequest
+        Origin: https://www.fitnessblender.com
+        Referer: https://www.fitnessblender.com/join
+    registered:
+      json: message
+      contains: already registered
+    not_registered:
+      json: status
+      equals: success
+    known:
+    - test@gmail.com
+  - id: secondline
+    name: SecondLine
+    site: autobizline.com
+    category: other
+    method: signin
+    request:
+      method: POST
+      url: https://autobizline.com/secondline/user/has_user/
+      form:
+        api_token: S(FNMSLDFKSD)FLKSlsdflkladf09asdfsafdasdf90123iksf=!@*#
+        from_channel: android
+        device_id: '{random}'
+        user_number: '{email}'
+    registered:
+      all:
+      - json: result
+        equals: success
+      - json: has_user
+        equals: 'yes'
+    not_registered:
+      all:
+      - json: result
+        equals: success
+      - json: has_user
+        equals: 'no'
+      - json: has_account
+        equals: 'no'
+    known:
+    - test@test.com
+  - id: femometer
+    name: Femometer
+    site: femometer.com
+    category: health
+    method: signin
+    request:
+      method: GET
+      url: https://api.femometer.com/v1/user_location
+      query:
+        country_code: '0'
+        phone_no: '0'
+        email: '{email}'
+        app_flag: '1'
+        language: '2'
+        localTimezone: UTC
+        app_version: 5.43.5(4260)
+        platform_type: '1'
+        isGooglePlay: 'true'
+    registered:
+      json: userId
+      gt: 0
+    not_registered:
+      json: userId
+      equals: 0
+    details:
+      User id: userId
+      Server: url
+    known:
+    - test@gmail.com
+  - id: huggingface
+    name: Hugging Face
+    site: huggingface.co
+    category: dev
+    method: signup
+    request:
+      method: POST
+      url: https://huggingface.co/api/check-user-email
+      json:
+        email: '{email}'
+      headers:
+        Referer: https://huggingface.co/join
+    registered:
+      json: error
+      contains: already exists
+    not_registered:
+      json: success
+      contains: available
+    known:
+    - test@gmail.com
+  - id: babbel
+    name: Babbel
+    site: babbel.com
+    category: learning
+    method: signup
+    request:
+      method: POST
+      url: https://api.babbel.io/gamma/v2/en/users/
+      json:
+        user:
+          email: '{email}'
+          locale: ''
+          learn_language_alpha3: QMS
+          email_validated: false
+          privacy_policy: false
+          terms_and_conditions: false
+          password: ''
+          firstname: nopi
+          captcha: {}
+      headers:
+        Accept: application/json
+        x-device-udid: '{random}'
+    cannot_create: no password, and the privacy policy and terms are not accepted, so the site refuses (422)
+    registered:
+      status: 422
+      contains: already r
+    not_registered:
+      status: 422
+      contains: '"attribute":"password"'
+    known:
+    - test@gmail.com
+
   # Sites signing in through Google Firebase without its email enumeration protection: Firebase's
   # own sign-in lookup (createAuthUri) with the site's public web key, as their pages do
   - id: boo
