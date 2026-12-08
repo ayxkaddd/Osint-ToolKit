@@ -710,6 +710,17 @@ def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
         out: Any = [] if isinstance(data, list) else {}
         paths = [str(r["json"]) for r in rules if "json" in r]
         for rule in (r for r in rules if "json" in r):
+            if "[*]." in str(rule["json"]):
+                # a list read item by item: keep each item's read field, as a list
+                head, rest = str(rule["json"]).split("[*].", 1)
+                items = _path(data, head)
+                if isinstance(items, list):
+                    kept = _path(out, head) if isinstance(_path(out, head), list) else [{} for _ in items]
+                    for item, keep in zip(items, kept, strict=False):
+                        if isinstance(item, dict) and _path(item, rest) is not None:
+                            _set_path(keep, rest, _path(item, rest))
+                    _set_path(out, head, kept)
+                continue
             value = _path(data, rule["json"])
             if value not in ([], {}) and any(other.startswith((str(rule["json"]) + ".", str(rule["json"]) + "["))
                                              for other in paths):

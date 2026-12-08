@@ -1062,6 +1062,23 @@ checks:
     reason: Message
     known: [test@gmail.com]
 
+  - id: plex
+    name: Plex
+    site: plex.tv
+    category: entertainment
+    method: signup
+    # Plex's own sign-up call with a one-character password: it reports a taken address next
+    # to the password error (checked with a Gmail alias, December 2026: no mail).
+    cannot_create: Plex wants passwords of 10+ characters; the check sends one character
+    request:
+      method: POST
+      url: https://plex.tv/api/v2/users
+      form: {email: "{email}", password: "1"}
+      headers: {X-Plex-Client-Identifier: "{random}", X-Plex-Product: Plex Web, Accept: application/json, Origin: "https://app.plex.tv"}
+    registered: {json: "errors[*].code", contains: "1011"}
+    not_registered: {json: "errors[*].field", equals: password}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette

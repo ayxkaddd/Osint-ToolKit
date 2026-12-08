@@ -484,3 +484,12 @@ def test_the_route_checks_an_address_and_saves_it(monkeypatch, tmp_path, client,
     checks = client.get("/api/email-accounts/checks").json()["checks"]
     assert {c["id"]: c["health"] for c in checks}["d"] == email_accounts.SAYS_YES
     assert client.get("/email-accounts").status_code == 200
+
+
+def test_recorded_answer_keeps_a_list_read_item_by_item():
+    spec = {"registered": {"json": "errors[*].code", "contains": "1011"},
+            "not_registered": {"json": "errors[*].field", "equals": "password"}}
+    body = json.dumps({"errors": [{"code": 1011, "message": "taken", "field": "email"},
+                                  {"code": 1032, "message": "too short", "field": "password"}]})
+    assert email_accounts.pruned_answer(spec, 422, body) == [
+        422, {"errors": [{"code": 1011, "field": "email"}, {"code": 1032, "field": "password"}]}]

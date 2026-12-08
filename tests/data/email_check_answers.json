@@ -1075,6 +1075,34 @@
    }
   ]
  },
+ "plex": {
+  "registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": 1011,
+      "field": "email"
+     },
+     {
+      "code": 1032,
+      "field": "password"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": 1032,
+      "field": "password"
+     }
+    ]
+   }
+  ]
+ },
  "pocketlint": {
   "registered": [
    200,
