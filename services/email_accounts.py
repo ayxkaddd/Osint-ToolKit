@@ -552,39 +552,64 @@ async def mapmywalk(email: str, http: BrowserClient) -> Answer:
 STRIPE_LINK_KEY = "pk_live_51QfnARLDSWi1i85FBpvw6YxfQHljOpWXw8IKi5qFWEzvW8HvoD8cqTulR9UWguYbYweLvA16P7LN6WZsGdZKrNkE00uGbFaOE3"
 # what a lookup answer holds that opens the account or is about the request, never kept
 STRIPE_LINK_SECRET = {"client_secret", "auth_session_client_secret", "link_session_key", "publishable_key",
-                      "mobile_fallback_webview_params", "link_auth_intent", "experiments", "verification_sessions",
-                      "error_message", "exists", "consumer_session", "sms_outage_message", "suggested_email"}
+                      "downscoped_client_secret", "downscoped_link_session_key", "mobile_fallback_webview_params",
+                      "link_auth_intent", "experiments", "verification_sessions", "error_message", "exists",
+                      "consumer_session", "sms_outage_message", "suggested_email", "settings", "link_modal_settings"}
+# the ways a Link account can be signed in to, in words; the others (PHONE_MATCH, SNA, ...) are Stripe's own steps
+STRIPE_LINK_FACTORS = {"SMS": "SMS code", "EMAIL": "email code", "PASSKEY": "passkey", "WEBAUTHN": "passkey"}
+
+
+def _stripe_link_items(items: Any) -> list[str]:
+    """Saved cards or addresses as Stripe shows them (masked): each item's plain values."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict):
+            values = [str(v) for k, v in item.items()
+                      if k not in ("id", "object") and isinstance(v, (str, int, float)) and not isinstance(v, bool) and v != ""]
+            values += [str(v) for inner in item.values() if isinstance(inner, dict)
+                       for v in inner.values() if isinstance(v, (str, int)) and not isinstance(v, bool) and v != ""]
+            if values:
+                out.append(", ".join(values))
+        elif isinstance(item, str) and item:
+            out.append(item)
+    return out
 
 
 def _stripe_link_details(data: dict) -> dict:
-    session, pay = ({**v} if isinstance(v := data.get(key), dict) else {}
-                    for key in ("consumer_session", "displayable_payment_details"))
+    session, pay, settings = ({**v} if isinstance(v := data.get(key), dict) else {}
+                              for key in ("consumer_session", "displayable_payment_details", "settings"))
     avatar = data.get("avatar")
     if isinstance(avatar, dict):
         avatar = next((v for v in avatar.values() if isinstance(v, str) and v.startswith("https://")), None)
-    factors = [f.get("type") for f in session.get("available_verification_factors") or []
-               if isinstance(f, dict) and f.get("type") and not f.get("temporarily_disabled")]
+    factors = [STRIPE_LINK_FACTORS[f["type"]] for f in session.get("available_verification_factors") or []
+               if isinstance(f, dict) and f.get("type") in STRIPE_LINK_FACTORS and not f.get("temporarily_disabled")]
+    if settings.get("has_passkey") and "passkey" not in factors:
+        factors.append("passkey")
     brand, last4 = pay.get("default_card_brand"), pay.get("last_4")
+    brand = None if str(brand).upper() in ("BRAND_INVALID", "UNKNOWN", "NONE") else brand
     partners = [p.get("name") or p.get("display_name") or p.get("id") if isinstance(p, dict) else p
                 for p in data.get("available_partner_accounts") or []]
     details = {
         "Picture": avatar if isinstance(avatar, str) else None,
         "Account ID": data.get("account_id"),
-        "Phone": session.get("unredacted_phone_number") or session.get("redacted_formatted_phone_number")
-                 or session.get("redacted_phone_number"),
+        # +4**********74: the first digit of the country code and the number's length
+        "Phone": session.get("unredacted_phone_number") or session.get("redacted_phone_number")
+                 or session.get("redacted_formatted_phone_number"),
         "Phone country": session.get("phone_number_country"),
         "Default payment": " ".join(str(v) for v in (brand, f"•••• {last4}" if last4 else None) if v) or None,
         "Default payment type": pay.get("default_payment_type"),
         "Saved payment methods": pay.get("number_of_saved_payment_details"),
-        "Accepts": session.get("support_payment_details_types"),
+        "Saved cards": _stripe_link_items(data.get("redacted_payment_details")),
+        "Shipping addresses": _stripe_link_items(data.get("shipping_addresses")),
         "Signs in with": factors,
+        "Opted out of SMS": True if settings.get("is_opted_out_of_sms") else None,
         "Link balance": data.get("onboarded_to_balance"),
         "Partner accounts": [p for p in partners if p],
         "Brand": {"onelink": "Onelink"}.get(str(data.get("link_brand") or session.get("link_brand"))),
     }
     # anything else Stripe adds to the answer, so it is seen before the check knows it
     known = {"account_id", "avatar", "displayable_payment_details", "available_partner_accounts",
-             "onboarded_to_balance", "link_brand"}
+             "onboarded_to_balance", "link_brand", "redacted_payment_details", "shipping_addresses"}
     for where, fields in ((data, known | STRIPE_LINK_SECRET), (session, {
             "email_address", "unredacted_phone_number", "redacted_formatted_phone_number", "redacted_phone_number",
             "phone_number_country", "support_payment_details_types", "available_verification_factors", "link_brand",
@@ -728,9 +753,9 @@ CODE_CHECKS = [
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
           direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
-    # no known address: Link needs a saved phone, so no throwaway address has an account
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
-          note="Stripe's saved-payment wallet: the end of its phone number, the default card and how it signs in"),
+          known=["test@test.com", "test@gmail.com"],
+          note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),

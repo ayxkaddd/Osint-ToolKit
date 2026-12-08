@@ -150,8 +150,7 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        # Pornhub refuses the throwaway ones; Link needs a saved phone, so no throwaway one has it
-        assert check.known or not check.self_test or check.id in ("pornhub", "stripe_link")
+        assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
 
@@ -585,19 +584,24 @@ def test_mapmywalk_an_expired_session_says_so(monkeypatch):
     assert expired.status == ERROR and "expired" in expired.reason
 
 
-# A found account as Stripe's Android SDK reads it (its test fixture and models), with the
-# answer's other fields as Stripe gave them for an address without one
+# A found account as Stripe answered for a throwaway address (December 2026; the account ID made up,
+# secrets and Stripe's experiments left out), with a saved card, an address and a field it may add
 STRIPE_LINK_FOUND = {
-    "exists": True, "account_id": "acct_1PwLink0000test", "avatar": None, "onboarded_to_balance": True,
-    "available_partner_accounts": [], "link_brand": "link", "experiments": [], "publishable_key": "pk_live_consumer",
-    "auth_session_client_secret": "secret", "error_message": None, "some_new_field": "kept",
-    "displayable_payment_details": {"default_card_brand": "VISA", "default_payment_type": "CARD", "last_4": "4242",
-                                    "number_of_saved_payment_details": 3},
-    "consumer_session": {"client_secret": "TA3Z", "email_address": "test@gmail.com",
-                         "redacted_phone_number": "+1********23", "redacted_formatted_phone_number": "(***) *** **23",
-                         "phone_number_country": "US", "verification_sessions": [], "link_session_key": "lsk",
+    "exists": True, "account_id": "acct_1KZjTest0000Link", "avatar": None, "onboarded_to_balance": None,
+    "available_partner_accounts": [], "link_brand": "link", "publishable_key": "pk_live_consumer",
+    "auth_session_client_secret": None, "error_message": None, "some_new_field": "kept",
+    "displayable_payment_details": {"default_card_brand": "VISA", "default_payment_type": "CARD", "last_4": None,
+                                    "number_of_saved_payment_details": 1, "requires_recollection": None},
+    "redacted_payment_details": [{"id": "csmrpd_1", "brand": "VISA", "last4": "4242", "exp_month": 12}],
+    "shipping_addresses": [{"id": "csmras_1", "address": {"country": "DE", "postal_code": "101**"}}],
+    "settings": {"has_passkey": False, "is_opted_out_of_sms": True, "email_otp_requires_additional_info": True},
+    "consumer_session": {"client_secret": "TA3Z", "email_address": "test@gmail.com", "link_session_key": "lsk",
+                         "downscoped_client_secret": None, "phone_number_country": None, "unredacted_phone_number": None,
+                         "redacted_phone_number": "+9*********01", "redacted_formatted_phone_number": "****** ***01",
+                         "current_authentication_level": "NOT_AUTHENTICATED", "verification_sessions": [],
                          "support_payment_details_types": ["CARD", "BANK_ACCOUNT"],
-                         "available_verification_factors": [{"type": "SMS"}, {"type": "PASSKEY", "temporarily_disabled": True}]},
+                         "available_verification_factors": [{"type": t, "id": "casvf_x", "temporarily_disabled": False}
+                                                            for t in ("SMS", "EMAIL", "PHONE_MATCH", "SNA")]},
 }
 STRIPE_LINK_NONE = {"account_id": None, "avatar": None, "consumer_session": None, "exists": False,
                     "error_message": "No consumer found for the given email address.", "link_brand": "link",
@@ -608,10 +612,11 @@ def test_stripe_link_gives_the_account_and_only_looks_it_up():
     client = FakeClient(lambda *a: _response(200, STRIPE_LINK_FOUND))
     found = _run(_check("stripe_link"), "Test@Gmail.com", client)
     assert found.status == REGISTERED
-    assert found.details == {"Account ID": "acct_1PwLink0000test", "Phone": "(***) *** **23", "Phone country": "US",
-                             "Default payment": "VISA •••• 4242", "Default payment type": "CARD",
-                             "Saved payment methods": 3, "Accepts": ["CARD", "BANK_ACCOUNT"], "Signs in with": ["SMS"],
-                             "Link balance": True, "Some new field": "kept"}
+    assert found.details == {"Account ID": "acct_1KZjTest0000Link", "Phone": "+9*********01",
+                             "Default payment": "VISA", "Default payment type": "CARD", "Saved payment methods": 1,
+                             "Saved cards": ["VISA, 4242, 12"], "Shipping addresses": ["DE, 101**"],
+                             "Signs in with": ["SMS code", "email code"], "Opted out of SMS": True,
+                             "Some new field": "kept"}
     assert "secret" not in json.dumps(found.details) and "lsk" not in json.dumps(found.details)
     [question] = client.asked       # only the lookup: never the call that sends the one-time code
     assert question["url"].endswith("/consumers/sessions/lookup") and question["form"]["key"].startswith("pk_live_")
