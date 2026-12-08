@@ -570,6 +570,7 @@ def test_mapmywalk_with_a_session_returns_the_profile(monkeypatch):
     found = _run(_check("mapmywalk"), "test@gmail.com", client)
     assert found.status == REGISTERED
     assert found.details == {"Name": "Salvador L", "Username": "salvador94525078",
+                             "Picture": "https://cdn01.mapmyfitness.com/profile/94525078/picture?size=medium",
                              "Location": "Austin, Texas, US", "Joined": "2015-03-21", "Last active": "2026-11-30"}
     assert found.url == "https://www.mapmywalk.com/profile/salvador94525078/"
     assert "Authorization" in client.asked[0]["headers"] and client.asked[0]["headers"]["Api-Key"] == "KEY"

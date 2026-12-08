@@ -464,6 +464,9 @@ def _mapmy_details(user: dict) -> dict:
         details["Name"] = name.strip()
     if user.get("username"):
         details["Username"] = user["username"]
+    if user.get("id"):
+        # the public profile photo CDN, built from the id (a default avatar when none, hidden on error)
+        details["Picture"] = f"https://cdn01.mapmyfitness.com/profile/{quote(str(user['id']))}/picture?size=medium"
     location = user.get("location")
     if isinstance(location, dict):
         place = ", ".join(str(v) for v in (location.get("locality"), location.get("region"),
