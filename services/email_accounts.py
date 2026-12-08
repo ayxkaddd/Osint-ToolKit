@@ -44,6 +44,7 @@ import yaml
 
 from services import mailbox_service
 from services.mailbox_service import CheckError, _unexpected
+from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
 from utils.config import get_setting
 
@@ -402,6 +403,52 @@ async def pgp_keys(email: str, http: BrowserClient) -> Answer:
                   url="https://keyserver.ubuntu.com/pks/lookup?op=index&search=" + quote(email))
 
 
+# Pandora's app API (tuner.pandora.com, the one its apps and open-source players such as pianobar
+# use), not its website, which PerimeterX keeps from anything but a browser. The Android app's
+# partner login is public; requests after it are Blowfish-encrypted with the partner's keys.
+PANDORA_API = "https://tuner.pandora.com/services/json/"
+PANDORA_PARTNER = {"username": "android", "password": "AC7IBG09A3DTSYM4R41UJWL07VLN8JI7",
+                   "deviceModel": "android-generic", "version": "5"}
+PANDORA_KEYS = (b"6#26FRL$ZWD", b"R=U!LH$O2B#")     # encrypt, decrypt
+
+
+def _pandora_answer(response: BrowserResponse) -> dict:
+    try:
+        data = json.loads(response.text)
+    except ValueError:
+        raise _unexpected(response, "Pandora") from None
+    if not isinstance(data, dict) or data.get("stat") != "ok" or not isinstance(data.get("result"), dict):
+        message = data.get("message") if isinstance(data, dict) else None
+        raise CheckError(f"Pandora says: {message}" if message else "Unexpected answer from Pandora")
+    return data["result"]
+
+
+async def pandora(email: str, http: BrowserClient) -> Answer:
+    """Whether the address is taken as a Pandora username (user.validateUsername, which the app's
+    sign-up asks before it registers anything)."""
+    partner = _pandora_answer(await http.request(
+        "POST", PANDORA_API + "?method=auth.partnerLogin", content=json.dumps(PANDORA_PARTNER).encode(),
+        headers={"Content-Type": "text/plain"}))
+    encrypt, decrypt = (Blowfish(key) for key in PANDORA_KEYS)
+    try:
+        server_time = int(decrypt.decrypt(bytes.fromhex(partner["syncTime"]))[4:14])
+        token, partner_id = partner["partnerAuthToken"], partner["partnerId"]
+    except (KeyError, TypeError, ValueError):
+        raise CheckError("Unexpected answer from Pandora") from None
+    body = json.dumps({"username": email, "partnerAuthToken": token, "syncTime": server_time}).encode()
+    body += b"\0" * (-len(body) % 8)
+    result = _pandora_answer(await http.request(
+        "POST", f"{PANDORA_API}?method=user.validateUsername&partner_id={partner_id}&auth_token={quote(token, safe='')}",
+        content=encrypt.encrypt(body).hex().encode(), headers={"Content-Type": "text/plain"}))
+    if result.get("isValid") is False:
+        raise CheckError("Pandora doesn't take this address as a username")
+    if result.get("isUnique") is False:
+        return Answer(REGISTERED)
+    if result.get("isUnique") is True:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Unexpected answer from Pandora")
+
+
 async def microsoft(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED if await mailbox_service.microsoft_account(email, http) else NOT_REGISTERED)
 
@@ -424,6 +471,8 @@ CODE_CHECKS = [
           note="The account its public commits with the address are linked to (verified addresses only)"),
     Check("pgp", "PGP keys", "keyserver.ubuntu.com", "tech", "signin", pgp_keys, known=["test@gmail.com"],
           note="Public keys for the address on the keyserver pool: names and other addresses"),
+    Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
+          note="Asked through Pandora's app API: its website lets only browsers in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office)"),
     # not self-tested: every test would be a lookup on the operator's own Google session

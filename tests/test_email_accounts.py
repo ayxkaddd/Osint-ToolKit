@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -515,3 +515,27 @@ def test_airtable_a_failed_request_is_not_an_account(monkeypatch):
     monkeypatch.setattr(email_accounts, "_token", token)
     login_page = FakeClient(lambda *a: _response(200, "<html><title>Sign in - Airtable</title>{\"query\":{}}</html>"))
     assert _run(_check("airtable"), "test@gmail.com", login_page).status == ERROR
+
+
+def _pandora_client(unique):
+    from utils.blowfish import Blowfish
+    sync = Blowfish(email_accounts.PANDORA_KEYS[1]).encrypt(b"abcd1796727999\0\0").hex()
+
+    def answer(method, url, body, form):
+        if "auth.partnerLogin" in url:
+            return _response(200, {"stat": "ok", "result": {"partnerAuthToken": "VAT/ok=", "partnerId": "42",
+                                                             "syncTime": sync}})
+        if unique is None:
+            return _response(200, {"stat": "fail", "message": "An unexpected error occurred", "code": 0})
+        return _response(200, {"stat": "ok", "result": {"isUnique": unique, "isValid": True}})
+    return FakeClient(answer)
+
+
+def test_pandora_asks_its_app_api():
+    client = _pandora_client(False)
+    assert _run(_check("pandora"), "test@gmail.com", client).status == REGISTERED
+    question = client.asked[-1]
+    assert "method=user.validateUsername" in question["url"] and "auth_token=VAT%2Fok%3D" in question["url"]
+    assert _run(_check("pandora"), "nobody@gmail.com", _pandora_client(True)).status == NOT_REGISTERED
+    failed = _run(_check("pandora"), "nobody@gmail.com", _pandora_client(None))
+    assert failed.status == ERROR and "Pandora says" in failed.reason
