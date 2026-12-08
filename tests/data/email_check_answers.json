@@ -179,6 +179,23 @@
    }
   ]
  },
+ "calendly": {
+  "registered": [
+   200,
+   {
+    "authentication": {
+     "type": "x"
+    },
+    "flow": "login"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "flow": "login"
+   }
+  ]
+ },
  "canva": {
   "registered": [
    200,
@@ -411,6 +428,20 @@
    200,
    {
     "methods": []
+   }
+  ]
+ },
+ "grammarly": {
+  "registered": [
+   200,
+   {
+    "accountExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "accountExists": false
    }
   ]
  },
@@ -888,6 +919,18 @@
    {
     "result": "ok"
    }
+  ]
+ },
+ "ted": {
+  "registered": [
+   200,
+   {
+    "password_set": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   {}
   ]
  },
  "thegamer": {

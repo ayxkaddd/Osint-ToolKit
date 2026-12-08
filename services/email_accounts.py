@@ -693,13 +693,17 @@ def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
     for key in ("registered", "not_registered", "unclear"):
         value = spec.get(key) or []
         rules += [r for r in (value if isinstance(value, list) else [value]) if isinstance(r, dict)]
+    rules += [inner for r in rules for inner in r.get("all") or [] if isinstance(inner, dict)]
     try:
         data = json.loads(body) if body.strip()[:1] in ("{", "[") else None
     except ValueError:
         data = None
     if data is not None and any("json" in r for r in rules):
         out: Any = [] if isinstance(data, list) else {}
+        paths = [str(r["json"]) for r in rules if "json" in r]
         for rule in (r for r in rules if "json" in r):
+            if any(other.startswith(str(rule["json"]) + ".") for other in paths):
+                continue    # a deeper rule keeps what is under it
             value = _path(data, rule["json"])
             if value is None:
                 continue

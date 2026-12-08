@@ -572,6 +572,56 @@ checks:
     details: {Signs in with: methods}
     known: [test@gmail.com]
 
+  # found by watching each site's own login page check a made-up address
+  - id: grammarly
+    name: Grammarly
+    site: grammarly.com
+    category: work
+    method: signin
+    tokens:
+      csrf: {url: "https://www.grammarly.com/signin", cookie: csrf-token}
+    request:
+      method: POST
+      url: https://auth.grammarly.com/auth/v3/auth/info
+      json: {email: "{email}"}
+      headers: {x-csrf-token: "{csrf}", x-client-type: funnel, x-client-version: "1.3.296", Origin: "https://www.grammarly.com", Referer: "https://www.grammarly.com/signin"}
+    registered: {json: accountExists, equals: true}
+    not_registered: {json: accountExists, equals: false}
+    details: {Signs in with: loginType, Social login: hasSocialLogin, Passwordless: isPasswordlessUser}
+    known: [test@gmail.com]
+
+  - id: calendly
+    name: Calendly
+    site: calendly.com
+    category: work
+    method: signin
+    request:
+      method: GET
+      url: https://calendly.com/api/authentication/lookup
+      query: {flow: login, email: "{email}", lang: en-US}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://calendly.com/login"}
+    registered: {json: authentication.type, exists: true}
+    not_registered: {all: [{json: flow, equals: login}, {json: authentication, exists: false}]}
+    details: {Name: name, Signs in with: authentication.name, Account: state}
+    known: [test@gmail.com]
+
+  - id: ted
+    name: TED
+    site: ted.com
+    category: learning
+    method: signin
+    tokens:
+      tok: {url: "https://auth.ted.com/users/new", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: GET
+      url: https://auth.ted.com/users/status.json
+      query: {cp: "0", authenticity_token: "{tok}", email: "{email}", context: ted.auth/sign-up}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://auth.ted.com/users/new"}
+    registered: {json: password_set, exists: true}
+    not_registered: {status: 200, body: "{}"}
+    details: {Password: password_set, Google: google, Facebook: facebook, Apple: apple}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette
