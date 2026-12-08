@@ -108,6 +108,16 @@
    }
   ]
  },
+ "amazon": {
+  "registered": [
+   200,
+   "SIGNIN_PWD_COLLECT"
+  ],
+  "not_registered": [
+   200,
+   "new to Amazon"
+  ]
+ },
  "androidpolice": {
   "registered": [
    200,

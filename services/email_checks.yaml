@@ -1123,6 +1123,25 @@ checks:
         say: Goodreads asks for a puzzle after several checks from this IP - try again later
     known: [test@gmail.com]
 
+  - id: amazon
+    name: Amazon
+    site: amazon.com
+    category: shopping
+    method: signin
+    # The sign-in page's first step (the address only): the password page, or "looks like
+    # you're new to Amazon" (nothing is created until that page's button is pressed)
+    tokens:
+      csrf: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="anti-csrftoken-a2z" value="([^"]+)"'}
+      arb: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'ap_login_form"[^>]*action="[^"]*arb=([0-9a-f-]+)'}
+    request:
+      method: POST
+      url: "https://www.amazon.com/ax/claim?openid.assoc_handle=usflex&openid.mode=checkid_setup&policy_handle=Retail-Checkout&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&arb={arb}"
+      form: {appAction: SIGNIN_CLAIM_COLLECT, subPageType: FullPageUnifiedClaimCollect, claimCollectionWorkflow: unified, isServerSideRouting: "true", anti-csrftoken-a2z: "{csrf}", email: "{email}"}
+      headers: {Origin: "https://www.amazon.com", Referer: "https://www.amazon.com/ap/signin"}
+    registered: {contains: SIGNIN_PWD_COLLECT}
+    not_registered: {contains: new to Amazon}
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette

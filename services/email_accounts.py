@@ -207,8 +207,10 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
         except ValueError:
             found = None
     if not found:
-        if response.status_code >= 400:
-            raise _unexpected(response, name)
+        problem = _unexpected(response, name)
+        # a bot check or rate limit in place of the page says so, not "the check needs updating"
+        if response.status_code >= 400 or str(problem).startswith(("Blocked by a bot check", "Rate limited")):
+            raise problem
         raise CheckError("The sign-up page no longer hands out what the check needs: the check needs updating")
     return str(found)
 

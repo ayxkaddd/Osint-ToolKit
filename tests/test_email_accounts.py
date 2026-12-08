@@ -213,6 +213,12 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
         assert answer.status == ERROR and "needs updating" in answer.reason
 
 
+def test_a_token_page_behind_a_bot_check_says_so():
+    walled = FakeClient(lambda *a: _response(200, '<form action="/errors/validateCaptcha">captcha</form>'))
+    answer = _run(_check("amazon"), "nobody@gmail.com", walled)
+    assert answer.status == ERROR and "bot check" in answer.reason
+
+
 def test_dropbox_a_recovery_address_is_someones_too():
     recovery = (200, {"exists": False, "exists_as_recovery_email": True, "has_passkey": False})
     answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", recovery))
