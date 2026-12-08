@@ -14,7 +14,7 @@ const emailAccountsEls = {
 };
 
 // The check on screen: every answer so far by site (a re-check replaces one), and the stream
-const emailAccounts = { email: '', results: new Map(), leftOut: [], running: false, source: null, stats: {} };
+const emailAccounts = { email: '', results: new Map(), leftOut: [], running: false, source: null, stats: {}, total: 0 };
 
 // The live answers in the saved result's shape, so one view shows both
 function emailAccountsData() {
@@ -29,12 +29,13 @@ function emailAccountsData() {
 }
 
 function showEmailAccounts() {
-    const running = emailAccounts.running
-        ? '<div class="loading-line mt-0 mb-4"><i class="fas fa-spinner fa-spin mr-2"></i>Asking the sites…</div>'
-        : '';
     replaceKeepingImages(
         emailAccountsEls.result,
-        running + renderEmailAccounts(emailAccountsData(), { retry: true, running: emailAccounts.running })
+        renderEmailAccounts(emailAccountsData(), {
+            retry: true,
+            running: emailAccounts.running,
+            total: emailAccounts.total,
+        })
     );
 }
 
@@ -94,7 +95,10 @@ function runEmailAccounts(checks = null) {
         if (emailAccounts.source !== source) return source.close();
         const data = event.data || {};
         if (event.event_type === 'started') {
-            if (!checks) emailAccounts.leftOut = data.left_out || [];
+            if (!checks) {
+                emailAccounts.leftOut = data.left_out || [];
+                emailAccounts.total = (data.checks || []).length;
+            }
         } else if (event.event_type === 'site_result') {
             emailAccounts.results.set(data.id, data);
             queueEmailAccounts();
