@@ -1051,6 +1051,8 @@ function emailAccountValue(label, value) {
         return (Array.isArray(value) ? value : [])
             .map((a) => `<div>${escapeHtml(a.service || '')} ${webLink(a.url)}</div>`)
             .join('');
+    if (Array.isArray(value) && value.every((v) => typeof v !== 'object'))
+        return value.map((v) => pivotInText(String(v))).join(', ');
     return pivotInText(typeof value === 'object' ? JSON.stringify(value) : String(value));
 }
 

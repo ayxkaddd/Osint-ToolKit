@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -150,7 +150,7 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id == "pornhub"   # it refuses the throwaway ones
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
 
@@ -582,3 +582,166 @@ def test_mapmywalk_an_expired_session_says_so(monkeypatch):
                         lambda key, default=None: {"MAPMY_TOKEN": "US.OLD", "MAPMY_API_KEY": "KEY"}.get(key, default))
     expired = _run(_check("mapmywalk"), "test@gmail.com", FakeClient(lambda *a: _response(401, {"error": "invalid_token"})))
     assert expired.status == ERROR and "expired" in expired.reason
+
+
+# A found account as Stripe answered for a throwaway address (December 2026; the account ID made up,
+# secrets and Stripe's experiments left out), with a saved card, an address and a field it may add
+STRIPE_LINK_FOUND = {
+    "exists": True, "account_id": "acct_1KZjTest0000Link", "avatar": None, "onboarded_to_balance": None,
+    "available_partner_accounts": [], "link_brand": "link", "publishable_key": "pk_live_consumer",
+    "auth_session_client_secret": None, "error_message": None, "some_new_field": "kept",
+    "displayable_payment_details": {"default_card_brand": "VISA", "default_payment_type": "CARD", "last_4": None,
+                                    "number_of_saved_payment_details": 1, "requires_recollection": None},
+    "redacted_payment_details": [{"id": "csmrpd_1", "brand": "VISA", "last4": "4242", "exp_month": 12}],
+    "shipping_addresses": [{"id": "csmras_1", "address": {"country": "DE", "postal_code": "101**"}}],
+    "settings": {"has_passkey": False, "is_opted_out_of_sms": True, "email_otp_requires_additional_info": True},
+    "consumer_session": {"client_secret": "TA3Z", "email_address": "test@gmail.com", "link_session_key": "lsk",
+                         "downscoped_client_secret": None, "phone_number_country": None, "unredacted_phone_number": None,
+                         "redacted_phone_number": "+9*********01", "redacted_formatted_phone_number": "****** ***01",
+                         "current_authentication_level": "NOT_AUTHENTICATED", "verification_sessions": [],
+                         "support_payment_details_types": ["CARD", "BANK_ACCOUNT"],
+                         "available_verification_factors": [{"type": t, "id": "casvf_x", "temporarily_disabled": False}
+                                                            for t in ("SMS", "EMAIL", "PHONE_MATCH", "SNA")]},
+}
+STRIPE_LINK_NONE = {"account_id": None, "avatar": None, "consumer_session": None, "exists": False,
+                    "error_message": "No consumer found for the given email address.", "link_brand": "link",
+                    "onboarded_to_balance": None, "publishable_key": None}
+
+
+def test_stripe_link_gives_the_account_and_only_looks_it_up():
+    client = FakeClient(lambda *a: _response(200, STRIPE_LINK_FOUND))
+    found = _run(_check("stripe_link"), "Test@Gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Account ID": "acct_1KZjTest0000Link", "Phone": "+9*********01",
+                             "Default payment": "VISA", "Default payment type": "CARD", "Saved payment methods": 1,
+                             "Saved cards": ["VISA, 4242, 12"], "Shipping addresses": ["DE, 101**"],
+                             "Signs in with": ["SMS code", "email code"], "Opted out of SMS": True,
+                             "Some new field": "kept"}
+    assert "secret" not in json.dumps(found.details) and "lsk" not in json.dumps(found.details)
+    [question] = client.asked       # only the lookup: never the call that sends the one-time code
+    assert question["url"].endswith("/consumers/sessions/lookup") and question["form"]["key"].startswith("pk_live_")
+    assert question["form"]["email_address"] == "test@gmail.com"
+    assert _run(_check("stripe_link"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, STRIPE_LINK_NONE))).status == NOT_REGISTERED
+    refused = FakeClient(lambda *a: _response(401, {"error": {"message": "Invalid API Key provided: pk_live_***XYZ"}}))
+    answer = _run(_check("stripe_link"), "nobody@gmail.com", refused)
+    assert answer.status == ERROR and "Invalid API Key" in answer.reason
+    for odd in (_response(200, {"something": "new"}), _response(403, "<title>Just a moment...</title>")):
+        assert _run(_check("stripe_link"), "nobody@gmail.com", FakeClient(lambda *a, odd=odd: odd)).status == ERROR
+
+
+MS_PAGE = ('ServerData={"urlGetCredentialType":"https://login.live.com/GetCredentialType.srf?opid=AB&id=1&uaid='
+           '0123456789abcdef0123456789abcdef","sFTTag":"<input type=\\"hidden\\" name=\\"PPFT\\" id=\\"i0327\\" '
+           'value=\\"FLOW1\\"/>"}')
+
+
+def _microsoft_client(silent, shown, exists=0):
+    def answer(method, url, body, form):
+        if "microsoftonline.com" in url:
+            return _response(200, {"IfExistsResult": exists, "ThrottleStatus": 0})
+        if url.endswith("login.srf"):
+            return _response(200, MS_PAGE)
+        return _response(200, {"IfExistsResult": 0, "Credentials": silent if body["otclogindisallowed"] else shown})
+    return FakeClient(answer)
+
+
+def test_microsoft_shows_how_the_account_signs_in_and_its_masked_proofs():
+    silent = {"PrefCredential": 1, "HasPassword": 1, "IsPasswordDisabled": 0, "HasRemoteNGC": 1, "HasFido": 0,
+              "HasPhone": 0, "HasGoogleFed": 1}
+    shown = {**silent, "HasPhone": 1, "OTCNotAutoSent": 1, "OtcLoginEligibleProofs": [
+        {"type": 1, "display": "test@gmail.com", "otcSent": False},
+        {"type": 2, "display": "ar*****@outlook.com", "otcSent": False},
+        {"type": 3, "display": "*********23", "otcSent": False}]}
+    client = _microsoft_client(silent, shown)
+    found = _run(_check("microsoft"), "test@gmail.com", client)
+    assert found.status == REGISTERED
+    assert found.details == {"Signs in with": ["password", "authenticator app", "Google", "one-time code"],
+                             "Sign-in addresses": ["ar*****@outlook.com"], "Phones": ["*********23"]}
+    asks = [q for q in client.asked if "GetCredentialType.srf" in q["url"]]
+    # first the silent question (nothing can be sent), then the one with the proofs
+    assert [q["json"]["otclogindisallowed"] for q in asks] == [True, False]
+    assert all(q["json"]["isRemoteNGCSupported"] is False and q["json"]["isFidoSupported"] is False
+               and q["json"]["flowToken"] == "FLOW1" for q in asks)
+
+
+def test_microsoft_never_asks_for_the_proofs_of_a_passwordless_account():
+    silent = {"PrefCredential": 3, "HasPassword": 0, "IsPasswordDisabled": 1, "HasRemoteNGC": 0, "HasFido": 1}
+    client = _microsoft_client(silent, {"OtcLoginEligibleProofs": [{"type": 1, "display": "x", "otcSent": True}]})
+    found = _run(_check("microsoft"), "test@gmail.com", client)
+    assert found.status == REGISTERED and found.details["Passwordless"] is True
+    assert found.details["Signs in with"] == ["passkey"]
+    assert [q["json"]["otclogindisallowed"] for q in client.asked if "GetCredentialType.srf" in q["url"]] == [True]
+
+
+def test_microsoft_without_an_account_and_with_a_changed_page():
+    assert _run(_check("microsoft"), "nobody@gmail.com", _microsoft_client({}, {}, exists=1)).status == NOT_REGISTERED
+    changed = FakeClient(lambda method, url, *a: _response(200, {"IfExistsResult": 0, "ThrottleStatus": 0})
+                         if "microsoftonline" in url else _response(200, "<html>new page</html>"))
+    found = _run(_check("microsoft"), "test@gmail.com", changed)
+    assert found.status == REGISTERED and "needs updating" in found.details["Sign-in details"]
+
+
+def _aliexpress_client(step):
+    """Seeds _m_h5_tk on the first API call (as AliExpress does), then answers with the step."""
+    calls = {"n": 0}
+    def answer(method, url, body, form):
+        if "login.aliexpress.com" in url and method == "GET":
+            return _response(200, "<html></html>")
+        calls["n"] += 1
+        if calls["n"] == 1 and not AliClient.cookies.get("_m_h5_tk"):
+            AliClient.cookies["_m_h5_tk"] = "abc123_1700000000000"
+            return _response(200, {"api": "mtop...", "ret": ["FAIL_SYS_TOKEN_EMPTY::token empty"]})
+        return _response(200, {"api": "mtop...", "ret": ["SUCCESS::调用成功"],
+                               "data": {"returnObject": step, "codeInfo": "..."}})
+    return answer
+
+
+class AliClient(FakeClient):
+    cookies: dict = {}
+
+
+def test_aliexpress_existence_with_the_token_handshake():
+    AliClient.cookies = {}
+    reg = AliClient(_aliexpress_client("LOGIN"))
+    AliClient.cookies = reg.cookies = {}
+    found = _run(_check("aliexpress"), "test@test.com", reg)
+    assert found.status == REGISTERED
+    # the signed call is retried after the first answer seeds the token
+    signed = [a for a in reg.asked if "acs.aliexpress.com" in a["url"]]
+    assert len(signed) == 2 and all("sign=" in a["url"] for a in signed)
+    assert all(a["form"] == {"data": '{"passport":"test@test.com"}'} for a in signed)
+    AliClient.cookies = {}
+    miss = AliClient(_aliexpress_client("REGISTER"))
+    miss.cookies = AliClient.cookies = {}
+    assert _run(_check("aliexpress"), "nobody@gmail.com", miss).status == NOT_REGISTERED
+    # a bot/ error answer is "couldn't tell", never not registered
+    AliClient.cookies = {"_m_h5_tk": "x_1"}
+    odd = AliClient(lambda *a: _response(200, {"ret": ["SUCCESS::ok"], "data": {"returnObject": "OTHER"}}))
+    odd.cookies = {"_m_h5_tk": "x_1"}
+    assert _run(_check("aliexpress"), "nobody@gmail.com", odd).status == ERROR
+
+
+NPM_SEARCH = {"objects": [
+    {"package": {"name": "tap", "publisher": {"username": "janedoe", "email": "jane@example.test"},
+                 "author": {"name": "Jane Doe", "email": "jane@example.test"},
+                 "maintainers": [{"username": "janedoe", "email": "jane@example.test"},
+                                 {"username": "othermaint", "email": "someone@else.com"}],
+                 "links": {"repository": "git+https://github.com/janedoe/tap-thing.git"}}},
+    {"package": {"name": "release-bot-pkg", "publisher": {"username": "github-actions", "email": "bot@github.com"},
+                 "maintainers": [{"username": "janedoe", "email": "jane@example.test"}]}},
+    {"package": {"name": "unrelated", "publisher": {"username": "someoneelse", "email": "x@y.com"}}}]}
+
+
+def test_npm_keeps_only_the_account_whose_email_matches():
+    found = _run(_check("npm"), "Jane@example.test", FakeClient(lambda *a: _response(200, NPM_SEARCH)))
+    assert found.status == REGISTERED
+    # janedoe (publisher/author/maintainer of tap, maintainer of the bot package); never a co-maintainer or the bot
+    assert found.details == {"Username": "janedoe", "Name": "Jane Doe",
+                             "Repository": "git+https://github.com/janedoe/tap-thing.git",
+                             "Packages": ["tap", "release-bot-pkg"], "Package count": 2}
+    assert found.url == "https://www.npmjs.com/~janedoe"
+    # a full-text match that doesn't carry the address in any email field is not an account
+    noise = {"objects": [{"package": {"name": "mentions-it", "description": "contact nobody@gmail.com",
+                                      "publisher": {"username": "p", "email": "p@p.com"}}}]}
+    assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, noise))).status == NOT_REGISTERED
+    assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"objects": []}))).status == NOT_REGISTERED
