@@ -32,6 +32,8 @@ shutil.copy(REPO / "resources.json", _workdir / "resources.json")
     "PROXY_ENABLED=false\n"
     # Username search: no Maigret list download, no background self-test of the sites
     "MAIGRET_SITES=false\nSITE_SELF_TEST=false\n"
+    # Share links found in saved results would be read from their sites in the background
+    "SHARE_LINKS_AUTO=false\n"
     # Never the operator's real Google session (~/.malfrats/ghunt/creds.m) in tests
     f"GHUNT_CREDS_PATH={_workdir / 'no-ghunt-session'}\n",
     encoding="utf-8",

@@ -15,7 +15,8 @@ const MODULES = {
     web_search: { name: 'Web Dorking', icon: 'magnifying-glass', page: '/websearch' },
     data_search: { name: 'Local Data Search', icon: 'file-lines' }, // removed module; old results stay readable
     face_search: { name: 'Face Search', icon: 'face-smile', page: '/face-search' },
-    sharetrace: { name: 'ShareTrace Link Enrichment', icon: 'share-nodes', page: null },
+    sharetrace: { name: 'ShareTrace', icon: 'share-nodes', page: null }, // before Share link; old results stay readable
+    share_link: { name: 'Share link', icon: 'share-nodes', page: '/share-link' },
     funstat: { name: 'Telegram Funstat', icon: 'message', page: '/funstat' },
     ip: { name: 'IP Lookup', icon: 'location-dot', page: '/ip' },
     website: { name: 'Website contacts', icon: 'address-book', page: '/website' },
@@ -77,6 +78,8 @@ const METHOD_LABELS = {
     check_email: 'Sites registered',
     phone_info: 'Offline analysis',
     enrich_links: 'Link enrichment',
+    lookup_links: 'Links',
+    auto: 'Share links found',
     run: 'Lookup', // plugins
     upload: 'Outside source',
 };
@@ -166,6 +169,8 @@ const RENDERERS = {
     email_finder: renderEmailFinder,
     email_accounts: renderEmailAccounts,
     payment_link: renderPaymentLink,
+    share_link: renderShareLink,
+    sharetrace: renderShareLink,
     oathnet: renderOathNet,
     manual: renderManual,
 };
@@ -422,6 +427,128 @@ function renderPaymentLink(m) {
             ${webRow('Link', m.link ? webLink(m.link, m.link.length > 70 ? `${m.link.slice(0, 69)}…` : m.link) : '')}
             ${m.note ? `<p class="mt-3 text-xs text-yellow-200/90 bg-yellow-900/20 border border-yellow-800/50 rounded-lg px-3 py-2">${escapeHtml(m.note)}</p>` : ''}
         </section>`;
+}
+
+// Who shared a link or owns what it points to (share_links.lookup): one reading, or a list
+// of them ({results}); ShareTrace's saved results ({platform, data}) read the same way
+const SHARE_LINK_ICONS = {
+    TikTok: 'fab fa-tiktok',
+    Instagram: 'fab fa-instagram',
+    Pinterest: 'fab fa-pinterest',
+    Substack: 'fas fa-newspaper',
+    Suno: 'fas fa-music',
+    Reddit: 'fab fa-reddit',
+    Discord: 'fab fa-discord',
+    Telegram: 'fab fa-telegram',
+    ChatGPT: 'fas fa-robot',
+    Claude: 'fas fa-robot',
+    Perplexity: 'fas fa-magnifying-glass',
+    OneDrive: 'fab fa-microsoft',
+    Google: 'fab fa-google',
+    Notion: 'fas fa-file-lines',
+    GitHub: 'fab fa-github',
+    GitLab: 'fab fa-gitlab',
+    'Hugging Face': 'fas fa-face-smile',
+    YouTube: 'fab fa-youtube',
+    LinkedIn: 'fab fa-linkedin',
+};
+
+function shareTraceRow(row) {
+    if (!row || row.site || !('platform' in row || 'data' in row)) return row;
+    const d = row.data || {};
+    const platform = String(row.platform || 'link');
+    const known = ['username', 'user_id', 'name', 'nickname', 'display_name', 'email', 'avatar_url', 'photo_url'];
+    return {
+        link: row.url || row.link,
+        site: platform.charAt(0).toUpperCase() + platform.slice(1),
+        relation: 'shared the link',
+        username: d.username || d.handle,
+        user_id: d.user_id,
+        name: d.name || d.nickname || d.display_name || d.fullname,
+        email: d.email,
+        avatar_url: d.avatar_url || d.photo_url,
+        profile_url: d.profile || d.profile_url,
+        bio: d.signature || d.bio,
+        details: Object.fromEntries(
+            Object.entries(d).filter(([k, v]) => !known.includes(k) && v !== null && typeof v !== 'object')
+        ),
+        error: row.error,
+    };
+}
+
+function shareLinkValue(value) {
+    if (Array.isArray(value)) return value.map((v) => shareLinkValue(v)).join(', ');
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    const text = String(value ?? '');
+    return /^https?:\/\//.test(text) ? webLink(text) : escapeHtml(text);
+}
+
+function shareLinkCard(raw) {
+    const r = shareTraceRow(raw) || {};
+    const icon = SHARE_LINK_ICONS[r.site] || 'fas fa-link';
+    const linkRow = r.link ? webLink(r.link, r.link.length > 70 ? `${r.link.slice(0, 69)}…` : r.link) : '';
+    if (r.error)
+        return `
+        <section class="bg-gray-900 rounded-lg p-4 border border-gray-800 min-w-0">
+            <div class="text-xs uppercase tracking-wider text-gray-500 mb-1"><i class="${escapeAttr(icon)} mr-1"></i>${escapeHtml(r.site || 'Link')}</div>
+            <div class="text-sm break-all">${linkRow}</div>
+            <p class="text-sm text-gray-400 mt-1">${escapeHtml(r.error)}</p>
+        </section>`;
+    const telegram = r.site === 'Telegram';
+    const title =
+        r.name || (r.username ? `@${r.username}` : '') || r.email || r.user_id || r.details?.Workspace || r.site;
+    const profile = r.profile_url
+        ? ` <a href="${escapeAttr(safeUrl(r.profile_url))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white" title="Open the profile"><i class="fas fa-up-right-from-square text-xs"></i></a>`
+        : '';
+    const userId = r.user_id
+        ? telegram
+            ? pivotChip('telegram_id', r.user_id)
+            : r.site === 'Google'
+              ? pivotText('gaia_id', r.user_id)
+              : `<span class="font-mono">${escapeHtml(r.user_id)}</span>`
+        : '';
+    const others = (r.others || [])
+        .map(
+            (o) =>
+                `<div>${o.name ? pivotText('name', o.name) : ''} ${o.email ? pivotChip('email', o.email) : ''}${o.role ? ` <span class="text-xs text-gray-500">${escapeHtml(o.role)}</span>` : ''}</div>`
+        )
+        .join('');
+    const details = Object.entries(r.details || {})
+        .map(([label, value]) => webRow(label, shareLinkValue(value)))
+        .join('');
+    return `
+        <section class="bg-gray-900 rounded-lg p-4 border border-gray-800 min-w-0">
+            <div class="flex items-start gap-3 mb-3">
+                ${r.avatar_url ? `<img src="${escapeAttr(safeUrl(r.avatar_url))}" alt="" referrerpolicy="no-referrer" data-image-view="" data-img-error="hideImage" class="w-12 h-12 rounded-full object-cover border border-gray-700">` : `<div class="w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center"><i class="${escapeAttr(icon)} text-gray-400"></i></div>`}
+                <div class="min-w-0">
+                    <div class="text-xs uppercase tracking-wider text-gray-500"><i class="${escapeAttr(icon)} mr-1"></i>${escapeHtml(r.site || 'Link')}${r.relation ? ` · ${escapeHtml(r.relation)}` : ''}</div>
+                    <div class="text-lg font-bold text-white break-words">${escapeHtml(title || '')}</div>
+                </div>
+            </div>
+            ${webRow('Username', r.username ? `${pivotChip(telegram ? 'telegram_username' : 'username', r.username)}${profile}` : '')}
+            ${webRow('Name', r.name ? pivotText('name', r.name) : '')}
+            ${webRow('Email', r.email ? pivotChip('email', r.email) : '')}
+            ${webRow('User ID', userId)}
+            ${webRow('Profile', r.profile_url && !r.username ? webLink(r.profile_url) : '')}
+            ${webRow('Country', escapeHtml(r.country || ''))}
+            ${webRow('Bio', r.bio ? pivotInText(r.bio) : '')}
+            ${webRow('Date', escapeHtml(r.date || ''))}
+            ${details}
+            ${webRow(r.site === 'Notion' ? 'Other editors' : r.site === 'Google' ? 'Shared with' : 'Other addresses', others)}
+            ${webRow('Opened', r.opened ? webLink(r.opened) : '')}
+            ${webRow('Link', linkRow)}
+            ${r.note ? `<p class="mt-3 text-xs text-gray-400 border-l-2 border-gray-700 pl-3">${escapeHtml(r.note)}</p>` : ''}
+        </section>`;
+}
+
+function renderShareLink(d) {
+    if (!d || typeof d !== 'object') return renderValue(d);
+    const rows = Array.isArray(d.results) ? d.results : [d];
+    if (!rows.length) return '<p class="text-gray-500">No links.</p>';
+    const skipped = (d.not_read || []).length
+        ? `<p class="text-sm text-gray-500 mt-3">Not links this can read: ${d.not_read.map((l) => escapeHtml(l)).join(', ')}</p>`
+        : '';
+    return `<div class="grid grid-cols-1 ${rows.length > 1 ? 'xl:grid-cols-2' : ''} gap-4">${rows.map(shareLinkCard).join('')}</div>${skipped}`;
 }
 
 // What a site says about who runs it (site_contacts.lookup)

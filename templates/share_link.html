@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Share link - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-5xl">
+    <h1 class="page-title">Share link</h1>
+    <p class="page-lead">Who shared a link, or who owns what it points to, from what the site shows anyone who opens it.</p>
+
+    <form id="shareLinkForm" class="flex gap-3 items-start">
+        <textarea id="shareLinkInput" rows="2" autocomplete="off" class="field flex-1 font-mono text-sm"
+            placeholder="https://vm.tiktok.com/…, discord.gg/…, docs.google.com/document/d/… (one link per line)"></textarea>
+        <button type="submit" id="shareLinkSubmit" class="btn-primary">Look up</button>
+    </form>
+
+    <details class="mt-4 text-sm text-gray-400">
+        <summary class="cursor-pointer text-gray-300">What each link gives</summary>
+        <dl class="mt-2 space-y-2">
+            <div><dt class="text-gray-300">TikTok <span class="font-mono text-gray-500">vm.tiktok.com/…, vt.tiktok.com/…, tiktok.com/t/…</span></dt>
+                <dd>The account that shared it, its country, the device and app it was shared from, and when. A profile or video link gives its account.</dd></div>
+            <div><dt class="text-gray-300">Instagram <span class="font-mono text-gray-500">instagram.com/reel/…?igsh=…</span></dt>
+                <dd>Who shared the post or reel. Only while the link is fresh (a few days).</dd></div>
+            <div><dt class="text-gray-300">Pinterest, Substack, Suno <span class="font-mono text-gray-500">pin.it/…, …?r=…, suno.com/s/…</span></dt>
+                <dd>Who shared the pin, whose referral link it is, who shared the song.</dd></div>
+            <div><dt class="text-gray-300">Reddit <span class="font-mono text-gray-500">reddit.com/r/…/s/…</span></dt>
+                <dd>The post's author (the share code doesn't name the sharer).</dd></div>
+            <div><dt class="text-gray-300">Discord <span class="font-mono text-gray-500">discord.gg/…, discord.com/channels/…</span></dt>
+                <dd>Who made the invite, when their account was made, and the server. A message link gives the dates its IDs hold.</dd></div>
+            <div><dt class="text-gray-300">Telegram <span class="font-mono text-gray-500">t.me/joinchat/…, t.me/c/…, t.me/name</span></dt>
+                <dd>An invite made before 2021 holds its creator's user ID and the chat's. A private channel link gives the channel ID; a public name its page.</dd></div>
+            <div><dt class="text-gray-300">ChatGPT, Claude, Perplexity <span class="font-mono text-gray-500">…/share/…, perplexity.ai/search/…</span></dt>
+                <dd>The name of whoever shared the chat (and their account ID on Claude and Perplexity).</dd></div>
+            <div><dt class="text-gray-300">Google Docs and Drive <span class="font-mono text-gray-500">docs.google.com/…/d/…, drive.google.com/…</span></dt>
+                <dd>The owner's name, email and Google ID, when the file was made and changed, and who else it's shared with. The file has to be shared with anyone who has the link.</dd></div>
+            <div><dt class="text-gray-300">OneDrive for work <span class="font-mono text-gray-500">…-my.sharepoint.com/:x:/g/personal/…</span></dt>
+                <dd>The owner's work address, which is in the link itself.</dd></div>
+            <div><dt class="text-gray-300">Notion <span class="font-mono text-gray-500">notion.so/…, ….notion.site/…</span></dt>
+                <dd>The people who edited a public page (names, emails, photos) and the workspace.</dd></div>
+            <div><dt class="text-gray-300">Commits <span class="font-mono text-gray-500">github.com/…/commit/…, gitlab.com/…/-/commit/…</span></dt>
+                <dd>The author's name and email.</dd></div>
+            <div><dt class="text-gray-300">Profiles <span class="font-mono text-gray-500">github.com/name, gitlab.com/name, huggingface.co/name, youtube.com/@name, linkedin.com/in/…</span></dt>
+                <dd>What the profile shows; for GitHub also the emails in the account's recent public commits. These are read only here, never automatically.</dd></div>
+        </dl>
+    </details>
+
+    <div id="shareLinkLoading" class="hidden loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Reading the links…</div>
+    <div id="shareLinkResult" class="mt-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="{{ static_url('js/services/share_link.js') }}"></script>
+{% endblock %}

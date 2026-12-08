@@ -1031,26 +1031,63 @@ def read_web_search(result: dict, method: str, subject: list[str]) -> list[dict[
             for i, r in enumerate(result.get("results") or []) if isinstance(r, dict) and r.get("url")]
 
 
-def read_sharetrace(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+# Sites whose sharer is a person rather than an account there
+SHARE_PEOPLE = {"Google", "Notion", "OneDrive", "GitHub", "GitLab", "ChatGPT", "Claude", "LinkedIn"}
+
+
+def _share_row(row: dict) -> dict:
+    """A reading as share_links.lookup saves it; ShareTrace's ({platform, url, data}) read the same way."""
+    if "site" in row or not isinstance(row.get("data"), dict):
+        return row
+    d = row["data"]
+    return {"link": row.get("url") or row.get("link"), "site": str(row.get("platform") or "Link").title(),
+            "relation": "shared the link", "username": d.get("username") or d.get("handle"),
+            "user_id": d.get("user_id"), "name": d.get("name") or d.get("nickname") or d.get("display_name"),
+            "email": d.get("email"), "avatar_url": d.get("avatar_url") or d.get("photo_url"),
+            "profile_url": d.get("profile") or d.get("profile_url"), "bio": d.get("signature") or d.get("bio"),
+            "date": d.get("shared_at"), "details": {"Country": d.get("country"), "Device": d.get("device"),
+                                                    "Followers": d.get("follower_count"),
+                                                    "Private": d.get("private_account")}}
+
+
+def read_share_link(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
+    """Who shared each link or owns what it points to: an account on the site (TikTok,
+    Discord...), else a person (a Google Doc's owner, a commit's author), each under its link."""
     listed = isinstance(result.get("results"), list)
     rows = result["results"] if listed else [result]
     cards = []
-    for i, row in enumerate(rows):
-        data = row.get("data") if isinstance(row, dict) and isinstance(row.get("data"), dict) else None
-        if not data:
+    for i, raw in enumerate(rows):
+        row = _share_row(raw) if isinstance(raw, dict) else {}
+        if not row or row.get("error"):
             continue
-        platform = str(row.get("platform") or "Link")
-        username = data.get("username")
+        site = str(row.get("site") or "Link")
+        username, user_id, name, email = row.get("username"), row.get("user_id"), row.get("name"), row.get("email")
+        details = row.get("details") if isinstance(row.get("details"), dict) else {}
+        facts = facts_from([("Username", username), ("Name", name), ("Email", email), ("User ID", user_id),
+                            ("Country", row.get("country")), ("Bio", row.get("bio")), *details.items(),
+                            ("Other people", [o.get("email") or o.get("name") for o in row.get("others") or []
+                                              if isinstance(o, dict)]),
+                            ("Note", row.get("note"))])
+        who = username or user_id
+        if not (who or name or email):
+            kind, key, title = "record", None, details.get("Workspace") or details.get("Server") or site
+        elif site in SHARE_PEOPLE or not who:
+            kind, title = "person", name or email or who
+            key = f"person:{site_id(site)}:{_text(email or user_id or name, 200).casefold()}"
+        else:
+            kind, title = "account", site
+            key = f"account:{site_id(site)}:{_who(username or user_id, subject)}"
+        own = [("email", email)] if email and kind == "person" else []
+        if site == "Telegram" and user_id:
+            own.append(("telegram_id", user_id))
         cards.append(card(
-            "account", [f"results[{i}]" if listed else ""],
-            platform[:1].upper() + platform[1:], key=f"account:{site_id(platform)}:{_who(username, subject)}",
-            subtitle=_text(data.get("nickname") or (f"@{username}" if username else ""), 80) or None,
-            picture=_text(data.get("avatar_url"), 2000) or None, relation="shared the link",
-            date=day(data.get("shared_at")), category="social",
-            facts=facts_from([("Username", username), ("Nickname", data.get("nickname")), ("Bio", data.get("signature")),
-                              ("Country", data.get("country")), ("Device", data.get("device")),
-                              ("Shared", data.get("shared_at")), ("Followers", data.get("follower_count")),
-                              ("Private", data.get("private_account"))])))
+            kind, [f"results[{i}]" if listed else ""], title, key=key,
+            subtitle=_text(name if kind == "account" and name else (f"@{username}" if username else site), 80) or None,
+            picture=_text(row.get("avatar_url"), 2000) or None, relation=row.get("relation") or "shared the link",
+            site=host(row.get("profile_url")) or None, url=_text(row.get("profile_url"), 2000) or None,
+            date=day(row.get("date")), category="social" if kind == "account" else None, facts=facts,
+            own=own + [("url", row.get("profile_url"))],
+            under=("share_link", row.get("link")) if listed and row.get("link") else None))
     return cards
 
 
@@ -1133,7 +1170,7 @@ READERS = {
     "username": read_username, "oi": read_oi, "ghunt": read_ghunt, "gitfive": read_gitfive, "funstat": read_funstat,
     "vk_profile": read_vk_profile, "face_search": read_face_search, "whois": read_whois, "ns": read_ns,
     "dns_recon": read_dns_recon, "ip": read_ip, "phone": read_phone, "hlr": read_hlr, "cavalier": read_cavalier,
-    "web_search": read_web_search, "sharetrace": read_sharetrace, "doxbin": read_doxbin, "manual": read_manual,
+    "web_search": read_web_search, "sharetrace": read_share_link, "share_link": read_share_link, "doxbin": read_doxbin, "manual": read_manual,
     "website": read_website, "payment_link": read_payment_link, "email_finder": read_email_finder,
     "oathnet": read_oathnet, "email_accounts": read_email_accounts,
 }

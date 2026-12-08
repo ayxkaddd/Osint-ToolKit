@@ -156,66 +156,6 @@
     border-left: 3px solid #f59e0b;
 }
 
-/* links found in messages, read from their sites */
-.enriched-link-card {
-    background: #14151f;
-    border: 1px solid #24283b;
-    transition: border-color 0.15s;
-}
-.enriched-link-card:hover {
-    border-color: #33374d;
-}
-.platform-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: capitalize;
-    background: #24283b;
-    color: #c2c4d2;
-}
-.enriched-avatar {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 1px solid #33374d;
-}
-.enriched-stat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px 12px;
-    background: rgba(14, 15, 22, 0.6);
-    border: 1px solid #24283b;
-    border-radius: 6px;
-    min-width: 70px;
-}
-.enriched-stat-value {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #c4b5fd;
-}
-.enriched-stat-label {
-    font-size: 0.7rem;
-    color: #6e7189;
-    margin-top: 2px;
-}
-.link-enrichment-section {
-    border-top: 1px solid #24283b;
-    margin-top: 16px;
-    padding-top: 16px;
-}
-.enrichment-loading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 0;
-    color: #9a9db2;
-}
-.enrichment-loading .spinner,
 .btn-spinner {
     display: inline-block;
     width: 14px;

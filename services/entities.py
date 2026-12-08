@@ -10,10 +10,13 @@ Extraction is key-aware (a value under "email" is an email, under "username"
 a username) plus conservative free-text matching (emails, URLs, "+"-prefixed
 phone numbers) - usernames and bare numbers are never guessed from free text.
 """
+import base64
+import binascii
 import csv
 import io
 import ipaddress
 import re
+import struct
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
@@ -39,6 +42,7 @@ ENTITY_TYPES = {
     "crypto_eth": "Ethereum address",
     "name": "Name",
     "payment_link": "Payment link",
+    "share_link": "Share link",
     "site_id": "Site owner ID",
     "text": "Free text",
 }
@@ -60,6 +64,34 @@ PAYMENT_LINK_RE = re.compile(
     r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,}|@?[A-Za-z0-9_.-]*[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]+)?)"
     r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
     r"|send\.monobank\.ua/(?:jar/)?[A-Za-z0-9]{8,12}(?![A-Za-z0-9])"
+    r")", re.I)
+# A link that says who shared it or who owns what it points to (services/share_links.py reads
+# it): a TikTok, Instagram (with its share code), Pinterest, Substack, Suno or Reddit share link,
+# a Discord or Telegram invite, a shared ChatGPT, Claude or Perplexity chat, a OneDrive/SharePoint
+# file, a Google Docs/Drive file, a Notion page, a GitHub or GitLab commit. Profile links are not
+# share links: those are read on the module's page only
+SHARE_LINK_RE = re.compile(
+    r"(?:https?://)?(?:"
+    r"(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+"
+    r"|(?:www\.|m\.)?tiktok\.com/t/[A-Za-z0-9]+"
+    r"|(?:www\.)?instagram\.com/(?:p|reels?)/[A-Za-z0-9_-]+/?\?(?:[^\s#\"'<>]*?&)?igsh(?:id)?=[A-Za-z0-9=_%-]+"
+    r"|pin\.it/[A-Za-z0-9]+"
+    r"|(?:[a-z0-9-]+\.)?substack\.com/[^\s?#\"'<>]*\?(?:[^\s#\"'<>]*?&)?r=[a-z0-9]+"
+    r"|suno\.com/s/[A-Za-z0-9]+"
+    r"|(?:www\.|old\.)?reddit\.com/r/[A-Za-z0-9_]+/s/[A-Za-z0-9]+"
+    r"|discord\.gg/[A-Za-z0-9-]{2,}|(?:www\.)?discord(?:app)?\.com/invite/[A-Za-z0-9-]{2,}"
+    r"|(?:t|telegram)\.me/(?:joinchat/|\+)[A-Za-z0-9_-]{20,}"
+    r"|(?:chatgpt\.com|chat\.openai\.com)/share/[a-f0-9-]{30,}"
+    r"|claude\.ai/share/[a-f0-9-]{30,}"
+    r"|(?:www\.)?perplexity\.ai/search/[A-Za-z0-9._-]+"
+    r"|[a-z0-9-]+-my\.sharepoint\.com/:[a-z]:/g/personal/[A-Za-z0-9_.-]+"
+    r"|docs\.google\.com/(?:document|spreadsheets|presentation|drawings|forms)/(?:u/\d+/)?d/(?!e/)[A-Za-z0-9_-]{25,}"
+    r"|drive\.google\.com/(?:file/(?:u/\d+/)?d/|drive/(?:u/\d+/)?(?:mobile/)?folders/|open\?id=)[A-Za-z0-9_-]{25,}"
+    r"|(?:script|jamboard)\.google\.com/(?:u/\d+/)?d/[A-Za-z0-9_-]{25,}"
+    r"|(?:www\.)?google\.com/maps/d/(?:u/\d+/)?[a-z]+\?(?:[^\s#\"'<>]*?&)?mid=[A-Za-z0-9_-]{25,}"
+    r"|(?:www\.)?notion\.so/[^\s?#\"'<>]*[a-f0-9]{32}|[a-z0-9-]+\.notion\.site(?:/[^\s?#\"'<>]*)?"
+    r"|github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/(?:commit|pull/\d+/commits)/[0-9a-f]{7,40}"
+    r"|gitlab\.com/(?:[A-Za-z0-9._-]+/)+-/commit/[0-9a-f]{7,40}"
     r")", re.I)
 # IDs that tie websites to one owner: a Stripe account, Google Analytics (the account, not
 # the property: UA-123-1 and UA-123-2 are one owner's), GA4, Tag Manager, AdSense, Meta pixel,
@@ -218,6 +250,34 @@ def norm_payment_link(value: str) -> Optional[str]:
     return f"https://{host.lower()}/{rest}"
 
 
+def telegram_invite(code: str) -> Optional[tuple[int, int]]:
+    """(creator's user id, chat id) of an invite link made before 2021 (t.me/joinchat/<code>):
+    its code is 16 bytes, big-endian: the creator, the chat, 8 random bytes. A channel's own
+    links have creator 0. Newer codes are random: None."""
+    try:
+        raw = base64.urlsafe_b64decode(code + "=" * (-len(code) % 4))
+    except (ValueError, binascii.Error):
+        return None
+    if len(raw) != 16:
+        return None
+    creator, chat = struct.unpack(">II", raw[:8])
+    return creator, chat
+
+
+def norm_share_link(value: str) -> Optional[str]:
+    """https://<the link> (the host lower-cased), up to the part that says what it is."""
+    text = str(value or "").strip().rstrip(".,;:!?)]}'\"")
+    match = SHARE_LINK_RE.match(text)
+    if not match:
+        return None
+    link = re.sub(r"^https?://", "", match.group(0), flags=re.I)
+    host, _, rest = link.partition("/")
+    host = host.lower()
+    if host in ("t.me", "telegram.me") and not telegram_invite(rest.removeprefix("joinchat/").lstrip("+")):
+        return None
+    return f"https://{host}/{rest}".rstrip("/") if rest else f"https://{host}"
+
+
 def norm_site_id(value: str) -> Optional[str]:
     text = str(value or "").strip()
     text = re.sub(r"^(UA-\d{4,10})-\d{1,4}$", r"\1", text, flags=re.I)   # a property of the account
@@ -337,6 +397,7 @@ NORMALIZERS = {
     "crypto_eth": lambda v: str(v).strip().lower() if ETH_RE.match(str(v).strip()) else None,
     "name": norm_name,
     "payment_link": norm_payment_link,
+    "share_link": norm_share_link,
     "site_id": norm_site_id,
     "text": lambda v: (str(v).strip() or None),
 }
@@ -376,8 +437,9 @@ def detect(query: str) -> list[Entity]:
             found.append(entity)
 
     lowered = q.lower()
-    # Payment links and site IDs say exactly what they are
+    # Payment and share links and site IDs say exactly what they are
     add("payment_link", q)
+    add("share_link", q)
     add("site_id", q)
     # Profile links first: they say exactly what they are
     if re.search(r"(^|//|\.)vk\.(com|ru)/", lowered):
@@ -386,7 +448,7 @@ def detect(query: str) -> list[Entity]:
             name = match.group(1)
             add("vk", name[2:] if re.fullmatch(r"id\d+", name) else name, q)
     if re.search(r"(^|//)(t\.me|telegram\.me)/", lowered):
-        match = re.search(r"(?:t|telegram)\.me/([A-Za-z0-9_]{4,32})", q)
+        match = re.search(r"(?:t|telegram)\.me/(?!joinchat/)([A-Za-z0-9_]{4,32})", q)
         if match:
             add("telegram_username", match.group(1))
     if re.search(r"(^|//)(www\.)?github\.com/", lowered):
@@ -424,7 +486,7 @@ def detect(query: str) -> list[Entity]:
     if " " not in q and "." in q and not q.replace(".", "").isdigit():
         add("domain", q)
     strong = {e.type for e in found} & {"email", "phone", "url", "ip", "bssid", "gaia_id", "crypto_btc", "crypto_eth", "vk",
-                                        "payment_link", "site_id"}
+                                        "payment_link", "share_link", "site_id"}
     if not strong and (not found or (not q.isdigit() and " " not in q and "." not in q and "@" not in q)):
         add("username", q)
     # "john.doe" has the shape of a domain, but is far more often a handle: offered as
@@ -870,7 +932,7 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
 
     def add(entity: Optional[Entity], path: str, typed: bool = False):
         if entity and entity.type == "url":
-            entity = make_entity("payment_link", entity.value) or entity
+            entity = make_entity("payment_link", entity.value) or make_entity("share_link", entity.value) or entity
         if entity and site_noise and site_noise(entity, path):
             return
         if written is not None and entity and (entity.key in out or typed or not is_noise(entity)):
@@ -996,6 +1058,9 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
         for m in PAYMENT_LINK_RE.finditer(text):
             if not text[max(0, m.start() - 3):m.start()].endswith(("/", ".")):
                 add(make_entity("payment_link", m.group(0)), path)
+        for m in SHARE_LINK_RE.finditer(text):
+            if not text[max(0, m.start() - 3):m.start()].endswith(("/", ".")):
+                add(make_entity("share_link", m.group(0)), path)
         if not by_hand:
             add_phones(text, path, labelled=False)
             return
@@ -1098,11 +1163,16 @@ def entities_from_parameters(parameters: dict[str, Any], service: str = "") -> l
         "gaia_id": "gaia_id", "bssid": "bssid", "drive_url": "url", "link": "url", "url": "url",
     }
     found: list[Optional[Entity]] = []
+    links = flat.get("links") if service in ("share_link", "sharetrace") else None
+    for link in links if isinstance(links, list) else []:
+        found.append(make_entity("share_link", link, typed=True))
     for key, entity_type in typed.items():
         value = flat.get(key)
         if value:
             for part in re.split(r"[,;\n]+", str(value)) if entity_type == "phone" else [value]:
                 entity = make_entity(entity_type, part, typed=True)
+                if key == "link" and service in ("share_link", "sharetrace"):
+                    entity = make_entity("share_link", part, typed=True) or entity
                 if entity:
                     found.append(entity)
 

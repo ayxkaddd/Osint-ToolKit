@@ -42,7 +42,7 @@ TRIAGE_RANK = {"confirmed": 0, "important": 1, None: 2, "false_positive": 3}
 
 # Leads: identifiers a module can look up that nobody has. How much each type tends to give
 # (an email or a phone leads to accounts and breaches, a domain or an IP to infrastructure)
-LEAD_WEIGHT = {"payment_link": 3.5, "email": 3, "phone": 3, "telegram_id": 2.5, "gaia_id": 2.5, "vk": 2.5, "crypto_btc": 2.5,
+LEAD_WEIGHT = {"payment_link": 3.5, "share_link": 3, "email": 3, "phone": 3, "telegram_id": 2.5, "gaia_id": 2.5, "vk": 2.5, "crypto_btc": 2.5,
                "crypto_eth": 2.5, "username": 2, "telegram_username": 2, "name": 1.5, "domain": 1.5, "ip": 1,
                "bssid": 1}
 LEAD_TOP = 10           # the best leads are marked on the graph

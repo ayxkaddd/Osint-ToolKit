@@ -11,6 +11,7 @@ import json
 import logging
 import uuid
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Optional
@@ -75,14 +76,45 @@ class JobManager:
         job = Job(id=uuid.uuid4().hex[:12], module_id=module.id, module_name=module.name,
                   entity_type=entity_type, value=value, investigation_id=investigation_id,
                   parent_result_id=parent_result_id, module_page=module.page)
+        self._keep(job)
+        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie))
+        return job
+
+    def _keep(self, job: Job) -> None:
         self.jobs[job.id] = job
         while len(self.jobs) > MAX_JOBS_KEPT:
             oldest_id, oldest = next(iter(self.jobs.items()))
             if oldest.status in ("queued", "running"):
                 break
             self.jobs.pop(oldest_id)
-        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie))
-        return job
+
+    @asynccontextmanager
+    async def tracked(self, module_id: str, entity_type: str, value: str, investigation_id: str,
+                      parent_result_id: Optional[str] = None):
+        """A lookup the server starts itself (share links found in a result), listed with the
+        others and cancellable the same way: the body sets ``summary`` and ``result_id``."""
+        module = MODULES_BY_ID[module_id]
+        job = Job(id=uuid.uuid4().hex[:12], module_id=module.id, module_name=module.name,
+                  entity_type=entity_type, value=value, investigation_id=investigation_id,
+                  parent_result_id=parent_result_id, module_page=module.page, status="running",
+                  started_at=datetime.now().isoformat())
+        self._keep(job)
+        task = asyncio.current_task()
+        if task is not None:
+            self._tasks[job.id] = task
+        try:
+            yield job
+            job.status = "done"
+        except asyncio.CancelledError:
+            job.status = "cancelled"
+            raise
+        except Exception as e:
+            job.status = "failed"
+            job.error = str(e) or type(e).__name__
+            raise
+        finally:
+            job.finished_at = datetime.now().isoformat()
+            self._tasks.pop(job.id, None)
 
     def list(self, investigation_id: Optional[str] = None, limit: int = 50) -> list[dict[str, Any]]:
         jobs = [j for j in reversed(self.jobs.values()) if not investigation_id or j.investigation_id == investigation_id]
