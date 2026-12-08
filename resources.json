@@ -380,6 +380,27 @@
       ]
     },
     {
+      "name": "Share link",
+      "description": "Who shared a link or owns what it points to: TikTok, Instagram, Discord, Telegram, Google Docs, Notion, commits and more",
+      "endpoint": "/share-link",
+      "icon": "share-nodes",
+      "icon_color": "purple",
+      "icon_type": "fas",
+      "tags": [
+        "Links",
+        "Social",
+        "OSINT"
+      ],
+      "settings": {
+        "SHARE_LINKS_AUTO": {
+          "type": "checkbox",
+          "default": "true",
+          "label": "Read share links found in other results automatically",
+          "help": "A share link in any result (a TikTok or Instagram share link, a Discord or Telegram invite, a Google Doc, a Notion page, a commit...) is read in the background and saved under that result. Only public pages are read; nothing costs credits. Funstat reads the links in messages either way."
+        }
+      }
+    },
+    {
       "name": "OathNet",
       "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
       "endpoint": "/oathnet",

@@ -22,7 +22,7 @@ from routes import (
     face_search_routes,
     investigation_routes,
     setup_routes,
-    sharetrace_routes,
+    share_link_routes,
     username_routes,
     dnsrecon_routes,
     gitfive_routes,
@@ -114,6 +114,9 @@ async def lifespan(app: FastAPI):
     # Email accounts' checks, tested the same way (services/email_accounts.py)
     from services import email_accounts
     email_checks_task = asyncio.create_task(email_accounts.run_forever())
+    # Share links found in saved results are read on this loop (services/share_link_auto.py)
+    from services import share_link_auto
+    share_link_auto.bind(asyncio.get_running_loop())
     yield
     proxy_task.cancel()
     sites_task.cancel()
@@ -371,7 +374,7 @@ class OsintFramework:
             (funstat_routes.search_router, "Funstat Search"),
             (funstat_routes.media_router, "Funstat Media"),
             (funstat_routes.bot_router, "Funstat Bot"),
-            (sharetrace_routes.router, "ShareTrace"),
+            (share_link_routes.router, "Share links"),
             (web_search_routes.osint_router, "OSINT Search"),
             (plugin_routes.router, "Plugins"),
             (plugin_routes.page_router, "Plugins"),

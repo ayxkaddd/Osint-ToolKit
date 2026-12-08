@@ -96,23 +96,6 @@ window.loadResultIntoView = function (data, record) {
 
 document.getElementById('userSearchInput').addEventListener('input', detectUserSearchType);
 
-// Platform patterns for link detection
-const PLATFORM_PATTERNS = [
-    { pattern: /(vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t)\/[A-Za-z0-9]+/, platform: 'tiktok' },
-    { pattern: /chatgpt\.com\/share\/[a-f0-9-]+/, platform: 'chatgpt' },
-    { pattern: /(discord\.com\/invite|discord\.gg)\/[a-zA-Z0-9]+/, platform: 'discord' },
-    { pattern: /instagram\.com\/(reel|p)\/[A-Za-z0-9_-]+/, platform: 'instagram' },
-    { pattern: /sharepoint\.com\/:[a-z]:\/g\/personal\/[^\/]+\//, platform: 'microsoft' },
-    { pattern: /perplexity\.ai\/search\/[A-Za-z0-9._-]+/, platform: 'perplexity' },
-    { pattern: /pin\.it\/[A-Za-z0-9]+/, platform: 'pinterest' },
-    { pattern: /substack\.com\/@[^\/]+\/note\//, platform: 'substack' },
-    { pattern: /suno\.com\/s\/[A-Za-z0-9]+/, platform: 'suno' },
-    { pattern: /t\.me\/joinchat\/[A-Za-z0-9_-]+/, platform: 'telegram' },
-];
-
-// Store enriched links data
-window.enrichedLinksData = [];
-
 let currentUserId = null;
 let currentGroupId = null;
 
@@ -634,511 +617,39 @@ function displayContextModal(context, chatUsername) {
     modal.classList.remove('hidden');
 }
 
-// Extract matching links from messages
-function extractLinksFromMessages(messages) {
-    const links = new Set();
-    const urlRegex = /https?:\/\/[^\s<>"{}|\\^`\[\]]+/gi;
-
-    messages.forEach((msg) => {
-        const text = msg.text || msg.message || '';
-        const matches = text.match(urlRegex) || [];
-
-        matches.forEach((url) => {
-            for (const { pattern, platform } of PLATFORM_PATTERNS) {
-                if (pattern.test(url)) {
-                    links.add(url);
-                    break;
-                }
-            }
-        });
-    });
-
-    return Array.from(links);
-}
-
-// Enrich links via API
-async function enrichLinks(links) {
-    if (!links || links.length === 0) return [];
-
+// Share links in the messages (a TikTok share link, a Discord invite, a Google Doc...): who
+// shared them, read on the server (services/share_links.py) and shown as in the investigation.
+// A saved lookup's links are read with it (/for-result, whatever the setting); unsaved, here.
+async function processAndEnrichLinks(messages, containerId, response) {
+    const text = messages.map((m) => m.text || m.message || '').join('\n');
+    const lastCard = document.getElementById(containerId)?.querySelector('.result-card:last-child');
+    if (!text.trim() || !lastCard) return;
+    const post = (url, body) =>
+        fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     try {
-        // Group the enrichment under the Funstat user it came from
-        const headers = { 'Content-Type': 'application/json' };
-        if (funstatUserResultId) headers['X-Parent-Result-ID'] = funstatUserResultId;
-        if (funstatUserResultId && funstatSavedInvestigationId)
-            headers['X-Investigation-ID'] = funstatSavedInvestigationId;
-        const response = await fetch('/api/sharetrace/enrich_links', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(links),
-        });
-
-        if (!response.ok) {
-            throw new Error(`Failed to enrich links: ${response.status}`);
+        const found = await (await post('/api/share-link/find', { text })).json();
+        if (!found.links?.length) return;
+        lastCard.querySelector('.share-links-section')?.remove();
+        const section = document.createElement('div');
+        section.className = 'share-links-section mt-6';
+        section.innerHTML = `<div class="loading-line"><i class="fas fa-spinner fa-spin mr-2"></i>Reading ${found.links.length} share link${found.links.length === 1 ? '' : 's'} in the messages…</div>`;
+        lastCard.appendChild(section);
+        const resultId = response?.headers.get('X-Investigation-Result-ID');
+        let results;
+        if (resultId) {
+            const headers = funstatSavedInvestigationId ? { 'X-Investigation-ID': funstatSavedInvestigationId } : {};
+            const answer = await fetch(`/api/share-link/for-result/${encodeURIComponent(resultId)}`, { headers });
+            results = (await answer.json()).results || [];
+        } else {
+            const answer = await post('/api/share-link/lookup', { links: found.links });
+            results = answer.ok ? (await answer.json()).results || [] : [];
         }
-
-        const data = await response.json();
-        return data.results || [];
+        section.innerHTML = results.length
+            ? `<h5 class="text-lg font-bold mb-4"><i class="fas fa-share-nodes text-purple-400 mr-2"></i>Share links (${results.length})</h5>${renderShareLink({ results })}`
+            : '';
     } catch (error) {
-        console.error('Error enriching links:', error);
-        return [];
-    }
-}
-
-// Format large numbers
-// HTML: a count from a scraped profile may be any text
-function formatNumber(num) {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-    return escapeHtml(num?.toString() || '0');
-}
-
-// Display enriched links section
-function displayEnrichedLinks(results) {
-    window.enrichedLinksData = results;
-
-    if (!results || results.length === 0) {
-        return '';
-    }
-
-    // Group results by platform
-    const groupedByPlatform = {};
-    results.forEach((result) => {
-        const platform = result.platform || 'unknown';
-        if (!groupedByPlatform[platform]) {
-            groupedByPlatform[platform] = [];
-        }
-        groupedByPlatform[platform].push(result);
-    });
-
-    let html = `
-        <div class="link-enrichment-section">
-            <h5 class="text-lg font-bold mb-4 flex items-center">
-                <i class="fas fa-link text-purple-400 mr-2"></i>
-                Enriched Links (${results.length})
-            </h5>
-            <div class="space-y-4">
-    `;
-
-    for (const [platform, platformResults] of Object.entries(groupedByPlatform)) {
-        html += `
-            <div class="mb-4">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="platform-badge platform-${escapeAttr(platform)}">
-                        <i class="${escapeAttr(getPlatformIcon(platform))} mr-1"></i>${escapeHtml(platform)}
-                    </span>
-                    <span class="text-sm text-gray-500">(${platformResults.length} links)</span>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        `;
-
-        platformResults.forEach((result) => {
-            html += renderEnrichedCard(result);
-        });
-
-        html += `
-                </div>
-            </div>
-        `;
-    }
-
-    html += `
-            </div>
-        </div>
-    `;
-
-    return html;
-}
-
-function getPlatformIcon(platform) {
-    const icons = {
-        tiktok: 'fab fa-tiktok',
-        instagram: 'fab fa-instagram',
-        discord: 'fab fa-discord',
-        telegram: 'fab fa-telegram',
-        pinterest: 'fab fa-pinterest',
-        chatgpt: 'fas fa-robot',
-        perplexity: 'fas fa-brain',
-        microsoft: 'fab fa-microsoft',
-        substack: 'fas fa-newspaper',
-        suno: 'fas fa-music',
-    };
-    return icons[platform] || 'fas fa-link';
-}
-
-function renderEnrichedCard(result) {
-    const data = result.data || {};
-    const platform = result.platform || 'unknown';
-
-    if (platform === 'tiktok') {
-        return renderTikTokCard(data);
-    } else if (platform === 'instagram') {
-        return renderInstagramCard(data);
-    } else if (platform === 'discord') {
-        return renderDiscordCard(data);
-    } else if (platform === 'telegram') {
-        return renderTelegramCard(data);
-    } else {
-        return renderGenericCard(data, platform);
-    }
-}
-
-function renderTikTokCard(data) {
-    return `
-        <div class="enriched-link-card rounded-lg p-4">
-            <div class="flex items-start gap-4">
-                ${
-                    data.avatar_url
-                        ? `
-                    <img src="${escapeAttr(safeUrl(data.avatar_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
-                `
-                        : `
-                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
-                        <i class="fab fa-tiktok"></i>
-                    </div>
-                `
-                }
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                        <h6 class="font-bold text-white truncate">${escapeHtml(data.nickname || data.username || 'Unknown')}</h6>
-                        ${data.private_account ? '<i class="fas fa-lock text-gray-500 text-xs" title="Private account"></i>' : ''}
-                    </div>
-                    <span class="text-sm text-purple-400 hover:text-purple-300">${data.username ? pivotText('username', data.username, '@' + data.username) : '@unknown'}</span>
-                        <a href="${escapeAttr(safeUrl(data.profile || '#'))}" target="_blank" rel="noopener noreferrer" class="text-sm text-purple-400 hover:text-purple-300 ml-1" title="Open profile"><i class="fas fa-external-link-alt text-[10px]"></i></a>
-                    ${
-                        data.country
-                            ? `
-                        <div class="flex items-center gap-1 mt-1 text-xs text-gray-500">
-                            <i class="fas fa-map-marker-alt"></i>
-                            <span>${escapeHtml(data.country)}</span>
-                        </div>
-                    `
-                            : ''
-                    }
-                    ${
-                        data.signature
-                            ? `
-                        <p class="text-sm text-gray-400 mt-2 line-clamp-2">${escapeHtml(data.signature)}</p>
-                    `
-                            : ''
-                    }
-                </div>
-            </div>
-            
-            <div class="flex flex-wrap gap-2 mt-4">
-                <div class="enriched-stat">
-                    <span class="enriched-stat-value">${formatNumber(data.follower_count)}</span>
-                    <span class="enriched-stat-label">Followers</span>
-                </div>
-                <div class="enriched-stat">
-                    <span class="enriched-stat-value">${formatNumber(data.following_count)}</span>
-                    <span class="enriched-stat-label">Following</span>
-                </div>
-                <div class="enriched-stat">
-                    <span class="enriched-stat-value">${formatNumber(data.heart_count)}</span>
-                    <span class="enriched-stat-label">Likes</span>
-                </div>
-                <div class="enriched-stat">
-                    <span class="enriched-stat-value">${formatNumber(data.video_count)}</span>
-                    <span class="enriched-stat-label">Videos</span>
-                </div>
-            </div>
-
-            ${
-                data.device || data.share_method || data.shared_at
-                    ? `
-                <div class="mt-4 pt-3 border-t border-gray-700/50 flex flex-wrap gap-3 text-xs text-gray-500">
-                    ${data.device ? `<span><i class="fas fa-mobile-alt mr-1"></i>${escapeHtml(data.device)}</span>` : ''}
-                    ${data.share_method ? `<span><i class="fas fa-share mr-1"></i>${escapeHtml(data.share_method)}</span>` : ''}
-                    ${data.shared_at ? `<span><i class="fas fa-clock mr-1"></i>${fmtDateTime(data.shared_at, true)}</span>` : ''}
-                </div>
-            `
-                    : ''
-            }
-            
-            ${
-                data.dm_available !== undefined
-                    ? `
-                <div class="mt-2 text-xs">
-                    ${
-                        data.dm_available
-                            ? '<span class="text-green-400"><i class="fas fa-envelope mr-1"></i>DMs open</span>'
-                            : '<span class="text-gray-500"><i class="fas fa-comment-slash mr-1"></i>DMs closed</span>'
-                    }
-                </div>
-            `
-                    : ''
-            }
-        </div>
-    `;
-}
-
-function renderInstagramCard(data) {
-    return `
-        <div class="enriched-link-card rounded-lg p-4">
-            <div class="flex items-start gap-4">
-                ${
-                    data.avatar_url || data.profile_pic_url
-                        ? `
-                    <img src="${escapeAttr(safeUrl(data.avatar_url || data.profile_pic_url))}" alt="${escapeAttr(data.username)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
-                `
-                        : `
-                    <div class="enriched-avatar bg-gray-800 flex items-center justify-center text-2xl">
-                        <i class="fab fa-instagram"></i>
-                    </div>
-                `
-                }
-                <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${data.full_name ? pivotText('name', data.full_name) : escapeHtml(data.username || 'Unknown')}</h6>
-                    <span class="text-sm text-purple-400 hover:text-purple-300">${data.username ? pivotText('username', data.username, '@' + data.username) : '@unknown'}</span>
-                        <a href="https://instagram.com/${escapeAttr(data.username)}" target="_blank" rel="noopener noreferrer" class="text-sm text-purple-400 hover:text-purple-300 ml-1" title="Open profile"><i class="fas fa-external-link-alt text-[10px]"></i></a>
-                    ${
-                        data.biography || data.bio
-                            ? `
-                        <p class="text-sm text-gray-400 mt-2 line-clamp-2">${escapeHtml(data.biography || data.bio)}</p>
-                    `
-                            : ''
-                    }
-                </div>
-            </div>
-            
-            <div class="flex flex-wrap gap-2 mt-4">
-                ${
-                    data.follower_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.follower_count)}</span>
-                        <span class="enriched-stat-label">Followers</span>
-                    </div>
-                `
-                        : ''
-                }
-                ${
-                    data.following_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.following_count)}</span>
-                        <span class="enriched-stat-label">Following</span>
-                    </div>
-                `
-                        : ''
-                }
-                ${
-                    data.media_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.media_count)}</span>
-                        <span class="enriched-stat-label">Posts</span>
-                    </div>
-                `
-                        : ''
-                }
-            </div>
-        </div>
-    `;
-}
-
-function renderDiscordCard(data) {
-    return `
-        <div class="enriched-link-card rounded-lg p-4">
-            <div class="flex items-start gap-4">
-                ${
-                    data.icon_url || data.avatar_url
-                        ? `
-                    <img src="${escapeAttr(safeUrl(data.icon_url || data.avatar_url))}" alt="${escapeAttr(data.name)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
-                `
-                        : `
-                    <div class="enriched-avatar bg-[#5865f2] flex items-center justify-center text-2xl">
-                        <i class="fab fa-discord"></i>
-                    </div>
-                `
-                }
-                <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${escapeHtml(data.name || data.guild_name || 'Unknown server')}</h6>
-                    ${
-                        data.description
-                            ? `
-                        <p class="text-sm text-gray-400 mt-2 line-clamp-2">${escapeHtml(data.description)}</p>
-                    `
-                            : ''
-                    }
-                </div>
-            </div>
-            
-            <div class="flex flex-wrap gap-2 mt-4">
-                ${
-                    data.member_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.member_count)}</span>
-                        <span class="enriched-stat-label">Members</span>
-                    </div>
-                `
-                        : ''
-                }
-                ${
-                    data.online_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.online_count)}</span>
-                        <span class="enriched-stat-label">Online</span>
-                    </div>
-                `
-                        : ''
-                }
-            </div>
-        </div>
-    `;
-}
-
-function renderTelegramCard(data) {
-    return `
-        <div class="enriched-link-card rounded-lg p-4">
-            <div class="flex items-start gap-4">
-                ${
-                    data.avatar_url || data.photo_url
-                        ? `
-                    <img src="${escapeAttr(safeUrl(data.avatar_url || data.photo_url))}" alt="${escapeAttr(data.title)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
-                `
-                        : `
-                    <div class="enriched-avatar bg-[#0088cc] flex items-center justify-center text-2xl">
-                        <i class="fab fa-telegram"></i>
-                    </div>
-                `
-                }
-                <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${escapeHtml(data.title || data.name || 'Unknown')}</h6>
-                    ${
-                        data.username
-                            ? `
-                        <span class="text-sm text-purple-400 hover:text-purple-300">${pivotText('telegram_username', data.username, '@' + data.username)}</span>
-                            <a href="https://t.me/${escapeAttr(data.username)}" target="_blank" rel="noopener noreferrer" class="text-sm text-purple-400 hover:text-purple-300 ml-1" title="Open profile"><i class="fas fa-external-link-alt text-[10px]"></i></a>
-                    `
-                            : ''
-                    }
-                    ${
-                        data.description || data.about
-                            ? `
-                        <p class="text-sm text-gray-400 mt-2 line-clamp-2">${escapeHtml(data.description || data.about)}</p>
-                    `
-                            : ''
-                    }
-                </div>
-            </div>
-            
-            <div class="flex flex-wrap gap-2 mt-4">
-                ${
-                    data.member_count !== undefined
-                        ? `
-                    <div class="enriched-stat">
-                        <span class="enriched-stat-value">${formatNumber(data.member_count)}</span>
-                        <span class="enriched-stat-label">Members</span>
-                    </div>
-                `
-                        : ''
-                }
-            </div>
-        </div>
-    `;
-}
-
-function renderGenericCard(data, platform) {
-    const title = data.title || data.name || data.username || 'Unknown';
-    const description = data.description || data.bio || data.about || data.signature || '';
-    const url = data.url || data.profile || data.link || '#';
-
-    return `
-        <div class="enriched-link-card rounded-lg p-4">
-            <div class="flex items-start gap-4">
-                ${
-                    data.avatar_url || data.icon_url || data.image_url
-                        ? `
-                    <img src="${escapeAttr(safeUrl(data.avatar_url || data.icon_url || data.image_url))}" alt="${escapeAttr(title)}" data-image-view="" class="enriched-avatar" data-img-error="hideImage">
-                `
-                        : `
-                    <div class="enriched-avatar bg-gray-700 flex items-center justify-center text-2xl">
-                        <i class="${getPlatformIcon(platform)}"></i>
-                    </div>
-                `
-                }
-                <div class="flex-1 min-w-0">
-                    <h6 class="font-bold text-white truncate">${escapeHtml(title)}</h6>
-                    ${
-                        url !== '#'
-                            ? `
-                        <a href="${escapeAttr(safeUrl(url))}" target="_blank" class="text-sm text-purple-400 hover:text-purple-300 truncate block">
-                            <i class="fas fa-external-link-alt mr-1"></i>View
-                        </a>
-                    `
-                            : ''
-                    }
-                    ${
-                        description
-                            ? `
-                        <p class="text-sm text-gray-400 mt-2 line-clamp-2">${escapeHtml(description)}</p>
-                    `
-                            : ''
-                    }
-                </div>
-            </div>
-        </div>
-    `;
-}
-
-// Show enrichment loading state
-function showEnrichmentLoading(containerId) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-
-    const loadingDiv = document.createElement('div');
-    loadingDiv.id = 'enrichmentLoadingIndicator';
-    loadingDiv.className = 'link-enrichment-section';
-    loadingDiv.innerHTML = `
-        <div class="enrichment-loading">
-            <div class="spinner"></div>
-            <span>Analyzing and enriching links...</span>
-        </div>
-    `;
-
-    const lastCard = container.querySelector('.result-card:last-child');
-    if (lastCard) {
-        lastCard.appendChild(loadingDiv);
-    }
-}
-
-// Remove enrichment loading state
-function hideEnrichmentLoading() {
-    const loadingIndicator = document.getElementById('enrichmentLoadingIndicator');
-    if (loadingIndicator) {
-        loadingIndicator.remove();
-    }
-}
-
-// Process messages and enrich links automatically
-async function processAndEnrichLinks(messages, containerId) {
-    const links = extractLinksFromMessages(messages);
-
-    if (links.length === 0) {
-        return;
-    }
-
-    showEnrichmentLoading(containerId);
-
-    try {
-        const results = await enrichLinks(links);
-        hideEnrichmentLoading();
-
-        if (results && results.length > 0) {
-            const enrichedHtml = displayEnrichedLinks(results);
-            const container = document.getElementById(containerId);
-            const lastCard = container?.querySelector('.result-card:last-child');
-
-            if (lastCard && enrichedHtml) {
-                lastCard.insertAdjacentHTML('beforeend', enrichedHtml);
-            }
-        }
-    } catch (error) {
-        console.error('Error processing links:', error);
-        hideEnrichmentLoading();
+        console.error('Error reading share links:', error);
+        lastCard.querySelector('.share-links-section')?.remove();
     }
 }
 
@@ -1324,7 +835,7 @@ async function getUserMessages(page = 1) {
         displayUserMessages(data);
 
         // Automatically enrich links after messages are loaded
-        await processAndEnrichLinks(data.messages || [], 'userResults');
+        await processAndEnrichLinks(data.messages || [], 'userResults', response);
         showToast(`Loaded ${data.messages?.length || 0} messages`, 'success');
     } catch (error) {
         console.error('Error getting user messages:', error);
@@ -1371,7 +882,7 @@ async function getAllUserMessages() {
         displayAllMessagesWithFilters(window.allMessages);
 
         // Automatically enrich links after messages are loaded
-        await processAndEnrichLinks(window.allMessages, 'userResults');
+        await processAndEnrichLinks(window.allMessages, 'userResults', response);
         showToast(`Loaded all ${window.allMessages.length} messages`, 'success');
     } catch (error) {
         console.error('Error getting all messages:', error);

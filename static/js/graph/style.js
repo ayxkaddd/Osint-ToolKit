@@ -21,6 +21,7 @@ export const TYPE_COLORS = {
     bssid: '#2dd4bf',
     name: '#f472b6',
     payment_link: '#4ade80',
+    share_link: '#c084fc',
     site_id: '#e879f9',
     text: '#9ca3af',
 };
@@ -42,6 +43,7 @@ export const TYPE_ICONS = {
     bssid: 'wifi',
     name: 'id-card',
     payment_link: 'credit-card',
+    share_link: 'share-nodes',
     site_id: 'fingerprint',
     text: 'font',
 };

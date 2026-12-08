@@ -44,7 +44,7 @@ class Item:
     entities  - identifiers to pivot on: {"email": "a@b.c", "url": ["...", "..."]}
                 types: email, phone, username, domain, ip, url, telegram_id,
                 telegram_username, vk, gaia_id, bssid, crypto_btc, crypto_eth, name,
-                payment_link, site_id
+                payment_link, share_link, site_id
     kind      - what this card is on the investigation graph, when not what plugin.yaml's
                 ``graph:`` says (account, person, registration, network, place, mention,
                 document, record)

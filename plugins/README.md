@@ -77,7 +77,9 @@ settings:                              # API keys etc., entered on the Settings 
 Identifier types for `accepts` (and `entities` below): `email`, `phone`, `username`,
 `domain`, `ip`, `url`, `telegram_id`, `telegram_username`, `vk`, `gaia_id`, `bssid`,
 `crypto_btc`, `crypto_eth`, `name` (a person's name, e.g. "John Smith"), `payment_link` (a Stripe
-checkout or payment link, SumUp, revolut.me, a Lydia pot, a monobank jar), `site_id` (an ID that ties websites to one
+checkout or payment link, SumUp, revolut.me, a Lydia pot, a monobank jar), `share_link` (a link that says
+who shared it or owns what it points to: a TikTok or Instagram share link, a Discord or Telegram invite,
+a Google Doc, a Notion page, a commit...), `site_id` (an ID that ties websites to one
 owner: a Stripe account `acct_...`, Google Analytics `UA-...` / `G-...`, `GTM-...`, AdSense
 `ca-pub-...`, `fb-pixel-...`, `ym-...`), `text`. When a
 plugin accepts several, its page shows a switch and the lookup box offers it for each.

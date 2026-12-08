@@ -346,6 +346,7 @@ export const ENTITY_LABELS = {
     crypto_eth: 'Ethereum address',
     name: 'Name',
     payment_link: 'Payment link',
+    share_link: 'Share link',
     site_id: 'Site owner ID',
     text: 'Free text',
 };

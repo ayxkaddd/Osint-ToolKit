@@ -33,6 +33,16 @@ class ResultsMixin:
             raise ValueError(f"Investigation with ID {investigation_id} does not exist. Create it first.")
 
         service_name = SERVICE_RENAMES.get(service_name, service_name)
+        saved_id, child_id = self._store_result(investigation_id, service_name, method_name, parameters, result,
+                                                result_id, parent_result_id, partial)
+        # the share links it found are read in the background (services/share_link_auto.py)
+        from services import share_link_auto
+        share_link_auto.after_save(investigation_id, saved_id, child_id, service_name, partial)
+        return saved_id
+
+    def _store_result(self, investigation_id, service_name, method_name, parameters, result,
+                      result_id, parent_result_id, partial) -> tuple[str, Optional[str]]:
+        """Write the result; (the top-level result's id, the follow-up's id when it is one)."""
         now = datetime.now()
 
         with _STORE_LOCK:
@@ -58,7 +68,7 @@ class ResultsMixin:
                     children.append(child)
                     parent["children"] = children
                     self._write_result(investigation_id, parent)
-                    return parent["result_id"]
+                    return parent["result_id"], child["child_id"]
 
             record = {
                 "result_id": result_id or _new_result_id(),
@@ -74,7 +84,7 @@ class ResultsMixin:
             }
             self._write_result(investigation_id, record)
             self._touch(investigation_id)
-            return record["result_id"]
+            return record["result_id"], None
 
     @staticmethod
     def _index_entry(record: dict[str, Any], size: int) -> dict[str, Any]:

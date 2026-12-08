@@ -64,6 +64,10 @@ def email_finder_page(request: Request):
 def payment_page(request: Request):
     return templates.TemplateResponse(request=request, name="payment.html")
 
+@router.get('/share-link')
+def share_link_page(request: Request):
+    return templates.TemplateResponse(request=request, name="share_link.html")
+
 @router.get('/whois')
 def whois_page(request: Request):
     return templates.TemplateResponse(request=request, name="whois_history.html")

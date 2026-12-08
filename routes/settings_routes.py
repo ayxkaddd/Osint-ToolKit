@@ -72,8 +72,8 @@ def list_settings():
             kind = config.get("type", "text")
             if kind == "select" and config.get("options"):
                 value = value if value in [o[0] for o in config["options"]] else config["options"][0][0]
-            elif kind == "checkbox":
-                value = "true" if value.lower() == "true" else "false"
+            elif kind == "checkbox":   # unset: its default (off unless the field says "true")
+                value = "true" if (value or str(config.get("default") or "")).lower() == "true" else "false"
             fields.append({
                 "key": key.upper(),
                 "label": config.get("label", key),
