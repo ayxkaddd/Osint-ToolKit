@@ -35,6 +35,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | Email accounts | Which of ~145 sites an email is registered on, asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries | Free |
 | Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages, and the GitHub account behind a GitHub Pages site | Free (a GitHub token adds more) |
 | Payment link | Who a Stripe, SumUp, Revolut, Lydia or monobank link pays, without paying | Free |
+| Share link | Who shared a TikTok, Instagram, Pinterest, Substack or Suno link, who made a Discord or Telegram invite or shared a ChatGPT, Claude or Perplexity chat, who owns a Google Doc, OneDrive file or Notion page, who wrote a commit. Share links found in any other result are read on their own | Free |
 | DNS recon | Subdomains, hosting, mail and DNS providers, analytics IDs shared with other sites | Free (keys add more) |
 | Shared NS lookup | Other domains on the same name servers, grouped by likely owner | Free |
 | IP lookup | Location, network, abuse reports, open services | Free (keys add more) |
@@ -46,7 +47,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | VK profile history | Earlier names, photos and contacts of a VK profile | Free, needs a Telegram login |
 | OSINT Industries | Accounts registered to an email, phone or username | Paid |
 | OathNet | Breach records, logins stolen by infostealers and the infected computers (with their files and screenshots) for an email, username, phone, IP, domain, name or Discord ID | Paid (daily lookups) |
-| Telegram user (Funstat) | Name history, groups and messages of a Telegram user | Paid |
+| Telegram user (Funstat) | Name history, groups and messages of a Telegram user, and who shared the links in them | Paid |
 | WHOIS history | Every archived WHOIS record of a domain | Paid (count is free) |
 | HLR lookup | Whether a number is live now, its network, ported, roaming | Paid |
 | Web dorking | Search engine dorks for a name, email, phone or username | Free links, paid to run |
@@ -111,4 +112,4 @@ Open http://localhost:8000. A setup wizard creates your login and lets you pick 
 
 ## License
 
-MIT. Username search uses the site lists of [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0) and [Maigret](https://github.com/soxoj/maigret) (MIT); most email provider checks are adapted from [mailcat](https://github.com/sharsil/mailcat) (Apache 2.0); many Email accounts checks are adapted from [user-scanner](https://github.com/kaifcodec/user-scanner) (MIT) and [holehe](https://github.com/megadose/holehe) (GPL-3.0).
+MIT. Username search uses the site lists of [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0) and [Maigret](https://github.com/soxoj/maigret) (MIT); most email provider checks are adapted from [mailcat](https://github.com/sharsil/mailcat) (Apache 2.0); many Email accounts checks are adapted from [user-scanner](https://github.com/kaifcodec/user-scanner) (MIT) and [holehe](https://github.com/megadose/holehe) (GPL-3.0); Share link reimplements the methods collected by [ShareTrace](https://github.com/soxoj/sharetrace) (GPL-3.0, started by loaded; no code copied), among them [xeuledoc](https://github.com/Malfrats/xeuledoc)'s Google Drive owner lookup, the commit `.patch` trick documented by [avonture.be](https://www.avonture.be/blog/github-retrieve-email/) and the Notion editor lookup found by SpongeBhav.
