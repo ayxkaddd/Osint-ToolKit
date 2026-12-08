@@ -697,15 +697,17 @@ def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
     for key in ("registered", "not_registered", "unclear"):
         value = spec.get(key) or []
         rules += [r for r in (value if isinstance(value, list) else [value]) if isinstance(r, dict)]
+    top = list(rules)
     rules += [inner for r in rules for inner in r.get("all") or [] if isinstance(inner, dict)]
     try:
         data = json.loads(body) if body.strip()[:1] in ("{", "[") else None
     except ValueError:
         data = None
-    # a rule on the text itself that this answer meets: keep that text
-    for rule in rules:
-        if "json" not in rule and "contains" in rule and str(rule["contains"]) in body:
-            return [status, str(rule["contains"])]
+    # a rule on the text itself that this answer meets, in the order they are tried: keep its texts
+    for rule in top:
+        parts = [r for r in rule.get("all") or [rule] if isinstance(r, dict)]
+        if parts and all("json" not in r and "contains" in r and str(r["contains"]) in body for r in parts):
+            return [status, " … ".join(str(r["contains"]) for r in parts)]
     if data is not None and any("json" in r for r in rules):
         out: Any = [] if isinstance(data, list) else {}
         paths = [str(r["json"]) for r in rules if "json" in r]

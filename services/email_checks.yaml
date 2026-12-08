@@ -1079,6 +1079,50 @@ checks:
     not_registered: {json: "errors[*].field", equals: password}
     known: [test@gmail.com]
 
+  - id: zoom
+    name: Zoom
+    site: zoom.us
+    category: work
+    method: signin
+    # The sign-in page's first step (the address only, before the password): how the account
+    # signs in, or "having trouble signing in with this email"
+    tokens:
+      csrf: {method: POST, url: "https://zoom.us/csrf_js", headers: {FETCH-CSRF-TOKEN: "1", X-Requested-With: XMLHttpRequest}, pattern: 'ZOOM-CSRFTOKEN:(\S+)'}
+    request:
+      method: POST
+      url: https://zoom.us/signin/credential_type
+      form: {style: new, email: "{email}", snsType: "100", captcha: ""}
+      headers: {ZOOM-CSRFTOKEN: "{csrf}", X-Requested-With: "XMLHttpRequest, OWASP CSRFGuard Project", Origin: "https://zoom.us", Referer: "https://zoom.us/signin"}
+    registered: {json: status, equals: true}
+    not_registered: {json: errorCode, equals: 5513}
+    details: {Signs in with: result.authList}
+    known: [test@gmail.com]
+
+  - id: goodreads
+    name: Goodreads
+    site: goodreads.com
+    category: entertainment
+    method: signup
+    # Goodreads' own registration (Amazon's sign-in system) with a one-character password: a
+    # taken address is reported first, else "passwords must be at least 6 characters" (checked
+    # with Gmail aliases, December 2026: no mail).
+    cannot_create: Goodreads wants passwords of 6+ characters; the check sends one character
+    tokens:
+      action: {url: "https://www.goodreads.com/ap/register?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&language=en_US&pageId=amzn_goodreads_web_na&openid.return_to=https%3A%2F%2Fwww.goodreads.com%2Fap-handler%2Fsign-in&openid.assoc_handle=amzn_goodreads_web_na&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="appActionToken" value="([^"]+)"'}
+      workflow: {url: "https://www.goodreads.com/ap/register?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&language=en_US&pageId=amzn_goodreads_web_na&openid.return_to=https%3A%2F%2Fwww.goodreads.com%2Fap-handler%2Fsign-in&openid.assoc_handle=amzn_goodreads_web_na&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="workflowState" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.goodreads.com/ap/register
+      form: {appActionToken: "{action}", appAction: REGISTER, workflowState: "{workflow}", customerName: Reader, email: "{email}", password: "1", passwordCheck: "1"}
+      headers: {Origin: "https://www.goodreads.com", Referer: "https://www.goodreads.com/ap/register"}
+    registered: {all: [{contains: register-mase-inlineerror}, {contains: already}]}
+    not_registered: {contains: Passwords must be at least 6 characters}
+    # after several checks from one IP Amazon puts a new address through its puzzle first (no mail)
+    unclear:
+      - contains: cvf
+        say: Goodreads asks for a puzzle after several checks from this IP - try again later
+    known: [test@gmail.com]
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette

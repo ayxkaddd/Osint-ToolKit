@@ -493,3 +493,11 @@ def test_recorded_answer_keeps_a_list_read_item_by_item():
                                   {"code": 1032, "message": "too short", "field": "password"}]})
     assert email_accounts.pruned_answer(spec, 422, body) == [
         422, {"errors": [{"code": 1011, "field": "email"}, {"code": 1032, "field": "password"}]}]
+
+
+def test_recorded_answer_keeps_the_text_of_the_rule_that_decided():
+    spec = {"registered": {"all": [{"contains": "mase-error"}, {"contains": "already"}]},
+            "not_registered": {"contains": "at least 6 characters"}}
+    page = "<div>mase-error: an account already exists</div><div hidden>at least 6 characters</div>"
+    assert email_accounts.pruned_answer(spec, 200, page) == [200, "mase-error … already"]
+    assert email_accounts.pruned_answer(spec, 200, "<b>at least 6 characters</b>") == [200, "at least 6 characters"]

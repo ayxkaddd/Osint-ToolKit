@@ -610,6 +610,16 @@
    }
   ]
  },
+ "goodreads": {
+  "registered": [
+   200,
+   "register-mase-inlineerror … already"
+  ],
+  "not_registered": [
+   200,
+   "Passwords must be at least 6 characters"
+  ]
+ },
  "grammarly": {
   "registered": [
    200,
@@ -1541,6 +1551,22 @@
   "not_registered": [
    200,
    "\"account\":null"
+  ]
+ },
+ "zoom": {
+  "registered": [
+   200,
+   {
+    "status": true,
+    "errorCode": 0
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": false,
+    "errorCode": 5513
+   }
   ]
  }
 }
