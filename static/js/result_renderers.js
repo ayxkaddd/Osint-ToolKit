@@ -591,11 +591,46 @@ function webAccountMark(a) {
     return `<div class="shrink-0">${picture}${icon}</div>`;
 }
 
+const WEB_PROFILE_URL = /https?:\/\/[^\s"',[\]]+/g;
+
+// The addresses in a field that holds only links (one, a list, or a list written out as
+// text, the last one cut off by the profile's length limit); null for any other field
+function webProfileLinks(value) {
+    const text = String(value);
+    const urls = text.match(WEB_PROFILE_URL);
+    if (!urls || text.replace(WEB_PROFILE_URL, '').replace(/[\s"',[\]…]/g, '')) return null;
+    return [...new Set(urls.filter((u) => !u.endsWith('…')))];
+}
+
+// A link as its site's icon (opens it) beside the address as a pivot chip
+function webProfileLink(url) {
+    let host = '';
+    let label = url;
+    try {
+        const u = new URL(url);
+        host = u.hostname.replace(/^www\./, '');
+        label = `${host}${u.pathname}${u.search}`.replace(/\/$/, '');
+    } catch {
+        host = '';
+    }
+    if (label.length > 48) label = `${label.slice(0, 47)}…`;
+    const fallback = `<i class="fas fa-link text-[10px] text-gray-500${host ? ' hidden' : ''}"></i>`;
+    return `<span class="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+        <a href="${escapeAttr(safeUrl(url))}" target="_blank" rel="noopener noreferrer" title="Open ${escapeAttr(url)}" class="w-4 h-4 shrink-0 flex items-center justify-center">${host ? `<img src="/api/oi/icon/${encodeURIComponent(host)}" alt="" loading="lazy" class="w-3.5 h-3.5 rounded-sm" data-img-error="siteIconFailed">` : ''}${fallback}</a>${pivotChip('url', url, label)}</span>`;
+}
+
 function webProfileValue(key, value) {
     const text = String(value);
-    if (/^https?:\/\//i.test(text)) return webLink(text, text.length > 60 ? `${text.slice(0, 59)}…` : text);
+    const links = webProfileLinks(text);
+    if (links?.length === 1) return webProfileLink(links[0]);
     return text.length > 160 ? pivotInText(text) : pivotField(key, text);
 }
+
+const webProfileLabel = (key) =>
+    key
+        .replace(/_/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .toLowerCase();
 
 // A site the website links to, as username search shows a found profile
 function webAccountCard(a) {
@@ -620,7 +655,7 @@ function webAccountCard(a) {
         )
         .join('');
     // what the card doesn't show already: the handle, the picture, the address of the profile
-    const rest = Object.entries(p).filter(
+    let rest = Object.entries(p).filter(
         ([k, v]) =>
             k !== nameKey &&
             k !== aboutKey &&
@@ -630,12 +665,22 @@ function webAccountCard(a) {
             String(v).replace(/\/$/, '') !== String(a.url).replace(/\/$/, '')
     );
     const field = ([k, v]) =>
-        `<div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 text-xs"><div class="text-gray-500 truncate" title="${escapeAttr(k)}">${escapeHtml(
-            k
-                .replace(/_/g, ' ')
-                .replace(/([a-z])([A-Z])/g, '$1 $2')
-                .toLowerCase()
-        )}</div><div class="text-gray-200 break-words min-w-0">${webProfileValue(k, v)}</div></div>`;
+        `<div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 text-xs"><div class="text-gray-500 truncate" title="${escapeAttr(k)}">${escapeHtml(webProfileLabel(k))}</div><div class="text-gray-200 break-words min-w-0">${webProfileValue(k, v)}</div></div>`;
+    // fields with several links get a block of their own, after the others
+    const linkLists = rest
+        .map(([k, v]) => [k, webProfileLinks(v)])
+        .filter(([, links]) => links?.length > 1)
+        .map(([k, links]) => {
+            const list = (shown) =>
+                `<div class="flex flex-wrap gap-x-3 gap-y-1">${shown.map(webProfileLink).join('')}</div>`;
+            return `<div class="text-xs space-y-1">
+                <div class="text-gray-500">${escapeHtml(webProfileLabel(k))} <span class="text-gray-600">${links.length}</span></div>
+                ${list(links.slice(0, WEB_PROFILE_SHOWN))}
+                ${links.length > WEB_PROFILE_SHOWN ? `<details><summary class="cursor-pointer text-gray-500 hover:text-gray-300">${links.length - WEB_PROFILE_SHOWN} more</summary><div class="mt-1">${list(links.slice(WEB_PROFILE_SHOWN))}</div></details>` : ''}
+            </div>`;
+        })
+        .join('');
+    rest = rest.filter(([, v]) => !(webProfileLinks(v)?.length > 1));
     const fields = rest.length
         ? `<div class="space-y-1">${rest.slice(0, WEB_PROFILE_SHOWN).map(field).join('')}</div>${
               rest.length > WEB_PROFILE_SHOWN
@@ -666,6 +711,7 @@ function webAccountCard(a) {
             ${aboutKey ? `<div class="text-sm text-gray-300 line-clamp-3 break-words">${pivotInText(String(p[aboutKey]))}</div>` : ''}
             ${stats ? `<div class="flex flex-wrap gap-1.5">${stats}</div>` : ''}
             ${fields}
+            ${linkLists}
             ${found.length ? `<div class="flex flex-wrap items-center gap-1.5 text-xs"><span class="text-gray-500">Also on the page</span>${found.map(([type, v]) => pivotChip(type, v)).join('')}</div>` : ''}
             ${!a.profile ? '<div class="text-xs text-gray-600">The profile page said nothing more</div>' : ''}
         </div>`;
