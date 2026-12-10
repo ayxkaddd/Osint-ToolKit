@@ -4577,6 +4577,175 @@ checks:
     registered: {json: response.status, exists: true}
     not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
     known: [test@gmail.com]
+  # Clerk, confirmed once with real accounts' addresses (no throwaway registered)
+  - id: betterlaunch
+    name: Betterlaunch
+    site: betterlaunch.co
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.betterlaunch.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://betterlaunch.co", Referer: "https://betterlaunch.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: capy
+    name: Capy
+    site: capy.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.capy.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://capy.ai", Referer: "https://capy.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: charsnap
+    name: Charsnap
+    site: charsnap.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.charsnap.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://charsnap.ai", Referer: "https://charsnap.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: copilotkit
+    name: Copilotkit
+    site: copilotkit.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.copilotkit.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://copilotkit.ai", Referer: "https://copilotkit.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: encore
+    name: Encore
+    site: encore.dev
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.encore.dev/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://encore.dev", Referer: "https://encore.dev/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: flux1
+    name: Flux1
+    site: flux1.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.flux1.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://flux1.ai", Referer: "https://flux1.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: happenstance
+    name: Happenstance
+    site: happenstance.ai
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.happenstance.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://happenstance.ai", Referer: "https://happenstance.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: introdb
+    name: Introdb
+    site: introdb.app
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.introdb.app/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://introdb.app", Referer: "https://introdb.app/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: moda
+    name: Moda
+    site: moda.app
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.moda.app/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://moda.app", Referer: "https://moda.app/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: pickfinder
+    name: Pickfinder
+    site: pickfinder.app
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.pickfinder.app/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://pickfinder.app", Referer: "https://pickfinder.app/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: playcast
+    name: Playcast
+    site: playcast.io
+    category: entertainment
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.playcast.io/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://playcast.io", Referer: "https://playcast.io/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: realie
+    name: Realie
+    site: realie.ai
+    category: finance
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.realie.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://realie.ai", Referer: "https://realie.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: smartbet
+    name: Smartbet
+    site: smartbet.gg
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.smartbet.gg/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://smartbet.gg", Referer: "https://smartbet.gg/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: turso
+    name: Turso
+    site: turso.tech
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.turso.tech/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://turso.tech", Referer: "https://turso.tech/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
   # Clerk: POST /v1/client/sign_ins with an identifier (no code sent, nothing created). An existing
   # account returns a sign-in (response.status, e.g. needs_first_factor, with the masked email/phone in
   # the factors); an unknown one errors form_identifier_not_found. The host decodes from the pk_live key.
@@ -4941,6 +5110,35 @@ checks:
     not_registered: {json: registered, equals: false}
     details: {Signs in with: signinMethods}
     known: [test@gmail.com]
+  # confirmed once with real accounts' addresses (no throwaway registered)
+  - id: showzone
+    name: Showzone
+    site: showzone.gg
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyBP05LYQbLsDUdMH0gazmeTimh2FtPSOEE"}
+      json: {identifier: "{email}", continueUri: "https://showzone.gg/"}
+      headers: {Origin: "https://showzone.gg", Referer: "https://showzone.gg/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+  - id: unscreen
+    name: Unscreen
+    site: unscreen.io
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyCT4FEd1987Cmom_XbFugGNJQ0r7JrnMWU"}
+      json: {identifier: "{email}", continueUri: "https://unscreen.io/"}
+      headers: {Origin: "https://unscreen.io", Referer: "https://unscreen.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
   # AWS Cognito: the sign-in's SRP first step (InitiateAuth USER_SRP_AUTH) tells an existing account
   # (a PASSWORD_VERIFIER challenge, or unconfirmed/reset/disabled) from an unknown one (UserNotFound).
   # No password is sent, nothing is created, no code goes out; SRP_A is a fixed public value. Only pools
