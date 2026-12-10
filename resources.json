@@ -105,6 +105,12 @@
         "OSINT"
       ],
       "settings": {
+        "EMAIL_BREACHES": {
+          "type": "checkbox",
+          "default": "true",
+          "label": "Also look up the data breaches the address is in",
+          "help": "With each search, the breaches the address appears in, from XposedOrNot and LeakCheck's free public lookups: each breach's site and date, what it exposed, how its passwords were kept. Free, no key; only the address is sent to them."
+        },
         "MAPMY_TOKEN": {
           "type": "password",
           "label": "MapMy session token (optional)",

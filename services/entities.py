@@ -766,8 +766,8 @@ SERVICE_SKIP_KEYS = {
     # "entities"), and what didn't open
     "website": {"profile", "problems"},
     # Email accounts: the sites asked (each registered one is an account card), the ones that
-    # said no or couldn't tell, pictures
-    "email_accounts": {"site", "checks", "left_out", "Picture", "note", "reason"},
+    # said no or couldn't tell, pictures, the breached sites (each is a breach card)
+    "email_accounts": {"site", "checks", "left_out", "Picture", "note", "reason", "breaches"},
     # OathNet: the breached sites, the sites a stealer log has logins for (and their login pages),
     # the passwords, the sites Holehe says an email is registered on (each is an account card),
     # every subdomain seen in stealer logs, pictures, and the API's own bookkeeping

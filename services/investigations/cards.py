@@ -943,6 +943,22 @@ def read_email_accounts(result: dict, method: str, subject: list[str]) -> list[d
                               *[(k, v) for k, v in details.items() if k not in ("Picture", "Verified accounts")],
                               ("Verified accounts", verified)]),
             own=[("url", account.get("url"))]))
+    # the breaches the address is in (XposedOrNot, LeakCheck): the same card as another module's
+    # record of that breach for this address
+    found = result.get("breaches") if isinstance(result.get("breaches"), dict) else {}
+    for i, breach in enumerate(found.get("breaches") or []):
+        if not isinstance(breach, dict) or not breach.get("name"):
+            continue
+        exposed = [str(d) for d in breach.get("data") or []]
+        cards.append(card(
+            "breach", [f"breaches.breaches[{i}]"], breach["name"],
+            key=f"breach:{site_id(breach.get('domain') or breach['name'])}:{_who(None, subject)}",
+            subtitle=_text(breach.get("domain"), 80) or None, site=host(breach.get("domain")) or None,
+            date=day(str(breach.get("date") or "")[:4]),      # 2026-07 (LeakCheck) or 2026
+            facts=facts_from([("Breached", breach.get("date")), ("Exposed", exposed),
+                              ("Passwords", breach.get("passwords")), ("Records in breach", breach.get("records")),
+                              ("Found by", breach.get("sources"))]),
+            flags=flags_of(exposed)))
     return cards
 
 

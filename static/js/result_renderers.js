@@ -1288,6 +1288,76 @@ function emailAccountIcons(entries) {
         .join('')}</div>`;
 }
 
+// The breaches the address is in (services/email_breaches.py: XposedOrNot, LeakCheck)
+const EMAIL_BREACH_SHOWN = 25;
+const EMAIL_BREACH_RISK = { critical: 'text-red-300', high: 'text-red-300', medium: 'text-amber-300' };
+
+function emailBreachRow(b) {
+    const exposed = (b.data || [])
+        .map((d) => `<span class="tag${/password/i.test(d) ? ' !text-red-300' : ''}">${escapeHtml(d)}</span>`)
+        .join(' ');
+    return `<div class="py-2 flex gap-3 min-w-0">
+        <div class="w-5 shrink-0 pt-0.5">${b.domain ? mailboxIcon(b.name, `x@${b.domain}`, 'w-5 h-5') : '<i class="fas fa-database text-gray-600"></i>'}</div>
+        <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-baseline gap-x-2">
+                <span class="text-gray-100 font-medium">${escapeHtml(b.name)}</span>
+                ${b.domain ? pivotText('domain', b.domain) : ''}
+                <span class="text-xs text-gray-500">${escapeHtml(b.date || '')}${b.records ? ` · ${Number(b.records).toLocaleString()} records` : ''}${b.passwords ? ` · passwords ${escapeHtml(b.passwords)}` : ''}</span>
+            </div>
+            ${exposed ? `<div class="flex flex-wrap gap-1">${exposed}</div>` : ''}
+            ${b.about ? `<p class="text-xs text-gray-500 line-clamp-2" title="${escapeAttr(b.about)}">${escapeHtml(b.about)}</p>` : ''}
+        </div>
+    </div>`;
+}
+
+function emailBreaches(found, pending) {
+    if (!found) return pending ? '<p class="text-sm text-gray-500">Looking up breaches…</p>' : '';
+    const list = found.breaches || [];
+    const problems = (found.problems || [])
+        .map(
+            (p) =>
+                `<p class="text-xs text-amber-300">${escapeHtml(p.source)} couldn't be checked: ${escapeHtml(p.reason)}</p>`
+        )
+        .join('');
+    const risk = found.risk?.label
+        ? `<span class="${EMAIL_BREACH_RISK[String(found.risk.label).toLowerCase()] || 'text-gray-300'}">risk ${escapeHtml(found.risk.label)}${found.risk.score != null ? ` (${escapeHtml(found.risk.score)})` : ''}</span>`
+        : '';
+    const passwords = found.passwords
+        ? `<span class="text-gray-400">passwords: ${Object.entries(found.passwords)
+              .map(([k, n]) => `${escapeHtml(n)} ${escapeHtml(k)}`)
+              .join(', ')}</span>`
+        : '';
+    const fields = (found.fields || []).length
+        ? `<div class="flex flex-wrap items-center gap-1 text-xs"><span class="text-gray-500 mr-1">Leaked across them:</span>${found.fields
+              .map(
+                  (f) =>
+                      `<span class="tag${/password|ssn|dob/i.test(f) ? ' !text-red-300' : ''}">${escapeHtml(String(f).replace(/_/g, ' '))}</span>`
+              )
+              .join(' ')}</div>`
+        : '';
+    const more = found.more
+        ? `<p class="text-xs text-gray-500">and ${escapeHtml(found.more)} older ones not kept</p>`
+        : '';
+    const rows = (items) => `<div class="divide-y divide-gray-800">${items.map(emailBreachRow).join('')}</div>`;
+    return `<section class="space-y-2">
+        <h3 class="text-xs uppercase tracking-wide text-gray-500">Breaches <span class="text-gray-600">${list.length}</span></h3>
+        ${
+            list.length
+                ? `<div class="card !p-4 space-y-3">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">${risk}${passwords}${found.pastes ? `<span class="text-gray-400">${escapeHtml(found.pastes)} pastes</span>` : ''}<span class="text-gray-600 ml-auto text-xs">from ${escapeHtml((found.checked || []).join(', '))}</span></div>
+            ${fields}
+            ${rows(list.slice(0, EMAIL_BREACH_SHOWN))}
+            ${list.length > EMAIL_BREACH_SHOWN ? `<details><summary class="cursor-pointer w-fit text-sm text-gray-400 hover:text-gray-200">${list.length - EMAIL_BREACH_SHOWN} more</summary>${rows(list.slice(EMAIL_BREACH_SHOWN))}</details>` : ''}
+            ${more}
+        </div>`
+                : (found.checked || []).length
+                  ? `<p class="text-sm text-gray-500">In none of the breaches ${escapeHtml(found.checked.join(' and '))} know of.</p>`
+                  : ''
+        }
+        ${problems}
+    </section>`;
+}
+
 function renderEmailAccounts(data, opts = {}) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.accounts)) return renderValue(data);
     const checks = data.checks || {};
@@ -1340,6 +1410,7 @@ function renderEmailAccounts(data, opts = {}) {
                   ? ''
                   : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
         }
+        ${emailBreaches(data.breaches, opts.breachesPending)}
         ${
             failed.length && !opts.running
                 ? `<div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-3 text-sm space-y-2">

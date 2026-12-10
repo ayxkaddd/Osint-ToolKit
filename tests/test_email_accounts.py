@@ -822,3 +822,79 @@ def test_npm_keeps_only_the_account_whose_email_matches():
                                       "publisher": {"username": "p", "email": "p@p.com"}}}]}
     assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, noise))).status == NOT_REGISTERED
     assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"objects": []}))).status == NOT_REGISTERED
+
+
+# The breaches an address is in (services/email_breaches.py); answers shaped as the two sources gave them
+XON_FOUND = {"BreachMetrics": {"risk": [{"risk_label": "High", "risk_score": 72}],
+                               "passwords_strength": [{"PlainText": 1, "EasyToCrack": 0, "StrongHash": 2, "Unknown": 0}]},
+             "ExposedBreaches": {"breaches_details": [
+                 {"breach": "Doordash-2026", "domain": "doordash.com", "xposed_date": "2026",
+                  "xposed_data": "Email addresses;Names;Phone numbers", "xposed_records": 4900000,
+                  "password_risk": "unknown", "details": "A food delivery platform...", "verified": "Yes"},
+                 {"breach": "Thingiverse", "domain": "thingiverse.com", "xposed_date": "2021",
+                  "xposed_data": "Names;Passwords;Dates of birth", "xposed_records": 2307657, "password_risk": "hardtocrack"}]},
+             "PastesSummary": {"cnt": 0}}
+LEAKCHECK_FOUND = {"success": True, "found": 3, "fields": ["username", "password", "dob"],
+                   "sources": [{"name": "Doordash.com", "date": "2026-07"}, {"name": "Mpgh.net", "date": "2015-10"}]}
+
+
+def _breach_client(xon, leakcheck):
+    def route(method, url, body, form):
+        return _response(*(xon if "xposedornot" in url else leakcheck))
+    return FakeClient(route)
+
+
+def test_breaches_from_both_sources_as_one_list():
+    from services import email_breaches
+    found = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client((200, XON_FOUND), (200, LEAKCHECK_FOUND))))
+    assert found["checked"] == ["XposedOrNot", "LeakCheck"] and not found["problems"]
+    names = [b["name"] for b in found["breaches"]]
+    assert names == ["Doordash-2026", "Thingiverse", "Mpgh.net"]        # newest first, Doordash once
+    doordash = found["breaches"][0]
+    assert doordash["date"] == "2026-07" and doordash["sources"] == ["XposedOrNot", "LeakCheck"]
+    assert doordash["data"] == ["Email addresses", "Names", "Phone numbers"] and doordash["records"] == 4900000
+    assert found["breaches"][1]["passwords"] == "hashed (strong)"
+    assert found["risk"] == {"label": "High", "score": 72} and found["fields"] == ["username", "password", "dob"]
+    assert found["passwords"] == {"plain text": 1, "strongly hashed": 2}
+
+
+def test_a_breach_source_that_fails_is_not_no_breaches():
+    from services import email_breaches
+    none = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client(
+        (200, {"Error": "Not found", "email": None}), (200, {"success": False, "error": "Not found"}))))
+    assert none["breaches"] == [] and none["checked"] == ["XposedOrNot", "LeakCheck"]
+    half = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client(
+        (429, "Too Many Requests"), (200, {"success": False, "error": "Too many requests"}))))
+    assert half["checked"] == [] and half["breaches"] == []
+    assert [p["source"] for p in half["problems"]] == ["XposedOrNot", "LeakCheck"]
+    assert "rate limited" in half["problems"][0]["reason"]
+
+
+def test_a_search_adds_the_breaches_only_when_asked(monkeypatch, tmp_path):
+    from services import email_breaches
+    _fake_checks(monkeypatch, tmp_path)
+    events = asyncio.run(_events("jdoe@mail.test"))
+    assert events[0]["data"]["breaches"] is False and not [e for e in events if e["event_type"] == "breaches"]
+
+    async def lookup(email, http):
+        return {"breaches": [{"name": "Doordash-2026", "domain": "doordash.com", "date": "2026-07",
+                              "data": ["Names", "Passwords"], "sources": ["XposedOrNot"]}],
+                "checked": ["XposedOrNot"], "problems": []}
+    monkeypatch.setattr(email_breaches, "enabled", lambda: True)
+    monkeypatch.setattr(email_breaches, "lookup", lookup)
+    events = asyncio.run(_events("jdoe@mail.test"))
+    assert events[0]["data"]["breaches"] is True and events[-1]["event_type"] == "completed"
+    assert [e for e in events if e["event_type"] == "breaches"][0]["data"]["checked"] == ["XposedOrNot"]
+    # a re-check of sites that couldn't tell doesn't ask again
+    assert not [e for e in asyncio.run(_events("jdoe@mail.test", ["c"])) if e["event_type"] == "breaches"]
+
+    saved = reduce_email_accounts(events)
+    assert saved["breaches"]["breaches"][0]["name"] == "Doordash-2026"
+    record = {"result_id": "r1", "service_name": "email_accounts", "method_name": "check_email",
+              "parameters": {"email": "jdoe@mail.test"}, "result": saved, "timestamp": "2026-12-11T10:00:00",
+              "children": []}
+    cards = {c["key"]: c for c in build_cards(record)}
+    breach = cards["breach:doordash:email:jdoe@mail.test"]     # as another module's record of it
+    assert breach["kind"] == "breach" and "password" in breach["flags"] and breach["date"].startswith("2026")
+    keys = {e.key for e, _ in extract_entities(saved, "email_accounts")}
+    assert "domain:doordash.com" not in keys                 # the breached site isn't the target's

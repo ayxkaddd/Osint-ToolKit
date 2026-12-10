@@ -43,11 +43,12 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from services import mailbox_service
+from services import email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
 from utils.config import get_setting
+from utils.errors import describe
 
 logger = logging.getLogger(__name__)
 
@@ -1205,8 +1206,9 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     checks = find_checks(ids)
     left_out = [c for c in checks if not health.usable(c)]
     checks = [c for c in checks if health.usable(c)]
+    breaches = not ids and email_breaches.enabled()
     started = time.monotonic()
-    yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks],
+    yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks], "breaches": breaches,
                                              "left_out": [{**c.info(), "reason": (health.get(c.id) or {}).get("detail")}
                                                           for c in left_out]}}
     counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
@@ -1222,14 +1224,25 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                     # its self-test saw it miss a registered address: its "no" proves nothing
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
                                            "registered there, so that isn't trusted")
-                await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
+                await queue.put(("site_result", _result(check, answer, int((time.monotonic() - began) * 1000))))
+
+        async def exposure():
+            try:
+                found = await email_breaches.lookup(email, http)
+            except Exception as e:  # noqa: BLE001 - the sites' answers go on without it
+                logger.warning("Breach lookup failed: %s", describe(e))
+                found = {"breaches": [], "checked": [], "problems": [{"source": "breaches", "reason": describe(e)}]}
+            await queue.put(("breaches", found))
 
         tasks = [asyncio.create_task(one(c)) for c in checks]
+        if breaches:
+            tasks.append(asyncio.create_task(exposure()))
         try:
             for _ in tasks:
-                result = await queue.get()
-                counts[result["status"]] = counts.get(result["status"], 0) + 1
-                yield {"event_type": "site_result", "data": result}
+                kind, result = await queue.get()
+                if kind == "site_result":
+                    counts[result["status"]] = counts.get(result["status"], 0) + 1
+                yield {"event_type": kind, "data": result}
         finally:
             for task in tasks:
                 task.cancel()

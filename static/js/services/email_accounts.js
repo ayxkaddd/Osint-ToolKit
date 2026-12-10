@@ -14,12 +14,23 @@ const emailAccountsEls = {
 };
 
 // The check on screen: every answer so far by site (a re-check replaces one), and the stream
-const emailAccounts = { email: '', results: new Map(), leftOut: [], running: false, source: null, stats: {}, total: 0 };
+const emailAccounts = {
+    email: '',
+    results: new Map(),
+    leftOut: [],
+    breaches: null,
+    breachesPending: false,
+    running: false,
+    source: null,
+    stats: {},
+    total: 0,
+};
 
 // The live answers in the saved result's shape, so one view shows both
 function emailAccountsData() {
     const data = { email: emailAccounts.email, accounts: [], checks: {}, stats: emailAccounts.stats };
     if (emailAccounts.leftOut.length) data.left_out = emailAccounts.leftOut;
+    if (emailAccounts.breaches) data.breaches = emailAccounts.breaches;
     emailAccounts.results.forEach((result) => {
         if (result.status === 'registered') data.accounts.push(result);
         else (data.checks[result.status] = data.checks[result.status] || []).push(result);
@@ -35,6 +46,7 @@ function showEmailAccounts() {
             retry: true,
             running: emailAccounts.running,
             total: emailAccounts.total,
+            breachesPending: emailAccounts.running && emailAccounts.breachesPending,
         })
     );
 }
@@ -58,6 +70,8 @@ function runEmailAccounts(checks = null) {
         emailAccounts.email = email;
         emailAccounts.results = new Map();
         emailAccounts.leftOut = [];
+        emailAccounts.breaches = null;
+        emailAccounts.breachesPending = false;
         emailAccounts.stats = {};
     }
     const only = (checks || []).map((id) => `&checks=${encodeURIComponent(id)}`).join('');
@@ -98,9 +112,13 @@ function runEmailAccounts(checks = null) {
             if (!checks) {
                 emailAccounts.leftOut = data.left_out || [];
                 emailAccounts.total = (data.checks || []).length;
+                emailAccounts.breachesPending = Boolean(data.breaches);
             }
         } else if (event.event_type === 'site_result') {
             emailAccounts.results.set(data.id, data);
+            queueEmailAccounts();
+        } else if (event.event_type === 'breaches') {
+            emailAccounts.breaches = data;
             queueEmailAccounts();
         } else if (event.event_type === 'completed') {
             if (!checks) emailAccounts.stats = { duration: data.duration };
@@ -178,6 +196,7 @@ window.loadResultIntoView = (data) => {
     emailAccounts.email = data.email || '';
     emailAccounts.stats = data.stats || {};
     emailAccounts.leftOut = data.left_out || [];
+    emailAccounts.breaches = data.breaches || null;
     emailAccounts.results = new Map();
     (data.accounts || []).forEach((a) => emailAccounts.results.set(a.id, a));
     Object.entries(data.checks || {}).forEach(([status, entries]) =>
