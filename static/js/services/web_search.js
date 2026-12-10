@@ -407,8 +407,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function faviconUrl(domain) {
-        if (!domain) return '';
-        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=16`;
+        // Through the toolkit's own icon cache (icon.horse), not straight to Google.
+        return domain ? `/api/oi/icon/${encodeURIComponent(domain)}` : '';
     }
 });
 

@@ -943,7 +943,9 @@ class OSINTSearch {
     }
 
     getFaviconUrl(domain) {
-        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+        // Through the toolkit's own icon cache (icon.horse, crisp and usually transparent), so the
+        // icon is fetched once and no request goes straight to Google.
+        return `/api/oi/icon/${encodeURIComponent(domain)}`;
     }
 
     getAbsoluteUrl(url) {

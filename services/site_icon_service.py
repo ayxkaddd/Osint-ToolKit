@@ -4,6 +4,7 @@ The browser loads them from /api/oi/icon/<domain>, so the icon services only see
 which sites appear in results, never the query or the investigation.
 """
 import asyncio
+import io
 import logging
 import os
 import re
@@ -12,6 +13,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +61,67 @@ def _extension(content_type: str) -> Optional[str]:
                  (ext == ".ico" and content_type == "image/vnd.microsoft.icon")), None)
 
 
-def _usable(response) -> Optional[str]:
-    """The file extension if the answer is a real icon we can store, else None."""
+NEAR_WHITE = 238          # a pixel this bright on every channel counts as background
+MAX_SIDE = 512            # don't process icons larger than this
+
+
+def _usable(response) -> Optional[bytes]:
+    """The icon bytes if the answer is a real icon we can store, else None."""
     ext = _extension(response.headers.get("content-type", ""))
     if response.status_code == 200 and ext and 0 < len(response.content) <= MAX_ICON_BYTES:
-        return ext
+        return response.content
     return None
+
+
+def _flood_white(image: "Image.Image") -> "Image.Image":
+    """Make the white background transparent: clear white pixels reachable from the four edges,
+    so a logo on a white card loses its backdrop but white inside the logo stays."""
+    image = image.convert("RGBA")
+    w, h = image.size
+    px = image.load()
+    stack = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)]
+    stack += [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
+    seen = set()
+    while stack:
+        x, y = stack.pop()
+        if (x, y) in seen or not (0 <= x < w and 0 <= y < h):
+            continue
+        seen.add((x, y))
+        r, g, b, a = px[x, y]
+        if a == 0 or (r >= NEAR_WHITE and g >= NEAR_WHITE and b >= NEAR_WHITE):
+            px[x, y] = (r, g, b, 0)
+            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    return image
+
+
+def _transparent(image: "Image.Image") -> bool:
+    alpha = image.convert("RGBA").getchannel("A")
+    return alpha.getextrema()[0] < 250
+
+
+def _best_png(candidates: list[bytes]) -> Optional[bytes]:
+    """The best icon as a transparent PNG: a source that is already transparent (the largest one),
+    else the most-preferred source with its white background flooded away. ``candidates`` is in
+    preference order; a vector (SVG) is returned as-is (already scalable and usually transparent)."""
+    loaded = []
+    for data in candidates:
+        if data[:5] == b"<?xml" or data[:4] == b"<svg" or b"<svg" in data[:200]:
+            return data
+        try:
+            image = Image.open(io.BytesIO(data))
+            image.load()
+        except Exception:  # noqa: BLE001 - not a readable raster
+            continue
+        if min(image.size) < 16 or max(image.size) > MAX_SIDE:
+            continue
+        loaded.append(image.convert("RGBA"))
+    if not loaded:
+        return None
+    transparent = [im for im in loaded if _transparent(im)]
+    chosen = max(transparent, key=lambda im: min(im.size)) if transparent else _flood_white(loaded[0])
+    out = io.BytesIO()
+    chosen.save(out, "PNG")
+    return out.getvalue()
 
 
 def _save(domain: str, ext: str, content: bytes) -> str:
@@ -85,28 +142,29 @@ async def _download(domain: str) -> Optional[str]:
     os.makedirs(ICON_DIR, exist_ok=True)
     async with httpx.AsyncClient(timeout=8, follow_redirects=True) as client:
         # Google decides whether the site has a favicon at all (404 = none; the sharper sources
-        # would otherwise cache a generic icon for it) and is the fall-back image.
+        # would otherwise cache a generic icon for it) and is one candidate image.
         google = None
         try:
             response = await client.get(GOOGLE.format(domain=domain))
             if response.status_code == 404:
                 return _mark_missing(domain)
-            ext = _usable(response)
-            if ext:
-                google = (ext, response.content)
+            google = _usable(response)
         except httpx.HTTPError:
             pass
-        # Prefer a crisp, high-resolution icon.
+        # Candidates in preference order (crisp first), then pick the best transparent PNG.
+        candidates = []
         for source in CRISP:
             try:
-                response = await client.get(source.format(domain=domain))
+                data = _usable(await client.get(source.format(domain=domain)))
             except httpx.HTTPError:
                 continue
-            ext = _usable(response)
-            if ext:
-                return _save(domain, ext, response.content)
+            if data:
+                candidates.append(data)
         if google:
-            return _save(domain, *google)
+            candidates.append(google)
+        png = _best_png(candidates)
+        if png:
+            return _save(domain, ".png", png)
     return _mark_missing(domain)
 
 
