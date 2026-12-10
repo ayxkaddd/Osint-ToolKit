@@ -381,6 +381,21 @@ def test_a_clerk_site_says_how_its_user_signs_in():
     assert answer.details == {"Signs in with": ["email link"]}
 
 
+def test_proton_the_key_and_when_it_was_made():
+    key = "info:1:1\npub:00112233445566778899aabbccddeeff00112233:22::1665878400::\nuid:x@proton.me <x@proton.me>:1665878400::\n"
+    answer = _run(_check("proton"), "x@proton.me", FakeClient(lambda *a: _response(200, key)))
+    assert answer.details == {"Key fingerprint": "00112233445566778899aabbccddeeff00112233", "Key created": "2022-10-16"}
+
+
+def test_a_sites_stand_in_picture_is_not_the_persons():
+    adobe = [{"type": "individual", "images": {"230": "https://pps.services.adobe.com/api/profile/image/default/x/230"},
+              "authenticationMethods": [{"id": "password"}, {"id": "otp"}]}]
+    answer = _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, adobe)))
+    assert "Picture" not in answer.details and answer.details["Signs in with"] == ["password", "one-time code"]
+    adobe[0]["images"]["230"] = "https://pps.services.adobe.com/api/profile/image/8a1b/230"
+    assert _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, adobe))).details["Picture"]
+
+
 def test_a_firebase_site_says_how_its_user_signs_in():
     check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase")
     found = {"registered": True, "signinMethods": ["password", "google.com"]}
@@ -419,7 +434,8 @@ def test_the_address_is_sent_as_each_site_wants_it():
     _run(_check("plurk"), "jdoe@mail.test", client)
     assert client.asked[0]["form"] == {"email": "jdoe@mail.test"}
     client = FakeClient(lambda *a: _response(*ANSWERS["adobe"][0]))
-    assert _run(_check("adobe"), "jdoe@mail.test", client).details == {"Account type": "individual"}
+    assert _run(_check("adobe"), "jdoe@mail.test", client).details == {"Account type": "individual",
+                                                                       "Signs in with": ["password"]}
     assert client.asked[0]["headers"] == {"X-IMS-ClientId": "adobedotcom2"}
 
 

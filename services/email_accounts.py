@@ -240,7 +240,9 @@ METHODS = {"password": "password", "emailLink": "email link", "email_link": "ema
            "backup_code": "backup code", "web3_metamask_signature": "MetaMask", "saml": "SSO (SAML)",
            "enterprise_sso": "SSO", "google.com": "Google", "apple.com": "Apple", "facebook.com": "Facebook",
            "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
-           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center"}
+           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code"}
+# a site's stand-in picture for an account without one (Adobe's /default/, Etsy's default_avatar.png)
+STOCK_PICTURE = re.compile(r"default|placeholder|blank|no[-_]?avatar|anonymous", re.I)
 
 
 def _method(name: Any) -> Optional[str]:
@@ -384,6 +386,8 @@ def data_check(spec: dict[str, Any]) -> Check:
             text = response.content.decode("utf-8", "replace") if any(
                 "re:" in str(p) for p in (spec.get("details") or {}).values()) else ""
             details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
+            if isinstance(details.get("Picture"), str) and STOCK_PICTURE.search(details["Picture"]):
+                details["Picture"] = None
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)

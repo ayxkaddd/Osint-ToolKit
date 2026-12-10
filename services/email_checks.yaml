@@ -125,6 +125,7 @@ checks:
       Account type: '[0].type'
       Status: '[0].status.code'
       Picture: '[0].images.230'
+      Signs in with: '[0].authenticationMethods[].id|methods'
     known: [test@gmail.com]
 
   - id: snapchat
@@ -531,6 +532,8 @@ checks:
       query: {op: index, search: "{email}"}
     registered: {status: 200, contains: "pub:"}
     not_registered: {status: 200, body: "info:1:0"}
+    # the address's key: made with the account unless it was replaced later
+    details: {Key fingerprint: 're:pub:([0-9a-fA-F]+):', Key created: 're:pub:[0-9a-fA-F]+:\d+:\d*:(\d+):|date'}
     known: [support@proton.me]
 
   - id: dropbox
@@ -1593,6 +1596,7 @@ checks:
       Name: 'accountsData[*].accountDisplayData.name'
       Picture: 'accountsData[*].accountDisplayData.imageUrl'
       Verified email: 'emailVerified'
+      Single sign-on: 'accountsData[*].accountSsoSettings.ssoUrl'
     known:
     - test@gmail.com
   - id: myanimelist
@@ -2045,6 +2049,7 @@ checks:
       Location: 'location'
       Bio: 'bio'
       Joined: 'create_date|date'
+      Picture: 'avatar.url'
       Last update: 'update_date|date'
       Seller: 'is_seller'
       Followers: 'follower_count'
