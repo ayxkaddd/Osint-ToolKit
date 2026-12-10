@@ -5,8 +5,8 @@
 {% block content %}
     <div class="page">
         <h1 class="page-title">Web Search</h1>
-        <p class="page-lead">Search-engine dorks built for a username, name, email or phone. Open any of them yourself for free,
-            or run them all through SerpAPI (one paid search per dork).</p>
+        <p class="page-lead">Search-engine dorks built for a username, name, email or phone: open any of them yourself,
+            or run them all here, free on DuckDuckGo or through SerpAPI on Google and Yandex (one paid search per dork).</p>
 
         <div class="flex flex-col md:flex-row gap-3">
             <input type="text" id="searchInput" autocomplete="off" placeholder="Value to search for" class="field flex-1">
@@ -28,6 +28,11 @@
             <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" class="engine-checkbox pick-box" value="yandex"> Yandex
             </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" class="engine-checkbox pick-box" value="duckduckgo"> DuckDuckGo
+            </label>
+            <span id="serpapiNote" class="hidden text-xs text-gray-500">Google and Yandex need a
+                <a href="/settings#SERPAPI_KEY" class="underline hover:text-gray-300">SerpAPI key</a></span>
         </div>
 
         <!-- Error Toast -->
@@ -54,7 +59,7 @@
                     <div class="flex items-center gap-3">
                         <i class="fas fa-code w-5 text-gray-400 text-[17px] text-center" aria-hidden="true"></i>
                         <h3 class="text-lg font-bold">Generated dorks</h3>
-                        <span class="text-xs text-gray-500">open any of them yourself for free, or run all through SerpAPI</span>
+                        <span class="text-xs text-gray-500">open any of them yourself, or run them all here</span>
                     </div>
                     <div class="text-sm text-gray-400">
                         Querying: <span id="previewValue" class="text-white font-bold"></span>

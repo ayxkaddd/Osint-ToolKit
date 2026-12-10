@@ -32,7 +32,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | --- | --- | --- |
 | Username search | Accounts on ~900 sites (11,000 deep), with names, photos and bios | Free |
 | Email finder | Which of 24 mail providers have that username as a mailbox | Free |
-| Email accounts | Which of ~150 sites an email is registered on, asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries: for Stripe's Link and Microsoft, the masked phone, other sign-in addresses and how the account signs in | Free |
+| Email accounts | Which of ~300 sites an email is registered on, asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries: for Stripe's Link and Microsoft, the masked phone, other sign-in addresses and how the account signs in | Free |
 | Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages, and the GitHub account behind a GitHub Pages site | Free (a GitHub token adds more) |
 | Payment link | Who a Stripe, SumUp, Revolut, Lydia or monobank link pays, without paying | Free |
 | Share link | Who shared a TikTok, Instagram, Pinterest, Substack, Suno, Xiaohongshu or LinkedIn link, who made a Discord, Telegram or Steam invite, a Bluesky starter pack or a Loom video, who shared a ChatGPT, Claude or Perplexity chat, who owns a Google Doc, OneDrive, iCloud or Box file or a Notion page, the address in a Google Calendar event link, a Teams meeting's organizer or a Microsoft Form's owner, who wrote a commit. Share links found in any other result are read on their own | Free |
@@ -50,7 +50,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | Telegram user (Funstat) | Name history, groups and messages of a Telegram user, and who shared the links in them | Paid |
 | WHOIS history | Every archived WHOIS record of a domain | Paid (count is free) |
 | HLR lookup | Whether a number is live now, its network, ported, roaming | Paid |
-| Web dorking | Search engine dorks for a name, email, phone or username | Free links, paid to run |
+| Web dorking | Search engine dorks for a name, email, phone or username, run on DuckDuckGo (free) or, with a SerpAPI key, Google and Yandex | Free (paid with SerpAPI) |
 
 Plus a searchable directory of OSINT sites, and the bundled plugins: crt.sh, GitHub user, Gravatar and Hunter.io.
 
