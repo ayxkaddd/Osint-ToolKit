@@ -327,6 +327,67 @@ def test_details_from_any_item_of_a_list_and_dates_and_flags():
     assert email_accounts._detail({"m": {"google": True, "apple": False}}, "m") == ["google"]
 
 
+def test_details_from_every_item_a_chosen_item_two_fields_and_the_text():
+    factors = {"f": [{"strategy": "password"}, {"strategy": "phone_code", "safe_identifier": "+1******89"},
+                     {"strategy": "reset_password_email_code"}, {"strategy": "oauth_google"}]}
+    assert email_accounts._path(factors, "f[].strategy") == [
+        "password", "phone_code", "reset_password_email_code", "oauth_google"]
+    assert email_accounts._path(factors, "f[strategy=phone_code].safe_identifier") == "+1******89"
+    assert email_accounts._path(factors, "f[strategy=totp].safe_identifier") is None
+    assert email_accounts._path({"u": {"has_image": True, "url": "x"}}, "u[has_image=true].url") == "x"
+    assert email_accounts._path({"u": {"has_image": False, "url": "x"}}, "u[has_image=true].url") is None
+    # in words, without the ways to reset a password
+    assert email_accounts._detail(factors, "f[].strategy|methods") == ["password", "phone code", "Google"]
+    assert email_accounts._detail({"m": ["google.com", "emailLink"]}, "m|methods") == ["Google", "email link"]
+    assert email_accounts._detail({"a": "Ann", "b": "Lee"}, ["a", "b"]) == "Ann Lee"
+    assert email_accounts._detail({"a": "Ann"}, ["a", "b"]) == "Ann"
+    assert email_accounts._detail({}, ["a", "b"]) is None
+    assert email_accounts._detail(None, r"re:created=(\d+)|date", "created=1284869046:x") == "2010-09-19"
+    assert email_accounts._detail(None, r"re:name=(\w+)", "nothing here") is None
+
+
+def test_a_shared_sign_in_service_fills_in_the_check():
+    firebase = email_accounts.expand({"id": "x", "name": "X", "site": "x.com",
+                                      "firebase": {"key": "AIzaK", "page": "https://www.x.com/login"}})
+    assert firebase["request"] == {
+        "method": "POST", "url": email_accounts.FIREBASE_URL, "query": {"key": "AIzaK"},
+        "json": {"identifier": "{email}", "continueUri": "https://www.x.com/login"},
+        "headers": {"Origin": "https://www.x.com", "Referer": "https://www.x.com/login"}}
+    assert firebase["method"] == "signin" and "firebase" not in firebase
+    bare = email_accounts.expand({"id": "x", "site": "x.com", "firebase": {"key": "K", "page": "https://x.com/", "headers": False}})
+    assert "headers" not in bare["request"]
+    clerk = email_accounts.expand({"id": "x", "site": "x.com", "clerk": {"host": "clerk.app.x.com", "origin": "https://app.x.com"},
+                                   "details": {"Plan": "response.plan"}})
+    assert clerk["request"]["url"].startswith("https://clerk.app.x.com/v1/client/sign_ins")
+    assert clerk["request"]["headers"] == {"Origin": "https://app.x.com", "Referer": "https://app.x.com/"}
+    assert clerk["details"]["Plan"] == "response.plan" and "Signs in with" in clerk["details"]
+    assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
+
+
+def test_a_clerk_site_says_how_its_user_signs_in():
+    check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk")
+    found = {"response": {"status": "needs_first_factor", "supported_first_factors": [
+        {"strategy": "password"}, {"strategy": "email_code", "safe_identifier": "test@gmail.com"},
+        {"strategy": "phone_code", "safe_identifier": "+1******89"}, {"strategy": "reset_password_email_code"}],
+        "user_data": {"first_name": "Ann", "last_name": "Lee", "has_image": True, "image_url": "https://img.clerk.com/a"}}}
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "Ann Lee", "Picture": "https://img.clerk.com/a",
+                              "Signs in with": ["password", "email code", "phone code"], "Phone (masked)": "+1******89"}
+    # what most answer: no name, a default picture
+    found["response"].update(user_data={"has_image": False, "image_url": "https://img.clerk.com/default"},
+                             supported_first_factors=[{"strategy": "email_link"}])
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.details == {"Signs in with": ["email link"]}
+
+
+def test_a_firebase_site_says_how_its_user_signs_in():
+    check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase")
+    found = {"registered": True, "signinMethods": ["password", "google.com"]}
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.status == REGISTERED and answer.details == {"Signs in with": ["password", "Google"]}
+
+
 CREATES = re.compile(r"regist|sign-?up|sign_up|create|/join|/users/?$|^register$", re.I)
 ONLY_ASKS = re.compile(r"check|valid|status|createAuthUri|guest-flow|lookup|exist|availab|unique", re.I)
 

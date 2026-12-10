@@ -101,15 +101,32 @@ class Check:
 
 def _path(data: Any, path: str) -> Any:
     """``a.b[0].c`` in a JSON answer; None when it isn't there. ``[*]``: the first item of a
-    list where the rest of the path is there."""
-    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", str(path))
+    list where the rest of the path is there; ``[]``: every item's (a list); ``[key=value]``:
+    the first item whose ``key`` is ``value`` (on an object: the object itself, or None)."""
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]|\[\]|\[[^\[\]=]+=[^\[\]]*\]", str(path))
     for i, part in enumerate(parts):
+        rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
         if part == "[*]":
-            rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
             for item in data if isinstance(data, list) else []:
                 found = _path(item, rest) if rest else item
                 if found is not None:
                     return found
+            return None
+        if part == "[]":
+            found_all: list = []
+            for item in data if isinstance(data, list) else []:
+                found = _path(item, rest) if rest else item
+                if found is not None:
+                    found_all.extend(found if isinstance(found, list) else [found])
+            return found_all or None
+        if "=" in part:
+            key, _, want = part[1:-1].partition("=")
+            matches = data if isinstance(data, list) else [data]
+            for item in matches:
+                if isinstance(item, dict) and want in (str(item.get(key)), json.dumps(item.get(key))):
+                    found = _path(item, rest) if rest else item
+                    if found is not None:
+                        return found
             return None
         if part.startswith("["):
             index = int(part[1:-1])
@@ -217,12 +234,44 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     return str(found)
 
 
-def _detail(data: Any, path: str) -> Any:
-    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date)."""
+# sign-in methods as people say them (Firebase provider IDs, Clerk strategies); None: not a way in
+METHODS = {"password": "password", "emailLink": "email link", "email_link": "email link", "email_code": "email code",
+           "phone": "phone", "phone_code": "phone code", "passkey": "passkey", "totp": "authenticator app",
+           "backup_code": "backup code", "web3_metamask_signature": "MetaMask", "saml": "SSO (SAML)",
+           "enterprise_sso": "SSO", "google.com": "Google", "apple.com": "Apple", "facebook.com": "Facebook",
+           "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
+           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center"}
+
+
+def _method(name: Any) -> Optional[str]:
+    name = str(name)
+    if name.startswith("reset_password"):
+        return None
+    if name.startswith("oauth_"):
+        return name[6:].replace("_", " ").title()
+    return METHODS.get(name, name)
+
+
+def _detail(data: Any, path: Any, text: str = "") -> Any:
+    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date) or
+    ``|methods`` (sign-in methods in words); a list of paths: their values joined by spaces (a first
+    and a last name); ``re:<pattern>``: the first group of a pattern in the answer's text."""
+    if isinstance(path, list):
+        parts = [_detail(data, p, text) for p in path]
+        return " ".join(str(p).strip() for p in parts if isinstance(p, (str, int)) and str(p).strip()) or None
     path, _, how = str(path).partition("|")
-    value = _flags(_path(data, path))
+    if path.startswith("re:"):
+        found = re.search(path[3:], text)
+        value: Any = found.group(1) if found else None
+        if how == "date" and value and value.isdigit():
+            value = int(value)
+    else:
+        value = _flags(_path(data, path))
     if how == "date" and isinstance(value, (int, float)) and value > 0:
         return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    if how == "methods" and value is not None:
+        said = [_method(v) for v in (value if isinstance(value, list) else [value])]
+        return list(dict.fromkeys(m for m in said if m)) or None
     return value
 
 
@@ -233,7 +282,85 @@ def _flags(value: Any) -> Any:
     return value
 
 
+# Sign-in services many sites share: an entry names the service and the site's own key, and the
+# question, its rules and what a found account says are filled in here.
+FIREBASE_URL = "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri"
+# a fixed SRP "A" (any valid one: Cognito answers whether the user exists before checking it)
+COGNITO_SRP_A = (
+    "4198bdb75c8ca6b4d009614a79c9354d8040c02c1f39aa2ac1574b0574563f2b5d53596f2c8c531f930d16c0ffeb23f7"
+    "793872eab92397ded7ae9d4f5b245acb64496c7d5593547d6792c32d4ad3f3b71ad058742979644ab4bd8a86c9833f98"
+    "0dd0a30f36854b8f910626e3da8871d0a693e0550a4978d3de9a9b62a526b9bc4d9d16f662bbf7a708492a0cc8fdad67"
+    "75251045385825070f2cda30ac73784402e48e591dd1af129b32c408aa3c26e5c5478437187daa57876fc2ab17b0ed70"
+    "9b3eff4479ae0cec7065ff68004ae027ebb2230d4d582a116ec71ea7b82461e292a2de2d47fe88e0dbacbea45f9d4aa7"
+    "ef436fd890e16d0f228945863de34b83")
+
+
+def _firebase(spec: dict[str, Any], fb: dict[str, Any]) -> dict[str, Any]:
+    """``firebase: {key, page}``: Firebase Auth's ``createAuthUri`` with the site's web key, as its
+    sign-in page asks (from ``page``; ``headers`` to send others, false for none)."""
+    page = str(fb["page"])
+    parts = urlsplit(page)
+    headers = fb["headers"] if "headers" in fb else {"Origin": f"{parts.scheme}://{parts.netloc}", "Referer": page}
+    request = {"method": "POST", "url": FIREBASE_URL, "query": {"key": fb["key"]},
+               "json": {"identifier": "{email}", "continueUri": page}, **({"headers": headers} if headers else {})}
+    return {"request": request, "registered": {"json": "registered", "equals": True},
+            "not_registered": {"json": "registered", "equals": False},
+            "details": {"Signs in with": "signinMethods|methods"}}
+
+
+def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
+    """``clerk: <frontend API host>`` (or ``{host, origin}``): Clerk's sign-in first step, which says
+    whether the identifier is a user and how that user signs in (a phone, masked, when they have one)."""
+    host, origin = (clerk, None) if isinstance(clerk, str) else (clerk["host"], clerk.get("origin"))
+    origin = origin or f"https://{spec['site']}"
+    request = {"method": "POST", "url": f"https://{host}/v1/client/sign_ins?_clerk_js_version=5.0.0",
+               "form": {"identifier": "{email}"}, "headers": {"Origin": origin, "Referer": origin + "/"}}
+    return {"request": request, "registered": {"json": "response.status", "exists": True},
+            "not_registered": {"json": "errors[0].code", "equals": "form_identifier_not_found"},
+            "details": {"Name": ["response.user_data.first_name", "response.user_data.last_name"],
+                        "Picture": "response.user_data[has_image=true].image_url",
+                        "Signs in with": "response.supported_first_factors[].strategy|methods",
+                        "Two-factor": "response.supported_second_factors[].strategy|methods",
+                        "Phone (masked)": "response.supported_first_factors[strategy=phone_code].safe_identifier"}}
+
+
+def _cognito(spec: dict[str, Any], cognito: dict[str, Any]) -> dict[str, Any]:
+    """``cognito: {region, client}``: an AWS Cognito user pool's SRP sign-in first step, which names a
+    missing user before any password is asked."""
+    request = {"method": "POST", "url": f"https://cognito-idp.{cognito['region']}.amazonaws.com/",
+               "headers": {"Content-Type": "application/x-amz-json-1.1",
+                           "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth"},
+               "json": {"AuthFlow": "USER_SRP_AUTH", "ClientId": str(cognito["client"]),
+                        "AuthParameters": {"USERNAME": "{email}", "SRP_A": COGNITO_SRP_A}}}
+    return {"request": request,
+            "registered": [{"json": "ChallengeName", "equals": "PASSWORD_VERIFIER"},
+                           {"json": "__type", "contains": "UserNotConfirmed"},
+                           {"json": "__type", "contains": "PasswordResetRequired"},
+                           {"json": "__type", "contains": "NotAuthorized"}],
+            "not_registered": {"json": "__type", "contains": "UserNotFoundException"}}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito}
+
+
+def expand(spec: dict[str, Any]) -> dict[str, Any]:
+    """A check written with a provider's shorthand as a full one; the entry's own ``details`` add to
+    the provider's."""
+    for name, build in PROVIDERS.items():
+        if name in spec:
+            filled = build(spec, spec[name])
+            extra = spec.get("details") or {}
+            spec = {**{k: v for k, v in spec.items() if k != name}, **filled}
+            spec.setdefault("method", "signin")
+            if filled.get("details") or extra:
+                spec["details"] = {**(filled.get("details") or {}), **extra}
+            spec["provider"] = name
+            break
+    return spec
+
+
 def data_check(spec: dict[str, Any]) -> Check:
+    spec = expand(spec)
     request = spec["request"]
     tokens = spec.get("tokens") or {}
 
@@ -254,7 +381,9 @@ def data_check(spec: dict[str, Any]) -> Check:
         except ValueError:
             data = None
         if _matches(spec.get("registered"), response, data):
-            details = {label: _detail(data, path) for label, path in (spec.get("details") or {}).items()}
+            text = response.content.decode("utf-8", "replace") if any(
+                "re:" in str(p) for p in (spec.get("details") or {}).values()) else ""
+            details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
             return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)

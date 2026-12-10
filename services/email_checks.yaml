@@ -27,7 +27,19 @@
 #     all: [set, set]                      several sets that must all hold (two JSON fields)
 #   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
 #   reason: json path                      the site's own words when the answer is neither
-#   details: {label: json path}            kept from a registered answer
+#   details: {label: json path}            kept from a registered answer. a.b[*].c: the first item that
+#                                          has c; a.b[].c: every item's c; a.b[k=v].c: the item whose k
+#                                          is v; |date: a Unix time as a date; |methods: sign-in methods
+#                                          in words; [path, path]: joined by spaces (first + last name);
+#                                          re:<pattern>: its first group in the answer's text
+#                                          (Name, Username, Picture, Display name head the account's card)
+#   A site signing in through a shared service names it and its key instead of request,
+#   registered, not_registered and method (signin), and gets the service's details too:
+#     firebase: {key: AIza..., page: url}  Firebase Auth's createAuthUri, as its sign-in page asks
+#                                          (Origin and Referer from page; headers: {...} | false)
+#     clerk: clerk.<site>                  Clerk's sign-in first step ({host, origin} when the site
+#                                          isn't https://<site>)
+#     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
 #   cannot_create: why                     required for a request to a register, sign-up, create or
 #                                          join endpoint: why it can't make an account (no username,
 #                                          a password the site refuses...). A sign-up that went through
@@ -1000,520 +1012,209 @@ checks:
     name: Boo
     site: boo.world
     category: dating
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0"}
-      json: {identifier: "{email}", continueUri: "https://boo.world/"}
-      headers: {Origin: "https://boo.world", Referer: "https://boo.world/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAuIEemKjahqN3uMSD5mdAJQ5rT_t3aFSU"}
-      json: {identifier: "{email}", continueUri: "https://inkitt.com/"}
-      headers: {Origin: "https://inkitt.com", Referer: "https://inkitt.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAuIEemKjahqN3uMSD5mdAJQ5rT_t3aFSU, page: 'https://inkitt.com/'}
     known: [test@gmail.com]
   - id: quillbot
     name: QuillBot
     site: quillbot.com
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAhX7hgWsGjY-Lo6eqwJmuRU2xxNRTY7kQ"}
-      json: {identifier: "{email}", continueUri: "https://quillbot.com/"}
-      headers: {Origin: "https://quillbot.com", Referer: "https://quillbot.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAhX7hgWsGjY-Lo6eqwJmuRU2xxNRTY7kQ, page: 'https://quillbot.com/'}
     known: [test@gmail.com]
 
   - id: bigo
     name: Bigo Live
     site: bigo.tv
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB1_Iqs8QpCyujbgaouQSSbi3HL1h-2RaQ"}
-      json: {identifier: "{email}", continueUri: "https://www.bigo.tv/"}
-      headers: {Origin: "https://www.bigo.tv", Referer: "https://www.bigo.tv/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB1_Iqs8QpCyujbgaouQSSbi3HL1h-2RaQ, page: 'https://www.bigo.tv/'}
     known: [test@gmail.com]
   - id: talkie
     name: Talkie
     site: talkie-ai.com
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAICdLpyQVX_3m3k0GC4LtKk7rhjLCu9kc"}
-      json: {identifier: "{email}", continueUri: "https://www.talkie-ai.com/"}
-      headers: {Origin: "https://www.talkie-ai.com", Referer: "https://www.talkie-ai.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAICdLpyQVX_3m3k0GC4LtKk7rhjLCu9kc, page: 'https://www.talkie-ai.com/'}
     known: [test@gmail.com]
   - id: clipdrop
     name: Clipdrop
     site: clipdrop.co
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB6cfZFPraybh6ziyKIMO-afl11alZNlTI"}
-      json: {identifier: "{email}", continueUri: "https://clipdrop.co/"}
-      headers: {Origin: "https://clipdrop.co", Referer: "https://clipdrop.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB6cfZFPraybh6ziyKIMO-afl11alZNlTI, page: 'https://clipdrop.co/'}
     known: [test@gmail.com]
   - id: bunpo
     name: Bunpo
     site: bunpo.app
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAxg8aXqILmTAN_OOAGIRt0IL6nkQyj3p8"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAxg8aXqILmTAN_OOAGIRt0IL6nkQyj3p8, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: finch
     name: Finch
     site: finchcare.com
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAtxGf97SHuNfYC0pjpTM4FSwPf08n9VF0"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAtxGf97SHuNfYC0pjpTM4FSwPf08n9VF0, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: iyoni
     name: iYoni
     site: iyoni.pl
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCBpmgku8MoHzusfTQlPwMcUObhPGUHc-w"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCBpmgku8MoHzusfTQlPwMcUObhPGUHc-w, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: whering
     name: Whering
     site: whering.co.uk
     category: shopping
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBuo23oVhkHuZ_P7rKU1jUrMD8gJ95yVwk"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBuo23oVhkHuZ_P7rKU1jUrMD8gJ95yVwk, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: hotpot
     name: Hotpot.ai
     site: hotpot.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBseDAr4x-x7IFweKg_y5UbQlzkH9iFtn8"}
-      json: {identifier: "{email}", continueUri: "https://hotpot.ai/"}
-      headers: {Origin: "https://hotpot.ai", Referer: "https://hotpot.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBseDAr4x-x7IFweKg_y5UbQlzkH9iFtn8, page: 'https://hotpot.ai/'}
     known: [test@gmail.com]
   - id: botify
     name: Botify AI
     site: botify.ai
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyChgAlf20NTbHDwykAv7MWSgfWN1tSZx40"}
-      json: {identifier: "{email}", continueUri: "https://botify.ai/"}
-      headers: {Origin: "https://botify.ai", Referer: "https://botify.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyChgAlf20NTbHDwykAv7MWSgfWN1tSZx40, page: 'https://botify.ai/'}
     known: [test@gmail.com]
   - id: wombo
     name: Wombo Dream
     site: dream.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDCvp5MTJLUdtBYEKYWXJrlLzu1zuKM6Xw"}
-      json: {identifier: "{email}", continueUri: "https://dream.ai/"}
-      headers: {Origin: "https://dream.ai", Referer: "https://dream.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDCvp5MTJLUdtBYEKYWXJrlLzu1zuKM6Xw, page: 'https://dream.ai/'}
     known: [test@gmail.com]
   - id: azar
     name: Azar
     site: azarlive.com
     category: dating
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB0_YzGZKGiG-_N37LOphkz79GxF20s9BU"}
-      json: {identifier: "{email}", continueUri: "https://azarlive.com/"}
-      headers: {Origin: "https://azarlive.com", Referer: "https://azarlive.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB0_YzGZKGiG-_N37LOphkz79GxF20s9BU, page: 'https://azarlive.com/'}
     known: [test@test.com]
   - id: beautifulai
     name: Beautiful.ai
     site: beautiful.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCAmNK7aO7mGuHTSd5ir2sVnAYGGYCrL_s"}
-      json: {identifier: "{email}", continueUri: "https://beautiful.ai/"}
-      headers: {Origin: "https://beautiful.ai", Referer: "https://beautiful.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCAmNK7aO7mGuHTSd5ir2sVnAYGGYCrL_s, page: 'https://beautiful.ai/'}
     known: [test@gmail.com]
   - id: chatgptwriter
     name: ChatGPT Writer
     site: chatgptwriter.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCWAtMGft0PqlJJdTSIsNJMFIujki4r7W4"}
-      json: {identifier: "{email}", continueUri: "https://chatgptwriter.ai/"}
-      headers: {Origin: "https://chatgptwriter.ai", Referer: "https://chatgptwriter.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCWAtMGft0PqlJJdTSIsNJMFIujki4r7W4, page: 'https://chatgptwriter.ai/'}
     known: [test@gmail.com]
   - id: composeai
     name: Compose AI
     site: compose.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDrgJOA3MLLz1IHBURiWvKiZO-OTl6GVqQ"}
-      json: {identifier: "{email}", continueUri: "https://compose.ai/"}
-      headers: {Origin: "https://compose.ai", Referer: "https://compose.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDrgJOA3MLLz1IHBURiWvKiZO-OTl6GVqQ, page: 'https://compose.ai/'}
     known: [test@gmail.com]
   - id: documind
     name: Documind
     site: documind.chat
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB2lfjbmebCIaHUSORNG40XRpITDcZRJYM"}
-      json: {identifier: "{email}", continueUri: "https://documind.chat/"}
-      headers: {Origin: "https://documind.chat", Referer: "https://documind.chat/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB2lfjbmebCIaHUSORNG40XRpITDcZRJYM, page: 'https://documind.chat/'}
     known: [test@test.com]
   - id: promptperfect
     name: PromptPerfect (Jina AI)
     site: jina.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyD8ts1fEl_7ubrhwa2oeQUGxhYS12xgQb8"}
-      json: {identifier: "{email}", continueUri: "https://promptperfect.jina.ai/"}
-      headers: {Origin: "https://promptperfect.jina.ai", Referer: "https://promptperfect.jina.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyD8ts1fEl_7ubrhwa2oeQUGxhYS12xgQb8, page: 'https://promptperfect.jina.ai/'}
     known: [test@yahoo.com]
   - id: meduza
     name: Meduza
     site: meduza.io
     category: news
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBz7vFPEFN2UW9BCfkoYwZXZhJHSn8zueY"}
-      json: {identifier: "{email}", continueUri: "https://meduza.io/"}
-      headers: {Origin: "https://meduza.io", Referer: "https://meduza.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBz7vFPEFN2UW9BCfkoYwZXZhJHSn8zueY, page: 'https://meduza.io/'}
     known: [test@test.com]
   - id: solvely
     name: Solvely
     site: solvely.ai
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCm3TYVQfmzC-IXOm3gRW6cE517qgvNydM"}
-      json: {identifier: "{email}", continueUri: "https://solvely.ai/"}
-      headers: {Origin: "https://solvely.ai", Referer: "https://solvely.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCm3TYVQfmzC-IXOm3gRW6cE517qgvNydM, page: 'https://solvely.ai/'}
     known: [test@gmail.com]
   - id: chatmate
     name: ChatMate
     site: chatmate.tv
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAScK84NOz3w6zy3Bp36G0QWswzvt3Wj_w"}
-      json: {identifier: "{email}", continueUri: "https://chatmate.tv/"}
-      headers: {Origin: "https://chatmate.tv", Referer: "https://chatmate.tv/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAScK84NOz3w6zy3Bp36G0QWswzvt3Wj_w, page: 'https://chatmate.tv/'}
     known: [test@test.com]
   - id: aryplus
     name: ARY Plus
     site: aryplus.tv
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCRwqTBMFzkeORuN91mkHL6cbXQrjekygE"}
-      json: {identifier: "{email}", continueUri: "https://aryplus.tv/"}
-      headers: {Origin: "https://aryplus.tv", Referer: "https://aryplus.tv/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCRwqTBMFzkeORuN91mkHL6cbXQrjekygE, page: 'https://aryplus.tv/'}
     known: [test@gmail.com]
   - id: smashkarts
     name: Smash Karts
     site: smashkarts.io
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAdY2qq9083amKDS0R8tn2tjIKQB8mocco"}
-      json: {identifier: "{email}", continueUri: "https://smashkarts.io/"}
-      headers: {Origin: "https://smashkarts.io", Referer: "https://smashkarts.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAdY2qq9083amKDS0R8tn2tjIKQB8mocco, page: 'https://smashkarts.io/'}
     known: [test@gmail.com]
   - id: recime
     name: ReciMe
     site: recime.app
     category: other
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC5_jv0YHOC_3OKhDju4Hw6AXLTyIxByXs"}
-      json: {identifier: "{email}", continueUri: "https://recime.app/"}
-      headers: {Origin: "https://recime.app", Referer: "https://recime.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC5_jv0YHOC_3OKhDju4Hw6AXLTyIxByXs, page: 'https://recime.app/'}
     known: [test@gmail.com]
   - id: appzi
     name: Appzi
     site: appzi.io
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyALoaQIa3b-r_ct6oe8LNSh6GWt5UfrEzg"}
-      json: {identifier: "{email}", continueUri: "https://appzi.io/"}
-      headers: {Origin: "https://appzi.io", Referer: "https://appzi.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyALoaQIa3b-r_ct6oe8LNSh6GWt5UfrEzg, page: 'https://appzi.io/'}
     known: [test@test.com]
   # no known address: confirmed once with real accounts' addresses (December 2026), no throwaway has one
   - id: promptbase
     name: PromptBase
     site: promptbase.com
     category: shopping
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDArtLwZ9jFzKtTrgmUYnfep59qlFWr0jE"}
-      json: {identifier: "{email}", continueUri: "https://promptbase.com/"}
-      headers: {Origin: "https://promptbase.com", Referer: "https://promptbase.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDArtLwZ9jFzKtTrgmUYnfep59qlFWr0jE, page: 'https://promptbase.com/'}
     known: [test@gmail.com]
   - id: limacharlie
     name: LimaCharlie
     site: limacharlie.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB5VyO6qS-XlnVD3zOIuEVNBD5JFn22_1w"}
-      json: {identifier: "{email}", continueUri: "https://limacharlie.io/"}
-      headers: {Origin: "https://limacharlie.io", Referer: "https://limacharlie.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB5VyO6qS-XlnVD3zOIuEVNBD5JFn22_1w, page: 'https://limacharlie.io/'}
     known: [test@gmail.com]
   - id: trackbee
     name: TrackBee
     site: trackbee.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCxxlfLtvmpk7LPx8IwECE08EE495vMk9M"}
-      json: {identifier: "{email}", continueUri: "https://trackbee.ai/"}
-      headers: {Origin: "https://trackbee.ai", Referer: "https://trackbee.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCxxlfLtvmpk7LPx8IwECE08EE495vMk9M, page: 'https://trackbee.ai/'}
     known: [test@gmail.com]
   - id: avada
     name: Avada (Shopify apps)
     site: avada.io
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyACLeOVWcGqtjwMlr2lLx4_aSg6SJm4pcI"}
-      json: {identifier: "{email}", continueUri: "https://avada.io/"}
-      headers: {Origin: "https://avada.io", Referer: "https://avada.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyACLeOVWcGqtjwMlr2lLx4_aSg6SJm4pcI, page: 'https://avada.io/'}
     known: [test@test.com]
   - id: difm
     name: DI.FM
     site: di.fm
     category: music
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAeP8KfUZE181-H2j3p42TyWSd6L3gk2-E"}
-      json: {identifier: "{email}", continueUri: "https://di.fm/"}
-      headers: {Origin: "https://di.fm", Referer: "https://di.fm/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAeP8KfUZE181-H2j3p42TyWSd6L3gk2-E, page: 'https://di.fm/'}
   - id: gradgpt
     name: GradGPT
     site: gradgpt.com
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCWpRJbL7cprOHVJQr0X9K9SkfXzT2fztI"}
-      json: {identifier: "{email}", continueUri: "https://gradgpt.com/"}
-      headers: {Origin: "https://gradgpt.com", Referer: "https://gradgpt.com/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCWpRJbL7cprOHVJQr0X9K9SkfXzT2fztI, page: 'https://gradgpt.com/'}
   - id: remini
     name: Remini
     site: remini.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBbUNtusMxAibgoOXbU4w3gPbksF7b9E4w"}
-      json: {identifier: "{email}", continueUri: "https://remini.ai/"}
-      headers: {Origin: "https://remini.ai", Referer: "https://remini.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBbUNtusMxAibgoOXbU4w3gPbksF7b9E4w, page: 'https://remini.ai/'}
   - id: rosebud
     name: Rosebud AI
     site: rosebud.ai
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBf_rz3aBYRJp4xDN9qYEU1XJKLq9n5l_g"}
-      json: {identifier: "{email}", continueUri: "https://rosebud.ai/"}
-      headers: {Origin: "https://rosebud.ai", Referer: "https://rosebud.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBf_rz3aBYRJp4xDN9qYEU1XJKLq9n5l_g, page: 'https://rosebud.ai/'}
   - id: gankster
     name: Gankster
     site: gankster.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBx0hoQR0f4TsFQXZk575jkQA632fXxKcw"}
-      json: {identifier: "{email}", continueUri: "https://gankster.gg/"}
-      headers: {Origin: "https://gankster.gg", Referer: "https://gankster.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBx0hoQR0f4TsFQXZk575jkQA632fXxKcw, page: 'https://gankster.gg/'}
   - id: bunny
     name: Bunny.net
     site: bunny.net
@@ -1862,27 +1563,7 @@ checks:
     name: JustWatch
     site: justwatch.com
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query:
-        key: AIzaSyDv6JIzdDvbTBS-JWdR4Kl22UvgWGAyuo8
-      json:
-        identifier: '{email}'
-        continueUri: https://www.justwatch.com/
-      headers:
-        x-client-version: Chrome/JsCore/10.14.1/FirebaseCore-web
-        Origin: https://www.justwatch.com
-        Referer: https://www.justwatch.com/
-    registered:
-      json: registered
-      equals: true
-    not_registered:
-      json: registered
-      equals: false
-    details:
-      Signs in with: 'signinMethods'
+    firebase: {key: AIzaSyDv6JIzdDvbTBS-JWdR4Kl22UvgWGAyuo8, page: 'https://www.justwatch.com/', headers: {x-client-version: Chrome/JsCore/10.14.1/FirebaseCore-web, Origin: 'https://www.justwatch.com', Referer: 'https://www.justwatch.com/'}}
     known:
     - test@gmail.com
   - id: wix
@@ -2246,51 +1927,14 @@ checks:
     name: Speak
     site: speak.com
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query:
-        key: AIzaSyAbB_C9TGxqWryYcmx74MeTTeUXdUB4HU4
-      json:
-        identifier: '{email}'
-        continueUri: https://www.speak.com/us-en/register/email
-      headers:
-        Origin: https://www.speak.com
-    registered:
-      json: registered
-      equals: true
-    not_registered:
-      json: registered
-      equals: false
-    details:
-      Signs in with: 'signinMethods'
+    firebase: {key: AIzaSyAbB_C9TGxqWryYcmx74MeTTeUXdUB4HU4, page: 'https://www.speak.com/us-en/register/email', headers: {Origin: 'https://www.speak.com'}}
     known:
     - test@gmail.com
   - id: aljazeera
     name: Al Jazeera
     site: aljazeera.com
     category: news
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query:
-        key: AIzaSyDWz9TZvPscN7qFdG6z1bvLh98eXVBSUPM
-      json:
-        identifier: '{email}'
-        continueUri: https://www.aljazeera.com/account/sign-up
-      headers:
-        Origin: https://www.aljazeera.com
-        Referer: https://www.aljazeera.com/
-    registered:
-      json: registered
-      equals: true
-    not_registered:
-      json: registered
-      equals: false
-    details:
-      Signs in with: 'signinMethods'
+    firebase: {key: AIzaSyDWz9TZvPscN7qFdG6z1bvLh98eXVBSUPM, page: 'https://www.aljazeera.com/account/sign-up', headers: {Origin: 'https://www.aljazeera.com', Referer: 'https://www.aljazeera.com/'}}
     known:
     - test@gmail.com
   - id: timesinternet
@@ -2778,26 +2422,7 @@ checks:
     name: CrazyGames
     site: crazygames.com
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query:
-        key: AIzaSyAkBGn9sKEUBSMQ9CTFyHHxXas0tdcpts8
-      json:
-        identifier: '{email}'
-        continueUri: https://www.crazygames.com/
-      headers:
-        Origin: https://www.crazygames.com
-        Referer: https://www.crazygames.com/
-    registered:
-      json: registered
-      equals: true
-    not_registered:
-      json: registered
-      equals: false
-    details:
-      Signs in with: 'signinMethods'
+    firebase: {key: AIzaSyAkBGn9sKEUBSMQ9CTFyHHxXas0tdcpts8, page: 'https://www.crazygames.com/'}
     known:
     - test@gmail.com
   - id: myfitnesspal
@@ -3270,492 +2895,195 @@ checks:
     name: SuperLive
     site: superlivechat.tv
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA_eyTjpkzsE38TXV3Q0JYCXbu9UAFlxO8"}
-      json: {identifier: "{email}", continueUri: "https://superlivechat.tv/"}
-      headers: {Origin: "https://superlivechat.tv", Referer: "https://superlivechat.tv/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA_eyTjpkzsE38TXV3Q0JYCXbu9UAFlxO8, page: 'https://superlivechat.tv/'}
     known: [test@gmail.com]
   - id: salesforge
     name: Salesforge
     site: salesforge.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCSvPu4xQeXnowWbgt2uRFGwAuMhkbJo-o"}
-      json: {identifier: "{email}", continueUri: "https://salesforge.ai/"}
-      headers: {Origin: "https://salesforge.ai", Referer: "https://salesforge.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCSvPu4xQeXnowWbgt2uRFGwAuMhkbJo-o, page: 'https://salesforge.ai/'}
     known: [test@gmail.com]
   - id: koupon
     name: Koupon
     site: koupon.ai
     category: shopping
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA9vnqklMIZmxM4SkD4Io8vbRjgI7mcVW4"}
-      json: {identifier: "{email}", continueUri: "https://koupon.ai/"}
-      headers: {Origin: "https://koupon.ai", Referer: "https://koupon.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA9vnqklMIZmxM4SkD4Io8vbRjgI7mcVW4, page: 'https://koupon.ai/'}
     known: [test@gmail.com]
   - id: tdarr
     name: Tdarr
     site: tdarr.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBFe2SpDvy2dyYs-cNccvR2DmUHEisXyrE"}
-      json: {identifier: "{email}", continueUri: "https://tdarr.io/"}
-      headers: {Origin: "https://tdarr.io", Referer: "https://tdarr.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBFe2SpDvy2dyYs-cNccvR2DmUHEisXyrE, page: 'https://tdarr.io/'}
     known: [test@test.com]
   - id: vinolive
     name: VinoLive
     site: vinolive.chat
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC-RaF6tGDkX45qZnuKnuEeEJq8NTdBpfA"}
-      json: {identifier: "{email}", continueUri: "https://vinolive.chat/"}
-      headers: {Origin: "https://vinolive.chat", Referer: "https://vinolive.chat/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC-RaF6tGDkX45qZnuKnuEeEJq8NTdBpfA, page: 'https://vinolive.chat/'}
     known: [test@gmail.com]
   - id: rk9
     name: RK9
     site: rk9.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDf6AXe3vzWTq4m0ZFdFYuhGpR8wXLPMVQ"}
-      json: {identifier: "{email}", continueUri: "https://rk9.gg/"}
-      headers: {Origin: "https://rk9.gg", Referer: "https://rk9.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDf6AXe3vzWTq4m0ZFdFYuhGpR8wXLPMVQ, page: 'https://rk9.gg/'}
     known: [test@test.com]
   - id: kommodo
     name: Kommodo
     site: kommodo.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyALCFQZknHwrvfxVRjYs-2nxbsnN75Jqek"}
-      json: {identifier: "{email}", continueUri: "https://kommodo.ai/"}
-      headers: {Origin: "https://kommodo.ai", Referer: "https://kommodo.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyALCFQZknHwrvfxVRjYs-2nxbsnN75Jqek, page: 'https://kommodo.ai/'}
     known: [test@test.com]
   - id: movistar
     name: Movistar Colombia
     site: movistar.com.co
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAFCDaO1hoOmGWPBXJ4dPoI9q2U6pWrNh4"}
-      json: {identifier: "{email}", continueUri: "https://movistar.com.co/"}
-      headers: {Origin: "https://movistar.com.co", Referer: "https://movistar.com.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAFCDaO1hoOmGWPBXJ4dPoI9q2U6pWrNh4, page: 'https://movistar.com.co/'}
     known: [test@test.com]
   - id: arketa
     name: Arketa
     site: arketa.co
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCNSSHH1yTQ492d42qWOG_V_m2uQGdQF74"}
-      json: {identifier: "{email}", continueUri: "https://arketa.co/"}
-      headers: {Origin: "https://arketa.co", Referer: "https://arketa.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCNSSHH1yTQ492d42qWOG_V_m2uQGdQF74, page: 'https://arketa.co/'}
     known: [test@gmail.com]
   - id: precip
     name: Precip
     site: precip.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBxj2vjvZ8RKcTPB_WfgFkOLvZ1ydRmuG4"}
-      json: {identifier: "{email}", continueUri: "https://precip.ai/"}
-      headers: {Origin: "https://precip.ai", Referer: "https://precip.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBxj2vjvZ8RKcTPB_WfgFkOLvZ1ydRmuG4, page: 'https://precip.ai/'}
     known: [test@test.com]
   - id: repocket
     name: rePocket
     site: repocket.co
     category: finance
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBJf6hyw47O-5TrAwQszkwvDEh-Ri6q6SU"}
-      json: {identifier: "{email}", continueUri: "https://repocket.co/"}
-      headers: {Origin: "https://repocket.co", Referer: "https://repocket.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBJf6hyw47O-5TrAwQszkwvDEh-Ri6q6SU, page: 'https://repocket.co/'}
     known: [test@gmail.com]
   - id: lootbar
     name: LootBar
     site: lootbar.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDZbI3EY6M4t8uEppz2rfWTBqsQjTQYuGE"}
-      json: {identifier: "{email}", continueUri: "https://lootbar.gg/"}
-      headers: {Origin: "https://lootbar.gg", Referer: "https://lootbar.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDZbI3EY6M4t8uEppz2rfWTBqsQjTQYuGE, page: 'https://lootbar.gg/'}
     known: [test@test.com]
   - id: hume
     name: Hume AI
     site: hume.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCobJNT-Hr_jrmO3mW94R8Fxx4ZWg6yGyA"}
-      json: {identifier: "{email}", continueUri: "https://hume.ai/"}
-      headers: {Origin: "https://hume.ai", Referer: "https://hume.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCobJNT-Hr_jrmO3mW94R8Fxx4ZWg6yGyA, page: 'https://hume.ai/'}
     known: [test@gmail.com]
   - id: sendx
     name: SendX
     site: sendx.io
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCM9x39WQOoE0cBRiFYCZz7ic6BKLo4iVI"}
-      json: {identifier: "{email}", continueUri: "https://sendx.io/"}
-      headers: {Origin: "https://sendx.io", Referer: "https://sendx.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCM9x39WQOoE0cBRiFYCZz7ic6BKLo4iVI, page: 'https://sendx.io/'}
     known: [test@gmail.com]
   - id: billo
     name: Billo
     site: billo.app
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA75Bi3NOIexnvEOgEfFgn_N41MMH-BPVg"}
-      json: {identifier: "{email}", continueUri: "https://billo.app/"}
-      headers: {Origin: "https://billo.app", Referer: "https://billo.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA75Bi3NOIexnvEOgEfFgn_N41MMH-BPVg, page: 'https://billo.app/'}
     known: [test@gmail.com]
   - id: perfect_ai_hairstyles
     name: Perfect AI Hairstyles
     site: perfect-ai-hairstyles.app
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCEsAA386E35_ghm6k_lwgDRqYv0ADdyaQ"}
-      json: {identifier: "{email}", continueUri: "https://perfect-ai-hairstyles.app/"}
-      headers: {Origin: "https://perfect-ai-hairstyles.app", Referer: "https://perfect-ai-hairstyles.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCEsAA386E35_ghm6k_lwgDRqYv0ADdyaQ, page: 'https://perfect-ai-hairstyles.app/'}
     known: [test@gmail.com]
   - id: hiiker
     name: HiiKER
     site: hiiker.app
     category: travel
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyChXq_i86rKOLHA6Th0cTKEyEwOq_oCByM"}
-      json: {identifier: "{email}", continueUri: "https://hiiker.app/"}
-      headers: {Origin: "https://hiiker.app", Referer: "https://hiiker.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyChXq_i86rKOLHA6Th0cTKEyEwOq_oCByM, page: 'https://hiiker.app/'}
     known: [test@gmail.com]
   - id: silid
     name: Silid
     site: silid.co
     category: education
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAHPlekknmT163AYtjhYtNSo3LlB8yl0HY"}
-      json: {identifier: "{email}", continueUri: "https://silid.co/"}
-      headers: {Origin: "https://silid.co", Referer: "https://silid.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAHPlekknmT163AYtjhYtNSo3LlB8yl0HY, page: 'https://silid.co/'}
     known: [test@gmail.com]
   - id: sundayapp
     name: Sunday
     site: sundayapp.io
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCYozHyXp5THZG0hpBP6pg7TRVLQ4kuI2E"}
-      json: {identifier: "{email}", continueUri: "https://sundayapp.io/"}
-      headers: {Origin: "https://sundayapp.io", Referer: "https://sundayapp.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCYozHyXp5THZG0hpBP6pg7TRVLQ4kuI2E, page: 'https://sundayapp.io/'}
     known: [test@gmail.com]
   - id: askaichat
     name: Ask AI
     site: askaichat.app
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBIjexOfpMhsws3weHS6Hko4d5Arin3Zzs"}
-      json: {identifier: "{email}", continueUri: "https://askaichat.app/"}
-      headers: {Origin: "https://askaichat.app", Referer: "https://askaichat.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBIjexOfpMhsws3weHS6Hko4d5Arin3Zzs, page: 'https://askaichat.app/'}
     known: [test@gmail.com]
   - id: codedex
     name: Codedex
     site: codedex.io
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC6brQydsBGBHiZLhenPvHNRwb4Tm8AsXI"}
-      json: {identifier: "{email}", continueUri: "https://codedex.io/"}
-      headers: {Origin: "https://codedex.io", Referer: "https://codedex.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC6brQydsBGBHiZLhenPvHNRwb4Tm8AsXI, page: 'https://codedex.io/'}
     known: [test@gmail.com]
   - id: tarmacs
     name: Tarmacs
     site: tarmacs.app
     category: sport
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAlajiw7QLsJ-hI1os3BkLCMJIcHZCEiDU"}
-      json: {identifier: "{email}", continueUri: "https://tarmacs.app/"}
-      headers: {Origin: "https://tarmacs.app", Referer: "https://tarmacs.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAlajiw7QLsJ-hI1os3BkLCMJIcHZCEiDU, page: 'https://tarmacs.app/'}
     known: [test@gmail.com]
   - id: muah
     name: Muah AI
     site: muah.ai
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAHKK080t-dlOSdalLUBOnIpluPhhiNP-I"}
-      json: {identifier: "{email}", continueUri: "https://muah.ai/"}
-      headers: {Origin: "https://muah.ai", Referer: "https://muah.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAHKK080t-dlOSdalLUBOnIpluPhhiNP-I, page: 'https://muah.ai/'}
     known: [test@test.com]
   - id: barricade
     name: Barricade
     site: barricade.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDHhzPouJ0CwoJemraU9w_hLXSI0psELcY"}
-      json: {identifier: "{email}", continueUri: "https://barricade.gg/"}
-      headers: {Origin: "https://barricade.gg", Referer: "https://barricade.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDHhzPouJ0CwoJemraU9w_hLXSI0psELcY, page: 'https://barricade.gg/'}
     known: [test@gmail.com]
   - id: echowave
     name: EchoWave
     site: echowave.io
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB0GqupnUAFsQxGrnCr21tveRypcUSephA"}
-      json: {identifier: "{email}", continueUri: "https://echowave.io/"}
-      headers: {Origin: "https://echowave.io", Referer: "https://echowave.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB0GqupnUAFsQxGrnCr21tveRypcUSephA, page: 'https://echowave.io/'}
     known: [test@gmail.com]
   - id: topdeck
     name: Topdeck
     site: topdeck.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBISF4HIfUsepAAqqYHte2NE_L8eaT6iwI"}
-      json: {identifier: "{email}", continueUri: "https://topdeck.gg/"}
-      headers: {Origin: "https://topdeck.gg", Referer: "https://topdeck.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBISF4HIfUsepAAqqYHte2NE_L8eaT6iwI, page: 'https://topdeck.gg/'}
     known: [test@test.com]
   - id: textable
     name: Textable
     site: textable.app
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyArPGcHV-pHpjU4Oj7LfcQfBPHwtqORGGk"}
-      json: {identifier: "{email}", continueUri: "https://textable.app/"}
-      headers: {Origin: "https://textable.app", Referer: "https://textable.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyArPGcHV-pHpjU4Oj7LfcQfBPHwtqORGGk, page: 'https://textable.app/'}
     known: [test@test.com]
   # confirmed once with real accounts' addresses (December 2026); no throwaway has one
   - id: compressorio
     name: Compressor.io
     site: compressor.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAV8e3asHeHto5IdGd77WVSFkosqtF9TSM"}
-      json: {identifier: "{email}", continueUri: "https://compressor.io/"}
-      headers: {Origin: "https://compressor.io", Referer: "https://compressor.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAV8e3asHeHto5IdGd77WVSFkosqtF9TSM, page: 'https://compressor.io/'}
   - id: linemate
     name: Linemate
     site: linemate.io
     category: sport
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB2FTPvlAWRSI71W7GlE5KzKmCpNoSnV-c"}
-      json: {identifier: "{email}", continueUri: "https://linemate.io/"}
-      headers: {Origin: "https://linemate.io", Referer: "https://linemate.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB2FTPvlAWRSI71W7GlE5KzKmCpNoSnV-c, page: 'https://linemate.io/'}
   - id: menupp
     name: Menupp
     site: menupp.co
     category: food
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB8dEYuV3KXNySYUXBlxEqvQzWiII_r2mU"}
-      json: {identifier: "{email}", continueUri: "https://menupp.co/"}
-      headers: {Origin: "https://menupp.co", Referer: "https://menupp.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB8dEYuV3KXNySYUXBlxEqvQzWiII_r2mU, page: 'https://menupp.co/'}
   - id: noff
     name: Noff
     site: noff.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCvrECpkTfG1jNBbp-7jEspoYZ_4T6oINU"}
-      json: {identifier: "{email}", continueUri: "https://noff.gg/"}
-      headers: {Origin: "https://noff.gg", Referer: "https://noff.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCvrECpkTfG1jNBbp-7jEspoYZ_4T6oINU, page: 'https://noff.gg/'}
   - id: prosto
     name: Prosto TV
     site: prosto.tv
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBqFsfP-aAGmGOxHlaJC4wOPv01laZZ_qQ"}
-      json: {identifier: "{email}", continueUri: "https://prosto.tv/"}
-      headers: {Origin: "https://prosto.tv", Referer: "https://prosto.tv/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBqFsfP-aAGmGOxHlaJC4wOPv01laZZ_qQ, page: 'https://prosto.tv/'}
   - id: soulgen
     name: SoulGen
     site: soulgen.ai
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyD8y9sOv9M5tdJllwDSA0PdjJMjJsLO8N8"}
-      json: {identifier: "{email}", continueUri: "https://soulgen.ai/"}
-      headers: {Origin: "https://soulgen.ai", Referer: "https://soulgen.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyD8y9sOv9M5tdJllwDSA0PdjJMjJsLO8N8, page: 'https://soulgen.ai/'}
   - id: capcut
     name: CapCut
     site: capcut.com
@@ -3787,965 +3115,401 @@ checks:
     name: TextPlus
     site: textplus.com
     category: communication
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBOSka8HZA-zYDbsowJYM8SvNH-lunmF20"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    method: signin
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBOSka8HZA-zYDbsowJYM8SvNH-lunmF20, page: 'http://localhost', headers: false}
   # More Firebase sites with enumeration protection off (Tranco 300k-600k), throwaway-confirmed
   - id: unicorn
     name: Unicorn
     site: unicorn.studio
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDjQtf5-bJTvLT1CLOGEeeGDtuT1KlV48E"}
-      json: {identifier: "{email}", continueUri: "https://unicorn.studio/"}
-      headers: {Origin: "https://unicorn.studio", Referer: "https://unicorn.studio/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDjQtf5-bJTvLT1CLOGEeeGDtuT1KlV48E, page: 'https://unicorn.studio/'}
     known: [test@gmail.com]
   - id: kaze
     name: Kaze
     site: kaze.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC3hx8Nwe1KldaC3rvbTvPAT4mzPI5-rPI"}
-      json: {identifier: "{email}", continueUri: "https://kaze.ai/"}
-      headers: {Origin: "https://kaze.ai", Referer: "https://kaze.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC3hx8Nwe1KldaC3rvbTvPAT4mzPI5-rPI, page: 'https://kaze.ai/'}
     known: [test@gmail.com]
   - id: bytesize
     name: Bytesize
     site: bytesize.me
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB1NDpJHsYi0wMqW1aJsC-5bsxT0c2pmTE"}
-      json: {identifier: "{email}", continueUri: "https://bytesize.me/"}
-      headers: {Origin: "https://bytesize.me", Referer: "https://bytesize.me/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB1NDpJHsYi0wMqW1aJsC-5bsxT0c2pmTE, page: 'https://bytesize.me/'}
     known: [test@test.com]
   - id: watchparty
     name: Watchparty
     site: watchparty.me
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA2fkXeFokJ-Ei_jnzDso5AmjbIaMdzuEc"}
-      json: {identifier: "{email}", continueUri: "https://watchparty.me/"}
-      headers: {Origin: "https://watchparty.me", Referer: "https://watchparty.me/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA2fkXeFokJ-Ei_jnzDso5AmjbIaMdzuEc, page: 'https://watchparty.me/'}
     known: [test@gmail.com]
   - id: gd
     name: Gd
     site: gd.games
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAnX9QMacrIl3yo4zkVFEVhDppGVDDewBc"}
-      json: {identifier: "{email}", continueUri: "https://gd.games/"}
-      headers: {Origin: "https://gd.games", Referer: "https://gd.games/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAnX9QMacrIl3yo4zkVFEVhDppGVDDewBc, page: 'https://gd.games/'}
     known: [test@gmail.com]
   - id: gamesheet
     name: Gamesheet
     site: gamesheet.app
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCk5pKBFxvCMuwPchzXgvvz4XmmscJTvs8"}
-      json: {identifier: "{email}", continueUri: "https://gamesheet.app/"}
-      headers: {Origin: "https://gamesheet.app", Referer: "https://gamesheet.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCk5pKBFxvCMuwPchzXgvvz4XmmscJTvs8, page: 'https://gamesheet.app/'}
     known: [test@gmail.com]
   - id: driftnet
     name: Driftnet
     site: driftnet.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA7VjiKin9SanOwFI6ljHX-kxYKqjI8XNE"}
-      json: {identifier: "{email}", continueUri: "https://driftnet.io/"}
-      headers: {Origin: "https://driftnet.io", Referer: "https://driftnet.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA7VjiKin9SanOwFI6ljHX-kxYKqjI8XNE, page: 'https://driftnet.io/'}
     known: [test@test.com]
   - id: locofy
     name: Locofy
     site: locofy.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBoGVybwCFaHMXF59bLVZbtWJJ-5EVSCrM"}
-      json: {identifier: "{email}", continueUri: "https://locofy.ai/"}
-      headers: {Origin: "https://locofy.ai", Referer: "https://locofy.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBoGVybwCFaHMXF59bLVZbtWJJ-5EVSCrM, page: 'https://locofy.ai/'}
     known: [test@gmail.com]
   - id: tweek
     name: Tweek
     site: tweek.so
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDtjavFfRE1wci9XTbzBneJYo7QgL4HP1E"}
-      json: {identifier: "{email}", continueUri: "https://tweek.so/"}
-      headers: {Origin: "https://tweek.so", Referer: "https://tweek.so/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDtjavFfRE1wci9XTbzBneJYo7QgL4HP1E, page: 'https://tweek.so/'}
     known: [test@gmail.com]
   - id: boostcamp
     name: Boostcamp
     site: boostcamp.app
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAEJcoGF-5ueF3bvaujcJm2PUV7RHKQwTw"}
-      json: {identifier: "{email}", continueUri: "https://boostcamp.app/"}
-      headers: {Origin: "https://boostcamp.app", Referer: "https://boostcamp.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAEJcoGF-5ueF3bvaujcJm2PUV7RHKQwTw, page: 'https://boostcamp.app/'}
     known: [test@gmail.com]
   - id: hinata
     name: Hinata
     site: hinata.me
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDV-p9HCeqzhoXVa68kNMl5WKNdVUAaUdQ"}
-      json: {identifier: "{email}", continueUri: "https://hinata.me/"}
-      headers: {Origin: "https://hinata.me", Referer: "https://hinata.me/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDV-p9HCeqzhoXVa68kNMl5WKNdVUAaUdQ, page: 'https://hinata.me/'}
     known: [test@test.com]
   - id: crowdparty
     name: Crowdparty
     site: crowdparty.app
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAWLNNTiNkpM07Y_0gkXUkRNuK-c99_OZY"}
-      json: {identifier: "{email}", continueUri: "https://crowdparty.app/"}
-      headers: {Origin: "https://crowdparty.app", Referer: "https://crowdparty.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAWLNNTiNkpM07Y_0gkXUkRNuK-c99_OZY, page: 'https://crowdparty.app/'}
     known: [test@gmail.com]
   - id: pango
     name: Pango
     site: pango.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCX5msqd223t0ZQgM3URQzLenKrmoQipIA"}
-      json: {identifier: "{email}", continueUri: "https://pango.io/"}
-      headers: {Origin: "https://pango.io", Referer: "https://pango.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCX5msqd223t0ZQgM3URQzLenKrmoQipIA, page: 'https://pango.io/'}
     known: [test@gmail.com]
   - id: rocketgoal
     name: Rocketgoal
     site: rocketgoal.io
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCV0DTWtAUgMRA6nvz2CZjTZfDXEyPAF-8"}
-      json: {identifier: "{email}", continueUri: "https://rocketgoal.io/"}
-      headers: {Origin: "https://rocketgoal.io", Referer: "https://rocketgoal.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCV0DTWtAUgMRA6nvz2CZjTZfDXEyPAF-8, page: 'https://rocketgoal.io/'}
     known: [example@gmail.com]
   - id: framevr
     name: Framevr
     site: framevr.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDSM9Da1JObGbmK3AsoZwfa_nsDFAgipOQ"}
-      json: {identifier: "{email}", continueUri: "https://framevr.io/"}
-      headers: {Origin: "https://framevr.io", Referer: "https://framevr.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDSM9Da1JObGbmK3AsoZwfa_nsDFAgipOQ, page: 'https://framevr.io/'}
     known: [test@gmail.com]
   - id: lumisource
     name: Lumisource
     site: lumisource.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCVvLfffYrEbOKK-0iKtQ5Zh0k3J9GFlNY"}
-      json: {identifier: "{email}", continueUri: "https://lumisource.io/"}
-      headers: {Origin: "https://lumisource.io", Referer: "https://lumisource.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCVvLfffYrEbOKK-0iKtQ5Zh0k3J9GFlNY, page: 'https://lumisource.io/'}
     known: [test@gmail.com]
   - id: mylinks
     name: Mylinks
     site: mylinks.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB1NDpJHsYi0wMqW1aJsC-5bsxT0c2pmTE"}
-      json: {identifier: "{email}", continueUri: "https://mylinks.ai/"}
-      headers: {Origin: "https://mylinks.ai", Referer: "https://mylinks.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB1NDpJHsYi0wMqW1aJsC-5bsxT0c2pmTE, page: 'https://mylinks.ai/'}
     known: [test@test.com]
   - id: cdcare
     name: Cdcare
     site: cdcare.app
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB_C3IH1AOm1V4yzNd1hEbzyhMlNaS6EME"}
-      json: {identifier: "{email}", continueUri: "https://cdcare.app/"}
-      headers: {Origin: "https://cdcare.app", Referer: "https://cdcare.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB_C3IH1AOm1V4yzNd1hEbzyhMlNaS6EME, page: 'https://cdcare.app/'}
     known: [test@gmail.com]
   - id: bullflow
     name: Bullflow
     site: bullflow.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAfa3y-u4PdIgOmqrXVXJKV6Up5ntyZDJU"}
-      json: {identifier: "{email}", continueUri: "https://bullflow.io/"}
-      headers: {Origin: "https://bullflow.io", Referer: "https://bullflow.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAfa3y-u4PdIgOmqrXVXJKV6Up5ntyZDJU, page: 'https://bullflow.io/'}
     known: [test@gmail.com]
   - id: topia
     name: Topia
     site: topia.io
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCgyiJCuJ2ZV5DGeu2gxT6RWuCiuX3SGJs"}
-      json: {identifier: "{email}", continueUri: "https://topia.io/"}
-      headers: {Origin: "https://topia.io", Referer: "https://topia.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCgyiJCuJ2ZV5DGeu2gxT6RWuCiuX3SGJs, page: 'https://topia.io/'}
     known: [test@test.com]
   - id: stippl
     name: Stippl
     site: stippl.io
     category: travel
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDrlQBFWVD8rq17GTpV1utDMUV4--DScvg"}
-      json: {identifier: "{email}", continueUri: "https://stippl.io/"}
-      headers: {Origin: "https://stippl.io", Referer: "https://stippl.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDrlQBFWVD8rq17GTpV1utDMUV4--DScvg, page: 'https://stippl.io/'}
     known: [test@gmail.com]
   - id: to_teach
     name: To Teach
     site: to-teach.ai
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCeDb02Uzoit0-W0fbibboF0g9HUpvds3M"}
-      json: {identifier: "{email}", continueUri: "https://to-teach.ai/"}
-      headers: {Origin: "https://to-teach.ai", Referer: "https://to-teach.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCeDb02Uzoit0-W0fbibboF0g9HUpvds3M, page: 'https://to-teach.ai/'}
     known: [test@test.com]
   - id: chatfast
     name: Chatfast
     site: chatfast.io
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBwlxRA6p2Httb-w87hxqHORiWh4gqXECM"}
-      json: {identifier: "{email}", continueUri: "https://chatfast.io/"}
-      headers: {Origin: "https://chatfast.io", Referer: "https://chatfast.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBwlxRA6p2Httb-w87hxqHORiWh4gqXECM, page: 'https://chatfast.io/'}
     known: [test@gmail.com]
   - id: vizzy
     name: Vizzy
     site: vizzy.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyD2zEpN8071fnn-xO1U2Eak3wmyICBQdNs"}
-      json: {identifier: "{email}", continueUri: "https://vizzy.io/"}
-      headers: {Origin: "https://vizzy.io", Referer: "https://vizzy.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyD2zEpN8071fnn-xO1U2Eak3wmyICBQdNs, page: 'https://vizzy.io/'}
     known: [test@gmail.com]
   - id: nexus
     name: Nexus
     site: nexus.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCx2D1mmmGBMKmvpWHrXYLQm_VkDt4QP3Y"}
-      json: {identifier: "{email}", continueUri: "https://nexus.gg/"}
-      headers: {Origin: "https://nexus.gg", Referer: "https://nexus.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCx2D1mmmGBMKmvpWHrXYLQm_VkDt4QP3Y, page: 'https://nexus.gg/'}
     known: [test@gmail.com]
   - id: myrealfood
     name: Myrealfood
     site: myrealfood.app
     category: food
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDz0jhDAA-ZcPYnkzpRvMCES-8qcb_2NuM"}
-      json: {identifier: "{email}", continueUri: "https://myrealfood.app/"}
-      headers: {Origin: "https://myrealfood.app", Referer: "https://myrealfood.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDz0jhDAA-ZcPYnkzpRvMCES-8qcb_2NuM, page: 'https://myrealfood.app/'}
     known: [test@gmail.com]
   - id: utak
     name: Utak
     site: utak.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAIPL4akKeV62h4RRUn7jPhHy1JfXBqW-g"}
-      json: {identifier: "{email}", continueUri: "https://utak.io/"}
-      headers: {Origin: "https://utak.io", Referer: "https://utak.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAIPL4akKeV62h4RRUn7jPhHy1JfXBqW-g, page: 'https://utak.io/'}
     known: [test@gmail.com]
   - id: oncyber
     name: Oncyber
     site: oncyber.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAB-TEbZJkghP-xumKf1KBh8Qd7VUlVNOQ"}
-      json: {identifier: "{email}", continueUri: "https://oncyber.io/"}
-      headers: {Origin: "https://oncyber.io", Referer: "https://oncyber.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAB-TEbZJkghP-xumKf1KBh8Qd7VUlVNOQ, page: 'https://oncyber.io/'}
     known: [test@gmail.com]
   - id: wordswithfriendscheat
     name: Wordswithfriendscheat
     site: wordswithfriendscheat.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDkVnXXiQczOkcoAK4kGiZs2aiXnl8qNos"}
-      json: {identifier: "{email}", continueUri: "https://wordswithfriendscheat.io/"}
-      headers: {Origin: "https://wordswithfriendscheat.io", Referer: "https://wordswithfriendscheat.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDkVnXXiQczOkcoAK4kGiZs2aiXnl8qNos, page: 'https://wordswithfriendscheat.io/'}
     known: [test@gmail.com]
   - id: azuki
     name: Azuki
     site: azuki.co
     category: shopping
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCK5DXIRUH8ltTvm326Pss-YF7UDm2btro"}
-      json: {identifier: "{email}", continueUri: "https://azuki.co/"}
-      headers: {Origin: "https://azuki.co", Referer: "https://azuki.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCK5DXIRUH8ltTvm326Pss-YF7UDm2btro, page: 'https://azuki.co/'}
     known: [test@gmail.com]
   - id: epop
     name: Epop
     site: epop.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDaqq6Gc-ln9QRJ7QrGeyA7KooRF4Gd7wY"}
-      json: {identifier: "{email}", continueUri: "https://epop.ai/"}
-      headers: {Origin: "https://epop.ai", Referer: "https://epop.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDaqq6Gc-ln9QRJ7QrGeyA7KooRF4Gd7wY, page: 'https://epop.ai/'}
     known: [test@gmail.com]
   - id: roomsgpt
     name: Roomsgpt
     site: roomsgpt.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDKZ1XZXufgk4uX9qVy2SdDB-JOeCHhm70"}
-      json: {identifier: "{email}", continueUri: "https://roomsgpt.io/"}
-      headers: {Origin: "https://roomsgpt.io", Referer: "https://roomsgpt.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDKZ1XZXufgk4uX9qVy2SdDB-JOeCHhm70, page: 'https://roomsgpt.io/'}
     known: [test@gmail.com]
   - id: studioglobal
     name: Studioglobal
     site: studioglobal.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC7KlCSNLGx1gQcJDrq_A2M4uAG4y_6Y6M"}
-      json: {identifier: "{email}", continueUri: "https://studioglobal.ai/"}
-      headers: {Origin: "https://studioglobal.ai", Referer: "https://studioglobal.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC7KlCSNLGx1gQcJDrq_A2M4uAG4y_6Y6M, page: 'https://studioglobal.ai/'}
     known: [test@test.com]
   # Clerk, confirmed once with real accounts' addresses (no throwaway registered)
   - id: anisakura
     name: AniSakura
     site: anisakura.xyz
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.anisakura.xyz/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://anisakura.xyz", Referer: "https://anisakura.xyz/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.anisakura.xyz
   - id: chatgbot
     name: ChatGBot
     site: chatgbot.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.chatgbot.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://chatgbot.ai", Referer: "https://chatgbot.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.chatgbot.ai
   - id: forefront
     name: Forefront
     site: forefront.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.forefront.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://forefront.ai", Referer: "https://forefront.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.forefront.ai
   - id: gridstatus
     name: GridStatus
     site: gridstatus.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.gridstatus.io/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://gridstatus.io", Referer: "https://gridstatus.io/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.gridstatus.io
   - id: guppy
     name: Guppy
     site: guppy.so
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.guppy.so/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://guppy.so", Referer: "https://guppy.so/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.guppy.so
   - id: inhouse
     name: Inhouse
     site: inhouse.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.inhouse.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://inhouse.ai", Referer: "https://inhouse.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.inhouse.ai
   - id: mirelo
     name: Mirelo
     site: mirelo.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.mirelo.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://mirelo.ai", Referer: "https://mirelo.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.mirelo.ai
   - id: numberpanel
     name: NumberPanel
     site: numberpanel.tech
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.numberpanel.tech/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://numberpanel.tech", Referer: "https://numberpanel.tech/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.numberpanel.tech
   - id: pixeldojo
     name: PixelDojo
     site: pixeldojo.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.pixeldojo.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://pixeldojo.ai", Referer: "https://pixeldojo.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.pixeldojo.ai
   - id: prohost
     name: ProHost
     site: prohost.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.prohost.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://prohost.ai", Referer: "https://prohost.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.prohost.ai
   - id: rustlabs
     name: RustLabs
     site: rustlabs.ai
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.experts.rustlabs.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://rustlabs.ai", Referer: "https://rustlabs.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.experts.rustlabs.ai
   - id: seedance2ai
     name: Seedance AI
     site: seedance2ai.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.seedance2ai.io/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://seedance2ai.io", Referer: "https://seedance2ai.io/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.seedance2ai.io
   - id: sobrietyhub
     name: SobrietyHub
     site: sobrietyhub.app
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.sobrietyhub.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://sobrietyhub.app", Referer: "https://sobrietyhub.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.sobrietyhub.app
   - id: sweetdream
     name: SweetDream
     site: sweetdream.ai
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.sweetdream.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://sweetdream.ai", Referer: "https://sweetdream.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.sweetdream.ai
   - id: trader
     name: Trader.dev
     site: trader.dev
     category: finance
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.trader.dev/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://trader.dev", Referer: "https://trader.dev/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.trader.dev
   - id: novu
     name: Novu
     site: novu.co
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.dashboard.novu.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://novu.co", Referer: "https://novu.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.dashboard.novu.co
     known: [test@gmail.com]
   - id: 21st
     name: 21St
     site: 21st.dev
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.21st.dev/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://21st.dev", Referer: "https://21st.dev/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.21st.dev
     known: [test@gmail.com]
   - id: doctronic
     name: Doctronic
     site: doctronic.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.www.doctronic.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://doctronic.ai", Referer: "https://doctronic.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.www.doctronic.ai
     known: [test@gmail.com]
   - id: huntr
     name: Huntr
     site: huntr.co
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.huntr.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://huntr.co", Referer: "https://huntr.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.huntr.co
     known: [test@gmail.com]
   - id: topdoctors
     name: Topdoctors
     site: topdoctors.com.co
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.topdoctors.com.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://topdoctors.com.co", Referer: "https://topdoctors.com.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.topdoctors.com.co
     known: [test@gmail.com]
   - id: humanx
     name: Humanx
     site: humanx.co
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.humanx.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://humanx.co", Referer: "https://humanx.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.humanx.co
     known: [test@test.com]
   - id: vinovest
     name: Vinovest
     site: vinovest.co
     category: finance
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.vinovest.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://vinovest.co", Referer: "https://vinovest.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.vinovest.co
     known: [test@gmail.com]
   - id: drafted
     name: Drafted
     site: drafted.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.drafted.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://drafted.ai", Referer: "https://drafted.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.drafted.ai
     known: [test@gmail.com]
   # Clerk, confirmed once with real accounts' addresses (no throwaway registered)
   - id: betterlaunch
     name: Betterlaunch
     site: betterlaunch.co
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.betterlaunch.co/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://betterlaunch.co", Referer: "https://betterlaunch.co/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.betterlaunch.co
   - id: capy
     name: Capy
     site: capy.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.capy.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://capy.ai", Referer: "https://capy.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.capy.ai
   - id: charsnap
     name: Charsnap
     site: charsnap.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.charsnap.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://charsnap.ai", Referer: "https://charsnap.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.charsnap.ai
   - id: copilotkit
     name: Copilotkit
     site: copilotkit.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.copilotkit.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://copilotkit.ai", Referer: "https://copilotkit.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.copilotkit.ai
   - id: encore
     name: Encore
     site: encore.dev
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.encore.dev/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://encore.dev", Referer: "https://encore.dev/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.encore.dev
   - id: flux1
     name: Flux1
     site: flux1.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.flux1.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://flux1.ai", Referer: "https://flux1.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.flux1.ai
   - id: happenstance
     name: Happenstance
     site: happenstance.ai
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.happenstance.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://happenstance.ai", Referer: "https://happenstance.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.happenstance.ai
   - id: introdb
     name: Introdb
     site: introdb.app
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.introdb.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://introdb.app", Referer: "https://introdb.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.introdb.app
   - id: moda
     name: Moda
     site: moda.app
     category: shopping
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.moda.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://moda.app", Referer: "https://moda.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.moda.app
   - id: pickfinder
     name: Pickfinder
     site: pickfinder.app
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.pickfinder.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://pickfinder.app", Referer: "https://pickfinder.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.pickfinder.app
   - id: playcast
     name: Playcast
     site: playcast.io
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.playcast.io/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://playcast.io", Referer: "https://playcast.io/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.playcast.io
   - id: realie
     name: Realie
     site: realie.ai
     category: finance
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.realie.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://realie.ai", Referer: "https://realie.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.realie.ai
   - id: smartbet
     name: Smartbet
     site: smartbet.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.smartbet.gg/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://smartbet.gg", Referer: "https://smartbet.gg/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.smartbet.gg
   - id: turso
     name: Turso
     site: turso.tech
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.turso.tech/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://turso.tech", Referer: "https://turso.tech/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.turso.tech
   # Clerk: POST /v1/client/sign_ins with an identifier (no code sent, nothing created). An existing
   # account returns a sign-in (response.status, e.g. needs_first_factor, with the masked email/phone in
   # the factors); an unknown one errors form_identifier_not_found. The host decodes from the pk_live key.
@@ -4753,392 +3517,161 @@ checks:
     name: Gentube
     site: gentube.app
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.gentube.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://gentube.app", Referer: "https://gentube.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.gentube.app
     known: [test@gmail.com]
   - id: passionfroot
     name: Passionfroot
     site: passionfroot.me
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.passionfroot.me/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://passionfroot.me", Referer: "https://passionfroot.me/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.passionfroot.me
     known: [test@gmail.com]
   - id: parsel
     name: Parsel
     site: parsel.app
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.parsel.app/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://parsel.app", Referer: "https://parsel.app/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.parsel.app
     known: [test@test.com]
   - id: socialsight
     name: SocialSight
     site: socialsight.ai
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.socialsight.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://socialsight.ai", Referer: "https://socialsight.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.socialsight.ai
     known: [test@gmail.com]
   - id: getstanley
     name: Stanley
     site: getstanley.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.getstanley.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://getstanley.ai", Referer: "https://getstanley.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.getstanley.ai
     known: [test@gmail.com]
   - id: deepshi
     name: Deepshi
     site: deepshi.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://clerk.deepshi.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
-      form: {identifier: "{email}"}
-      headers: {Origin: "https://deepshi.ai", Referer: "https://deepshi.ai/"}
-    registered: {json: response.status, exists: true}
-    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    clerk: clerk.deepshi.ai
     known: [test@test.com]
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime
     site: atime.live
     category: entertainment
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC0hFFNGSnrZW9ouS1yWZVyf2_lNZL4vns"}
-      json: {identifier: "{email}", continueUri: "https://atime.live/"}
-      headers: {Origin: "https://atime.live", Referer: "https://atime.live/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC0hFFNGSnrZW9ouS1yWZVyf2_lNZL4vns, page: 'https://atime.live/'}
   - id: carplates
     name: CarPlates
     site: carplates.app
     category: other
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCRFErVSjm0nr5KeaNYUwji3HMmxU0FyUg"}
-      json: {identifier: "{email}", continueUri: "https://carplates.app/"}
-      headers: {Origin: "https://carplates.app", Referer: "https://carplates.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCRFErVSjm0nr5KeaNYUwji3HMmxU0FyUg, page: 'https://carplates.app/'}
   - id: jamku
     name: Jamku
     site: jamku.app
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCq4Vj6QNfKvVNV4vY9_SEW5UjYZjTmnoc"}
-      json: {identifier: "{email}", continueUri: "https://jamku.app/"}
-      headers: {Origin: "https://jamku.app", Referer: "https://jamku.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCq4Vj6QNfKvVNV4vY9_SEW5UjYZjTmnoc, page: 'https://jamku.app/'}
   - id: coddy
     name: Coddy
     site: coddy.tech
     category: learning
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAChnj5RYaFTnQVkGeumL0GCiGODn4Fx_8"}
-      json: {identifier: "{email}", continueUri: "https://coddy.tech/"}
-      headers: {Origin: "https://coddy.tech", Referer: "https://coddy.tech/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAChnj5RYaFTnQVkGeumL0GCiGODn4Fx_8, page: 'https://coddy.tech/'}
     known: [test@gmail.com]
   - id: zcal
     name: Zcal
     site: zcal.co
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAFraqGCbjFN72LyOEWzR-naPQKiZ8pbdc"}
-      json: {identifier: "{email}", continueUri: "https://zcal.co/"}
-      headers: {Origin: "https://zcal.co", Referer: "https://zcal.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAFraqGCbjFN72LyOEWzR-naPQKiZ8pbdc, page: 'https://zcal.co/'}
     known: [test@gmail.com]
   - id: fishingpoints
     name: Fishingpoints
     site: fishingpoints.app
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBjFv6InVWUtITWkcecBbGp8Jali6WtCJM"}
-      json: {identifier: "{email}", continueUri: "https://fishingpoints.app/"}
-      headers: {Origin: "https://fishingpoints.app", Referer: "https://fishingpoints.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBjFv6InVWUtITWkcecBbGp8Jali6WtCJM, page: 'https://fishingpoints.app/'}
     known: [test@gmail.com]
   - id: medisearch
     name: Medisearch
     site: medisearch.io
     category: health
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCDvf-C3SN-tgUA7ouDwEHmkkeEM0dgYIw"}
-      json: {identifier: "{email}", continueUri: "https://medisearch.io/"}
-      headers: {Origin: "https://medisearch.io", Referer: "https://medisearch.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCDvf-C3SN-tgUA7ouDwEHmkkeEM0dgYIw, page: 'https://medisearch.io/'}
     known: [test@gmail.com]
   - id: thebulletin
     name: Thebulletin
     site: thebulletin.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBWATlEnaoTsn00kYWTfIlO8r99ZHP-APs"}
-      json: {identifier: "{email}", continueUri: "https://thebulletin.io/"}
-      headers: {Origin: "https://thebulletin.io", Referer: "https://thebulletin.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBWATlEnaoTsn00kYWTfIlO8r99ZHP-APs, page: 'https://thebulletin.io/'}
     known: [test@gmail.com]
   - id: coworker
     name: Coworker
     site: coworker.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAe_7YyQYO64mG7_BwA4FTX3iaMShr_ZGs"}
-      json: {identifier: "{email}", continueUri: "https://coworker.ai/"}
-      headers: {Origin: "https://coworker.ai", Referer: "https://coworker.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAe_7YyQYO64mG7_BwA4FTX3iaMShr_ZGs, page: 'https://coworker.ai/'}
     known: [test@gmail.com]
   - id: atcsports
     name: Atcsports
     site: atcsports.io
     category: sport
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAB0fvp8LL6gRD9FCI3KdT0wQ9gKw13iIw"}
-      json: {identifier: "{email}", continueUri: "https://atcsports.io/"}
-      headers: {Origin: "https://atcsports.io", Referer: "https://atcsports.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAB0fvp8LL6gRD9FCI3KdT0wQ9gKw13iIw, page: 'https://atcsports.io/'}
     known: [test@test.com]
   - id: avocaty
     name: Avocaty
     site: avocaty.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBqsDq4gA0PBeBMBygrpCH3QDllC8HHCts"}
-      json: {identifier: "{email}", continueUri: "https://avocaty.io/"}
-      headers: {Origin: "https://avocaty.io", Referer: "https://avocaty.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBqsDq4gA0PBeBMBygrpCH3QDllC8HHCts, page: 'https://avocaty.io/'}
     known: [test@gmail.com]
   - id: mypips
     name: Mypips
     site: mypips.app
     category: finance
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyB_TlgEShaTgAEV9mulKZAjveQgDbO4bGg"}
-      json: {identifier: "{email}", continueUri: "https://mypips.app/"}
-      headers: {Origin: "https://mypips.app", Referer: "https://mypips.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyB_TlgEShaTgAEV9mulKZAjveQgDbO4bGg, page: 'https://mypips.app/'}
     known: [test@gmail.com]
   - id: ninabet3
     name: Ninabet3
     site: ninabet3.co
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAqAarNurSPONtQh-pGd4gTcwDuMyHwp0A"}
-      json: {identifier: "{email}", continueUri: "https://ninabet3.co/"}
-      headers: {Origin: "https://ninabet3.co", Referer: "https://ninabet3.co/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAqAarNurSPONtQh-pGd4gTcwDuMyHwp0A, page: 'https://ninabet3.co/'}
     known: [test@test.com]
   - id: showman
     name: Showman
     site: showman.app
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDF_U1rsnWuKU3MIXo9BtHRnz_qqMtbe88"}
-      json: {identifier: "{email}", continueUri: "https://showman.app/"}
-      headers: {Origin: "https://showman.app", Referer: "https://showman.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDF_U1rsnWuKU3MIXo9BtHRnz_qqMtbe88, page: 'https://showman.app/'}
     known: [test@gmail.com]
   - id: tuaagenda
     name: Tuaagenda
     site: tuaagenda.app
     category: work
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDZwv5FUA1Oo6m_BmFS8rE4_mz-2sw_Dss"}
-      json: {identifier: "{email}", continueUri: "https://tuaagenda.app/"}
-      headers: {Origin: "https://tuaagenda.app", Referer: "https://tuaagenda.app/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDZwv5FUA1Oo6m_BmFS8rE4_mz-2sw_Dss, page: 'https://tuaagenda.app/'}
     known: [test@gmail.com]
   - id: myaltea
     name: Myaltea
     site: myaltea.dev
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCyQD5cDMwudJ1qhQanoC7LfdaqQ9FUOrI"}
-      json: {identifier: "{email}", continueUri: "https://myaltea.dev/"}
-      headers: {Origin: "https://myaltea.dev", Referer: "https://myaltea.dev/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCyQD5cDMwudJ1qhQanoC7LfdaqQ9FUOrI, page: 'https://myaltea.dev/'}
     known: [test@gmail.com]
   - id: stabfish2
     name: Stabfish2
     site: stabfish2.io
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAz47-PTxnDXGOaM6x9vlWYZdSq-WKh9YY"}
-      json: {identifier: "{email}", continueUri: "https://stabfish2.io/"}
-      headers: {Origin: "https://stabfish2.io", Referer: "https://stabfish2.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAz47-PTxnDXGOaM6x9vlWYZdSq-WKh9YY, page: 'https://stabfish2.io/'}
     known: [test@gmail.com]
   - id: frosting
     name: Frosting
     site: frosting.ai
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDQgHU8BSR56-9bYmRwWtZxTdXe8TgS0t4"}
-      json: {identifier: "{email}", continueUri: "https://frosting.ai/"}
-      headers: {Origin: "https://frosting.ai", Referer: "https://frosting.ai/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDQgHU8BSR56-9bYmRwWtZxTdXe8TgS0t4, page: 'https://frosting.ai/'}
     known: [test@gmail.com]
   - id: condens
     name: Condens
     site: condens.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyARfGnDMYi5UMIW3PG_TncZpF388DB8XUM"}
-      json: {identifier: "{email}", continueUri: "https://condens.io/"}
-      headers: {Origin: "https://condens.io", Referer: "https://condens.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyARfGnDMYi5UMIW3PG_TncZpF388DB8XUM, page: 'https://condens.io/'}
     known: [test@gmail.com]
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: showzone
     name: Showzone
     site: showzone.gg
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBP05LYQbLsDUdMH0gazmeTimh2FtPSOEE"}
-      json: {identifier: "{email}", continueUri: "https://showzone.gg/"}
-      headers: {Origin: "https://showzone.gg", Referer: "https://showzone.gg/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBP05LYQbLsDUdMH0gazmeTimh2FtPSOEE, page: 'https://showzone.gg/'}
   - id: unscreen
     name: Unscreen
     site: unscreen.io
     category: tech
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCT4FEd1987Cmom_XbFugGNJQ0r7JrnMWU"}
-      json: {identifier: "{email}", continueUri: "https://unscreen.io/"}
-      headers: {Origin: "https://unscreen.io", Referer: "https://unscreen.io/"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCT4FEd1987Cmom_XbFugGNJQ0r7JrnMWU, page: 'https://unscreen.io/'}
   # AWS Cognito: the sign-in's SRP first step (InitiateAuth USER_SRP_AUTH) tells an existing account
   # (a PASSWORD_VERIFIER challenge, or unconfirmed/reset/disabled) from an unknown one (UserNotFound).
   # No password is sent, nothing is created, no code goes out; SRP_A is a fixed public value. Only pools
@@ -5147,61 +3680,26 @@ checks:
     name: Flickr
     site: flickr.com
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://cognito-idp.us-east-1.amazonaws.com/
-      headers: {Content-Type: application/x-amz-json-1.1, X-Amz-Target: AWSCognitoIdentityProviderService.InitiateAuth}
-      json: {AuthFlow: USER_SRP_AUTH, ClientId: "3ck15a1ov4f0d3o97vs3tbjb52", AuthParameters: {USERNAME: "{email}", SRP_A: "4198bdb75c8ca6b4d009614a79c9354d8040c02c1f39aa2ac1574b0574563f2b5d53596f2c8c531f930d16c0ffeb23f7793872eab92397ded7ae9d4f5b245acb64496c7d5593547d6792c32d4ad3f3b71ad058742979644ab4bd8a86c9833f980dd0a30f36854b8f910626e3da8871d0a693e0550a4978d3de9a9b62a526b9bc4d9d16f662bbf7a708492a0cc8fdad6775251045385825070f2cda30ac73784402e48e591dd1af129b32c408aa3c26e5c5478437187daa57876fc2ab17b0ed709b3eff4479ae0cec7065ff68004ae027ebb2230d4d582a116ec71ea7b82461e292a2de2d47fe88e0dbacbea45f9d4aa7ef436fd890e16d0f228945863de34b83"}}
-    registered:
-      - {json: ChallengeName, equals: PASSWORD_VERIFIER}
-      - {json: __type, contains: UserNotConfirmed}
-      - {json: __type, contains: PasswordResetRequired}
-      - {json: __type, contains: NotAuthorized}
-    not_registered: {json: __type, contains: UserNotFoundException}
+    cognito: {region: us-east-1, client: 3ck15a1ov4f0d3o97vs3tbjb52}
     known: [test@gmail.com]
   - id: tandem
     name: Tandem
     site: tandem.net
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA1cW1bIq3MBSVVVxt19dj4aEqemBvDwnI"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA1cW1bIq3MBSVVVxt19dj4aEqemBvDwnI, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   # Android apps with open Firebase, confirmed by a throwaway (from APK resources.arsc via Aptoide)
   - id: justalk
     name: JusTalk
     site: justalk.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA1VWZgnNww63f_FpTYNLW01nlRm88wy5k"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA1VWZgnNww63f_FpTYNLW01nlRm88wy5k, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: gtspeedclub
     name: "GT: Speed Club (racing game)"
     site: gt-club.firebaseapp.com
     category: gaming
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyD6D9jhsepBozRVajbEFuotNNU2v4IKfFg"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyD6D9jhsepBozRVajbEFuotNNU2v4IKfFg, page: 'http://localhost', headers: false}
     known: [test@gmail.com]
   - id: addictinggames
     name: Addicting Games
@@ -5226,194 +3724,74 @@ checks:
     name: Dust (Cyber Dust)
     site: dust.com
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyA3wepIhjrm7uwsZDTLySOXTtLtNM236k8"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyA3wepIhjrm7uwsZDTLySOXTtLtNM236k8, page: 'http://localhost', headers: false}
   - id: callcontrol
     name: Call Control
     site: callcontrol.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAIerQwq9c5hXizx9k_9tc0Y2yBsbkQ4vA"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAIerQwq9c5hXizx9k_9tc0Y2yBsbkQ4vA, page: 'http://localhost', headers: false}
   - id: truecontact
     name: TrueContact
     site: truecontact.me
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAkg_ZF1SI4Viq_A8RHNPj92ygs3afNM-k"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAkg_ZF1SI4Viq_A8RHNPj92ygs3afNM-k, page: 'http://localhost', headers: false}
   - id: mysms
     name: mysms
     site: mysms.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyAY_Tyni0EI_RqnOca7K22ODZhA45y_CtM"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyAY_Tyni0EI_RqnOca7K22ODZhA45y_CtM, page: 'http://localhost', headers: false}
   - id: wephone
     name: WePhone
     site: wephoneapp.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBCruhFJnOaXvgmu5_qy9Rci5MSCfvcpNk"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBCruhFJnOaXvgmu5_qy9Rci5MSCfvcpNk, page: 'http://localhost', headers: false}
   - id: whoscall
     name: Whoscall
     site: whoscall.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBhzb4Xt4z-rZM2VoVEGZY8wGaXwf-X928"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBhzb4Xt4z-rZM2VoVEGZY8wGaXwf-X928, page: 'http://localhost', headers: false}
   - id: privatesmsbox
     name: Private SMS Box
     site: privatesmsbox.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBK2JnUgq7kd_Ewa15Bh36sK5CXHikQ_UE"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBK2JnUgq7kd_Ewa15Bh36sK5CXHikQ_UE, page: 'http://localhost', headers: false}
   - id: freedompop
     name: FreedomPop
     site: freedompop.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBMIhWf4ZOhACgkzf7nJPokBNZ5bSTggKA"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBMIhWf4ZOhACgkzf7nJPokBNZ5bSTggKA, page: 'http://localhost', headers: false}
   - id: calleridfaker
     name: Caller ID Faker
     site: calleridfaker.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyBmlMJUPCmz_8btCzJ5jSIx5MjzeacJZ_w"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyBmlMJUPCmz_8btCzJ5jSIx5MjzeacJZ_w, page: 'http://localhost', headers: false}
   - id: callerlocation
     name: Caller Location (OnexSoftech)
     site: onexsoftech.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyC3uXqEYu0hA-qGSOesD5Ia_fkymuTOoVU"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyC3uXqEYu0hA-qGSOesD5Ia_fkymuTOoVU, page: 'http://localhost', headers: false}
   - id: corrlinks
     name: CorrLinks
     site: corrlinks.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyCk9tUYo55SpOqfHfwA3k7tFqi2ktv3w7s"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyCk9tUYo55SpOqfHfwA3k7tFqi2ktv3w7s, page: 'http://localhost', headers: false}
   - id: oto
     name: OTO Free Call
     site: openvacs.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDQwVwaHvAeWpYNr8QOwkm4-s4cx9ihYDY"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDQwVwaHvAeWpYNr8QOwkm4-s4cx9ihYDY, page: 'http://localhost', headers: false}
   - id: privacystar
     name: PrivacyStar
     site: privacystar.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDsXMnmzaUg4_cUdJ5NX_jzpsppGQ0XmiA"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDsXMnmzaUg4_cUdJ5NX_jzpsppGQ0XmiA, page: 'http://localhost', headers: false}
   - id: texty
     name: Texty
     site: texty.com
     category: communication
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDEg5p8MQVmhhovdsXZTVVJvmSmDqR8mGY"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDEg5p8MQVmhhovdsXZTVVJvmSmDqR8mGY, page: 'http://localhost', headers: false}
   - id: blabber
     name: Blabber Messenger
     site: getblabber.com
     category: social
-    method: signin
-    request:
-      method: POST
-      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
-      query: {key: "AIzaSyDxHjHNzIYBNdAJEQjlqfr3k_KTEt9p4jo"}
-      json: {identifier: "{email}", continueUri: "http://localhost"}
-    registered: {json: registered, equals: true}
-    not_registered: {json: registered, equals: false}
-    details: {Signs in with: signinMethods}
+    firebase: {key: AIzaSyDxHjHNzIYBNdAJEQjlqfr3k_KTEt9p4jo, page: 'http://localhost', headers: false}
