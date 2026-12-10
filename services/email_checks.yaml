@@ -4473,6 +4473,110 @@ checks:
       headers: {Origin: "https://trader.dev", Referer: "https://trader.dev/"}
     registered: {json: response.status, exists: true}
     not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+  - id: novu
+    name: Novu
+    site: novu.co
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.dashboard.novu.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://novu.co", Referer: "https://novu.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: 21st
+    name: 21St
+    site: 21st.dev
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.21st.dev/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://21st.dev", Referer: "https://21st.dev/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: doctronic
+    name: Doctronic
+    site: doctronic.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.www.doctronic.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://doctronic.ai", Referer: "https://doctronic.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: huntr
+    name: Huntr
+    site: huntr.co
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.huntr.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://huntr.co", Referer: "https://huntr.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: topdoctors
+    name: Topdoctors
+    site: topdoctors.com.co
+    category: health
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.topdoctors.com.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://topdoctors.com.co", Referer: "https://topdoctors.com.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: humanx
+    name: Humanx
+    site: humanx.co
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.humanx.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://humanx.co", Referer: "https://humanx.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@test.com]
+  - id: vinovest
+    name: Vinovest
+    site: vinovest.co
+    category: finance
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.vinovest.co/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://vinovest.co", Referer: "https://vinovest.co/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
+  - id: drafted
+    name: Drafted
+    site: drafted.ai
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://clerk.drafted.ai/v1/client/sign_ins?_clerk_js_version=5.0.0
+      form: {identifier: "{email}"}
+      headers: {Origin: "https://drafted.ai", Referer: "https://drafted.ai/"}
+    registered: {json: response.status, exists: true}
+    not_registered: {json: "errors[0].code", equals: form_identifier_not_found}
+    known: [test@gmail.com]
   # Clerk: POST /v1/client/sign_ins with an identifier (no code sent, nothing created). An existing
   # account returns a sign-in (response.status, e.g. needs_first_factor, with the masked email/phone in
   # the factors); an unknown one errors form_identifier_not_found. The host decodes from the pk_live key.
@@ -4597,6 +4701,246 @@ checks:
     registered: {json: registered, equals: true}
     not_registered: {json: registered, equals: false}
     details: {Signs in with: signinMethods}
+  - id: coddy
+    name: Coddy
+    site: coddy.tech
+    category: learning
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAChnj5RYaFTnQVkGeumL0GCiGODn4Fx_8"}
+      json: {identifier: "{email}", continueUri: "https://coddy.tech/"}
+      headers: {Origin: "https://coddy.tech", Referer: "https://coddy.tech/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: zcal
+    name: Zcal
+    site: zcal.co
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAFraqGCbjFN72LyOEWzR-naPQKiZ8pbdc"}
+      json: {identifier: "{email}", continueUri: "https://zcal.co/"}
+      headers: {Origin: "https://zcal.co", Referer: "https://zcal.co/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: fishingpoints
+    name: Fishingpoints
+    site: fishingpoints.app
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyBjFv6InVWUtITWkcecBbGp8Jali6WtCJM"}
+      json: {identifier: "{email}", continueUri: "https://fishingpoints.app/"}
+      headers: {Origin: "https://fishingpoints.app", Referer: "https://fishingpoints.app/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: medisearch
+    name: Medisearch
+    site: medisearch.io
+    category: health
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyCDvf-C3SN-tgUA7ouDwEHmkkeEM0dgYIw"}
+      json: {identifier: "{email}", continueUri: "https://medisearch.io/"}
+      headers: {Origin: "https://medisearch.io", Referer: "https://medisearch.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: thebulletin
+    name: Thebulletin
+    site: thebulletin.io
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyBWATlEnaoTsn00kYWTfIlO8r99ZHP-APs"}
+      json: {identifier: "{email}", continueUri: "https://thebulletin.io/"}
+      headers: {Origin: "https://thebulletin.io", Referer: "https://thebulletin.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: coworker
+    name: Coworker
+    site: coworker.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAe_7YyQYO64mG7_BwA4FTX3iaMShr_ZGs"}
+      json: {identifier: "{email}", continueUri: "https://coworker.ai/"}
+      headers: {Origin: "https://coworker.ai", Referer: "https://coworker.ai/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: atcsports
+    name: Atcsports
+    site: atcsports.io
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAB0fvp8LL6gRD9FCI3KdT0wQ9gKw13iIw"}
+      json: {identifier: "{email}", continueUri: "https://atcsports.io/"}
+      headers: {Origin: "https://atcsports.io", Referer: "https://atcsports.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@test.com]
+  - id: avocaty
+    name: Avocaty
+    site: avocaty.io
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyBqsDq4gA0PBeBMBygrpCH3QDllC8HHCts"}
+      json: {identifier: "{email}", continueUri: "https://avocaty.io/"}
+      headers: {Origin: "https://avocaty.io", Referer: "https://avocaty.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: mypips
+    name: Mypips
+    site: mypips.app
+    category: finance
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyB_TlgEShaTgAEV9mulKZAjveQgDbO4bGg"}
+      json: {identifier: "{email}", continueUri: "https://mypips.app/"}
+      headers: {Origin: "https://mypips.app", Referer: "https://mypips.app/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: ninabet3
+    name: Ninabet3
+    site: ninabet3.co
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAqAarNurSPONtQh-pGd4gTcwDuMyHwp0A"}
+      json: {identifier: "{email}", continueUri: "https://ninabet3.co/"}
+      headers: {Origin: "https://ninabet3.co", Referer: "https://ninabet3.co/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@test.com]
+  - id: showman
+    name: Showman
+    site: showman.app
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyDF_U1rsnWuKU3MIXo9BtHRnz_qqMtbe88"}
+      json: {identifier: "{email}", continueUri: "https://showman.app/"}
+      headers: {Origin: "https://showman.app", Referer: "https://showman.app/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: tuaagenda
+    name: Tuaagenda
+    site: tuaagenda.app
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyDZwv5FUA1Oo6m_BmFS8rE4_mz-2sw_Dss"}
+      json: {identifier: "{email}", continueUri: "https://tuaagenda.app/"}
+      headers: {Origin: "https://tuaagenda.app", Referer: "https://tuaagenda.app/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: myaltea
+    name: Myaltea
+    site: myaltea.dev
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyCyQD5cDMwudJ1qhQanoC7LfdaqQ9FUOrI"}
+      json: {identifier: "{email}", continueUri: "https://myaltea.dev/"}
+      headers: {Origin: "https://myaltea.dev", Referer: "https://myaltea.dev/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: stabfish2
+    name: Stabfish2
+    site: stabfish2.io
+    category: gaming
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyAz47-PTxnDXGOaM6x9vlWYZdSq-WKh9YY"}
+      json: {identifier: "{email}", continueUri: "https://stabfish2.io/"}
+      headers: {Origin: "https://stabfish2.io", Referer: "https://stabfish2.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: frosting
+    name: Frosting
+    site: frosting.ai
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyDQgHU8BSR56-9bYmRwWtZxTdXe8TgS0t4"}
+      json: {identifier: "{email}", continueUri: "https://frosting.ai/"}
+      headers: {Origin: "https://frosting.ai", Referer: "https://frosting.ai/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
+  - id: condens
+    name: Condens
+    site: condens.io
+    category: tech
+    method: signin
+    request:
+      method: POST
+      url: https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri
+      query: {key: "AIzaSyARfGnDMYi5UMIW3PG_TncZpF388DB8XUM"}
+      json: {identifier: "{email}", continueUri: "https://condens.io/"}
+      headers: {Origin: "https://condens.io", Referer: "https://condens.io/"}
+    registered: {json: registered, equals: true}
+    not_registered: {json: registered, equals: false}
+    details: {Signs in with: signinMethods}
+    known: [test@gmail.com]
   # AWS Cognito: the sign-in's SRP first step (InitiateAuth USER_SRP_AUTH) tells an existing account
   # (a PASSWORD_VERIFIER challenge, or unconfirmed/reset/disabled) from an unknown one (UserNotFound).
   # No password is sent, nothing is created, no code goes out; SRP_A is a fixed public value. Only pools
