@@ -29,16 +29,11 @@ _osint_service = None
 
 
 def get_osint_service() -> OSINTSearchService:
-    """Get or create OSINT service instance"""
+    """The OSINT service for the SerpAPI key now in Settings (none: DuckDuckGo only)"""
     global _osint_service
 
-    if _osint_service is None:
-        api_key = get_setting("SERPAPI_KEY")
-        if not api_key:
-            raise HTTPException(
-                status_code=500,
-                detail="SERPAPI_KEY not configured in environment variables"
-            )
+    api_key = get_setting("SERPAPI_KEY") or None
+    if _osint_service is None or _osint_service.serpapi_key != api_key:
         _osint_service = OSINTSearchService(api_key)
 
     return _osint_service
@@ -53,14 +48,15 @@ async def search_osint(request: SearchRequest):
     This endpoint generates appropriate dork queries based on the input type
     (username, email, phone, full name) and searches across specified engines.
 
-    **Cost**: Depends on SerpAPI pricing (typically ~0.01-0.05 USD per search)
+    **Cost**: DuckDuckGo is free; Google and Yandex go through SerpAPI (typically
+    ~0.01-0.05 USD per search) and need its key
 
     **Example**:
     ```json
     {
         "value": "john_doe",
         "input_type": "username",
-        "engines": ["google", "yandex"],
+        "engines": ["duckduckgo", "google"],
         "max_results_per_dork": 10,
         "rate_limit_delay": 1.0
     }
@@ -99,7 +95,8 @@ async def search_custom_dorks(request: CustomDorksRequest):
     This endpoint allows you to provide your own custom dork queries for more
     targeted searches. Each dork will be executed on all specified engines.
 
-    **Cost**: Depends on SerpAPI pricing (typically ~0.01-0.05 USD per search)
+    **Cost**: DuckDuckGo is free; Google and Yandex go through SerpAPI (typically
+    ~0.01-0.05 USD per search) and need its key
 
     **Example**:
     ```json
@@ -171,13 +168,11 @@ def get_dorks_preview(request: GetDorksRequest):
     You can then modify these and use the `/search/custom` endpoint.
     """
     try:
-        service = get_osint_service()
-
         # Convert enum values to service enums
         engines = [SearchEngine(engine.value) for engine in request.engines]
         input_type = InputType(request.input_type.value)
 
-        dorks = service.get_available_dorks(
+        dorks = OSINTSearchService.get_available_dorks(
             value=request.value,
             input_type=input_type,
             engines=engines
@@ -200,16 +195,21 @@ def get_dorks_preview(request: GetDorksRequest):
 @osint_router.get("/health")
 def health_check():
     """
-    Check if OSINT service is configured and ready
-
-    Returns service configuration status and API key presence
+    Which search providers are ready: DuckDuckGo always, SerpAPI (Google, Yandex)
+    only with its key
     """
-    api_key = get_setting("SERPAPI_KEY")
+    api_key = bool(get_setting("SERPAPI_KEY"))
 
     return {
-        "status": "healthy" if api_key else "misconfigured",
-        "api_key_configured": bool(api_key),
-        "message": "OSINT service is ready" if api_key else "SERPAPI_KEY not configured"
+        "status": "healthy",
+        "api_key_configured": api_key,
+        "providers": {
+            "duckduckgo": {"ready": True, "engines": ["duckduckgo"]},
+            "serpapi": {"ready": api_key, "engines": ["google", "yandex"],
+                        "message": None if api_key else "SerpAPI key not set"},
+        },
+        "message": "DuckDuckGo, Google and Yandex are ready" if api_key
+        else "DuckDuckGo is ready; Google and Yandex need a SerpAPI key",
     }
 
 
@@ -259,6 +259,10 @@ def get_service_info():
             {
                 "value": "yandex",
                 "description": "Yandex Search - Best for Russian/CIS content"
+            },
+            {
+                "value": "duckduckgo",
+                "description": "DuckDuckGo - Free, no key; rate-limits quick searches"
             }
         ],
         "dork_operators": [
@@ -277,8 +281,8 @@ def get_service_info():
             "note": "Higher delays reduce risk of rate limiting"
         },
         "cost_info": {
-            "note": "Costs depend on SerpAPI pricing",
-            "typical_cost_per_search": "$0.01 - $0.05 USD",
+            "note": "DuckDuckGo is free; Google and Yandex cost one SerpAPI search per dork",
+            "typical_cost_per_search": "$0.01 - $0.05 USD (SerpAPI)",
             "free_preview": "Use /dorks/preview to see queries before searching"
         }
     }

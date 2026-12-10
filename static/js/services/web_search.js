@@ -20,35 +20,30 @@ document.addEventListener('DOMContentLoaded', function () {
     const errorToast = document.getElementById('errorToast');
     const errorMessage = document.getElementById('errorMessage');
     const errorClose = document.getElementById('errorClose');
-    // const healthBadge = document.getElementById('healthBadge');
-    const healthDot = document.getElementById('healthDot');
-    const healthText = document.getElementById('healthText');
 
     let currentPreviewData = null;
 
+    // Google and Yandex run through SerpAPI (paid), DuckDuckGo needs no key
+    const PAID_ENGINES = new Set(['google', 'yandex']);
+    const ENGINE_NAMES = { google: 'Google', yandex: 'Yandex', duckduckgo: 'DuckDuckGo' };
+    const ENGINE_ICONS = { google: 'magnifying-glass', yandex: 'globe', duckduckgo: 'shield-halved' };
+
     // --- Health Check ---
-    // async function checkHealth() {
-    //     try {
-    //         const res = await fetch('/web/health');
-    //         const data = await res.json();
-    //         healthBadge.classList.remove('hidden');
-    //         if (data.status === 'healthy') {
-    //             healthBadge.classList.add('border-green-800', 'text-green-400');
-    //             healthDot.classList.add('bg-green-400');
-    //             healthText.textContent = 'Service ready';
-    //         } else {
-    //             healthBadge.classList.add('border-red-800', 'text-red-400');
-    //             healthDot.classList.add('bg-red-400');
-    //             healthText.textContent = 'SERPAPI key not configured';
-    //         }
-    //     } catch (e) {
-    //         healthBadge.classList.remove('hidden');
-    //         healthBadge.classList.add('border-red-800', 'text-red-400');
-    //         healthDot.classList.add('bg-red-400');
-    //         healthText.textContent = 'Service unavailable';
-    //     }
-    // }
-    // checkHealth();
+    // Without a SerpAPI key, DuckDuckGo is the engine that can run: pick it instead of Google
+    async function checkHealth() {
+        try {
+            const res = await fetch('/web/health');
+            const data = await res.json();
+            if (data.api_key_configured) return;
+            document.querySelectorAll('.engine-checkbox').forEach((cb) => {
+                cb.checked = cb.value === 'duckduckgo';
+            });
+            document.getElementById('serpapiNote').classList.remove('hidden');
+            updatePreviewButton();
+        } catch (e) {
+            // keep the engines as they are
+        }
+    }
 
     // --- Input Validation ---
     function updatePreviewButton() {
@@ -63,6 +58,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.engine-checkbox').forEach((cb) => {
         cb.addEventListener('change', updatePreviewButton);
     });
+    checkHealth();
 
     // --- Error Handling ---
     function showError(msg) {
@@ -130,9 +126,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Manual search in the browser: free, and sees results SerpAPI misses (logged-in views, images)
     function engineUrl(engine, dork) {
-        return engine === 'yandex'
-            ? `https://yandex.com/search/?text=${encodeURIComponent(dork)}`
-            : `https://www.google.com/search?q=${encodeURIComponent(dork)}`;
+        if (engine === 'yandex') return `https://yandex.com/search/?text=${encodeURIComponent(dork)}`;
+        if (engine === 'duckduckgo') return `https://duckduckgo.com/?q=${encodeURIComponent(dork)}`;
+        return `https://www.google.com/search?q=${encodeURIComponent(dork)}`;
     }
 
     // --- Render Preview ---
@@ -146,7 +142,7 @@ document.addEventListener('DOMContentLoaded', function () {
             engineBlock.className = 'space-y-2';
             engineBlock.innerHTML = `
                 <div class="flex items-center gap-2 mb-3">
-                    <i class="${faIcon(engine === 'google' ? 'magnifying-glass' : 'globe')} w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
+                    <i class="${faIcon(ENGINE_ICONS[engine] || 'globe')} w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                     <h4 class="text-sm font-bold uppercase tracking-wider text-gray-300">${escapeHtml(engine)}</h4>
                     <span class="text-xs text-gray-500">${dorks.length} dorks</span>
                 </div>
@@ -159,7 +155,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="flex-1 bg-gray-800 border border-gray-700/50 rounded-lg px-4 py-2.5 text-sm text-gray-300 overflow-x-auto whitespace-nowrap">
                         <code>${escapeHtml(dork)}</code>
                     </div>
-                    <a href="${escapeAttr(engineUrl(engine, dork))}" target="_blank" rel="noopener noreferrer" class="shrink-0 p-2 rounded-lg bg-gray-800/50 border border-gray-700/50 hover:bg-gray-800 transition-colors" title="Open in ${escapeAttr(engine)} (free)">
+                    <a href="${escapeAttr(engineUrl(engine, dork))}" target="_blank" rel="noopener noreferrer" class="shrink-0 p-2 rounded-lg bg-gray-800/50 border border-gray-700/50 hover:bg-gray-800 transition-colors" title="Open in ${escapeAttr(ENGINE_NAMES[engine] || engine)} (free)">
                         <i class="fas fa-arrow-up-right-from-square w-4 text-gray-400 text-[14px] text-center" aria-hidden="true"></i>
                     </a>
                     <button class="copy-dork-btn shrink-0 p-2 rounded-lg bg-gray-800/50 border border-gray-700/50 hover:bg-gray-800 transition-colors" data-dork="${escapeAttr(dork)}" title="Copy dork">
@@ -172,8 +168,16 @@ document.addEventListener('DOMContentLoaded', function () {
             dorksContainer.appendChild(engineBlock);
         }
 
-        const total = Object.values(dorksByEngine).reduce((n, d) => n + d.length, 0);
-        runSearchButton.innerHTML = `<i class="fas fa-play w-4 text-[14px] text-center" aria-hidden="true"></i> Run all via SerpAPI <span class="text-xs text-yellow-300/80">(${total} searches)</span>`;
+        // "Run all on DuckDuckGo and via SerpAPI (13 paid searches)"
+        const engines = Object.keys(dorksByEngine);
+        const paid = engines.filter((e) => PAID_ENGINES.has(e)).reduce((n, e) => n + dorksByEngine[e].length, 0);
+        const places = [];
+        if (engines.includes('duckduckgo')) places.push('on DuckDuckGo');
+        if (paid) places.push('via SerpAPI');
+        const count = paid
+            ? `<span class="text-xs text-yellow-300/80">(${paid} paid searches)</span>`
+            : `<span class="text-xs text-gray-400">(free)</span>`;
+        runSearchButton.innerHTML = `<i class="fas fa-play w-4 text-[14px] text-center" aria-hidden="true"></i> Run all ${places.join(' and ')} ${count}`;
         previewPanel.classList.remove('hidden');
         bindCopyButtons();
     }
@@ -319,15 +323,20 @@ document.addEventListener('DOMContentLoaded', function () {
         // Results
         resultsContainer.innerHTML = '';
 
-        // Failed dorks (quota exhausted, invalid key...) - explain empty or partial results
+        // Failed dorks (quota exhausted, invalid key, rate limited...) and engines that
+        // couldn't run (no SerpAPI key) - explain empty or partial results
         const errors = data.errors || [];
         if (errors.length) {
             const reasons = [...new Set(errors.map((e) => e.error))];
+            const failed = errors.filter((e) => e.dork).length;
+            const heading = failed
+                ? `${failed} of ${data.dorks_executed || failed} searches failed`
+                : 'Some engines were skipped';
             resultsContainer.insertAdjacentHTML(
                 'beforeend',
                 `
                 <div class="bg-yellow-900/30 border border-yellow-700/60 rounded-lg p-4 text-sm text-yellow-100 mb-4">
-                    <p class="font-semibold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${errors.length} of ${data.dorks_executed || errors.length} searches failed</p>
+                    <p class="font-semibold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${heading}</p>
                     ${reasons
                         .slice(0, 3)
                         .map((r) => `<p class="text-yellow-200/80 break-words">${escapeHtml(r)}</p>`)

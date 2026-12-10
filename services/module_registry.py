@@ -43,6 +43,9 @@ class Module:
     speed: str = "fast"              # fast (<10s) / medium (<1 min) / slow (minutes)
     keys: list[str] = field(default_factory=list)          # required settings
     optional_keys: list[str] = field(default_factory=list)
+    # a setting that makes the module paid once set, with what it then costs
+    # (web dorking runs Google through SerpAPI with its key, DuckDuckGo without)
+    paid_with: Optional[tuple[str, str]] = None
     tools: list[str] = field(default_factory=list)          # settings that name executables
     optional_tools: list[str] = field(default_factory=list)  # executables that only add results
     needs_telegram: bool = False
@@ -59,6 +62,11 @@ class Module:
 
 
 SAVED_SERVICE = {"whois_history": "whois", "ip_info": "ip", "phone_info": "phone"}
+
+
+def _dork_engines() -> list[str]:
+    """Google through SerpAPI when its key is set, else DuckDuckGo (free)."""
+    return ["google"] if get_setting("SERPAPI_KEY") else ["duckduckgo"]
 
 
 def _q(name: str) -> Callable[[str], dict[str, Any]]:
@@ -145,12 +153,13 @@ MODULES: list[Module] = [
     Module("ip_info", "IP address info", "/ip", "location-dot",
            {"ip": RunSpec("GET", "/api/ip/lookup", _q("ip"))},
            optional_keys=["IPINFO_API_TOKEN", "ABUSEIPDB_API_KEY", "SHODAN_API_KEY"], prefill={"input": "#ipInput"}),
-    Module("web_search", "Web dorking (SerpAPI)", "/websearch", "magnifying-glass",
+    Module("web_search", "Web dorking", "/websearch", "magnifying-glass",
            {t: RunSpec("POST", "/web/search",
-                       (lambda kind: lambda v: {"json": {"value": v, "input_type": kind, "engines": ["google"]}})(k))
+                       (lambda kind: lambda v: {"json": {"value": v, "input_type": kind, "engines": _dork_engines()}})(k))
             for t, k in (("email", "email"), ("username", "username"), ("phone", "phone"), ("name", "full_name"),
                          ("text", "full_name"))},
-           cost=PAID, cost_note="SerpAPI searches (one per dork)", speed="medium", keys=["SERPAPI_KEY"],
+           cost_note="DuckDuckGo, free; paid only through SerpAPI", speed="medium", optional_keys=["SERPAPI_KEY"],
+           paid_with=("SERPAPI_KEY", "Google through SerpAPI (one search per dork)"),
            prefill={"input": "#searchInput"}),
 ]
 
@@ -270,6 +279,7 @@ async def module_status(module: Module) -> dict[str, Any]:
                        "/plugins" if module.plugin else "/settings") for problem in module.extra_problems()]
     problems = [fix["problem"] for fix in fixes]
     missing_optional = [k for k in module.optional_keys if not get_setting(k)]
+    paid = bool(module.paid_with and get_setting(module.paid_with[0]))
     missing_optional += [t for t in module.optional_tools if _tool_available(t)]
     return {
         "id": module.id,
@@ -277,8 +287,8 @@ async def module_status(module: Module) -> dict[str, Any]:
         "page": module.page,
         "icon": module.icon,
         "accepts": sorted(module.accepts),
-        "cost": module.cost,
-        "cost_note": module.cost_note,
+        "cost": PAID if paid else module.cost,
+        "cost_note": module.paid_with[1] if paid else module.cost_note,
         "speed": module.speed,
         "ready": not problems,
         "problems": problems,

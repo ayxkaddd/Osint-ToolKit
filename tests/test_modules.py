@@ -147,15 +147,124 @@ def test_ns_reads_the_list_and_its_errors(monkeypatch):
 
 # ---- web dorking ----
 
+def _no_wait(monkeypatch, ws):
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(ws.asyncio, "sleep", lambda seconds: real_sleep(0))
+
+
 def test_a_failed_dork_says_why_without_the_key(monkeypatch):
     from services import web_search_service as ws
     _mock_client(monkeypatch, ws, lambda r: httpx.Response(429, json={"error": "Your account has run out of searches."}))
-    executor = ws.SearchExecutor("SERP-SECRET")
-    real_sleep = asyncio.sleep
-    monkeypatch.setattr(ws.asyncio, "sleep", lambda seconds: real_sleep(0))
-    [result] = asyncio.run(executor.search_multiple(["\"jdoe\""], ws.SearchEngine.GOOGLE))
-    assert result["error"] == "SerpAPI: Your account has run out of searches."
-    assert "SERP-SECRET" not in json.dumps(result)
+    _no_wait(monkeypatch, ws)
+    found = asyncio.run(ws.OSINTSearchService("SERP-SECRET").search_custom_dorks(["\"jdoe\""], [ws.SearchEngine.GOOGLE]))
+    assert found["errors"] == [{"dork": "\"jdoe\"", "engine": "google",
+                                "error": "SerpAPI: Your account has run out of searches."}]
+    assert "SERP-SECRET" not in json.dumps(found)
+
+
+# html.duckduckgo.com's page, cut down: results link through /l/?uddg=, ads through y.js
+DDG_PAGE = """<div class="serp__results"><div id="links" class="results">
+<div class="result results_links results_links_deep result--ad"><div class="links_main links_deep result__body">
+<h2 class="result__title"><a class="result__a" href="https://duckduckgo.com/y.js?ad_domain=shop.test&amp;u3=x">Buy jdoe</a></h2>
+<a class="result__snippet" href="https://duckduckgo.com/y.js?ad_domain=shop.test">An ad</a></div></div>
+<div class="result results_links results_links_deep web-result "><div class="links_main links_deep result__body">
+<h2 class="result__title"><a rel="nofollow" class="result__a"
+ href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fjdoe&amp;rut=abc">jdoe (J. Doe) · GitHub</a></h2>
+<a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fjdoe"><b>jdoe</b> has 12
+ repositories available. Contact: jdoe@example.org</a></div></div>
+<div class="result results_links results_links_deep web-result "><div class="links_main links_deep result__body">
+<h2 class="result__title"><a rel="nofollow" class="result__a" href="https://forum.example.org/u/jdoe">jdoe - Forum</a></h2>
+</div></div>
+</div></div>"""
+
+
+class _FakeBrowser:
+    """Stands in for BrowserClient: answer(url) -> (status, page)."""
+
+    def __init__(self, answer, asked=None):
+        self.answer, self.asked = answer, asked if asked is not None else []
+
+    async def get(self, url):
+        from utils.browser_client import BrowserResponse
+        self.asked.append(url)
+        status, page = self.answer(url)
+        return BrowserResponse(status_code=status, headers={}, content=page.encode())
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+
+def _fake_duckduckgo(monkeypatch, ws, answer, asked=None):
+    monkeypatch.setattr(ws, "BrowserClient", lambda **kw: _FakeBrowser(answer, asked))
+    _no_wait(monkeypatch, ws)
+
+
+def test_web_dorking_without_a_key_searches_duckduckgo(monkeypatch):
+    from services import web_search_service as ws
+    asked = []
+    _fake_duckduckgo(monkeypatch, ws, lambda url: (200, DDG_PAGE if "&s=" not in url
+                                                   else "<div class=no-results>No results.</div>"), asked)
+    found = asyncio.run(ws.OSINTSearchService().search_custom_dorks(["\"jdoe\""], [ws.SearchEngine.DUCKDUCKGO]))
+    assert found["errors"] == []
+    assert [(r["url"], r["position"]) for r in found["results"]] == [
+        ("https://github.com/jdoe", 1), ("https://forum.example.org/u/jdoe", 2)]
+    first = found["results"][0]
+    assert first["title"] == "jdoe (J. Doe) · GitHub"
+    assert first["snippet"] == "jdoe has 12 repositories available. Contact: jdoe@example.org"
+    assert (first["engine"], first["dork"]) == ("duckduckgo", "\"jdoe\"")
+    # the HTML page, then the next page, which had nothing new
+    assert asked == ["https://duckduckgo.com/html/?q=%22jdoe%22",
+                     "https://duckduckgo.com/html/?q=%22jdoe%22&s=10&dc=11"]
+
+
+def test_duckduckgo_rate_limit_is_a_readable_error_per_dork(monkeypatch):
+    from services import web_search_service as ws
+    bot_check = '<form id="challenge-form"></form><script src="/anomaly.js?sv=html&cc=sre"></script>'
+    _fake_duckduckgo(monkeypatch, ws, lambda url: (202, bot_check))
+    found = asyncio.run(ws.OSINTSearchService().search_custom_dorks(["a", "b"], [ws.SearchEngine.DUCKDUCKGO]))
+    assert found["dorks_executed"] == 2 and found["results"] == []
+    assert [e["dork"] for e in found["errors"]] == ["a", "b"]
+    assert {e["error"] for e in found["errors"]} == {ws.DuckDuckGoProvider.RATE_LIMITED}
+
+
+def test_duckduckgo_dorks_have_no_yandex_operators_or_or():
+    from services import web_search_service as ws
+    import re
+    for kind, value in ((ws.InputType.USERNAME, "jdoe"), (ws.InputType.FULL_NAME, "John Doe"),
+                        (ws.InputType.EMAIL, "jdoe@example.org"), (ws.InputType.PHONE, "+14155550123")):
+        dorks = ws.OSINTSearchService.get_available_dorks(value, kind, [ws.SearchEngine.DUCKDUCKGO])["duckduckgo"]
+        assert dorks
+        for dork in dorks:
+            operators = re.sub(r'"[^"]*"', '""', dork)  # a quoted phone may have brackets
+            assert not re.search(r"(?<!in)(url|title):|mime:| \| | OR |[()]", operators), dork
+
+
+def test_google_without_a_key_is_skipped_with_a_reason(monkeypatch):
+    from services import web_search_service as ws
+    _fake_duckduckgo(monkeypatch, ws, lambda url: (200, DDG_PAGE))
+    found = asyncio.run(ws.OSINTSearchService().search_custom_dorks(
+        ["jdoe"], [ws.SearchEngine.GOOGLE, ws.SearchEngine.DUCKDUCKGO], max_results_per_dork=2))
+    assert found["errors"] == [{"dork": None, "engine": "google", "error": "Google needs a SerpAPI key (Settings)"}]
+    assert found["dorks_executed"] == 1 and found["total_results"] == 2
+
+
+def test_web_dorking_is_free_until_a_serpapi_key_is_set(client, monkeypatch):
+    from services import module_registry
+    settings = {}
+    monkeypatch.setattr(module_registry, "get_setting", lambda key, default=None: settings.get(key, default))
+    module = module_registry.MODULES_BY_ID["web_search"]
+    status = asyncio.run(module_registry.module_status(module))
+    assert (status["ready"], status["cost"]) == (True, "free")
+    assert module.accepts["username"].build("jdoe")["json"]["engines"] == ["duckduckgo"]
+    settings["SERPAPI_KEY"] = "k"
+    status = asyncio.run(module_registry.module_status(module))
+    assert status["cost"] == "paid"
+    assert module.accepts["username"].build("jdoe")["json"]["engines"] == ["google"]
+    assert client.post("/web/dorks/preview", json={"value": "jdoe", "input_type": "username",
+                                                    "engines": ["duckduckgo"]}).status_code == 200
 
 
 # ---- face search ----

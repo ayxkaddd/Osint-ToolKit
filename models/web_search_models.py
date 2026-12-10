@@ -11,6 +11,7 @@ class SearchEngineEnum(str, Enum):
     """Search engine options"""
     GOOGLE = "google"
     YANDEX = "yandex"
+    DUCKDUCKGO = "duckduckgo"
 
 
 class InputTypeEnum(str, Enum):
