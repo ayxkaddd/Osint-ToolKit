@@ -1170,9 +1170,10 @@ function mailboxIcon(provider, email, size = 'w-4 h-4') {
     const name = escapeHtml(provider || domain);
     const fallback = `<span class="text-[11px] uppercase tracking-wide text-gray-500 shrink-0"${domain ? ' hidden' : ''}>${name}</span>`;
     if (!domain) return fallback;
-    const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-    return `<img src="${escapeAttr(src)}" alt="${name}" title="${name}" loading="lazy" referrerpolicy="no-referrer"
-        class="${size} shrink-0 rounded-sm bg-white/95 p-px" data-img-error="mailboxIconFailed">${fallback}`;
+    // Through the toolkit's own icon cache (icon.horse, crisp and de-whited), not straight to Google
+    const src = `/api/oi/icon/${encodeURIComponent(domain)}`;
+    return `<img src="${escapeAttr(src)}" alt="${name}" title="${name}" loading="lazy"
+        class="${size} shrink-0 rounded-sm object-contain" data-img-error="mailboxIconFailed">${fallback}`;
 }
 window.mailboxIcon = mailboxIcon;
 
