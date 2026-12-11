@@ -144,7 +144,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -1049,3 +1049,33 @@ def test_flickr_adds_the_profile_found_by_the_address(monkeypatch):
     broken = FakeClient(lambda m, url, *a: _response(200, {"ChallengeName": "PASSWORD_VERIFIER"})
                         if "cognito-idp" in url else _response(503, "<html>down</html>"))
     assert _run(_check("flickr"), "jane@example.com", broken).status == REGISTERED
+
+
+def test_gitlab_with_a_token_finds_the_account_by_its_public_email(monkeypatch):
+    _with_settings(monkeypatch)
+    assert _run(_check("gitlab"), "jane@example.com", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, GITLAB_TOKEN="glpat-abc")
+    users = {7: {"id": 7, "username": "janed", "name": "Jane Doe", "public_email": "Jane@Example.com",
+                 "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/7/avatar.png", "state": "active",
+                 "bio": "", "location": "Kyiv", "linkedin": "janedoe", "created_at": "2016-03-01T10:00:00.000Z",
+                 "web_url": "https://gitlab.com/janed", "followers": 0},
+             8: {"id": 8, "username": "jane", "name": "jane@example.com fan", "public_email": "",
+                 "avatar_url": "https://secure.gravatar.com/avatar/x?s=80&d=identicon"}}
+
+    def answer(method, url, body, form):
+        if "/users?" in url:
+            return _response(200, [{"id": 8}, {"id": 7}] if "jane" in url else [])
+        return _response(200, users[int(url.rsplit("/", 1)[1])])
+    client = FakeClient(answer)
+    found = _run(_check("gitlab"), "jane@example.com", client)
+    assert client.asked[0]["headers"]["PRIVATE-TOKEN"] == "glpat-abc"
+    assert found.status == REGISTERED and found.url == "https://gitlab.com/janed"
+    assert found.details == {"Username": "janed", "Name": "Jane Doe", "Location": "Kyiv", "LinkedIn": "janedoe",
+                             "Picture": "https://gitlab.com/uploads/-/system/user/avatar/7/avatar.png",
+                             "Joined": "2016-03-01", "User ID": 7}
+    # only a name matched: not this address
+    users[7]["public_email"] = ""
+    assert _run(_check("gitlab"), "jane@example.com", client).status == NOT_REGISTERED
+    assert _run(_check("gitlab"), "nobody@example.com", client).status == NOT_REGISTERED
+    refused = _run(_check("gitlab"), "jane@example.com", FakeClient(lambda *a: _response(401, {"message": "401"})))
+    assert refused.status == ERROR and "read_user" in refused.reason

@@ -105,6 +105,11 @@
         "OSINT"
       ],
       "settings": {
+        "GITLAB_TOKEN": {
+          "type": "password",
+          "label": "GitLab token (optional)",
+          "help": "For the GitLab account that shows the address as its public email: its username, name, picture, bio, place, work and links. A basic personal access token with only the read_user scope (gitlab.com, Preferences, Access tokens). Without it GitLab isn't asked."
+        },
         "EMAIL_BREACHES": {
           "type": "checkbox",
           "default": "true",

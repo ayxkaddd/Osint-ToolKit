@@ -929,6 +929,61 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
                   url=f"https://www.duolingo.com/profile/{quote(str(username))}" if username else None)
 
 
+
+GITLAB_API = "https://gitlab.com/api/v4"
+GITLAB_PROFILE = (("Name", "name"), ("Pronouns", "pronouns"), ("Bio", "bio"), ("Location", "location"),
+                  ("Job", "job_title"), ("Organization", "organization"), ("Website", "website_url"),
+                  ("LinkedIn", "linkedin"), ("X (Twitter)", "twitter"), ("Discord", "discord"),
+                  ("Mastodon", "mastodon"), ("GitHub", "github"), ("Followers", "followers"))
+
+
+async def gitlab(email: str, http: BrowserClient) -> Answer:
+    """With the operator's GitLab token (GITLAB_TOKEN, a basic token with read_user), the account
+    that shows the address as its public email: GitLab's user search matches the whole address
+    there (a private one isn't found), then the account's public profile."""
+    token = _bearer(get_setting("GITLAB_TOKEN"))
+    if not token:
+        return Answer(SKIPPED, "Needs a GitLab token (Settings, Email accounts)")
+    headers = {"PRIVATE-TOKEN": token, "Accept": "application/json"}
+
+    async def get(path: str) -> Any:
+        response = await http.get(GITLAB_API + path, headers=headers)
+        if response.status_code in (401, 403):
+            raise CheckError("GitLab refused the token: make a basic one with the read_user scope "
+                             "and put it in GITLAB_TOKEN in Settings")
+        if response.status_code == 429:
+            raise CheckError("Rate limited by GitLab - try again in a minute")
+        if response.status_code != 200:
+            raise _unexpected(response, "GitLab")
+        try:
+            return json.loads(response.content)
+        except ValueError:
+            raise _unexpected(response, "GitLab") from None
+
+    wanted = email.strip().lower()
+    found = await get("/users?per_page=5&search=" + quote(wanted, safe="@"))
+    user = None
+    for item in (found if isinstance(found, list) else [])[:3]:
+        if not isinstance(item, dict) or not str(item.get("id") or "").isdigit():
+            continue
+        candidate = await get(f"/users/{item['id']}")
+        # the search also matches names; the profile's public email says it is this address
+        if isinstance(candidate, dict) and str(candidate.get("public_email") or "").strip().lower() == wanted:
+            user = candidate
+            break
+    if not user:
+        return Answer(NOT_REGISTERED)
+    picture = str(user.get("avatar_url") or "")
+    if "gravatar.com" in picture and "d=identicon" in picture:      # a pattern GitLab draws, not a photo
+        picture = ""
+    details: dict[str, Any] = {"Username": user.get("username"), "Picture": picture or None}
+    details.update({label: user.get(key) for label, key in GITLAB_PROFILE})
+    details.update({"Joined": _as_date(user.get("created_at")), "User ID": user.get("id"),
+                    "State": user.get("state") if user.get("state") not in (None, "active") else None,
+                    "Bot": True if user.get("bot") else None})
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {}, 0)},
+                  url=user.get("web_url") or f"https://gitlab.com/{quote(str(user.get('username')))}")
+
 # Stripe's payment form asks this when an address is typed (Stripe.js, Stripe's Android SDK), with a
 # merchant's public key: Substack's, from its homepage. Any live key works; when Stripe refuses it, the
 # check says so and needs a new one from a site's pages.
@@ -1244,6 +1299,8 @@ CODE_CHECKS = [
     Check("teams", "Microsoft Teams", "teams.microsoft.com", "work", "signin", teams, direct=True,
           self_test=False, note="With your Teams token: the name, organisation and availability behind "
                                 "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
+          note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
           note="With your Duolingo session: the account's username, name, picture, streak and courses"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
