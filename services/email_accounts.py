@@ -933,9 +933,22 @@ def _duo_expired(response: BrowserResponse) -> None:
         raise _unexpected(response, "Duolingo")
 
 
+def _duo_picture(url: Any) -> Optional[str]:
+    """A loadable avatar URL. Duolingo's built-avatar render URLs (…/static/render/…) 400 unless a
+    size is appended, and its photo avatars can be protocol-relative; both are fixed here."""
+    url = str(url or "").strip()
+    if not url:
+        return None
+    if url.startswith("//"):
+        url = "https:" + url
+    if "/static/render/" in url and not re.search(r"/(small|medium|large|xlarge)$", url):
+        url = url.rstrip("/") + "/xlarge"
+    return url
+
+
 def _duo_profile(prof: dict) -> Answer:
     """A merged profile (the contact match plus the account's public fields) as a registered answer."""
-    picture = str(prof.get("picture") or "")
+    picture = _duo_picture(prof.get("picture")) or ""
     name = prof.get("name")
     if isinstance(name, str) and (not name.strip() or set(name.strip()) <= {"?"}):
         name = None                                        # Duolingo shows "???" for a nameless account

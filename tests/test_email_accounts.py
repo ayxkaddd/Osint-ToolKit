@@ -1086,6 +1086,17 @@ def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
     assert not any(a["method"] == "POST" for a in cached.asked)
 
 
+def test_duolingo_avatar_url_is_made_loadable():
+    render = ("https://d3gq3s1iyyx31w.cloudfront.net/static/render/bg/BackgroundColor-13/Body-4/"
+              "SkinTone-7/Wrinkles-0")
+    # a built-avatar render URL 400s bare: a size is appended so it loads
+    assert email_accounts._duo_picture(render) == render + "/xlarge"
+    # already sized -> left alone; protocol-relative photo -> https added; empty -> None
+    assert email_accounts._duo_picture(render + "/large") == render + "/large"
+    assert email_accounts._duo_picture("//simg-ssl.duolingo.com/a/b.png") == "https://simg-ssl.duolingo.com/a/b.png"
+    assert email_accounts._duo_picture("") is None
+
+
 def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
