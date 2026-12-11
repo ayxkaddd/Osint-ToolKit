@@ -569,7 +569,8 @@ const WEB_PROFILE_COUNTS =
 const WEB_PROFILE_PICTURE = /(image|avatar|photo|picture|pic|banner|cover|icon|logo|thumbnail)/i;
 const WEB_PROFILE_SHOWN = 6;
 
-// The account's picture; else, or when it doesn't load, the site's icon, else its letters
+// The account's picture; else, or when it doesn't load, the site's icon (siteIconFailed: then
+// Google's, then a globe)
 function webAccountMark(a) {
     let host = '';
     try {
@@ -577,14 +578,9 @@ function webAccountMark(a) {
     } catch {
         host = '';
     }
-    const letters = `<span class="${host ? 'hidden' : ''} text-xs font-bold text-gray-800">${escapeHtml(
-        String(a.site || '')
-            .replace(/[^\p{L}\p{N}]/gu, '')
-            .slice(0, 2)
-            .toUpperCase() || '?'
-    )}</span>`;
+    const src = host ? `/api/oi/icon/${encodeURIComponent(host)}` : SITE_ICON_PLACEHOLDER;
     const icon = `<div class="${a.picture ? 'hidden' : 'flex'} w-12 h-12 rounded-full bg-gray-100 border border-gray-700 items-center justify-center" title="No profile picture">
-        ${host ? `<img src="/api/oi/icon/${encodeURIComponent(host)}" alt="" loading="lazy" class="w-6 h-6 object-contain" data-img-error="siteIconFailed">` : ''}${letters}</div>`;
+        <img src="${escapeAttr(src)}" alt="" loading="lazy" class="w-6 h-6 object-contain" data-img-error="siteIconFailed"></div>`;
     const picture = a.picture
         ? `<img src="${escapeAttr(safeUrl(a.picture))}" alt="" referrerpolicy="no-referrer" data-image-view="" data-image-title="Profile picture" data-img-error="siteIconFailed" class="w-12 h-12 rounded-full object-cover border border-gray-700 cursor-zoom-in">`
         : '';
@@ -1163,24 +1159,16 @@ function renderDnsRecon(data) {
         </div>`;
 }
 
-// An email provider's icon (the favicon of the address's domain), named in its tooltip;
-// the name shows as text instead when the icon doesn't load
+// An email provider's icon (the favicon of the address's domain), named in its tooltip: through
+// the toolkit's own icon cache (icon.horse, crisp and de-whited), then Google's, then a globe
 function mailboxIcon(provider, email, size = 'w-4 h-4') {
     const domain = String(email || '').split('@')[1] || '';
     const name = escapeHtml(provider || domain);
-    const fallback = `<span class="text-[11px] uppercase tracking-wide text-gray-500 shrink-0"${domain ? ' hidden' : ''}>${name}</span>`;
-    if (!domain) return fallback;
-    // Through the toolkit's own icon cache (icon.horse, crisp and de-whited), not straight to Google
-    const src = `/api/oi/icon/${encodeURIComponent(domain)}`;
-    return `<img src="${escapeAttr(src)}" alt="${name}" title="${name}" loading="lazy"
-        class="${size} shrink-0 rounded-sm object-contain" data-img-error="mailboxIconFailed">${fallback}`;
+    const src = domain ? `/api/oi/icon/${encodeURIComponent(domain)}` : SITE_ICON_PLACEHOLDER;
+    return `<img src="${escapeAttr(src)}" alt="" title="${name}" loading="lazy"
+        class="${size} shrink-0 rounded-sm object-contain" data-img-error="siteIconFailed">`;
 }
 window.mailboxIcon = mailboxIcon;
-
-function mailboxIconFailed(img) {
-    img.nextElementSibling.hidden = false;
-    img.remove();
-}
 
 // ----------------- Email accounts -----------------
 // The sites an email address is registered on (services/email_accounts.py), also the page's
@@ -2605,4 +2593,4 @@ async function oathnetDownload(url, filename) {
     }
 }
 
-registerActions({ mailboxIconFailed, imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });
+registerActions({ imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });
