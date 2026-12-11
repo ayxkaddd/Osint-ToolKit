@@ -1122,6 +1122,20 @@ checks:
     category: gaming
     firebase: {key: AIzaSyAaIBAquQ353tlQ8Nnh-9dvL-xlgUxu-9Y, page: 'http://localhost', headers: false}
     known: [test@test.com]
+  - id: quizizz
+    name: Quizizz
+    site: quizizz.com
+    category: learning
+    method: signin
+    note: Quizizz (now Wayground); the login's own "is this email available" check
+    request:
+      url: https://wayground.com/_authserver/public/public/v1/user/availability
+      query: {email: "{email}"}
+      headers: {Origin: https://wayground.com, Referer: https://wayground.com/login}
+    registered: {json: data.avail, equals: false}
+    not_registered: {json: data.avail, equals: true}
+    details: {Corporate SSO: 'data[isCorporateSSOLinked=true].isCorporateSSOLinked'}
+    known: [test@gmail.com, test@test.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com

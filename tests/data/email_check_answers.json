@@ -4998,5 +4998,23 @@
     "registered": false
    }
   ]
+ },
+ "quizizz": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "avail": false
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "avail": true
+    }
+   }
+  ]
  }
 }
