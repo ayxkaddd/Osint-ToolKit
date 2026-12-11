@@ -1045,10 +1045,15 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
             return _duo_profile(prof)
         if attempt < DUOLINGO_POLLS - 1:
             await asyncio.sleep(DUOLINGO_POLL_WAIT)
-    # no new match: the account may not allow being found by its contacts, or indexing hasn't caught up
+    # No new match. Duolingo keeps synced contacts forever (no delete), so an address already synced to
+    # this account can't be re-detected - which is why a session that has looked up a lot goes stale.
+    if before:
+        raise CheckError(f"Duolingo didn't match it. This session account already has {len(before)} "
+                         "synced contact(s): an address synced to it before can't be matched again "
+                         "(Duolingo never forgets a synced contact). Use a fresh throwaway Duolingo "
+                         "account to look this address up.")
     raise CheckError("Duolingo didn't match the address to an account - it may not allow being found "
-                     "by contacts, or (on a stale session) its matching has stopped; try a fresh "
-                     "throwaway Duolingo account in Settings")
+                     "by contacts (a per-account privacy setting), or its matching hasn't caught up yet")
 
 
 
