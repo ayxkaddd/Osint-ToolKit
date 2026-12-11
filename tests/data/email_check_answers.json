@@ -4886,5 +4886,117 @@
    404,
    "<title>Error 404 (Not Found)!!1</title>"
   ]
+ },
+ "magic": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "portaly": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "kyte": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "dreamborn": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "gondola": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "coefont": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "gethookup": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "hoplay": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
  }
 }

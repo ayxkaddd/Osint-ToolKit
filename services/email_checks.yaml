@@ -1072,6 +1072,56 @@ checks:
     category: dating
     firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
+  # Found by the overnight domain/APK scan (December 2026), each confirmed with a throwaway address
+  - id: magic
+    name: Magic
+    site: magic.ly
+    category: social
+    firebase: {key: AIzaSyDLekCimK5i0b1P8dSSTt_vMFvsgNcZkQI, page: 'https://magic.ly/'}
+    known: [test@gmail.com]
+  - id: portaly
+    name: Portaly
+    site: portaly.cc
+    category: social
+    firebase: {key: AIzaSyBoGsX5nv7EXwB4IV37Jwxzmz3QMbvhtpI, page: 'https://portaly.cc/'}
+    known: [test@test.com]
+  - id: kyte
+    name: Kyte
+    site: kyte.site
+    category: shopping
+    firebase: {key: AIzaSyCHlwYuK7iI6Vdp8kecx5Br1T3w-acPBBw, page: 'https://kyte.site/'}
+    known: [test@gmail.com]
+  - id: dreamborn
+    name: Dreamborn
+    site: dreamborn.ink
+    category: gaming
+    firebase: {key: AIzaSyBKtYUafFcgqlYmUTz6HTRKuJhJsHHRPsU, page: 'https://dreamborn.ink/'}
+    known: [test@hotmail.com]
+  - id: gondola
+    name: Gondola
+    site: gondola.cc
+    category: other
+    firebase: {key: AIzaSyBov3Ig0EbTSM-R4ZDAz7Y9Zttivcedb3g, page: 'https://gondola.cc/'}
+    known: [test@gmail.com]
+  - id: coefont
+    name: CoeFont
+    site: coefont.cloud
+    category: tech
+    firebase: {key: AIzaSyB6hVR2Wd56drainYJpkO_slko5GMPIrtY, page: 'https://coefont.cloud/'}
+    known: [example@gmail.com]
+  # Android apps: the Firebase key is restricted to the app, so Origin/Referer are left off (headers: false)
+  - id: gethookup
+    name: Casual Dating
+    site: gethookup.app
+    category: dating
+    firebase: {key: AIzaSyDDqPWaIr79kaJoND4kRwiHsv_DlchkfM8, page: 'http://localhost', headers: false}
+    known: [test@gmail.com]
+  - id: hoplay
+    name: Hoplay
+    site: hoplay.online
+    category: gaming
+    firebase: {key: AIzaSyAaIBAquQ353tlQ8Nnh-9dvL-xlgUxu-9Y, page: 'http://localhost', headers: false}
+    known: [test@test.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com
