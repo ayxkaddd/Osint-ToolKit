@@ -904,8 +904,8 @@ DUOLINGO_UA = "Duodroid/5.141.7 Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Buil
 DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
-DUOLINGO_POLLS = 8                                          # reads of the associations, ~2 s apart
-DUOLINGO_POLL_WAIT = 2.0
+DUOLINGO_POLLS = 5                                          # reads of the associations, ~1 s apart
+DUOLINGO_POLL_WAIT = 1.0                                    # a real match lands in ~0-1 s, so this is plenty
 
 
 def _duo_uid(token: str) -> Optional[int]:
