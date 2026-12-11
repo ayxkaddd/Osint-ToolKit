@@ -891,19 +891,20 @@ async def teams(email: str, http: BrowserClient) -> Answer:
 
 # Duolingo removed the find-by-email lookup (it answers empty for everyone now). What still works is
 # contact sync, the app's "find friends from your contacts": upload the address (hashed as the app
-# does), and an account that allows being found by its contacts comes back as a recommendation with
-# reason "contact". Read the profile from it, remember it, and drop the recommendation again.
+# does), and an account that allows being found by its contacts shows up as a direct match on
+# /contacts/associations (fast and clean - the recommendations endpoint answers the same but lags a
+# minute and mixes in IP-based suggestions, so it isn't used). The match's id gives the full profile.
 DUOLINGO_CONTACTS = "https://android-api-cf.duolingo.com/contacts"
-DUOLINGO_RECS = ("https://www.duolingo.com/2017-06-30/friends/users/{uid}/recommendations"
-                 "?filterUsers=true&pageSize=50&uiLanguage=en")
-DUOLINGO_DISMISS = "https://www.duolingo.com/2017-06-30/users/{uid}/recommendations/{rid}"
+DUOLINGO_ASSOC = "https://android-api-cf.duolingo.com/contacts/associations"
+DUOLINGO_USER = ("https://www.duolingo.com/2017-06-30/users/{id}?fields=username,name,picture,"
+                 "totalXp,streak,creationDate,courses,hasPlus,location,bio")
 DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile
-DUOLINGO_POLLS = 8                                          # reads of the recommendations, ~2 s apart
+DUOLINGO_POLLS = 8                                          # reads of the associations, ~2 s apart
 DUOLINGO_POLL_WAIT = 2.0
 
 
 def _duo_uid(token: str) -> Optional[int]:
-    """The account's own id, from the jwt's ``sub`` (the recommendations are read for it)."""
+    """The account's own id, from the jwt's ``sub``."""
     try:
         payload = token.split(".")[1]
         payload += "=" * (-len(payload) % 4)
@@ -919,18 +920,29 @@ def _duo_hash(email: str) -> str:
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()[-16:]
 
 
-def _duo_profile(summary: dict) -> Answer:
-    """A recommendation's ``userSummary`` as a registered answer."""
-    picture = str(summary.get("picture") or "")
-    name = summary.get("name")
+def _duo_expired(response: BrowserResponse) -> None:
+    if response.status_code in (401, 403):
+        raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
+                         "the jwt_token cookie into DUOLINGO_JWT in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "Duolingo")
+
+
+def _duo_profile(prof: dict) -> Answer:
+    """A merged profile (the contact match plus the account's public fields) as a registered answer."""
+    picture = str(prof.get("picture") or "")
+    name = prof.get("name")
     if isinstance(name, str) and (not name.strip() or set(name.strip()) <= {"?"}):
         name = None                                        # Duolingo shows "???" for a nameless account
-    details = {"Username": summary.get("username"), "Name": name,
+    courses = [f"{c.get('title')} ({c.get('xp')} XP)" if c.get("xp") else str(c.get("title"))
+               for c in prof.get("courses") or [] if isinstance(c, dict) and c.get("title")]
+    details = {"Username": prof.get("username"), "Name": name, "Location": prof.get("location"),
+               "Bio": prof.get("bio"),
                "Picture": picture if picture and not STOCK_PICTURE.search(picture) else None,
-               "Total XP": summary.get("totalXp"), "Monthly XP": summary.get("monthlyXp"),
-               "Verified": True if summary.get("isVerified") else None,
-               "Super": True if summary.get("hasPlus") else None, "User ID": summary.get("id")}
-    username = summary.get("username")
+               "Joined": _as_date(prof.get("creationDate")), "Streak": prof.get("streak"),
+               "Total XP": prof.get("totalXp"), "Courses": courses[:8] or None,
+               "Super": True if prof.get("hasPlus") else None, "User ID": prof.get("id")}
+    username = prof.get("username")
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], 0)},
                   url=f"https://www.duolingo.com/profile/{quote(str(username))}" if username else None)
 
@@ -942,12 +954,12 @@ def _duo_cache_get(key: str) -> Optional[dict]:
         return None
 
 
-def _duo_cache_put(key: str, summary: dict) -> None:
+def _duo_cache_put(key: str, prof: dict) -> None:
     try:
         data = json.loads(DUOLINGO_CACHE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
-    data[key] = summary
+    data[key] = prof
     try:
         DUOLINGO_CACHE.parent.mkdir(parents=True, exist_ok=True)
         DUOLINGO_CACHE.write_text(json.dumps(data), encoding="utf-8")
@@ -955,41 +967,49 @@ def _duo_cache_put(key: str, summary: dict) -> None:
         pass
 
 
-async def _duo_contact_matches(http: BrowserClient, uid: int, headers: dict) -> dict[int, dict]:
-    """The accounts Duolingo recommends because they match an uploaded contact (reason ``contact``,
-    a direct match), by id -> userSummary."""
-    response = await http.get(DUOLINGO_RECS.format(uid=uid), headers=headers)
-    if response.status_code in (401, 403):
-        raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
-                         "the jwt_token cookie into DUOLINGO_JWT in Settings")
-    if response.status_code != 200:
-        raise _unexpected(response, "Duolingo")
+async def _duo_associations(http: BrowserClient, headers: dict) -> dict[int, dict]:
+    """The accounts matched to a synced contact (``/contacts/associations``, direct matches only),
+    by id -> the association entry. This updates right after an upload, unlike recommendations."""
+    response = await http.get(DUOLINGO_ASSOC, headers=headers)
+    _duo_expired(response)
     try:
-        recs = json.loads(response.text).get("recommendations") or []
+        items = json.loads(response.text).get("associations") or []
     except (ValueError, AttributeError):
         raise _unexpected(response, "Duolingo") from None
     out = {}
-    for rec in recs:
-        if not isinstance(rec, dict) or rec.get("recommendationReason") != "contact":
-            continue
-        if not (rec.get("recommendationDetails") or {}).get("isDirectMatch"):
-            continue
-        summary = rec.get("userSummary")
-        if isinstance(summary, dict) and summary.get("id") is not None:
-            out[int(summary["id"])] = summary
+    for a in items:
+        if isinstance(a, dict) and a.get("is_direct_match") and a.get("user_id") is not None:
+            out[int(a["user_id"])] = a
     return out
+
+
+async def _duo_full_profile(http: BrowserClient, assoc: dict, headers: dict) -> dict:
+    """The matched account's public profile (XP, streak, courses, join date), merged over the names
+    and picture the association already gives. The association alone is enough if the fetch fails."""
+    prof = {"id": assoc.get("user_id"), "username": assoc.get("user_name"),
+            "name": assoc.get("display_name"), "picture": assoc.get("picture")}
+    try:
+        response = await http.get(DUOLINGO_USER.format(id=quote(str(assoc.get("user_id")))), headers=headers)
+        if response.status_code == 200:
+            full = json.loads(response.text)
+            if isinstance(full, dict):
+                prof.update({k: v for k, v in full.items() if v not in (None, "", [])})
+    except (ValueError, RequestError, RequestTimeout):
+        pass
+    return prof
 
 
 async def duolingo(email: str, http: BrowserClient) -> Answer:
     """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the account
     the address belongs to, through Duolingo's contact sync: the address is uploaded as a contact
-    (hashed as the app does) and an account that allows being found by its contacts comes back as a
-    recommendation with reason "contact", carrying its public profile (username, name, picture, XP).
+    (hashed as the app does) and an account that allows being found by its contacts shows up as a
+    direct match on /contacts/associations, whose public profile (username, name, picture, XP,
+    streak, courses) is then read by its id.
 
-    Contact matches are sticky and can't be deleted one by one, so which account the address matched
-    is told apart by taking only the match that is *new* after this upload (the ones already there
-    are left alone). A match is remembered so the address isn't uploaded again. Use a FRESH throwaway
-    Duolingo account for the session: a heavily used one stops returning matches, and a clean account
+    Contact matches are sticky and can't be removed one by one, so which account the address matched
+    is told apart by taking only the match that is *new* after this upload (ones already synced are
+    left alone). A match is remembered so the address isn't uploaded again. Use a FRESH throwaway
+    Duolingo account for the session: a heavily used one stops returning matches, and a clean one
     keeps the "new match" reading unambiguous. Duolingo may suggest your account to the owner in
     return, another reason to keep it a throwaway."""
     token = _bearer(get_setting("DUOLINGO_JWT"))
@@ -1004,7 +1024,7 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     if cached is not None:
         return _duo_profile(cached)
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    before = set(await _duo_contact_matches(http, uid, headers))
+    before = set(await _duo_associations(http, headers))
     # upload the one address, the way the Android app syncs a contact book (no account is created,
     # no code is sent; the owner may later see this session suggested to them)
     body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
@@ -1017,17 +1037,12 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     if upload.status_code >= 400:
         raise _unexpected(upload, "Duolingo")
     for attempt in range(DUOLINGO_POLLS):
-        matches = await _duo_contact_matches(http, uid, headers)
-        new = [summary for rid, summary in matches.items() if rid not in before]
+        matches = await _duo_associations(http, headers)
+        new = [assoc for rid, assoc in matches.items() if rid not in before]
         if new:
-            summary = new[0]
-            _duo_cache_put(key, summary)
-            # drop this recommendation again so it isn't counted as a stale match next time (best effort)
-            try:
-                await http.request("DELETE", DUOLINGO_DISMISS.format(uid=uid, rid=summary.get("id")), headers=headers)
-            except (RequestError, RequestTimeout):
-                pass
-            return _duo_profile(summary)
+            prof = await _duo_full_profile(http, new[0], headers)
+            _duo_cache_put(key, prof)
+            return _duo_profile(prof)
         if attempt < DUOLINGO_POLLS - 1:
             await asyncio.sleep(DUOLINGO_POLL_WAIT)
     # no new match: the account may not allow being found by its contacts, or indexing hasn't caught up
@@ -1410,8 +1425,8 @@ CODE_CHECKS = [
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
-          note="With your Duolingo session (use a throwaway one): the account found by syncing the "
-               "address as a contact - username, name, picture, XP; the owner may see your account suggested"),
+          note="With your Duolingo session (use a FRESH throwaway one): the account found by syncing the "
+               "address as a contact - username, name, picture, XP, streak; the owner may see your account suggested"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),

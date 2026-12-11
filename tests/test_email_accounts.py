@@ -971,35 +971,33 @@ def _duo_jwt(sub=290380859557903):
     return f"eyJ0.{body}.sig"
 
 
-def _duo_rec(uid, reason="contact", direct=True, **summary):
-    return {"recommendationReason": reason, "recommendationDetails": {"isDirectMatch": direct},
-            "userId": uid, "userSummary": {"id": uid, **summary}}
+def _duo_assoc(uid, user_name, display_name=None, picture=None):
+    return {"user_id": uid, "user_name": user_name, "display_name": display_name,
+            "picture": picture, "is_direct_match": True, "common_contacts_score": 0.0}
 
 
-def _duo_client(known=None, match=None):
-    """Models Duolingo contact sync: /contacts POST replaces the synced hashes, a contact matches
-    only while its hash is synced and not dismissed, and a reverse_contact always shows as noise.
-    ``known`` maps an address hash to the account it belongs to."""
-    match = match or {"id": 123, "username": "jdoe42", "name": "John",
-                      "picture": "https://simg-ssl.duolingo.com/x.png", "totalXp": 5000, "monthlyXp": 400,
-                      "isVerified": True, "hasPlus": False}
-    known = known if known is not None else {email_accounts._duo_hash("jane@mail.test"): match}
-    state = {"synced": set(), "dismissed": set(), "posts": 0}
+def _duo_client(known=None, profiles=None):
+    """Models Duolingo contact sync: /contacts POST adds the synced hashes; an account whose hash is
+    synced shows on /contacts/associations as a direct match; /users/<id> returns its public profile.
+    ``known`` maps an address hash to the account's association entry; ``profiles`` maps id -> extra
+    profile fields (XP, courses, ...)."""
+    known = known if known is not None else {
+        email_accounts._duo_hash("jane@mail.test"): _duo_assoc(123, "jdoe42", "John",
+                                                               "https://simg-ssl.duolingo.com/x.png")}
+    profiles = profiles if profiles is not None else {123: {"totalXp": 5000, "streak": 30,
+                                                           "courses": [{"title": "Spanish", "xp": 4000}]}}
+    state = {"synced": set(), "posts": 0}
 
     def answer(method, url, body, form):
         if method == "POST" and "/contacts" in url:
             state["posts"] += 1
-            state["synced"] = {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
+            state["synced"] |= {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
             return _response(200, {})
-        if method == "DELETE":
-            state.setdefault("deleted", []).append(url)
-            state["dismissed"].add(int(url.rsplit("/", 1)[1]))
-            return _response(204, "")
-        if "/recommendations" in url:
-            recs = [_duo_rec(acct["id"], **{k: v for k, v in acct.items() if k != "id"})
-                    for h, acct in known.items() if h in state["synced"] and acct["id"] not in state["dismissed"]]
-            recs.append(_duo_rec(777, reason="reverse_contact", username="notme"))
-            return _response(200, {"recommendations": recs})
+        if "/contacts/associations" in url:
+            return _response(200, {"associations": [a for h, a in known.items() if h in state["synced"]]})
+        if "/users/" in url:                                  # the profile fetch by id
+            uid = int(url.split("/users/")[1].split("?")[0])
+            return _response(200, {"id": uid, **profiles.get(uid, {})})
         return _response(404, "")
     return FakeClient(answer), state
 
@@ -1011,23 +1009,21 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
 
-    # a stale match from an earlier upload is already present; the new upload must be told apart
-    stale = {"id": 555, "username": "staleguy"}
-    client, state = _duo_client(known={email_accounts._duo_hash("jane@mail.test"): {"id": 123, "username": "jdoe42",
-                                        "name": "John", "picture": "https://simg-ssl.duolingo.com/x.png",
-                                        "totalXp": 5000, "monthlyXp": 400, "isVerified": True},
-                                       "oldhash": stale})
+    # a stale match from an earlier upload is already synced; the new upload must be told apart
+    known = {email_accounts._duo_hash("jane@mail.test"): _duo_assoc(123, "jdoe42", "John",
+                                                                   "https://simg-ssl.duolingo.com/x.png"),
+             "oldhash": _duo_assoc(555, "staleguy")}
+    client, state = _duo_client(known=known)
     state["synced"].add("oldhash")                    # staleguy already matched before this lookup
     answer = _run(_check("duolingo"), "Jane@Mail.test", client)
     assert answer.status == REGISTERED and answer.url == "https://www.duolingo.com/profile/jdoe42"
     assert answer.details == {"Username": "jdoe42", "Name": "John",
-                              "Picture": "https://simg-ssl.duolingo.com/x.png", "Total XP": 5000,
-                              "Monthly XP": 400, "Verified": True, "User ID": 123}
-    # it uploaded the address hashed as the app does, and dismissed only its own new match (not staleguy)
+                              "Picture": "https://simg-ssl.duolingo.com/x.png", "Streak": 30,
+                              "Total XP": 5000, "Courses": ["Spanish (4000 XP)"], "User ID": 123}
+    # it uploaded the address hashed as the app does; staleguy (already synced) was never returned
     upload = next(a for a in client.asked if a["method"] == "POST")
     assert upload["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
     assert upload["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
-    assert state["dismissed"] == {123}
 
     # a second lookup of the same address is served from the cache: no upload at all
     cached_client, _ = _duo_client()
