@@ -965,24 +965,79 @@ def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
     assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
 
 
-def test_duolingo_with_a_session_returns_the_profile(monkeypatch):
+def _duo_jwt(sub=290380859557903):
+    import base64
+    body = base64.urlsafe_b64encode(json.dumps({"sub": sub}).encode()).decode().rstrip("=")
+    return f"eyJ0.{body}.sig"
+
+
+def _duo_rec(uid, reason="contact", direct=True, **summary):
+    return {"recommendationReason": reason, "recommendationDetails": {"isDirectMatch": direct},
+            "userId": uid, "userSummary": {"id": uid, **summary}}
+
+
+def _duo_client(match_after_posts=1, match=None):
+    """Recommendations start with one unrelated contact; after the Nth /contacts POST the match
+    appears. Records the POST body and any DELETE."""
+    match = match or {"username": "jdoe42", "name": "John", "picture": "https://simg-ssl.duolingo.com/x.png",
+                      "totalXp": 5000, "monthlyXp": 400, "isVerified": True, "hasPlus": False}
+    state = {"posts": 0}
+
+    def answer(method, url, body, form):
+        if method == "POST" and "/contacts" in url:
+            state["posts"] += 1
+            return _response(200, {})
+        if method == "DELETE":
+            state["deleted"] = url
+            return _response(204, "")
+        if "/recommendations" in url:                       # a GET read
+            recs = [_duo_rec(999, username="someoneelse")]
+            if state["posts"] >= match_after_posts:
+                recs.append(_duo_rec(123, **match))
+            recs.append(_duo_rec(777, reason="reverse_contact", username="notme"))
+            return _response(200, {"recommendations": recs})
+        return _response(404, "")
+    return FakeClient(answer), state
+
+
+def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch)
-    assert _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
-    _with_settings(monkeypatch, DUOLINGO_JWT="eyJ0.a.b")
-    user = {"id": 123, "username": "jdoe42", "name": "John", "picture": "//simg-ssl.duolingo.com/ssr-avatars/123/SSR-x",
-            "creationDate": 1420070400, "streak": 30, "totalXp": 5000, "hasPlus": False,
-            "courses": [{"title": "Spanish", "xp": 4000}, {"title": "French", "xp": 0}]}
-    client = FakeClient(lambda m, url, b, f: _response(200, {"users": [] if "nobody" in url else [user]}))
-    answer = _run(_check("duolingo"), "j.doe@mail.test", client)
-    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.a.b"
-    assert answer.url == "https://www.duolingo.com/profile/jdoe42"
+    assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
+
+    client, state = _duo_client()
+    answer = _run(_check("duolingo"), "Jane@Mail.test", client)
+    assert answer.status == REGISTERED and answer.url == "https://www.duolingo.com/profile/jdoe42"
     assert answer.details == {"Username": "jdoe42", "Name": "John",
-                              "Picture": "https://simg-ssl.duolingo.com/ssr-avatars/123/SSR-x/xlarge",
-                              "Joined": "2015-01-01", "Streak": 30, "Total XP": 5000,
-                              "Courses": ["Spanish (4000 XP)", "French"], "User ID": 123}
-    assert _run(_check("duolingo"), "nobody@mail.test", client).status == NOT_REGISTERED
-    expired = _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(401, "")))
+                              "Picture": "https://simg-ssl.duolingo.com/x.png", "Total XP": 5000,
+                              "Monthly XP": 400, "Verified": True, "User ID": 123}
+    # it uploaded the address hashed as the app does, and dropped the recommendation afterwards
+    post = next(a for a in client.asked if a["method"] == "POST")
+    assert post["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
+    assert post["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
+    assert state["deleted"].endswith("/recommendations/123")
+
+    # a second lookup of the same address is served from the cache: no upload
+    cached_client, _ = _duo_client()
+    again = _run(_check("duolingo"), "jane@mail.test", cached_client)
+    assert again.status == REGISTERED and again.details["Username"] == "jdoe42"
+    assert not any(a["method"] == "POST" for a in cached_client.asked)
+
+
+def test_duolingo_reports_when_no_account_matches(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
+    client, _ = _duo_client(match_after_posts=99)            # never appears
+    answer = _run(_check("duolingo"), "nobody@mail.test", client)
+    assert answer.status == ERROR and "didn't match" in answer.reason
+    expired = _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(401, "")))
     assert expired.status == ERROR and "expired" in expired.reason
+    # a garbled token (no sub) is a clear error, not a silent miss
+    _with_settings(monkeypatch, DUOLINGO_JWT="not-a-jwt")
+    assert _run(_check("duolingo"), "j@mail.test", client).status == ERROR
 
 
 def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
