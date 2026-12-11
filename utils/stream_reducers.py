@@ -121,6 +121,8 @@ def reduce_email_accounts(events: list[Any]) -> dict[str, Any]:
             else:
                 entry = {k: data.get(k) for k in ("id", "name", "site", "reason") if data.get(k)}
                 out["checks"].setdefault(data.get("status") or "error", []).append(entry)
+        elif kind == "breaches":
+            out["breaches"] = data
         elif kind == "completed":
             stats.update(duration=data.get("duration"), completed=True)
     out["accounts"].sort(key=lambda a: str(a.get("name") or "").lower())

@@ -561,6 +561,158 @@ function renderShareLink(d) {
     return `<div class="grid grid-cols-1 ${rows.length > 1 ? 'xl:grid-cols-2' : ''} gap-4">${rows.map(shareLinkCard).join('')}</div>${skipped}`;
 }
 
+// A linked account's profile fields (site_contacts.read_account) by what they are
+const WEB_PROFILE_NAME = ['fullname', 'full_name', 'name', 'display_name', 'displayName', 'first_name', 'real_name'];
+const WEB_PROFILE_ABOUT = ['description', 'bio', 'biography', 'about', 'about_me', 'summary', 'headline', 'tagline'];
+const WEB_PROFILE_COUNTS =
+    /^(followers|following|posts|friends|subscribers|likes|public_repos|repos|videos|reviews)(_count)?$/i;
+const WEB_PROFILE_PICTURE = /(image|avatar|photo|picture|pic|banner|cover|icon|logo|thumbnail)/i;
+const WEB_PROFILE_SHOWN = 6;
+
+// The account's picture; else, or when it doesn't load, the site's icon (siteIconFailed: then
+// Google's, then a globe)
+function webAccountMark(a) {
+    let host = '';
+    try {
+        host = new URL(a.url).hostname.replace(/^www\./, '');
+    } catch {
+        host = '';
+    }
+    const src = host ? `/api/oi/icon/${encodeURIComponent(host)}` : SITE_ICON_PLACEHOLDER;
+    const icon = `<div class="${a.picture ? 'hidden' : 'flex'} w-12 h-12 rounded-full bg-gray-100 border border-gray-700 items-center justify-center" title="No profile picture">
+        <img src="${escapeAttr(src)}" alt="" loading="lazy" class="w-6 h-6 object-contain" data-img-error="siteIconFailed"></div>`;
+    const picture = a.picture
+        ? `<img src="${escapeAttr(safeUrl(a.picture))}" alt="" referrerpolicy="no-referrer" data-image-view="" data-image-title="Profile picture" data-img-error="siteIconFailed" class="w-12 h-12 rounded-full object-cover border border-gray-700 cursor-zoom-in">`
+        : '';
+    return `<div class="shrink-0">${picture}${icon}</div>`;
+}
+
+const WEB_PROFILE_URL = /https?:\/\/[^\s"',[\]]+/g;
+
+// The addresses in a field that holds only links (one, a list, or a list written out as
+// text, the last one cut off by the profile's length limit); null for any other field
+function webProfileLinks(value) {
+    const text = String(value);
+    const urls = text.match(WEB_PROFILE_URL);
+    if (!urls || text.replace(WEB_PROFILE_URL, '').replace(/[\s"',[\]…]/g, '')) return null;
+    return [...new Set(urls.filter((u) => !u.endsWith('…')))];
+}
+
+// A link as its site's icon (opens it) beside the address as a pivot chip
+function webProfileLink(url) {
+    let host = '';
+    let label = url;
+    try {
+        const u = new URL(url);
+        host = u.hostname.replace(/^www\./, '');
+        label = `${host}${u.pathname}${u.search}`.replace(/\/$/, '');
+    } catch {
+        host = '';
+    }
+    if (label.length > 48) label = `${label.slice(0, 47)}…`;
+    const fallback = `<i class="fas fa-link text-[10px] text-gray-500${host ? ' hidden' : ''}"></i>`;
+    return `<span class="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+        <a href="${escapeAttr(safeUrl(url))}" target="_blank" rel="noopener noreferrer" title="Open ${escapeAttr(url)}" class="w-4 h-4 shrink-0 flex items-center justify-center">${host ? `<img src="/api/oi/icon/${encodeURIComponent(host)}" alt="" loading="lazy" class="w-3.5 h-3.5 rounded-sm" data-img-error="siteIconFailed">` : ''}${fallback}</a>${pivotChip('url', url, label)}</span>`;
+}
+
+function webProfileValue(key, value) {
+    const text = String(value);
+    const links = webProfileLinks(text);
+    if (links?.length === 1) return webProfileLink(links[0]);
+    return text.length > 160 ? pivotInText(text) : pivotField(key, text);
+}
+
+const webProfileLabel = (key) =>
+    key
+        .replace(/_/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .toLowerCase();
+
+// A site the website links to, as username search shows a found profile
+function webAccountCard(a) {
+    const p = a.profile || {};
+    const pick = (keys) => keys.find((k) => p[k]);
+    const nameKey = pick(
+        WEB_PROFILE_NAME.filter(
+            (k) =>
+                String(p[k] || '')
+                    .replace(/^@/, '')
+                    .toLowerCase() !== String(a.name).toLowerCase()
+        )
+    );
+    const aboutKey = pick(WEB_PROFILE_ABOUT);
+    const name = nameKey ? String(p[nameKey]) : '';
+    const counts = Object.keys(p).filter((k) => WEB_PROFILE_COUNTS.test(k) && Number.isFinite(Number(p[k])));
+    const compact = new Intl.NumberFormat('en', { notation: 'compact' });
+    const stats = counts
+        .map(
+            (k) =>
+                `<span class="tag" title="${escapeAttr(`${Number(p[k]).toLocaleString()} ${k}`)}">${escapeHtml(compact.format(Number(p[k])))} ${escapeHtml(k.replace(/_count$/i, '').replace(/_/g, ' '))}</span>`
+        )
+        .join('');
+    // what the card doesn't show already: the handle, the picture, the address of the profile
+    let rest = Object.entries(p).filter(
+        ([k, v]) =>
+            k !== nameKey &&
+            k !== aboutKey &&
+            !counts.includes(k) &&
+            !WEB_PROFILE_PICTURE.test(k) &&
+            String(v).replace(/^@/, '').toLowerCase() !== String(a.name).toLowerCase() &&
+            String(v).replace(/\/$/, '') !== String(a.url).replace(/\/$/, '')
+    );
+    const field = ([k, v]) =>
+        `<div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 text-xs"><div class="text-gray-500 truncate" title="${escapeAttr(k)}">${escapeHtml(webProfileLabel(k))}</div><div class="text-gray-200 break-words min-w-0">${webProfileValue(k, v)}</div></div>`;
+    // fields with several links get a block of their own, after the others
+    const linkLists = rest
+        .map(([k, v]) => [k, webProfileLinks(v)])
+        .filter(([, links]) => links?.length > 1)
+        .map(([k, links]) => {
+            const list = (shown) =>
+                `<div class="flex flex-wrap gap-x-3 gap-y-1">${shown.map(webProfileLink).join('')}</div>`;
+            return `<div class="text-xs space-y-1">
+                <div class="text-gray-500">${escapeHtml(webProfileLabel(k))} <span class="text-gray-600">${links.length}</span></div>
+                ${list(links.slice(0, WEB_PROFILE_SHOWN))}
+                ${links.length > WEB_PROFILE_SHOWN ? `<details><summary class="cursor-pointer text-gray-500 hover:text-gray-300">${links.length - WEB_PROFILE_SHOWN} more</summary><div class="mt-1">${list(links.slice(WEB_PROFILE_SHOWN))}</div></details>` : ''}
+            </div>`;
+        })
+        .join('');
+    rest = rest.filter(([, v]) => !(webProfileLinks(v)?.length > 1));
+    const fields = rest.length
+        ? `<div class="space-y-1">${rest.slice(0, WEB_PROFILE_SHOWN).map(field).join('')}</div>${
+              rest.length > WEB_PROFILE_SHOWN
+                  ? `<details class="text-xs"><summary class="cursor-pointer text-gray-500 hover:text-gray-300">${rest.length - WEB_PROFILE_SHOWN} more field${rest.length - WEB_PROFILE_SHOWN === 1 ? '' : 's'}</summary><div class="space-y-1 mt-1">${rest.slice(WEB_PROFILE_SHOWN).map(field).join('')}</div></details>`
+                  : ''
+          }`
+        : '';
+    // identifiers read from the page that none of its fields shows
+    const said = Object.values(p).join('\n').toLowerCase();
+    const found = Object.entries(a.entities || {})
+        .flatMap(([type, values]) => values.map((v) => [type, v]))
+        .filter(([, v]) => !said.includes(String(v).toLowerCase()));
+    const handle = a.type ? pivotChip(a.type, a.name, `@${a.name}`) : escapeHtml(a.name);
+    return `
+        <div class="bg-gray-950/60 border border-gray-800 rounded-lg p-3 min-w-0 space-y-2">
+            <div class="flex items-start gap-3">
+                ${webAccountMark(a)}
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 text-xs text-gray-500">
+                        <span class="uppercase tracking-wider truncate">${escapeHtml(a.site)}</span>
+                        <a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="ml-auto text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-up-right-from-square"></i></a>
+                    </div>
+                    ${name ? `<div class="font-semibold text-white break-words">${pivotText('name', name)}</div>` : ''}
+                    <div class="mt-0.5">${handle}</div>
+                </div>
+            </div>
+            ${(a.runs_site || []).length ? `<div class="text-xs ${a.sure ? 'text-emerald-300' : 'text-yellow-300/80'}">${a.sure ? 'Runs this site' : 'May run this site'}: ${a.runs_site.map((h) => escapeHtml(h)).join('; ')}${a.repo ? ` · ${webLink(`https://github.com/${a.repo}`, a.repo)}` : ''}</div>` : ''}
+            ${aboutKey ? `<div class="text-sm text-gray-300 line-clamp-3 break-words">${pivotInText(String(p[aboutKey]))}</div>` : ''}
+            ${stats ? `<div class="flex flex-wrap gap-1.5">${stats}</div>` : ''}
+            ${fields}
+            ${linkLists}
+            ${found.length ? `<div class="flex flex-wrap items-center gap-1.5 text-xs"><span class="text-gray-500">Also on the page</span>${found.map(([type, v]) => pivotChip(type, v)).join('')}</div>` : ''}
+            ${!a.profile ? '<div class="text-xs text-gray-600">The profile page said nothing more</div>' : ''}
+        </div>`;
+}
+
 // What a site says about who runs it (site_contacts.lookup)
 function renderWebsiteContacts(d) {
     if (!d || !d.site) {
@@ -584,29 +736,7 @@ function renderWebsiteContacts(d) {
         ...Object.entries(s.company_ids || {}).map(([label, values]) => webRow(label, escapeHtml(values.join(', ')))),
         webRow('Address', (s.addresses || []).map((a) => escapeHtml(a)).join('<br>')),
     ].join('');
-    const accounts = (d.accounts || [])
-        .map((a) => {
-            const p = a.profile || {};
-            const name = p.fullname || p.full_name || p.name || p.display_name || p.first_name || '';
-            const about = p.description || p.bio || p.biography || p.about || '';
-            const counts = ['followers', 'following', 'posts']
-                .filter((k) => p[k])
-                .map((k) => `${escapeHtml(p[k])} ${k}`)
-                .join(' · ');
-            return `
-            <div class="flex gap-3 bg-gray-950/60 border border-gray-800 rounded-lg p-3 min-w-0">
-                ${a.picture ? `<img src="${escapeAttr(safeUrl(a.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-12 h-12 rounded-full object-cover border border-gray-700 shrink-0">` : '<div class="w-12 h-12 rounded-full bg-gray-800 shrink-0"></div>'}
-                <div class="min-w-0 space-y-1">
-                    <div class="flex items-center gap-2 flex-wrap"><span class="font-semibold text-white">${escapeHtml(a.site)}</span>${a.type ? pivotChip(a.type, a.name, `@${a.name}`) : escapeHtml(a.name)}<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-external-link-alt text-xs"></i></a></div>
-                    ${(a.runs_site || []).length ? `<div class="text-xs ${a.sure ? 'text-emerald-300' : 'text-yellow-300/80'}">${a.sure ? 'Runs this site' : 'May run this site'}: ${a.runs_site.map((h) => escapeHtml(h)).join('; ')}${a.repo ? ` · ${webLink(`https://github.com/${a.repo}`, a.repo)}` : ''}</div>` : ''}
-                    ${name ? `<div class="text-sm text-gray-200">${escapeHtml(name)}</div>` : ''}
-                    ${about ? `<div class="text-xs text-gray-400 line-clamp-3">${pivotInText(about)}</div>` : ''}
-                    ${counts ? `<div class="text-xs text-gray-500">${counts}</div>` : ''}
-                    ${!a.profile ? '<div class="text-xs text-gray-600">The profile page said nothing more</div>' : ''}
-                </div>
-            </div>`;
-        })
-        .join('');
+    const accounts = (d.accounts || []).map(webAccountCard).join('');
     const stripe = (d.stripe_accounts || [])
         .map(
             (a) => `
@@ -1029,23 +1159,16 @@ function renderDnsRecon(data) {
         </div>`;
 }
 
-// An email provider's icon (the favicon of the address's domain), named in its tooltip;
-// the name shows as text instead when the icon doesn't load
+// An email provider's icon (the favicon of the address's domain), named in its tooltip: through
+// the toolkit's own icon cache (icon.horse, crisp and de-whited), then Google's, then a globe
 function mailboxIcon(provider, email, size = 'w-4 h-4') {
     const domain = String(email || '').split('@')[1] || '';
     const name = escapeHtml(provider || domain);
-    const fallback = `<span class="text-[11px] uppercase tracking-wide text-gray-500 shrink-0"${domain ? ' hidden' : ''}>${name}</span>`;
-    if (!domain) return fallback;
-    const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-    return `<img src="${escapeAttr(src)}" alt="${name}" title="${name}" loading="lazy" referrerpolicy="no-referrer"
-        class="${size} shrink-0 rounded-sm bg-white/95 p-px" data-img-error="mailboxIconFailed">${fallback}`;
+    const src = domain ? `/api/oi/icon/${encodeURIComponent(domain)}` : SITE_ICON_PLACEHOLDER;
+    return `<img src="${escapeAttr(src)}" alt="" title="${name}" loading="lazy"
+        class="${size} shrink-0 rounded-sm object-contain" data-img-error="siteIconFailed">`;
 }
 window.mailboxIcon = mailboxIcon;
-
-function mailboxIconFailed(img) {
-    img.nextElementSibling.hidden = false;
-    img.remove();
-}
 
 // ----------------- Email accounts -----------------
 // The sites an email address is registered on (services/email_accounts.py), also the page's
@@ -1153,6 +1276,76 @@ function emailAccountIcons(entries) {
         .join('')}</div>`;
 }
 
+// The breaches the address is in (services/email_breaches.py: XposedOrNot, LeakCheck)
+const EMAIL_BREACH_SHOWN = 25;
+const EMAIL_BREACH_RISK = { critical: 'text-red-300', high: 'text-red-300', medium: 'text-amber-300' };
+
+function emailBreachRow(b) {
+    const exposed = (b.data || [])
+        .map((d) => `<span class="tag${/password/i.test(d) ? ' !text-red-300' : ''}">${escapeHtml(d)}</span>`)
+        .join(' ');
+    return `<div class="py-2 flex gap-3 min-w-0">
+        <div class="w-5 shrink-0 pt-0.5">${b.domain ? mailboxIcon(b.name, `x@${b.domain}`, 'w-5 h-5') : '<i class="fas fa-database text-gray-600"></i>'}</div>
+        <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-baseline gap-x-2">
+                <span class="text-gray-100 font-medium">${escapeHtml(b.name)}</span>
+                ${b.domain ? pivotText('domain', b.domain) : ''}
+                <span class="text-xs text-gray-500">${escapeHtml(b.date || '')}${b.records ? ` · ${Number(b.records).toLocaleString()} records` : ''}${b.passwords ? ` · passwords ${escapeHtml(b.passwords)}` : ''}</span>
+            </div>
+            ${exposed ? `<div class="flex flex-wrap gap-1">${exposed}</div>` : ''}
+            ${b.about ? `<p class="text-xs text-gray-500 line-clamp-2" title="${escapeAttr(b.about)}">${escapeHtml(b.about)}</p>` : ''}
+        </div>
+    </div>`;
+}
+
+function emailBreaches(found, pending) {
+    if (!found) return pending ? '<p class="text-sm text-gray-500">Looking up breaches…</p>' : '';
+    const list = found.breaches || [];
+    const problems = (found.problems || [])
+        .map(
+            (p) =>
+                `<p class="text-xs text-amber-300">${escapeHtml(p.source)} couldn't be checked: ${escapeHtml(p.reason)}</p>`
+        )
+        .join('');
+    const risk = found.risk?.label
+        ? `<span class="${EMAIL_BREACH_RISK[String(found.risk.label).toLowerCase()] || 'text-gray-300'}">risk ${escapeHtml(found.risk.label)}${found.risk.score != null ? ` (${escapeHtml(found.risk.score)})` : ''}</span>`
+        : '';
+    const passwords = found.passwords
+        ? `<span class="text-gray-400">passwords: ${Object.entries(found.passwords)
+              .map(([k, n]) => `${escapeHtml(n)} ${escapeHtml(k)}`)
+              .join(', ')}</span>`
+        : '';
+    const fields = (found.fields || []).length
+        ? `<div class="flex flex-wrap items-center gap-1 text-xs"><span class="text-gray-500 mr-1">Leaked across them:</span>${found.fields
+              .map(
+                  (f) =>
+                      `<span class="tag${/password|ssn|dob/i.test(f) ? ' !text-red-300' : ''}">${escapeHtml(String(f).replace(/_/g, ' '))}</span>`
+              )
+              .join(' ')}</div>`
+        : '';
+    const more = found.more
+        ? `<p class="text-xs text-gray-500">and ${escapeHtml(found.more)} older ones not kept</p>`
+        : '';
+    const rows = (items) => `<div class="divide-y divide-gray-800">${items.map(emailBreachRow).join('')}</div>`;
+    return `<section class="space-y-2">
+        <h3 class="text-xs uppercase tracking-wide text-gray-500">Breaches <span class="text-gray-600">${list.length}</span></h3>
+        ${
+            list.length
+                ? `<div class="card !p-4 space-y-3">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">${risk}${passwords}${found.pastes ? `<span class="text-gray-400">${escapeHtml(found.pastes)} pastes</span>` : ''}<span class="text-gray-600 ml-auto text-xs">from ${escapeHtml((found.checked || []).join(', '))}</span></div>
+            ${fields}
+            ${rows(list.slice(0, EMAIL_BREACH_SHOWN))}
+            ${list.length > EMAIL_BREACH_SHOWN ? `<details><summary class="cursor-pointer w-fit text-sm text-gray-400 hover:text-gray-200">${list.length - EMAIL_BREACH_SHOWN} more</summary>${rows(list.slice(EMAIL_BREACH_SHOWN))}</details>` : ''}
+            ${more}
+        </div>`
+                : (found.checked || []).length
+                  ? `<p class="text-sm text-gray-500">In none of the breaches ${escapeHtml(found.checked.join(' and '))} know of.</p>`
+                  : ''
+        }
+        ${problems}
+    </section>`;
+}
+
 function renderEmailAccounts(data, opts = {}) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.accounts)) return renderValue(data);
     const checks = data.checks || {};
@@ -1205,6 +1398,7 @@ function renderEmailAccounts(data, opts = {}) {
                   ? ''
                   : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
         }
+        ${emailBreaches(data.breaches, opts.breachesPending)}
         ${
             failed.length && !opts.running
                 ? `<div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-3 text-sm space-y-2">
@@ -2399,4 +2593,4 @@ async function oathnetDownload(url, filename) {
     }
 }
 
-registerActions({ mailboxIconFailed, imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });
+registerActions({ imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });

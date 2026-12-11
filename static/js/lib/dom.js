@@ -45,6 +45,13 @@ export function safeUrl(url) {
 // ---------------------------------------------------------------------------
 const ACTIONS = Object.create(null);
 
+// What a site icon shows when no source has one: a globe in the theme's gray-500
+export const SITE_ICON_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#6e7189' stroke-width='1.6' " +
+        "stroke-linecap='round'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9" +
+        "c-2.4-2.6-3.6-5.6-3.6-9s1.2-6.4 3.6-9z'/></svg>"
+)}`;
+
 export function registerActions(actions) {
     Object.assign(ACTIONS, actions);
 }
@@ -77,11 +84,26 @@ registerActions({
     removeImage(img) {
         img.remove();
     },
-    // site icons: the next address to try (data-next), then the letters placed after the image
+    // site icons: the next address to try (data-next); a site's icon from the toolkit's cache
+    // (/api/oi/icon/<domain>) then from Google's favicon service, then a globe; anything else
+    // shows what is placed after the image
     siteIconFailed(img) {
+        // what the page asked for, so a redraw keeps this image (keepLoadedImages) whatever it shows now
+        img.dataset.origin = img.dataset.origin || img.getAttribute('src') || '';
         if (img.dataset.next) {
             img.src = img.dataset.next;
             img.removeAttribute('data-next');
+            return;
+        }
+        const cached = /\/api\/oi\/icon\/([^/?#]+)/.exec(img.getAttribute('src') || '');
+        const site = img.dataset.site || (cached ? decodeURIComponent(cached[1]) : '');
+        if (site) {
+            img.dataset.site = site;
+            img.referrerPolicy = 'no-referrer';
+            img.src = img.dataset.google
+                ? SITE_ICON_PLACEHOLDER
+                : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=64`;
+            img.dataset.google = '1';
             return;
         }
         img.style.display = 'none';
@@ -144,7 +166,7 @@ export function keepLoadedImages(old, fresh) {
     // src -> the old <img>s showing it (a card can show the same site icon twice)
     const shown = new Map();
     old.querySelectorAll('img[src]').forEach((img) => {
-        const src = img.getAttribute('src');
+        const src = img.dataset.origin || img.getAttribute('src');
         const failed = img.complete && img.naturalWidth === 0;
         if (!failed) shown.set(src, [...(shown.get(src) || []), img]);
     });

@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -150,9 +150,9 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber")   # no throwaway account
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
+        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser", "security") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -327,6 +327,82 @@ def test_details_from_any_item_of_a_list_and_dates_and_flags():
     assert email_accounts._detail({"m": {"google": True, "apple": False}}, "m") == ["google"]
 
 
+def test_details_from_every_item_a_chosen_item_two_fields_and_the_text():
+    factors = {"f": [{"strategy": "password"}, {"strategy": "phone_code", "safe_identifier": "+1******89"},
+                     {"strategy": "reset_password_email_code"}, {"strategy": "oauth_google"}]}
+    assert email_accounts._path(factors, "f[].strategy") == [
+        "password", "phone_code", "reset_password_email_code", "oauth_google"]
+    assert email_accounts._path(factors, "f[strategy=phone_code].safe_identifier") == "+1******89"
+    assert email_accounts._path(factors, "f[strategy=totp].safe_identifier") is None
+    assert email_accounts._path({"u": {"has_image": True, "url": "x"}}, "u[has_image=true].url") == "x"
+    assert email_accounts._path({"u": {"has_image": False, "url": "x"}}, "u[has_image=true].url") is None
+    # in words, without the ways to reset a password
+    assert email_accounts._detail(factors, "f[].strategy|methods") == ["password", "phone code", "Google"]
+    assert email_accounts._detail({"m": ["google.com", "emailLink"]}, "m|methods") == ["Google", "email link"]
+    assert email_accounts._detail({"a": "Ann", "b": "Lee"}, ["a", "b"]) == "Ann Lee"
+    assert email_accounts._detail({"a": "Ann"}, ["a", "b"]) == "Ann"
+    assert email_accounts._detail({}, ["a", "b"]) is None
+    assert email_accounts._detail(None, r"re:created=(\d+)|date", "created=1284869046:x") == "2010-09-19"
+    assert email_accounts._detail(None, r"re:name=(\w+)", "nothing here") is None
+
+
+def test_a_shared_sign_in_service_fills_in_the_check():
+    firebase = email_accounts.expand({"id": "x", "name": "X", "site": "x.com",
+                                      "firebase": {"key": "AIzaK", "page": "https://www.x.com/login"}})
+    assert firebase["request"] == {
+        "method": "POST", "url": email_accounts.FIREBASE_URL, "query": {"key": "AIzaK"},
+        "json": {"identifier": "{email}", "continueUri": "https://www.x.com/login"},
+        "headers": {"Origin": "https://www.x.com", "Referer": "https://www.x.com/login"}}
+    assert firebase["method"] == "signin" and "firebase" not in firebase
+    bare = email_accounts.expand({"id": "x", "site": "x.com", "firebase": {"key": "K", "page": "https://x.com/", "headers": False}})
+    assert "headers" not in bare["request"]
+    clerk = email_accounts.expand({"id": "x", "site": "x.com", "clerk": {"host": "clerk.app.x.com", "origin": "https://app.x.com"},
+                                   "details": {"Plan": "response.plan"}})
+    assert clerk["request"]["url"].startswith("https://clerk.app.x.com/v1/client/sign_ins")
+    assert clerk["request"]["headers"] == {"Origin": "https://app.x.com", "Referer": "https://app.x.com/"}
+    assert clerk["details"]["Plan"] == "response.plan" and "Signs in with" in clerk["details"]
+    assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
+
+
+def test_a_clerk_site_says_how_its_user_signs_in():
+    check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk")
+    found = {"response": {"status": "needs_first_factor", "supported_first_factors": [
+        {"strategy": "password"}, {"strategy": "email_code", "safe_identifier": "test@gmail.com"},
+        {"strategy": "phone_code", "safe_identifier": "+1******89"}, {"strategy": "reset_password_email_code"}],
+        "user_data": {"first_name": "Ann", "last_name": "Lee", "has_image": True, "image_url": "https://img.clerk.com/a"}}}
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "Ann Lee", "Picture": "https://img.clerk.com/a",
+                              "Signs in with": ["password", "email code", "phone code"], "Phone (masked)": "+1******89"}
+    # what most answer: no name, a default picture
+    found["response"].update(user_data={"has_image": False, "image_url": "https://img.clerk.com/default"},
+                             supported_first_factors=[{"strategy": "email_link"}])
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.details == {"Signs in with": ["email link"]}
+
+
+def test_proton_the_key_and_when_it_was_made():
+    key = "info:1:1\npub:00112233445566778899aabbccddeeff00112233:22::1665878400::\nuid:x@proton.me <x@proton.me>:1665878400::\n"
+    answer = _run(_check("proton"), "x@proton.me", FakeClient(lambda *a: _response(200, key)))
+    assert answer.details == {"Key fingerprint": "00112233445566778899aabbccddeeff00112233", "Key created": "2022-10-16"}
+
+
+def test_a_sites_stand_in_picture_is_not_the_persons():
+    adobe = [{"type": "individual", "images": {"230": "https://pps.services.adobe.com/api/profile/image/default/x/230"},
+              "authenticationMethods": [{"id": "password"}, {"id": "otp"}]}]
+    answer = _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, adobe)))
+    assert "Picture" not in answer.details and answer.details["Signs in with"] == ["password", "one-time code"]
+    adobe[0]["images"]["230"] = "https://pps.services.adobe.com/api/profile/image/8a1b/230"
+    assert _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, adobe))).details["Picture"]
+
+
+def test_a_firebase_site_says_how_its_user_signs_in():
+    check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase")
+    found = {"registered": True, "signinMethods": ["password", "google.com"]}
+    answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
+    assert answer.status == REGISTERED and answer.details == {"Signs in with": ["password", "Google"]}
+
+
 CREATES = re.compile(r"regist|sign-?up|sign_up|create|/join|/users/?$|^register$", re.I)
 ONLY_ASKS = re.compile(r"check|valid|status|createAuthUri|guest-flow|lookup|exist|availab|unique", re.I)
 
@@ -358,7 +434,8 @@ def test_the_address_is_sent_as_each_site_wants_it():
     _run(_check("plurk"), "jdoe@mail.test", client)
     assert client.asked[0]["form"] == {"email": "jdoe@mail.test"}
     client = FakeClient(lambda *a: _response(*ANSWERS["adobe"][0]))
-    assert _run(_check("adobe"), "jdoe@mail.test", client).details == {"Account type": "individual"}
+    assert _run(_check("adobe"), "jdoe@mail.test", client).details == {"Account type": "individual",
+                                                                       "Signs in with": ["password"]}
     assert client.asked[0]["headers"] == {"X-IMS-ClientId": "adobedotcom2"}
 
 
@@ -745,3 +822,178 @@ def test_npm_keeps_only_the_account_whose_email_matches():
                                       "publisher": {"username": "p", "email": "p@p.com"}}}]}
     assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, noise))).status == NOT_REGISTERED
     assert _run(_check("npm"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"objects": []}))).status == NOT_REGISTERED
+
+
+# The breaches an address is in (services/email_breaches.py); answers shaped as the two sources gave them
+XON_FOUND = {"BreachMetrics": {"risk": [{"risk_label": "High", "risk_score": 72}],
+                               "passwords_strength": [{"PlainText": 1, "EasyToCrack": 0, "StrongHash": 2, "Unknown": 0}]},
+             "ExposedBreaches": {"breaches_details": [
+                 {"breach": "Doordash-2026", "domain": "doordash.com", "xposed_date": "2026",
+                  "xposed_data": "Email addresses;Names;Phone numbers", "xposed_records": 4900000,
+                  "password_risk": "unknown", "details": "A food delivery platform...", "verified": "Yes"},
+                 {"breach": "Thingiverse", "domain": "thingiverse.com", "xposed_date": "2021",
+                  "xposed_data": "Names;Passwords;Dates of birth", "xposed_records": 2307657, "password_risk": "hardtocrack"}]},
+             "PastesSummary": {"cnt": 0}}
+LEAKCHECK_FOUND = {"success": True, "found": 3, "fields": ["username", "password", "dob"],
+                   "sources": [{"name": "Doordash.com", "date": "2026-07"}, {"name": "Mpgh.net", "date": "2015-10"}]}
+
+
+def _breach_client(xon, leakcheck):
+    def route(method, url, body, form):
+        return _response(*(xon if "xposedornot" in url else leakcheck))
+    return FakeClient(route)
+
+
+def test_breaches_from_both_sources_as_one_list():
+    from services import email_breaches
+    found = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client((200, XON_FOUND), (200, LEAKCHECK_FOUND))))
+    assert found["checked"] == ["XposedOrNot", "LeakCheck"] and not found["problems"]
+    names = [b["name"] for b in found["breaches"]]
+    assert names == ["Doordash-2026", "Thingiverse", "Mpgh.net"]        # newest first, Doordash once
+    doordash = found["breaches"][0]
+    assert doordash["date"] == "2026-07" and doordash["sources"] == ["XposedOrNot", "LeakCheck"]
+    assert doordash["data"] == ["Email addresses", "Names", "Phone numbers"] and doordash["records"] == 4900000
+    assert found["breaches"][1]["passwords"] == "hashed (strong)"
+    assert found["risk"] == {"label": "High", "score": 72} and found["fields"] == ["username", "password", "dob"]
+    assert found["passwords"] == {"plain text": 1, "strongly hashed": 2}
+
+
+def test_a_breach_source_that_fails_is_not_no_breaches():
+    from services import email_breaches
+    none = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client(
+        (200, {"Error": "Not found", "email": None}), (200, {"success": False, "error": "Not found"}))))
+    assert none["breaches"] == [] and none["checked"] == ["XposedOrNot", "LeakCheck"]
+    half = asyncio.run(email_breaches.lookup("jdoe@mail.test", _breach_client(
+        (429, "Too Many Requests"), (200, {"success": False, "error": "Too many requests"}))))
+    assert half["checked"] == [] and half["breaches"] == []
+    assert [p["source"] for p in half["problems"]] == ["XposedOrNot", "LeakCheck"]
+    assert "rate limited" in half["problems"][0]["reason"]
+
+
+def test_a_search_adds_the_breaches_only_when_asked(monkeypatch, tmp_path):
+    from services import email_breaches
+    _fake_checks(monkeypatch, tmp_path)
+    events = asyncio.run(_events("jdoe@mail.test"))
+    assert events[0]["data"]["breaches"] is False and not [e for e in events if e["event_type"] == "breaches"]
+
+    async def lookup(email, http):
+        return {"breaches": [{"name": "Doordash-2026", "domain": "doordash.com", "date": "2026-07",
+                              "data": ["Names", "Passwords"], "sources": ["XposedOrNot"]}],
+                "checked": ["XposedOrNot"], "problems": []}
+    monkeypatch.setattr(email_breaches, "enabled", lambda: True)
+    monkeypatch.setattr(email_breaches, "lookup", lookup)
+    events = asyncio.run(_events("jdoe@mail.test"))
+    assert events[0]["data"]["breaches"] is True and events[-1]["event_type"] == "completed"
+    assert [e for e in events if e["event_type"] == "breaches"][0]["data"]["checked"] == ["XposedOrNot"]
+    # a re-check of sites that couldn't tell doesn't ask again
+    assert not [e for e in asyncio.run(_events("jdoe@mail.test", ["c"])) if e["event_type"] == "breaches"]
+
+    saved = reduce_email_accounts(events)
+    assert saved["breaches"]["breaches"][0]["name"] == "Doordash-2026"
+    record = {"result_id": "r1", "service_name": "email_accounts", "method_name": "check_email",
+              "parameters": {"email": "jdoe@mail.test"}, "result": saved, "timestamp": "2026-12-11T10:00:00",
+              "children": []}
+    cards = {c["key"]: c for c in build_cards(record)}
+    breach = cards["breach:doordash:email:jdoe@mail.test"]     # as another module's record of it
+    assert breach["kind"] == "breach" and "password" in breach["flags"] and breach["date"].startswith("2026")
+    keys = {e.key for e, _ in extract_entities(saved, "email_accounts")}
+    assert "domain:doordash.com" not in keys                 # the breached site isn't the target's
+
+
+def test_public_profiles_link_to_the_account_and_say_who():
+    orcid = {"num-found": 1, "expanded-result": [{"orcid-id": "0000-0002-1825-0097", "given-names": "Josiah",
+                                                  "family-names": "Carberry", "institution-name": ["Brown University"],
+                                                  "email": ["j.carberry@mail.test"]}]}
+    client = FakeClient(lambda *a: _response(200, orcid))
+    answer = _run(_check("orcid"), "J.Carberry@mail.test", client)
+    assert parse_qs(urlsplit(client.asked[0]["url"]).query)["q"] == ['email:"j.carberry@mail.test"']   # it's case-sensitive
+    assert answer.url == "https://orcid.org/0000-0002-1825-0097"
+    assert answer.details["Name"] == "Josiah Carberry" and answer.details["Works at"] == ["Brown University"]
+    person = {"name": "jcarberry", "display_name": "Josiah Carberry", "date_created": "2005-11-07T18:21:30+00:00",
+              "is_team": False, "web_link": "https://launchpad.net/~jcarberry"}
+    answer = _run(_check("launchpad"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, person)))
+    assert answer.url == "https://launchpad.net/~jcarberry" and answer.details["Joined"] == "2005-11-07"
+    assert "Team" not in answer.details
+    del person["web_link"]
+    assert _run(_check("launchpad"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, person))).url is None
+    ics = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:Josiah Carberry\r\nX-WR-TIMEZONE:America/New_York\r\nBEGIN:VEVENT\r\nSUMMARY:Office hours\r\n"
+    answer = _run(_check("google_calendar"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, ics)))
+    assert answer.details == {"Calendar": "Josiah Carberry", "Time zone": "America/New_York", "An event": "Office hours"}
+
+
+def _with_settings(monkeypatch, **settings):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+
+
+def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
+    _with_settings(monkeypatch)
+    answer = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(500, "")))
+    assert answer.status == email_accounts.SKIPPED and "Teams token" in answer.reason
+    _with_settings(monkeypatch, TEAMS_TOKEN="Bearer eyJ0.x.y", TEAMS_REGION="amer")
+    found = [{"tenantId": "9188040d-6c67-4c5b-b112-36a304b66dad", "displayName": "John Doe", "tenantName": "Contoso",
+              "userPrincipalName": "jdoe@corp.test", "type": "Federated", "objectId": "1f2e", "accountEnabled": True,
+              "mri": "8:orgid:1f2e"}]
+    presence = [{"mri": "8:orgid:1f2e", "presence": {"availability": "Away", "activity": "Away", "deviceType": "Mobile",
+                                                     "calendarData": {"outOfOfficeNote": {"message": "Back Monday"}}}}]
+
+    def answer(method, url, body, form):
+        if "presence" in url:
+            return _response(200, presence)
+        return _response(200, [] if "nobody" in url else found)
+    client = FakeClient(answer)
+    found_answer = _run(_check("teams"), "j.doe@corp.test", client)
+    assert client.asked[0]["url"].startswith("https://teams.microsoft.com/api/mt/amer/")
+    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.x.y"
+    assert found_answer.status == REGISTERED and found_answer.details == {
+        "Name": "John Doe", "Organisation": "Contoso", "Sign-in name": "jdoe@corp.test", "Account": "Federated",
+        "Tenant ID": "9188040d-6c67-4c5b-b112-36a304b66dad", "Object ID": "1f2e", "Availability": "Away",
+        "Activity": "Away", "Device": "Mobile", "Out of office": "Back Monday"}
+    assert _run(_check("teams"), "nobody@corp.test", FakeClient(answer)).status == NOT_REGISTERED
+    expired = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(401, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
+    # presence that wants another token: the rest still comes
+    client = FakeClient(lambda m, url, b, f: _response(401, "") if "presence" in url else _response(200, found))
+    assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
+
+
+def test_duolingo_with_a_session_returns_the_profile(monkeypatch):
+    _with_settings(monkeypatch)
+    assert _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, DUOLINGO_JWT="eyJ0.a.b")
+    user = {"id": 123, "username": "jdoe42", "name": "John", "picture": "//simg-ssl.duolingo.com/ssr-avatars/123/SSR-x",
+            "creationDate": 1420070400, "streak": 30, "totalXp": 5000, "hasPlus": False,
+            "courses": [{"title": "Spanish", "xp": 4000}, {"title": "French", "xp": 0}]}
+    client = FakeClient(lambda m, url, b, f: _response(200, {"users": [] if "nobody" in url else [user]}))
+    answer = _run(_check("duolingo"), "j.doe@mail.test", client)
+    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.a.b"
+    assert answer.url == "https://www.duolingo.com/profile/jdoe42"
+    assert answer.details == {"Username": "jdoe42", "Name": "John",
+                              "Picture": "https://simg-ssl.duolingo.com/ssr-avatars/123/SSR-x/xlarge",
+                              "Joined": "2015-01-01", "Streak": 30, "Total XP": 5000,
+                              "Courses": ["Spanish (4000 XP)", "French"], "User ID": 123}
+    assert _run(_check("duolingo"), "nobody@mail.test", client).status == NOT_REGISTERED
+    expired = _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(401, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
+
+
+def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
+    monkeypatch.setattr(email_accounts, "_locked_until", {})
+    clerk = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk"]
+    assert all(c.steps for c in clerk)            # its own client, so the handshake's cookies go with the question
+    found = {"response": {"status": "needs_first_factor", "supported_first_factors": [{"strategy": "password"}]}}
+    client = FakeClient(lambda *a: _response(200, found))
+    assert _run(clerk[0], "test@gmail.com", client).status == REGISTERED
+    assert [(a["method"], a["url"].split("?")[0].rsplit("/v1/", 1)[1]) for a in client.asked] == [
+        ("GET", "client"), ("POST", "client/sign_ins")]
+
+    limited = BrowserResponse(status_code=429, headers={"retry-after": "491", "content-type": "application/json"},
+                              content=b'{"errors":[{"code":"too_many_requests"}]}')
+    first = _run(clerk[0], "test@gmail.com", FakeClient(lambda *a: limited))
+    assert first.status == ERROR and "Clerk is rate-limiting this connection" in first.reason and "8 min" in first.reason
+    others = FakeClient(lambda *a: _response(200, found))
+    later = _run(clerk[1], "test@gmail.com", others)
+    assert later.status == ERROR and "rate-limiting" in later.reason and not others.asked     # nothing sent
+    # a Firebase project's own limit doesn't stop the others
+    firebase = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase"]
+    _run(firebase[0], "test@gmail.com", FakeClient(lambda *a: limited))
+    assert _run(firebase[1], "test@gmail.com", FakeClient(lambda *a: _response(200, {"registered": True}))).status == REGISTERED

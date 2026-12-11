@@ -19,6 +19,7 @@ import {
     replaceKeepingImages,
     safeUrl,
     showTemporaryNotification,
+    SITE_ICON_PLACEHOLDER,
     timeAgo,
     watchSession,
 } from './lib/dom.js';
@@ -75,6 +76,7 @@ window.escapeHtml = escapeHtml;
 window.escapeAttr = escapeAttr;
 window.safeUrl = safeUrl;
 window.registerActions = registerActions;
+window.SITE_ICON_PLACEHOLDER = SITE_ICON_PLACEHOLDER;
 window.clickArgs = clickArgs;
 window.pageData = pageData;
 window.keepLoadedImages = keepLoadedImages;

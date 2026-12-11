@@ -20,7 +20,7 @@ export function externalSitesHtml(sites, type, value) {
             }
             return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(`Open ${site.name} on this ${ENTITY_LABELS[type] || type}`)}"
                 class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-xs text-gray-200">
-                ${host ? `<img src="/api/oi/icon/${encodeURIComponent(host)}" alt="" class="w-3.5 h-3.5 rounded-sm" loading="lazy" data-img-error="removeImage">` : ''}${escapeHtml(site.name)}</a>`;
+                ${host ? `<img src="/api/oi/icon/${encodeURIComponent(host)}" alt="" class="w-3.5 h-3.5 rounded-sm" loading="lazy" data-img-error="siteIconFailed">` : ''}${escapeHtml(site.name)}</a>`;
         })
         .join('');
     return `<div class="px-3 py-2 border-t border-gray-700">

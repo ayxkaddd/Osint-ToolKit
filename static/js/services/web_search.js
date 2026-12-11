@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', function () {
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-4 mb-2">
                     <div class="flex items-start gap-3 min-w-0">
-                        ${domain ? `<img src="${escapeAttr(faviconUrl(domain))}" alt="" width="16" height="16" class="mt-0.5 shrink-0 rounded-sm" data-img-error="hideImage">` : ''}
+                        ${domain ? `<img src="${escapeAttr(faviconUrl(domain))}" alt="" width="16" height="16" class="mt-0.5 shrink-0 rounded-sm" data-img-error="siteIconFailed">` : ''}
                         <a href="${escapeAttr(safeUrl(url) || '#')}" target="_blank" rel="noopener noreferrer"
                             class="text-white font-bold hover:text-gray-300 transition-colors text-sm leading-snug">
                             ${escapeHtml(result.title || 'Untitled')}
@@ -407,8 +407,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function faviconUrl(domain) {
-        if (!domain) return '';
-        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=16`;
+        // Through the toolkit's own icon cache (icon.horse), not straight to Google.
+        return domain ? `/api/oi/icon/${encodeURIComponent(domain)}` : '';
     }
 });
 

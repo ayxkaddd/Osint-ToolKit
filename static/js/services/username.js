@@ -783,7 +783,7 @@ class OSINTSearch {
                 </div>
                 <div class="username-profile-ident">
                     <div class="username-profile-site">
-                        ${faviconUrl ? `<img src="${escapeAttr(faviconUrl)}" alt="" loading="lazy" class="username-profile-favicon" data-img-error="removeImage">` : ''}
+                        ${faviconUrl ? `<img src="${escapeAttr(faviconUrl)}" alt="" loading="lazy" class="username-profile-favicon" data-img-error="siteIconFailed">` : ''}
                         <span>${escapeHtml(result.siteName)}</span>
                         ${result.category ? `<span class="username-profile-cat">${escapeHtml(result.category)}</span>` : ''}
                         ${this.viaTagHtml(result)}
@@ -943,7 +943,9 @@ class OSINTSearch {
     }
 
     getFaviconUrl(domain) {
-        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+        // Through the toolkit's own icon cache (icon.horse, crisp and usually transparent), so the
+        // icon is fetched once and no request goes straight to Google.
+        return `/api/oi/icon/${encodeURIComponent(domain)}`;
     }
 
     getAbsoluteUrl(url) {
@@ -2449,7 +2451,7 @@ class OSINTSearch {
         );
         return `
             <div class="username-tree-account">
-                ${faviconUrl ? `<img src="${escapeAttr(faviconUrl)}" alt="" loading="lazy" data-img-error="removeImage">` : '<i class="fas fa-globe"></i>'}
+                ${faviconUrl ? `<img src="${escapeAttr(faviconUrl)}" alt="" loading="lazy" data-img-error="siteIconFailed">` : '<i class="fas fa-globe"></i>'}
                 <strong>${escapeHtml(result.siteName)}</strong>
                 <span class="username-tree-handle">${pivotText('username', info.username || result.searched, '@' + (info.username || result.searched))}</span>
                 ${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(result.url)}"><i class="fas fa-external-link-alt"></i></a>` : ''}

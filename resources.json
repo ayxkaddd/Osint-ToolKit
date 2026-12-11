@@ -105,6 +105,12 @@
         "OSINT"
       ],
       "settings": {
+        "EMAIL_BREACHES": {
+          "type": "checkbox",
+          "default": "true",
+          "label": "Also look up the data breaches the address is in",
+          "help": "With each search, the breaches the address appears in, from XposedOrNot and LeakCheck's free public lookups: each breach's site and date, what it exposed, how its passwords were kept. Free, no key; only the address is sent to them."
+        },
         "MAPMY_TOKEN": {
           "type": "password",
           "label": "MapMy session token (optional)",
@@ -114,6 +120,26 @@
           "type": "password",
           "label": "MapMy Api-Key",
           "help": "The Api-Key header from the same web-api.mapmyfitness.com request. Needed together with the session token."
+        },
+        "TEAMS_TOKEN": {
+          "type": "password",
+          "label": "Microsoft Teams token (optional)",
+          "help": "For the name, organisation and availability behind an address. Sign in at teams.microsoft.com (work or personal account), open your browser's network tab, start typing an outside address in a new chat, and copy the Authorization header (after \"Bearer \") of the request whose address has /api/mt/. It lasts about a day. Used only for this check, never through a proxy; the person isn't notified."
+        },
+        "TEAMS_REGION": {
+          "type": "select",
+          "label": "Teams region",
+          "options": [
+            ["emea", "Europe, Middle East, Africa"],
+            ["amer", "Americas"],
+            ["apac", "Asia Pacific"]
+          ],
+          "help": "The region in that same request's address (/api/mt/emea/...)."
+        },
+        "DUOLINGO_JWT": {
+          "type": "password",
+          "label": "Duolingo session (optional)",
+          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses). Sign in at duolingo.com and copy the value of its jwt_token cookie (browser storage, cookies, duolingo.com). Used only for this check, never through a proxy."
         }
       }
     },

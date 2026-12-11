@@ -43,11 +43,12 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from services import mailbox_service
+from services import email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
 from utils.config import get_setting
+from utils.errors import describe
 
 logger = logging.getLogger(__name__)
 
@@ -101,15 +102,32 @@ class Check:
 
 def _path(data: Any, path: str) -> Any:
     """``a.b[0].c`` in a JSON answer; None when it isn't there. ``[*]``: the first item of a
-    list where the rest of the path is there."""
-    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", str(path))
+    list where the rest of the path is there; ``[]``: every item's (a list); ``[key=value]``:
+    the first item whose ``key`` is ``value`` (on an object: the object itself, or None)."""
+    parts = re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]|\[\]|\[[^\[\]=]+=[^\[\]]*\]", str(path))
     for i, part in enumerate(parts):
+        rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
         if part == "[*]":
-            rest = "".join(p if p.startswith("[") else "." + p for p in parts[i + 1:]).lstrip(".")
             for item in data if isinstance(data, list) else []:
                 found = _path(item, rest) if rest else item
                 if found is not None:
                     return found
+            return None
+        if part == "[]":
+            found_all: list = []
+            for item in data if isinstance(data, list) else []:
+                found = _path(item, rest) if rest else item
+                if found is not None:
+                    found_all.extend(found if isinstance(found, list) else [found])
+            return found_all or None
+        if "=" in part:
+            key, _, want = part[1:-1].partition("=")
+            matches = data if isinstance(data, list) else [data]
+            for item in matches:
+                if isinstance(item, dict) and want in (str(item.get(key)), json.dumps(item.get(key))):
+                    found = _path(item, rest) if rest else item
+                    if found is not None:
+                        return found
             return None
         if part.startswith("["):
             index = int(part[1:-1])
@@ -164,18 +182,19 @@ def _matches(rule: Any, response: BrowserResponse, data: Any) -> bool:
 
 
 PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+JSON_PLACEHOLDER_RE = re.compile(r"\{([^{}\s]+)\}")     # {a.b[0].c} in a check's profile URL
 
 
 def _values(email: str) -> dict[str, str]:
-    """What a check's request can use: {email}, its hashes, a made-up {random} name."""
+    """What a check's request can use: {email} ({lower}: in lower case), its hashes, a made-up {random} name."""
     low = email.strip().lower()
-    return {"email": email, "md5": hashlib.md5(low.encode()).hexdigest(),
+    return {"email": email, "lower": low, "md5": hashlib.md5(low.encode()).hexdigest(),
             "sha256": hashlib.sha256(low.encode()).hexdigest(),
             "random": "".join(random.choices(string.ascii_lowercase, k=10))}
 
 
 # Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL)
-ENCODED_IN_URL = {"email", "md5", "sha256", "random"}
+ENCODED_IN_URL = {"email", "lower", "md5", "sha256", "random"}
 
 
 def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
@@ -217,13 +236,61 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     return str(found)
 
 
-def _detail(data: Any, path: str) -> Any:
-    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date)."""
+# sign-in methods as people say them (Firebase provider IDs, Clerk strategies); None: not a way in
+METHODS = {"password": "password", "emailLink": "email link", "email_link": "email link", "email_code": "email code",
+           "phone": "phone", "phone_code": "phone code", "passkey": "passkey", "totp": "authenticator app",
+           "backup_code": "backup code", "web3_metamask_signature": "MetaMask", "saml": "SSO (SAML)",
+           "enterprise_sso": "SSO", "google.com": "Google", "apple.com": "Apple", "facebook.com": "Facebook",
+           "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
+           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code"}
+# a site's stand-in picture for an account without one (Adobe's /default/, Etsy's default_avatar.png)
+STOCK_PICTURE = re.compile(r"default|placeholder|blank|no[-_]?avatar|anonymous", re.I)
+
+
+def _method(name: Any) -> Optional[str]:
+    name = str(name)
+    if name.startswith("reset_password"):
+        return None
+    if name.startswith("oauth_"):
+        return name[6:].replace("_", " ").title()
+    return METHODS.get(name, name)
+
+
+def _detail(data: Any, path: Any, text: str = "") -> Any:
+    """A detail's value: a JSON path, optionally ``|date`` (a Unix time, in seconds or ms, as a date) or
+    ``|methods`` (sign-in methods in words); a list of paths: their values joined by spaces (a first
+    and a last name); ``re:<pattern>``: the first group of a pattern in the answer's text."""
+    if isinstance(path, list):
+        parts = [_detail(data, p, text) for p in path]
+        return " ".join(str(p).strip() for p in parts if isinstance(p, (str, int)) and str(p).strip()) or None
     path, _, how = str(path).partition("|")
-    value = _flags(_path(data, path))
+    if path.startswith("re:"):
+        found = re.search(path[3:], text)
+        value: Any = found.group(1) if found else None
+        if how == "date" and value and value.isdigit():
+            value = int(value)
+    else:
+        value = _flags(_path(data, path))
     if how == "date" and isinstance(value, (int, float)) and value > 0:
         return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    if how == "date" and isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value):
+        return value[:10]       # 2005-11-07T18:21:30+00:00
+    if how == "methods" and value is not None:
+        said = [_method(v) for v in (value if isinstance(value, list) else [value])]
+        return list(dict.fromkeys(m for m in said if m)) or None
     return value
+
+
+def _profile(template: Any, values: dict[str, str], data: Any) -> Optional[str]:
+    """The account's page: ``profile`` with {email} and the like, and {a.b} from the JSON answer;
+    None when a part of it isn't there."""
+    if not isinstance(template, str):
+        return None
+    url = _fill(template, values, in_url=True)
+    parts = {m: _path(data, m) for m in JSON_PLACEHOLDER_RE.findall(url)}
+    if any(not isinstance(v, (str, int)) or str(v) == "" for v in parts.values()):
+        return None
+    return JSON_PLACEHOLDER_RE.sub(lambda m: str(parts[m.group(1)]), url)
 
 
 def _flags(value: Any) -> Any:
@@ -233,12 +300,124 @@ def _flags(value: Any) -> Any:
     return value
 
 
+# Sign-in services many sites share: an entry names the service and the site's own key, and the
+# question, its rules and what a found account says are filled in here.
+FIREBASE_URL = "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri"
+# a fixed SRP "A" (any valid one: Cognito answers whether the user exists before checking it)
+COGNITO_SRP_A = (
+    "4198bdb75c8ca6b4d009614a79c9354d8040c02c1f39aa2ac1574b0574563f2b5d53596f2c8c531f930d16c0ffeb23f7"
+    "793872eab92397ded7ae9d4f5b245acb64496c7d5593547d6792c32d4ad3f3b71ad058742979644ab4bd8a86c9833f98"
+    "0dd0a30f36854b8f910626e3da8871d0a693e0550a4978d3de9a9b62a526b9bc4d9d16f662bbf7a708492a0cc8fdad67"
+    "75251045385825070f2cda30ac73784402e48e591dd1af129b32c408aa3c26e5c5478437187daa57876fc2ab17b0ed70"
+    "9b3eff4479ae0cec7065ff68004ae027ebb2230d4d582a116ec71ea7b82461e292a2de2d47fe88e0dbacbea45f9d4aa7"
+    "ef436fd890e16d0f228945863de34b83")
+
+
+def _firebase(spec: dict[str, Any], fb: dict[str, Any]) -> dict[str, Any]:
+    """``firebase: {key, page}``: Firebase Auth's ``createAuthUri`` with the site's web key, as its
+    sign-in page asks (from ``page``; ``headers`` to send others, false for none)."""
+    page = str(fb["page"])
+    parts = urlsplit(page)
+    headers = fb["headers"] if "headers" in fb else {"Origin": f"{parts.scheme}://{parts.netloc}", "Referer": page}
+    request = {"method": "POST", "url": FIREBASE_URL, "query": {"key": fb["key"]},
+               "json": {"identifier": "{email}", "continueUri": page}, **({"headers": headers} if headers else {})}
+    return {"request": request, "registered": {"json": "registered", "equals": True},
+            "not_registered": {"json": "registered", "equals": False},
+            "details": {"Signs in with": "signinMethods|methods"}}
+
+
+def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
+    """``clerk: <frontend API host>`` (or ``{host, origin}``): Clerk's sign-in first step, which says
+    whether the identifier is a user and how that user signs in (a phone, masked, when they have one)."""
+    host, origin = (clerk, None) if isinstance(clerk, str) else (clerk["host"], clerk.get("origin"))
+    origin = origin or f"https://{spec['site']}"
+    headers = {"Origin": origin, "Referer": origin + "/"}
+    request = {"method": "POST", "url": f"https://{host}/v1/client/sign_ins?_clerk_js_version=5.0.0",
+               "form": {"identifier": "{email}"}, "headers": headers}
+    # the client first, as Clerk's script does: a sign-in without one counts against a small budget
+    # per IP shared by every Clerk site (20, then 429 for 10 minutes); with it all 43 answered, in parallel
+    before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5.0.0", "headers": headers}]
+    return {"request": request, "before": before, "registered": {"json": "response.status", "exists": True},
+            "not_registered": {"json": "errors[0].code", "equals": "form_identifier_not_found"},
+            "details": {"Name": ["response.user_data.first_name", "response.user_data.last_name"],
+                        "Picture": "response.user_data[has_image=true].image_url",
+                        "Signs in with": "response.supported_first_factors[].strategy|methods",
+                        "Two-factor": "response.supported_second_factors[].strategy|methods",
+                        "Phone (masked)": "response.supported_first_factors[strategy=phone_code].safe_identifier"}}
+
+
+def _cognito(spec: dict[str, Any], cognito: dict[str, Any]) -> dict[str, Any]:
+    """``cognito: {region, client}``: an AWS Cognito user pool's SRP sign-in first step, which names a
+    missing user before any password is asked."""
+    request = {"method": "POST", "url": f"https://cognito-idp.{cognito['region']}.amazonaws.com/",
+               "headers": {"Content-Type": "application/x-amz-json-1.1",
+                           "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth"},
+               "json": {"AuthFlow": "USER_SRP_AUTH", "ClientId": str(cognito["client"]),
+                        "AuthParameters": {"USERNAME": "{email}", "SRP_A": COGNITO_SRP_A}}}
+    return {"request": request,
+            "registered": [{"json": "ChallengeName", "equals": "PASSWORD_VERIFIER"},
+                           {"json": "__type", "contains": "UserNotConfirmed"},
+                           {"json": "__type", "contains": "PasswordResetRequired"},
+                           {"json": "__type", "contains": "NotAuthorized"}],
+            "not_registered": {"json": "__type", "contains": "UserNotFoundException"}}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito}
+
+
+def expand(spec: dict[str, Any]) -> dict[str, Any]:
+    """A check written with a provider's shorthand as a full one; the entry's own ``details`` add to
+    the provider's."""
+    for name, build in PROVIDERS.items():
+        if name in spec:
+            filled = build(spec, spec[name])
+            extra = spec.get("details") or {}
+            spec = {**{k: v for k, v in spec.items() if k != name}, **filled}
+            spec.setdefault("method", "signin")
+            if filled.get("details") or extra:
+                spec["details"] = {**(filled.get("details") or {}), **extra}
+            spec["provider"] = name
+            break
+    return spec
+
+
+# A shared sign-in service that rate-limits this IP (Clerk: one budget for all its sites): until when,
+# so its other checks say so at once instead of each asking and failing
+_locked_until: dict[str, float] = {}
+LOCK_MAX = 15 * 60
+SHARED_LIMIT = {"clerk"}       # Firebase and Cognito limit each project or pool on its own
+
+
+def _lock(provider: str, response: BrowserResponse) -> None:
+    try:
+        wait = min(float(response.headers.get("retry-after") or 600), LOCK_MAX)
+    except ValueError:
+        wait = 600
+    _locked_until[provider] = time.time() + wait
+    _wait_out(provider)
+
+
+def _wait_out(provider: Optional[str]) -> None:
+    left = _locked_until.get(provider or "", 0) - time.time()
+    if left > 0:
+        raise CheckError(f"{provider.title()} is rate-limiting this connection (all its sites at once): "
+                         f"try again in {max(1, round(left / 60))} min")
+
+
 def data_check(spec: dict[str, Any]) -> Check:
+    spec = expand(spec)
     request = spec["request"]
     tokens = spec.get("tokens") or {}
+    before = spec.get("before") or []
+    provider = spec.get("provider") if spec.get("provider") in SHARED_LIMIT else None
 
     async def run(email: str, http: BrowserClient) -> Answer:
         values = _values(email)
+        _wait_out(provider)
+        for step in before:
+            # what the site's own script asks first, so its cookies go with the question
+            await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
+                               headers=_fill(step.get("headers"), values))
         for name, step in tokens.items():
             values[name] = await _token(spec["name"], step, values, http)
         url = _fill(request["url"], values, in_url=True)
@@ -249,13 +428,20 @@ def data_check(spec: dict[str, Any]) -> Check:
         response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
                                       data=_fill(request.get("form"), values),
                                       headers=_fill(request.get("headers"), values))
+        if provider and response.status_code == 429:
+            _lock(provider, response)
         try:
             data = json.loads(response.content) if response.content.strip()[:1] in (b"{", b"[") else None
         except ValueError:
             data = None
         if _matches(spec.get("registered"), response, data):
-            details = {label: _detail(data, path) for label, path in (spec.get("details") or {}).items()}
-            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+            text = response.content.decode("utf-8", "replace") if any(
+                "re:" in str(p) for p in (spec.get("details") or {}).values()) else ""
+            details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
+            if isinstance(details.get("Picture"), str) and STOCK_PICTURE.search(details["Picture"]):
+                details["Picture"] = None
+            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                          url=_profile(spec.get("profile"), values, data))
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
         # answers that mean the site can't tell, with why (a company's own sign-in, ...)
@@ -269,7 +455,7 @@ def data_check(spec: dict[str, Any]) -> Check:
         raise _unexpected(response, spec["name"])
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
-                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens),
+                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
                  direct=bool(spec.get("direct")), spec=spec)
 
 
@@ -544,6 +730,110 @@ async def mapmywalk(email: str, http: BrowserClient) -> Answer:
     if exists is False:
         return Answer(NOT_REGISTERED)
     raise _unexpected(response, "MapMyWalk")
+
+
+TEAMS_SEARCH = "https://teams.microsoft.com/api/mt/{region}/beta/users/{email}/externalsearchv3?includeTFLUsers=true"
+TEAMS_PRESENCE = "https://presence.teams.microsoft.com/v1/presence/getpresence/"
+TEAMS_REGIONS = ("emea", "amer", "apac")
+
+
+def _bearer(value: Optional[str]) -> str:
+    """A token as pasted: with or without "Bearer ", with spaces or quotes around it."""
+    return re.sub(r"^bearer\s+", "", str(value or "").strip().strip("\"'"), flags=re.I).strip()
+
+
+async def teams(email: str, http: BrowserClient) -> Answer:
+    """With the operator's Teams token (TEAMS_TOKEN), Teams' search for people outside the
+    organisation, as its "new chat" box asks: the name, organisation and account behind a work or
+    personal address, then whether they are available (and an out-of-office note). A directory
+    lookup: nothing reaches the person, no chat is started."""
+    token = _bearer(get_setting("TEAMS_TOKEN"))
+    if not token:
+        return Answer(SKIPPED, "Needs your Teams token (Settings, Email accounts)")
+    region = str(get_setting("TEAMS_REGION") or "emea").strip().lower()
+    region = region if region in TEAMS_REGIONS else "emea"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
+               "Origin": "https://teams.microsoft.com", "Referer": "https://teams.microsoft.com/"}
+    response = await http.get(TEAMS_SEARCH.format(region=region, email=quote(email, safe="@")), headers=headers)
+    if response.status_code == 401:
+        raise CheckError("Your Teams token has expired (they last about a day): copy a new one "
+                         "into TEAMS_TOKEN in Settings")
+    if response.status_code == 403:
+        raise CheckError("Teams refused the search: your organisation may not allow searching people outside it")
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    if response.status_code != 200:
+        raise _unexpected(response, "Teams")
+    try:
+        users = json.loads(response.text)
+    except ValueError:
+        raise _unexpected(response, "Teams") from None
+    users = [u for u in (users if isinstance(users, list) else []) if isinstance(u, dict)]
+    if not users:
+        return Answer(NOT_REGISTERED)
+    user = users[0]
+    name = user.get("displayName") or " ".join(str(user[k]) for k in ("givenName", "surname") if user.get(k))
+    upn = str(user.get("userPrincipalName") or "")
+    details: dict[str, Any] = {
+        "Name": name or None, "Organisation": user.get("tenantName"),
+        "Sign-in name": upn if upn.lower() != email.strip().lower() else None,
+        "Account": user.get("type"), "Tenant ID": user.get("tenantId"), "Object ID": user.get("objectId"),
+        "Disabled": True if user.get("accountEnabled") is False else None}
+    # their status: optional, its endpoint may want another token
+    if user.get("mri"):
+        presence: dict[str, Any] = {}
+        try:
+            seen = await http.request("POST", TEAMS_PRESENCE, json=[{"mri": user["mri"]}], headers=headers)
+            if seen.status_code == 200:
+                presence = ((json.loads(seen.text) or [{}])[0] or {}).get("presence") or {}
+        except (ValueError, AttributeError, IndexError, KeyError, RequestError, RequestTimeout):
+            presence = {}
+        away = ((presence.get("calendarData") or {}).get("outOfOfficeNote") or {}).get("message")
+        details.update({"Availability": presence.get("availability"), "Activity": presence.get("activity"),
+                        "Device": presence.get("deviceType"), "Out of office": away})
+    details = {k: v for k, v in details.items() if v not in (None, "", "Unknown", "PresenceUnknown")}
+    return Answer(REGISTERED, details=details)
+
+
+DUOLINGO_USERS = "https://www.duolingo.com/2017-06-30/users?email={email}"
+
+
+async def duolingo(email: str, http: BrowserClient) -> Answer:
+    """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the
+    account the address belongs to: Duolingo's own "find friends by email". Its profile is public:
+    username, name, picture, streak, courses, when they joined."""
+    token = _bearer(get_setting("DUOLINGO_JWT"))
+    if not token:
+        return Answer(SKIPPED, "Needs your Duolingo session (Settings, Email accounts)")
+    response = await http.get(DUOLINGO_USERS.format(email=quote(email, safe="@")),
+                              headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    if response.status_code in (401, 403):
+        raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
+                         "the jwt_token cookie into DUOLINGO_JWT in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "Duolingo")
+    try:
+        users = json.loads(response.text).get("users")
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "Duolingo") from None
+    if not isinstance(users, list):
+        raise _unexpected(response, "Duolingo")
+    if not users or not isinstance(users[0], dict):
+        return Answer(NOT_REGISTERED)
+    user = users[0]
+    picture = str(user.get("picture") or "")
+    if picture:
+        picture = ("https:" + picture if picture.startswith("//") else picture) + "/xlarge"
+    courses = [f"{c.get('title')} ({c.get('xp')} XP)" if c.get("xp") else str(c.get("title"))
+               for c in user.get("courses") or [] if isinstance(c, dict) and c.get("title")]
+    details = {"Username": user.get("username"), "Name": user.get("name"),
+               "Picture": picture if picture and not STOCK_PICTURE.search(picture) else None,
+               "Bio": user.get("bio"), "Joined": _as_date(user.get("creationDate")), "Streak": user.get("streak"),
+               "Total XP": user.get("totalXp"), "Courses": courses[:8] or None,
+               "Super": True if user.get("hasPlus") else None, "User ID": user.get("id")}
+    username = user.get("username")
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], 0)},
+                  url=f"https://www.duolingo.com/profile/{quote(str(username))}" if username else None)
 
 
 # Stripe's payment form asks this when an address is typed (Stripe.js, Stripe's Android SDK), with a
@@ -856,6 +1146,13 @@ CODE_CHECKS = [
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
           direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+    # with the operator's own sessions, never through the proxy pool, never self-tested (each test
+    # would be a lookup on the operator's account); without one: not asked
+    Check("teams", "Microsoft Teams", "teams.microsoft.com", "work", "signin", teams, direct=True,
+          self_test=False, note="With your Teams token: the name, organisation and availability behind "
+                                "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
+          note="With your Duolingo session: the account's username, name, picture, streak and courses"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),
@@ -1072,8 +1369,9 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     checks = find_checks(ids)
     left_out = [c for c in checks if not health.usable(c)]
     checks = [c for c in checks if health.usable(c)]
+    breaches = not ids and email_breaches.enabled()
     started = time.monotonic()
-    yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks],
+    yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks], "breaches": breaches,
                                              "left_out": [{**c.info(), "reason": (health.get(c.id) or {}).get("detail")}
                                                           for c in left_out]}}
     counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
@@ -1089,14 +1387,25 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                     # its self-test saw it miss a registered address: its "no" proves nothing
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
                                            "registered there, so that isn't trusted")
-                await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
+                await queue.put(("site_result", _result(check, answer, int((time.monotonic() - began) * 1000))))
+
+        async def exposure():
+            try:
+                found = await email_breaches.lookup(email, http)
+            except Exception as e:  # noqa: BLE001 - the sites' answers go on without it
+                logger.warning("Breach lookup failed: %s", describe(e))
+                found = {"breaches": [], "checked": [], "problems": [{"source": "breaches", "reason": describe(e)}]}
+            await queue.put(("breaches", found))
 
         tasks = [asyncio.create_task(one(c)) for c in checks]
+        if breaches:
+            tasks.append(asyncio.create_task(exposure()))
         try:
             for _ in tasks:
-                result = await queue.get()
-                counts[result["status"]] = counts.get(result["status"], 0) + 1
-                yield {"event_type": "site_result", "data": result}
+                kind, result = await queue.get()
+                if kind == "site_result":
+                    counts[result["status"]] = counts.get(result["status"], 0) + 1
+                yield {"event_type": kind, "data": result}
         finally:
             for task in tasks:
                 task.cancel()
