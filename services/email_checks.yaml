@@ -1717,6 +1717,23 @@ checks:
     category: other
     firebase: {key: AIzaSyCeiy1JMHVkFuI8zbiAxMjNO3zoXECENhE, page: 'https://to-corona-ex.com/'}
     known: [test@test.com]
+  - id: academia
+    name: Academia.edu
+    site: academia.edu
+    category: learning
+    method: signin
+    note: The homepage's own "has account" check (returns the account's first name); sends nothing
+    tokens:
+      csrf: {url: "https://www.academia.edu/", pattern: 'name="csrf-token"\s+content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.academia.edu/v0/has_account?subdomain_param=api
+      json: {email: "{email}"}
+      headers: {X-CSRF-Token: "{csrf}", Origin: "https://www.academia.edu", Referer: "https://www.academia.edu/"}
+    registered: {json: has_account, equals: true}
+    not_registered: {json: has_account, equals: false}
+    details: {Name: first_name}
+    known: [test@gmail.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com

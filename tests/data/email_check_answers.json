@@ -6702,5 +6702,20 @@
     "registered": false
    }
   ]
+ },
+ "academia": {
+  "registered": [
+   200,
+   {
+    "has_account": true,
+    "first_name": "jane"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "has_account": false
+   }
+  ]
  }
 }
