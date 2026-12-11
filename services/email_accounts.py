@@ -696,6 +696,110 @@ async def mapmywalk(email: str, http: BrowserClient) -> Answer:
     raise _unexpected(response, "MapMyWalk")
 
 
+TEAMS_SEARCH = "https://teams.microsoft.com/api/mt/{region}/beta/users/{email}/externalsearchv3?includeTFLUsers=true"
+TEAMS_PRESENCE = "https://presence.teams.microsoft.com/v1/presence/getpresence/"
+TEAMS_REGIONS = ("emea", "amer", "apac")
+
+
+def _bearer(value: Optional[str]) -> str:
+    """A token as pasted: with or without "Bearer ", with spaces or quotes around it."""
+    return re.sub(r"^bearer\s+", "", str(value or "").strip().strip("\"'"), flags=re.I).strip()
+
+
+async def teams(email: str, http: BrowserClient) -> Answer:
+    """With the operator's Teams token (TEAMS_TOKEN), Teams' search for people outside the
+    organisation, as its "new chat" box asks: the name, organisation and account behind a work or
+    personal address, then whether they are available (and an out-of-office note). A directory
+    lookup: nothing reaches the person, no chat is started."""
+    token = _bearer(get_setting("TEAMS_TOKEN"))
+    if not token:
+        return Answer(SKIPPED, "Needs your Teams token (Settings, Email accounts)")
+    region = str(get_setting("TEAMS_REGION") or "emea").strip().lower()
+    region = region if region in TEAMS_REGIONS else "emea"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
+               "Origin": "https://teams.microsoft.com", "Referer": "https://teams.microsoft.com/"}
+    response = await http.get(TEAMS_SEARCH.format(region=region, email=quote(email, safe="@")), headers=headers)
+    if response.status_code == 401:
+        raise CheckError("Your Teams token has expired (they last about a day): copy a new one "
+                         "into TEAMS_TOKEN in Settings")
+    if response.status_code == 403:
+        raise CheckError("Teams refused the search: your organisation may not allow searching people outside it")
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    if response.status_code != 200:
+        raise _unexpected(response, "Teams")
+    try:
+        users = json.loads(response.text)
+    except ValueError:
+        raise _unexpected(response, "Teams") from None
+    users = [u for u in (users if isinstance(users, list) else []) if isinstance(u, dict)]
+    if not users:
+        return Answer(NOT_REGISTERED)
+    user = users[0]
+    name = user.get("displayName") or " ".join(str(user[k]) for k in ("givenName", "surname") if user.get(k))
+    upn = str(user.get("userPrincipalName") or "")
+    details: dict[str, Any] = {
+        "Name": name or None, "Organisation": user.get("tenantName"),
+        "Sign-in name": upn if upn.lower() != email.strip().lower() else None,
+        "Account": user.get("type"), "Tenant ID": user.get("tenantId"), "Object ID": user.get("objectId"),
+        "Disabled": True if user.get("accountEnabled") is False else None}
+    # their status: optional, its endpoint may want another token
+    if user.get("mri"):
+        presence: dict[str, Any] = {}
+        try:
+            seen = await http.request("POST", TEAMS_PRESENCE, json=[{"mri": user["mri"]}], headers=headers)
+            if seen.status_code == 200:
+                presence = ((json.loads(seen.text) or [{}])[0] or {}).get("presence") or {}
+        except (ValueError, AttributeError, IndexError, KeyError, RequestError, RequestTimeout):
+            presence = {}
+        away = ((presence.get("calendarData") or {}).get("outOfOfficeNote") or {}).get("message")
+        details.update({"Availability": presence.get("availability"), "Activity": presence.get("activity"),
+                        "Device": presence.get("deviceType"), "Out of office": away})
+    details = {k: v for k, v in details.items() if v not in (None, "", "Unknown", "PresenceUnknown")}
+    return Answer(REGISTERED, details=details)
+
+
+DUOLINGO_USERS = "https://www.duolingo.com/2017-06-30/users?email={email}"
+
+
+async def duolingo(email: str, http: BrowserClient) -> Answer:
+    """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the
+    account the address belongs to: Duolingo's own "find friends by email". Its profile is public:
+    username, name, picture, streak, courses, when they joined."""
+    token = _bearer(get_setting("DUOLINGO_JWT"))
+    if not token:
+        return Answer(SKIPPED, "Needs your Duolingo session (Settings, Email accounts)")
+    response = await http.get(DUOLINGO_USERS.format(email=quote(email, safe="@")),
+                              headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    if response.status_code in (401, 403):
+        raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
+                         "the jwt_token cookie into DUOLINGO_JWT in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "Duolingo")
+    try:
+        users = json.loads(response.text).get("users")
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "Duolingo") from None
+    if not isinstance(users, list):
+        raise _unexpected(response, "Duolingo")
+    if not users or not isinstance(users[0], dict):
+        return Answer(NOT_REGISTERED)
+    user = users[0]
+    picture = str(user.get("picture") or "")
+    if picture:
+        picture = ("https:" + picture if picture.startswith("//") else picture) + "/xlarge"
+    courses = [f"{c.get('title')} ({c.get('xp')} XP)" if c.get("xp") else str(c.get("title"))
+               for c in user.get("courses") or [] if isinstance(c, dict) and c.get("title")]
+    details = {"Username": user.get("username"), "Name": user.get("name"),
+               "Picture": picture if picture and not STOCK_PICTURE.search(picture) else None,
+               "Bio": user.get("bio"), "Joined": _as_date(user.get("creationDate")), "Streak": user.get("streak"),
+               "Total XP": user.get("totalXp"), "Courses": courses[:8] or None,
+               "Super": True if user.get("hasPlus") else None, "User ID": user.get("id")}
+    username = user.get("username")
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], 0)},
+                  url=f"https://www.duolingo.com/profile/{quote(str(username))}" if username else None)
+
+
 # Stripe's payment form asks this when an address is typed (Stripe.js, Stripe's Android SDK), with a
 # merchant's public key: Substack's, from its homepage. Any live key works; when Stripe refuses it, the
 # check says so and needs a new one from a site's pages.
@@ -1006,6 +1110,13 @@ CODE_CHECKS = [
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
           direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+    # with the operator's own sessions, never through the proxy pool, never self-tested (each test
+    # would be a lookup on the operator's account); without one: not asked
+    Check("teams", "Microsoft Teams", "teams.microsoft.com", "work", "signin", teams, direct=True,
+          self_test=False, note="With your Teams token: the name, organisation and availability behind "
+                                "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
+          note="With your Duolingo session: the account's username, name, picture, streak and courses"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),

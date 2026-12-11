@@ -142,7 +142,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -919,3 +919,58 @@ def test_public_profiles_link_to_the_account_and_say_who():
     ics = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:Josiah Carberry\r\nX-WR-TIMEZONE:America/New_York\r\nBEGIN:VEVENT\r\nSUMMARY:Office hours\r\n"
     answer = _run(_check("google_calendar"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, ics)))
     assert answer.details == {"Calendar": "Josiah Carberry", "Time zone": "America/New_York", "An event": "Office hours"}
+
+
+def _with_settings(monkeypatch, **settings):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+
+
+def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
+    _with_settings(monkeypatch)
+    answer = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(500, "")))
+    assert answer.status == email_accounts.SKIPPED and "Teams token" in answer.reason
+    _with_settings(monkeypatch, TEAMS_TOKEN="Bearer eyJ0.x.y", TEAMS_REGION="amer")
+    found = [{"tenantId": "9188040d-6c67-4c5b-b112-36a304b66dad", "displayName": "John Doe", "tenantName": "Contoso",
+              "userPrincipalName": "jdoe@corp.test", "type": "Federated", "objectId": "1f2e", "accountEnabled": True,
+              "mri": "8:orgid:1f2e"}]
+    presence = [{"mri": "8:orgid:1f2e", "presence": {"availability": "Away", "activity": "Away", "deviceType": "Mobile",
+                                                     "calendarData": {"outOfOfficeNote": {"message": "Back Monday"}}}}]
+
+    def answer(method, url, body, form):
+        if "presence" in url:
+            return _response(200, presence)
+        return _response(200, [] if "nobody" in url else found)
+    client = FakeClient(answer)
+    found_answer = _run(_check("teams"), "j.doe@corp.test", client)
+    assert client.asked[0]["url"].startswith("https://teams.microsoft.com/api/mt/amer/")
+    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.x.y"
+    assert found_answer.status == REGISTERED and found_answer.details == {
+        "Name": "John Doe", "Organisation": "Contoso", "Sign-in name": "jdoe@corp.test", "Account": "Federated",
+        "Tenant ID": "9188040d-6c67-4c5b-b112-36a304b66dad", "Object ID": "1f2e", "Availability": "Away",
+        "Activity": "Away", "Device": "Mobile", "Out of office": "Back Monday"}
+    assert _run(_check("teams"), "nobody@corp.test", FakeClient(answer)).status == NOT_REGISTERED
+    expired = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(401, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
+    # presence that wants another token: the rest still comes
+    client = FakeClient(lambda m, url, b, f: _response(401, "") if "presence" in url else _response(200, found))
+    assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
+
+
+def test_duolingo_with_a_session_returns_the_profile(monkeypatch):
+    _with_settings(monkeypatch)
+    assert _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, DUOLINGO_JWT="eyJ0.a.b")
+    user = {"id": 123, "username": "jdoe42", "name": "John", "picture": "//simg-ssl.duolingo.com/ssr-avatars/123/SSR-x",
+            "creationDate": 1420070400, "streak": 30, "totalXp": 5000, "hasPlus": False,
+            "courses": [{"title": "Spanish", "xp": 4000}, {"title": "French", "xp": 0}]}
+    client = FakeClient(lambda m, url, b, f: _response(200, {"users": [] if "nobody" in url else [user]}))
+    answer = _run(_check("duolingo"), "j.doe@mail.test", client)
+    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.a.b"
+    assert answer.url == "https://www.duolingo.com/profile/jdoe42"
+    assert answer.details == {"Username": "jdoe42", "Name": "John",
+                              "Picture": "https://simg-ssl.duolingo.com/ssr-avatars/123/SSR-x/xlarge",
+                              "Joined": "2015-01-01", "Streak": 30, "Total XP": 5000,
+                              "Courses": ["Spanish (4000 XP)", "French"], "User ID": 123}
+    assert _run(_check("duolingo"), "nobody@mail.test", client).status == NOT_REGISTERED
+    expired = _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(401, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
