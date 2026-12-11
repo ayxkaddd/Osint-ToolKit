@@ -1620,6 +1620,103 @@ checks:
     site: zonos.com
     category: other
     clerk: clerk.zonos.com
+  # More scan hits confirmed with a throwaway address
+  - id: buildcores
+    name: Buildcores
+    site: buildcores.com
+    category: tech
+    firebase: {key: AIzaSyBIpBdliFiHLqhLmhvNfSMmep5kWSZ3f3Y, page: 'https://buildcores.com/'}
+    known: [test@gmail.com]
+  - id: topdoctorsuk
+    name: Top Doctors UK
+    site: topdoctors.co.uk
+    category: health
+    clerk: clerk.topdoctors.co.uk
+    known: [test@test.com]
+  - id: pickerwheel
+    name: Pickerwheel
+    site: pickerwheel.com
+    category: other
+    firebase: {key: AIzaSyB7caswCrAcC-n4128dfOcs0FV8OLtH2YY, page: 'https://pickerwheel.com/'}
+    known: [test@gmail.com]
+  - id: fcbinside
+    name: Fcbinside
+    site: fcbinside.de
+    category: sport
+    firebase: {key: AIzaSyAvOPZeczh3cpSQiE6jCacmPD1LoJVaNYM, page: 'https://fcbinside.de/'}
+    known: [test@gmail.com]
+  - id: inkafarma
+    name: Inkafarma
+    site: inkafarma.pe
+    category: shopping
+    firebase: {key: AIzaSyAzeRvrl4Bryhv523t1Gy7iMAWz09p8y2c, page: 'https://inkafarma.pe/'}
+    known: [test@test.com]
+  - id: xxxtik
+    name: Xxxtik
+    site: xxxtik.com
+    category: adult
+    firebase: {key: AIzaSyAm9k1Y1GRbET-w1Z9joYMp63x1EHwZ5fY, page: 'https://xxxtik.com/'}
+    known: [test@gmail.com]
+  - id: artcurial
+    name: Artcurial
+    site: artcurial.com
+    category: shopping
+    firebase: {key: AIzaSyBFTGHsIUCImLGY_VcK6yO0Vf_lQF8K0Uk, page: 'https://artcurial.com/'}
+    known: [test@test.com]
+  - id: topdoctorses
+    name: Top Doctors ES
+    site: topdoctors.es
+    category: health
+    clerk: clerk.topdoctors.es
+    known: [test@gmail.com]
+  - id: pierreetvacances
+    name: Pierreetvacances
+    site: pierreetvacances.com
+    category: travel
+    firebase: {key: AIzaSyD6SQ1tPfxnGDed4BF-0BpEmdbWa55-ot8, page: 'https://pierreetvacances.com/'}
+    known: [test@gmail.com]
+  - id: lafourche
+    name: Lafourche
+    site: lafourche.fr
+    category: shopping
+    firebase: {key: AIzaSyDt_BPgkSXBnG_4VBmSXL04jMW03kj7whg, page: 'https://lafourche.fr/'}
+    known: [test@gmail.com]
+  - id: tlgrm
+    name: Tlgrm
+    site: tlgrm.eu
+    category: other
+    firebase: {key: AIzaSyCPE3gbvvM07GhJTqUZKY4ck3GTM3dmwqY, page: 'https://tlgrm.eu/'}
+    known: [test@gmail.com]
+  - id: evolve
+    name: Evolve
+    site: evolve.com
+    category: travel
+    clerk: clerk.evolve.com
+    known: [test@gmail.com]
+  - id: propfirmmatch
+    name: Propfirmmatch
+    site: propfirmmatch.com
+    category: tech
+    clerk: clerk.propfirmmatch.com
+    known: [test@gmail.com]
+  - id: campercontact
+    name: Campercontact
+    site: campercontact.com
+    category: travel
+    firebase: {key: AIzaSyDqfGmgBnqwofeIG8R0OXXtXKrvLeLjoi8, page: 'https://campercontact.com/'}
+    known: [test@gmail.com]
+  - id: redquill
+    name: Redquill
+    site: redquill.net
+    category: other
+    clerk: clerk.redquill.net
+    known: [test@gmail.com]
+  - id: tocoronaex
+    name: To-corona-ex
+    site: to-corona-ex.com
+    category: other
+    firebase: {key: AIzaSyCeiy1JMHVkFuI8zbiAxMjNO3zoXECENhE, page: 'https://to-corona-ex.com/'}
+    known: [test@test.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com
