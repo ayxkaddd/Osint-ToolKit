@@ -1136,6 +1136,53 @@ checks:
     not_registered: {json: data.avail, equals: true}
     details: {Corporate SSO: 'data[isCorporateSSOLinked=true].isCorporateSSOLinked'}
     known: [test@gmail.com, test@test.com]
+  # Found open by the scan, then confirmed with a real registered address (so no throwaway known,
+  # and left out of the background self-test): the project holds the site's own accounts
+  - id: braintrust
+    name: Braintrust
+    site: braintrust.dev
+    category: tech
+    clerk: clerk.braintrust.dev
+  - id: consensus
+    name: Consensus
+    site: consensus.app
+    category: learning
+    clerk: clerk.consensus.app
+  - id: diffit
+    name: Diffit
+    site: diffit.me
+    category: learning
+    clerk: clerk.diffit.me
+  - id: imgly
+    name: IMG.LY
+    site: img.ly
+    category: tech
+    clerk: clerk.img.ly
+  - id: sakurafm
+    name: Sakura.fm
+    site: sakura.fm
+    category: social
+    clerk: clerk.sakura.fm
+  - id: stealthgpt
+    name: StealthGPT
+    site: stealthgpt.ai
+    category: tech
+    clerk: clerk.stealthgpt.ai
+  - id: dindondan
+    name: DinDonDan
+    site: dindondan.app
+    category: entertainment
+    firebase: {key: AIzaSyDD_GbIq5EY-Inyf94LxqmNwL_qxKzObZc, page: 'https://dindondan.app/'}
+  - id: ooopenlab
+    name: OOOPEN Lab
+    site: ooopenlab.cc
+    category: tech
+    firebase: {key: AIzaSyB6l46RsaQ51pLdH4ugASiu4tnfT1Bg6Hw, page: 'https://ooopenlab.cc/'}
+  - id: topaitools
+    name: TopAI.tools
+    site: topai.tools
+    category: tech
+    firebase: {key: AIzaSyCIkYxnqa1RS102ufSY0R-rcdrJiqCiH30, page: 'https://topai.tools/'}
   - id: inkitt
     name: Inkitt
     site: inkitt.com

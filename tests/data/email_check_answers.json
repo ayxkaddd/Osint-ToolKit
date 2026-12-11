@@ -5016,5 +5016,197 @@
     }
    }
   ]
+ },
+ "braintrust": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "consensus": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "diffit": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "imgly": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "sakurafm": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "stealthgpt": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "dindondan": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "ooopenlab": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "topaitools": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
  }
 }
