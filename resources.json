@@ -144,7 +144,7 @@
         "DUOLINGO_JWT": {
           "type": "password",
           "label": "Duolingo session (optional)",
-          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses). Sign in at duolingo.com and copy the value of its jwt_token cookie (browser storage, cookies, duolingo.com). Used only for this check, never through a proxy."
+          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses), found by syncing the address as a contact. Sign in at duolingo.com with a throwaway account and copy its jwt_token cookie (browser storage, cookies, duolingo.com); paste several (one per line) so they rotate. A Duolingo account stops matching new contacts once it has synced many, so sessions go stale with use and are skipped automatically - top up with fresh ones when they all do. Used only for this check, never through a proxy. The owner may see a session's account suggested to them in return, so keep them throwaways."
         }
       }
     },

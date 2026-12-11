@@ -898,7 +898,8 @@ DUOLINGO_CONTACTS = "https://android-api-cf.duolingo.com/contacts"
 DUOLINGO_ASSOC = "https://android-api-cf.duolingo.com/contacts/associations"
 DUOLINGO_USER = ("https://www.duolingo.com/2017-06-30/users/{id}?fields=username,name,picture,"
                  "totalXp,streak,creationDate,courses,hasPlus,location,bio")
-DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile
+DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
+DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_POLLS = 8                                          # reads of the associations, ~2 s apart
 DUOLINGO_POLL_WAIT = 2.0
 
@@ -967,6 +968,68 @@ def _duo_cache_put(key: str, prof: dict) -> None:
         pass
 
 
+def _duo_tokens() -> list[str]:
+    """The Duolingo sessions in DUOLINGO_JWT - the pool, one or more jwt_tokens separated by
+    whitespace, commas or newlines. Dead-shaped ones (no ``sub``) are dropped, order kept."""
+    raw = get_setting("DUOLINGO_JWT") or ""
+    out, seen = [], set()
+    for part in re.split(r"[\s,]+", raw):
+        token = _bearer(part)
+        if token and token not in seen and _duo_uid(token) is not None:
+            seen.add(token)
+            out.append(token)
+    return out
+
+
+def _tok_id(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()[:16]
+
+
+def _duo_frozen() -> set[str]:
+    """The ids of sessions found stale (contact matching stopped) or expired, so they're skipped."""
+    try:
+        return set(json.loads(DUOLINGO_FROZEN.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
+def _duo_freeze(token: str) -> None:
+    frozen = _duo_frozen()
+    frozen.add(_tok_id(token))
+    try:
+        DUOLINGO_FROZEN.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_FROZEN.write_text(json.dumps(sorted(frozen)), encoding="utf-8")
+    except OSError:
+        pass
+
+
+async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tuple[Optional[dict], bool]:
+    """Upload the address on this one session and return (profile or None, the account was clean).
+    "clean" means it had no synced contacts yet, so a miss is a real "not findable", not a freeze.
+    Raises CheckError("expired") when the session is dead, so the caller drops it."""
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    try:
+        before = set(await _duo_associations(http, headers))
+    except CheckError as e:
+        raise CheckError("expired") from e
+    body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
+            "contacts": [{"email_address": email.strip(), "phone_number": None,
+                          "hashed_identifiers": [_duo_hash(email)]}]}
+    upload = await http.request("POST", DUOLINGO_CONTACTS, json=body,
+                                headers={**headers, "Content-Type": "application/json"})
+    if upload.status_code in (401, 403):
+        raise CheckError("expired")
+    if upload.status_code >= 400:
+        raise _unexpected(upload, "Duolingo")
+    for attempt in range(DUOLINGO_POLLS):
+        new = [a for rid, a in (await _duo_associations(http, headers)).items() if rid not in before]
+        if new:
+            return await _duo_full_profile(http, new[0], headers), not before
+        if attempt < DUOLINGO_POLLS - 1:
+            await asyncio.sleep(DUOLINGO_POLL_WAIT)
+    return None, not before
+
+
 async def _duo_associations(http: BrowserClient, headers: dict) -> dict[int, dict]:
     """The accounts matched to a synced contact (``/contacts/associations``, direct matches only),
     by id -> the association entry. This updates right after an upload, unlike recommendations."""
@@ -1000,60 +1063,53 @@ async def _duo_full_profile(http: BrowserClient, assoc: dict, headers: dict) -> 
 
 
 async def duolingo(email: str, http: BrowserClient) -> Answer:
-    """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the account
-    the address belongs to, through Duolingo's contact sync: the address is uploaded as a contact
-    (hashed as the app does) and an account that allows being found by its contacts shows up as a
-    direct match on /contacts/associations, whose public profile (username, name, picture, XP,
-    streak, courses) is then read by its id.
+    """The Duolingo account an address belongs to, through contact sync: the address is uploaded as a
+    contact (hashed as the app does) and an account that allows being found by its contacts shows up
+    as a direct match on /contacts/associations, whose public profile (username, name, picture, XP,
+    streak, courses) is read by its id.
 
-    Contact matches are sticky and can't be removed one by one, so which account the address matched
-    is told apart by taking only the match that is *new* after this upload (ones already synced are
-    left alone). A match is remembered so the address isn't uploaded again. Use a FRESH throwaway
-    Duolingo account for the session: a heavily used one stops returning matches, and a clean one
-    keeps the "new match" reading unambiguous. Duolingo may suggest your account to the owner in
-    return, another reason to keep it a throwaway."""
-    token = _bearer(get_setting("DUOLINGO_JWT"))
-    if not token:
-        return Answer(SKIPPED, "Needs your Duolingo session (Settings, Email accounts)")
-    uid = _duo_uid(token)
-    if uid is None:
-        raise CheckError("DUOLINGO_JWT isn't a Duolingo session token: copy the jwt_token cookie "
-                         "from duolingo.com into Settings")
+    DUOLINGO_JWT is a *pool* of sessions (one or more jwt_tokens). A Duolingo account stops computing
+    new contact matches once it has synced a lot (the already-synced matches are sticky and can't be
+    removed), so the pool is rotated automatically: each lookup uses a live session, and a session is
+    frozen (skipped from then on) when it misses an address that another live session then matches, or
+    when it expires. Top the pool up with fresh throwaway accounts when they all go stale. Duolingo may
+    suggest a session's account to the owner in return, so keep them throwaways."""
+    tokens = _duo_tokens()
+    if not tokens:
+        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts) - one or more "
+                               "jwt_token cookies; add several so they can be rotated")
     key = _duo_hash(email)
     cached = _duo_cache_get(key)
     if cached is not None:
+        if cached.get("notfound"):
+            raise CheckError("Duolingo: this address isn't findable by contacts")
         return _duo_profile(cached)
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    before = set(await _duo_associations(http, headers))
-    # upload the one address, the way the Android app syncs a contact book (no account is created,
-    # no code is sent; the owner may later see this session suggested to them)
-    body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
-            "contacts": [{"email_address": email.strip(), "phone_number": None, "hashed_identifiers": [key]}]}
-    upload = await http.request("POST", DUOLINGO_CONTACTS, json=body,
-                                headers={**headers, "Content-Type": "application/json"})
-    if upload.status_code in (401, 403):
-        raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
-                         "the jwt_token cookie into DUOLINGO_JWT in Settings")
-    if upload.status_code >= 400:
-        raise _unexpected(upload, "Duolingo")
-    for attempt in range(DUOLINGO_POLLS):
-        matches = await _duo_associations(http, headers)
-        new = [assoc for rid, assoc in matches.items() if rid not in before]
-        if new:
-            prof = await _duo_full_profile(http, new[0], headers)
+    frozen = _duo_frozen()
+    live = [t for t in tokens if _tok_id(t) not in frozen] or tokens   # all frozen? try them anyway
+    missed, clean_miss = [], False
+    for token in live:
+        try:
+            prof, was_clean = await _duo_resolve_with(token, email, http)
+        except CheckError as e:
+            if str(e) == "expired":          # dead session: drop it and move on
+                _duo_freeze(token)
+                continue
+            raise
+        if prof:
+            # a live session that missed this address before a later one matched it was stale: freeze it
+            for stale in missed:
+                _duo_freeze(stale)
             _duo_cache_put(key, prof)
             return _duo_profile(prof)
-        if attempt < DUOLINGO_POLLS - 1:
-            await asyncio.sleep(DUOLINGO_POLL_WAIT)
-    # No new match. Duolingo keeps synced contacts forever (no delete), so an address already synced to
-    # this account can't be re-detected - which is why a session that has looked up a lot goes stale.
-    if before:
-        raise CheckError(f"Duolingo didn't match it. This session account already has {len(before)} "
-                         "synced contact(s): an address synced to it before can't be matched again "
-                         "(Duolingo never forgets a synced contact). Use a fresh throwaway Duolingo "
-                         "account to look this address up.")
-    raise CheckError("Duolingo didn't match the address to an account - it may not allow being found "
-                     "by contacts (a per-account privacy setting), or its matching hasn't caught up yet")
+        missed.append(token)
+        clean_miss = clean_miss or was_clean
+    if clean_miss:
+        # a session with no synced contacts saw nothing: a real "not findable", worth remembering
+        _duo_cache_put(key, {"notfound": True})
+        raise CheckError("Duolingo: this address isn't findable by contacts (the account may have that "
+                         "turned off, or there's no account for it)")
+    raise CheckError("Duolingo didn't match it, and every session in the pool looks stale (their contact "
+                     "matching has stopped). Add a fresh throwaway jwt_token in Settings.")
 
 
 
@@ -1430,8 +1486,9 @@ CODE_CHECKS = [
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
-          note="With your Duolingo session (use a FRESH throwaway one): the account found by syncing the "
-               "address as a contact - username, name, picture, XP, streak; the owner may see your account suggested"),
+          note="With your Duolingo session pool (fresh throwaway accounts): the account found by syncing "
+               "the address as a contact - username, name, picture, XP, streak; sessions rotate as they go "
+               "stale, and the owner may see a session's account suggested"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),

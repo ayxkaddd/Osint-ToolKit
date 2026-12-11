@@ -1004,6 +1004,7 @@ def _duo_client(known=None, profiles=None):
 
 def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch)
     assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
@@ -1032,18 +1033,70 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     assert not any(a["method"] == "POST" for a in cached_client.asked)
 
 
-def test_duolingo_reports_when_no_account_matches(monkeypatch, tmp_path):
+def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    frozen_file = tmp_path / "frozen.json"
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", frozen_file)
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    stale_tok, good_tok = _duo_jwt(111), _duo_jwt(222)
+    _with_settings(monkeypatch, DUOLINGO_JWT=f"{stale_tok}\n{good_tok}")
+
+    # the first session is stale (has an old synced contact but never matches anything new); the second
+    # is a healthy account that matches jane. One client serves both, keyed by the bearer token.
+    jane = email_accounts._duo_hash("jane@mail.test")
+    synced = {good_tok: set(), stale_tok: set()}
+
+    def answer(method, url, body, form, headers=None):
+        tok = good_tok if good_tok in (headers or {}).get("Authorization", "") else stale_tok
+        if method == "POST" and "/contacts" in url:
+            synced[tok] |= {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
+            return _response(200, {})
+        if "/contacts/associations" in url:
+            if tok == good_tok:                       # healthy account matches jane once she's synced
+                return _response(200, {"associations": [_duo_assoc(123, "jdoe42", "John")] if jane in synced[tok] else []})
+            return _response(200, {"associations": [_duo_assoc(999, "oldcontact")]})  # stale: only an old one, never new
+        if "/users/" in url:
+            return _response(200, {"id": int(url.split("/users/")[1].split("?")[0]), "totalXp": 10})
+        return _response(404, "")
+
+    class TokClient(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+            return answer(method, url, json, data, headers)
+
+    client = TokClient(lambda *a: _response(404, ""))
+    result = _run(_check("duolingo"), "jane@mail.test", client)
+    assert result.status == REGISTERED and result.details["Username"] == "jdoe42"
+    # the stale session missed jane, so it was frozen and will be skipped next time
+    assert email_accounts._tok_id(stale_tok) in email_accounts._duo_frozen()
+    assert email_accounts._tok_id(good_tok) not in email_accounts._duo_frozen()
+
+
+def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
-    client, _ = _duo_client()                                # known maps only jane's hash
-    answer = _run(_check("duolingo"), "nobody@mail.test", client)   # no account has this hash
-    assert answer.status == ERROR and "didn't match" in answer.reason
+    client, _ = _duo_client(known={})                 # a clean account that matches nobody
+    answer = _run(_check("duolingo"), "nobody@mail.test", client)
+    assert answer.status == ERROR and "isn't findable" in answer.reason
+    # remembered, so a repeat doesn't re-upload
+    cached, _ = _duo_client(known={})
+    assert _run(_check("duolingo"), "nobody@mail.test", cached).status == ERROR
+    assert not any(a["method"] == "POST" for a in cached.asked)
+
+
+def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    # a single expired session: it's frozen, and with none left the pool is reported stale
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
     expired = _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(401, "")))
-    assert expired.status == ERROR and "expired" in expired.reason
-    # a garbled token (no sub) is a clear error, not a silent miss
+    assert expired.status == ERROR and "stale" in expired.reason
+    # no usable token at all -> skipped (not a hard error)
     _with_settings(monkeypatch, DUOLINGO_JWT="not-a-jwt")
-    assert _run(_check("duolingo"), "j@mail.test", client).status == ERROR
+    assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(200, {}))).status == email_accounts.SKIPPED
 
 
 def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
