@@ -976,24 +976,28 @@ def _duo_rec(uid, reason="contact", direct=True, **summary):
             "userId": uid, "userSummary": {"id": uid, **summary}}
 
 
-def _duo_client(match_after_posts=1, match=None):
-    """Recommendations start with one unrelated contact; after the Nth /contacts POST the match
-    appears. Records the POST body and any DELETE."""
-    match = match or {"username": "jdoe42", "name": "John", "picture": "https://simg-ssl.duolingo.com/x.png",
-                      "totalXp": 5000, "monthlyXp": 400, "isVerified": True, "hasPlus": False}
-    state = {"posts": 0}
+def _duo_client(known=None, match=None):
+    """Models Duolingo contact sync: /contacts POST replaces the synced hashes, a contact matches
+    only while its hash is synced and not dismissed, and a reverse_contact always shows as noise.
+    ``known`` maps an address hash to the account it belongs to."""
+    match = match or {"id": 123, "username": "jdoe42", "name": "John",
+                      "picture": "https://simg-ssl.duolingo.com/x.png", "totalXp": 5000, "monthlyXp": 400,
+                      "isVerified": True, "hasPlus": False}
+    known = known if known is not None else {email_accounts._duo_hash("jane@mail.test"): match}
+    state = {"synced": set(), "dismissed": set(), "posts": 0}
 
     def answer(method, url, body, form):
         if method == "POST" and "/contacts" in url:
             state["posts"] += 1
+            state["synced"] = {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
             return _response(200, {})
         if method == "DELETE":
-            state["deleted"] = url
+            state.setdefault("deleted", []).append(url)
+            state["dismissed"].add(int(url.rsplit("/", 1)[1]))
             return _response(204, "")
-        if "/recommendations" in url:                       # a GET read
-            recs = [_duo_rec(999, username="someoneelse")]
-            if state["posts"] >= match_after_posts:
-                recs.append(_duo_rec(123, **match))
+        if "/recommendations" in url:
+            recs = [_duo_rec(acct["id"], **{k: v for k, v in acct.items() if k != "id"})
+                    for h, acct in known.items() if h in state["synced"] and acct["id"] not in state["dismissed"]]
             recs.append(_duo_rec(777, reason="reverse_contact", username="notme"))
             return _response(200, {"recommendations": recs})
         return _response(404, "")
@@ -1013,13 +1017,14 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     assert answer.details == {"Username": "jdoe42", "Name": "John",
                               "Picture": "https://simg-ssl.duolingo.com/x.png", "Total XP": 5000,
                               "Monthly XP": 400, "Verified": True, "User ID": 123}
-    # it uploaded the address hashed as the app does, and dropped the recommendation afterwards
-    post = next(a for a in client.asked if a["method"] == "POST")
-    assert post["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
-    assert post["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
-    assert state["deleted"].endswith("/recommendations/123")
+    # it uploaded the address hashed as the app does (the real contact upload, not the empty clears)
+    uploads = [a for a in client.asked if a["method"] == "POST" and a["json"]["contacts"]]
+    assert uploads[0]["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
+    assert uploads[0]["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
+    # and it cleared up afterwards: the match was dismissed and the contacts emptied again
+    assert 123 in state["dismissed"] and state["synced"] == set()
 
-    # a second lookup of the same address is served from the cache: no upload
+    # a second lookup of the same address is served from the cache: no upload at all
     cached_client, _ = _duo_client()
     again = _run(_check("duolingo"), "jane@mail.test", cached_client)
     assert again.status == REGISTERED and again.details["Username"] == "jdoe42"
@@ -1030,8 +1035,8 @@ def test_duolingo_reports_when_no_account_matches(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
-    client, _ = _duo_client(match_after_posts=99)            # never appears
-    answer = _run(_check("duolingo"), "nobody@mail.test", client)
+    client, _ = _duo_client()                                # known maps only jane's hash
+    answer = _run(_check("duolingo"), "nobody@mail.test", client)   # no account has this hash
     assert answer.status == ERROR and "didn't match" in answer.reason
     expired = _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(401, "")))
     assert expired.status == ERROR and "expired" in expired.reason

@@ -980,6 +980,21 @@ async def _duo_contact_matches(http: BrowserClient, uid: int, headers: dict) -> 
     return out
 
 
+async def _duo_clear(http: BrowserClient, uid: int, headers: dict) -> None:
+    """Remove every synced contact and dismiss the contact matches still shown, so the next upload's
+    match stands alone. Best effort: a failure here only risks a stale match, which the caller guards
+    against by reading the profile fresh."""
+    empty = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends", "contacts": []}
+    try:
+        # dismiss the matches still shown first (so they're caught), then drop the synced contacts
+        for rid in await _duo_contact_matches(http, uid, headers):
+            await http.request("DELETE", DUOLINGO_DISMISS.format(uid=uid, rid=rid), headers=headers)
+        await http.request("POST", DUOLINGO_CONTACTS, json=empty,
+                           headers={**headers, "Content-Type": "application/json"})
+    except (RequestError, RequestTimeout, CheckError):
+        pass
+
+
 async def duolingo(email: str, http: BrowserClient) -> Answer:
     """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the account
     the address belongs to, through Duolingo's contact sync: the address is uploaded as a contact
@@ -999,7 +1014,10 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     if cached is not None:
         return _duo_profile(cached)
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    before = await _duo_contact_matches(http, uid, headers)
+    # Clear the slate: a contact match carries no hash, so the only way to tell which account the
+    # uploaded address matched is to make sure no earlier contact match is present. Drop the synced
+    # contacts (a full sync with an empty book) and dismiss every contact recommendation still shown.
+    await _duo_clear(http, uid, headers)
     # upload the one address, the way the Android app syncs a contact book (no account is created,
     # no code is sent; the owner may later see this session suggested to them)
     body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
@@ -1013,15 +1031,11 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
         raise _unexpected(upload, "Duolingo")
     for attempt in range(DUOLINGO_POLLS):
         matches = await _duo_contact_matches(http, uid, headers)
-        new = [summary for rid, summary in matches.items() if rid not in before]
-        if new:
-            summary = new[0]
+        if matches:
+            # the slate was cleared, so any contact match now is this address's account
+            summary = next(iter(matches.values()))
             _duo_cache_put(key, summary)
-            # drop the recommendation again so the list doesn't grow (the match is cached)
-            try:
-                await http.request("DELETE", DUOLINGO_DISMISS.format(uid=uid, rid=summary.get("id")), headers=headers)
-            except (RequestError, RequestTimeout):
-                pass
+            await _duo_clear(http, uid, headers)      # leave nothing synced behind
             return _duo_profile(summary)
         if attempt < DUOLINGO_POLLS - 1:
             await asyncio.sleep(DUOLINGO_POLL_WAIT)
