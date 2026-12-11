@@ -1734,6 +1734,52 @@ checks:
     not_registered: {json: has_account, equals: false}
     details: {Name: first_name}
     known: [test@gmail.com]
+  # Scan hits confirmed with a real address (no throwaway known, left out of the self-test)
+  - id: aparsclassroom
+    name: Aparsclassroom
+    site: aparsclassroom.com
+    category: learning
+    firebase: {key: AIzaSyD4WuQA56koZ-qWV56rDXDTtczaCVnGft8, page: 'https://aparsclassroom.com/'}
+  - id: gcloudbackup
+    name: Gcloudbackup
+    site: gcloudbackup.com
+    category: tech
+    firebase: {key: AIzaSyDPsBZhVSAh54zt51u2fNclYP_RuuByIV8, page: 'https://gcloudbackup.com/'}
+  - id: knowledgeboat
+    name: Knowledgeboat
+    site: knowledgeboat.com
+    category: learning
+    firebase: {key: AIzaSyB-PUnB-37_g-5FOy1ESxAzVp7xYM-HoVk, page: 'https://knowledgeboat.com/'}
+  - id: multimango
+    name: Multimango
+    site: multimango.com
+    category: tech
+    clerk: clerk.multimango.com
+  - id: myonlineradio
+    name: Myonlineradio
+    site: myonlineradio.hu
+    category: music
+    firebase: {key: AIzaSyD_zijFwC9pJdNyzBsYbySmLsIXDVh-RyQ, page: 'https://myonlineradio.hu/'}
+  - id: myradioonline
+    name: Myradioonline
+    site: myradioonline.pl
+    category: music
+    firebase: {key: AIzaSyDeOiUcitaO5Fj6LYsbEgfKiV_nQHBy7Yw, page: 'https://myradioonline.pl/'}
+  - id: myradioonline2
+    name: Myradioonline
+    site: myradioonline.ro
+    category: music
+    firebase: {key: AIzaSyCvKOjyanFcRdc2JmchRI6Cfj8niGukErc, page: 'https://myradioonline.ro/'}
+  - id: nin
+    name: Nin
+    site: nin.rs
+    category: news
+    firebase: {key: AIzaSyCzJFn0wY9pt8V7p3TCqDuVu5iroSvLqvE, page: 'https://nin.rs/'}
+  - id: rephraseai
+    name: Rephraseai
+    site: rephraseai.com
+    category: tech
+    clerk: clerk.rephraseai.com
   - id: inkitt
     name: Inkitt
     site: inkitt.com
