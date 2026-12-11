@@ -1086,6 +1086,48 @@ def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
     assert not any(a["method"] == "POST" for a in cached.asked)
 
 
+def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    # no session pasted, auto-create off -> skipped
+    _with_settings(monkeypatch)
+    assert _run(_check("duolingo"), "jane@mail.test", FakeClient(lambda *a: _response(200, {}))).status == email_accounts.SKIPPED
+
+    # auto-create on -> it signs up, sets an example.com email, then matches
+    _with_settings(monkeypatch, DUOLINGO_AUTOCREATE="true")
+    jane = email_accounts._duo_hash("jane@mail.test")
+    synced, made = set(), {}
+
+    class ProvClient(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+            if method == "POST" and url.startswith(email_accounts.DUOLINGO_SIGNUP):
+                made["signup"] = json
+                return BrowserResponse(status_code=200, headers={"jwt": _duo_jwt(42), "content-type": "application/json"},
+                                       content=b'{"id": 42}')
+            if method == "PATCH" and "/users/42" in url:
+                made["patch"] = json
+                return _response(200, {"id": 42, "email": json.get("email")})
+            if method == "POST" and "/contacts" in url:
+                synced.update(h for c in json.get("contacts", []) for h in c.get("hashed_identifiers", []))
+                return _response(200, {})
+            if "/contacts/associations" in url:
+                return _response(200, {"associations": [_duo_assoc(123, "jdoe42", "John")] if jane in synced else []})
+            if "/users/" in url:
+                return _response(200, {"id": 123, "totalXp": 9})
+            return _response(404, "")
+
+    client = ProvClient(lambda *a: _response(404, ""))
+    answer = _run(_check("duolingo"), "jane@mail.test", client)
+    assert answer.status == REGISTERED and answer.details["Username"] == "jdoe42"
+    assert made["patch"]["email"].endswith("@example.com")       # nobody real is emailed
+    assert made["signup"]["username"] and made["signup"]["age"]
+    # the created session was saved so the next lookup reuses it
+    assert email_accounts._duo_auto_tokens() == [_duo_jwt(42)]
+
+
 def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")

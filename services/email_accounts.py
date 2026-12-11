@@ -898,8 +898,12 @@ DUOLINGO_CONTACTS = "https://android-api-cf.duolingo.com/contacts"
 DUOLINGO_ASSOC = "https://android-api-cf.duolingo.com/contacts/associations"
 DUOLINGO_USER = ("https://www.duolingo.com/2017-06-30/users/{id}?fields=username,name,picture,"
                  "totalXp,streak,creationDate,courses,hasPlus,location,bio")
+DUOLINGO_SIGNUP = "https://www.duolingo.com/2017-06-30/users?fields=id"
+DUOLINGO_UPDATE = "https://www.duolingo.com/2017-06-30/users/{id}"
+DUOLINGO_UA = "Duodroid/5.141.7 Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230805.001)"
 DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
+DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
 DUOLINGO_POLLS = 8                                          # reads of the associations, ~2 s apart
 DUOLINGO_POLL_WAIT = 2.0
 
@@ -1003,6 +1007,54 @@ def _duo_freeze(token: str) -> None:
         pass
 
 
+def _duo_auto_tokens() -> list[str]:
+    """Sessions the toolkit created for itself (most recent last)."""
+    try:
+        data = json.loads(DUOLINGO_AUTO.read_text(encoding="utf-8"))
+        return [t for t in data if isinstance(t, str)] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _duo_auto_add(token: str) -> None:
+    tokens = [t for t in _duo_auto_tokens() if t != token]
+    tokens.append(token)
+    try:
+        DUOLINGO_AUTO.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_AUTO.write_text(json.dumps(tokens[-20:]), encoding="utf-8")   # keep the last few
+    except OSError:
+        pass
+
+
+async def _duo_provision(http: BrowserClient) -> str:
+    """Create a throwaway Duolingo account the toolkit owns and return its session. A bare new account
+    can't contact-match until it has an email set (no verification needed), so one is set to a reserved
+    example.com address that reaches nobody. Automating account creation is against Duolingo's terms;
+    this exists only because the operator asked for hands-off rotation on their own single-user tool."""
+    name = "u" + "".join(random.choices(string.ascii_lowercase + string.digits, k=11))
+    headers = {"User-Agent": DUOLINGO_UA, "Accept": "application/json", "Content-Type": "application/json"}
+    created = await http.request("POST", DUOLINGO_SIGNUP, headers=headers,
+                                 json={"distinctId": uuid.uuid4().hex, "fromLanguage": "en",
+                                       "learningLanguage": "es", "timezone": "America/New_York",
+                                       "username": name, "age": 25})
+    token = created.headers.get("jwt") or created.headers.get("jwt_token") or ""
+    if created.status_code != 200 or not token:
+        raise CheckError("Couldn't create a Duolingo session (sign-up refused)")
+    try:
+        uid = json.loads(created.content).get("id")
+    except ValueError:
+        raise CheckError("Couldn't create a Duolingo session (unexpected sign-up answer)") from None
+    auth = {**headers, "Authorization": f"Bearer {token}"}
+    # a set email (to a domain that can't deliver) is what lets the account be matched by contacts
+    updated = await http.request("PATCH", DUOLINGO_UPDATE.format(id=uid), headers=auth,
+                                 json={"email": f"{name}@example.com",
+                                       "password": "Dl" + "".join(random.choices(string.ascii_letters + string.digits, k=14))})
+    if updated.status_code >= 400:
+        raise CheckError("Couldn't set up a Duolingo session (email update refused)")
+    _duo_auto_add(token)
+    return token
+
+
 async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tuple[Optional[dict], bool]:
     """Upload the address on this one session and return (profile or None, the account was clean).
     "clean" means it had no synced contacts yet, so a miss is a real "not findable", not a freeze.
@@ -1068,16 +1120,18 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     as a direct match on /contacts/associations, whose public profile (username, name, picture, XP,
     streak, courses) is read by its id.
 
-    DUOLINGO_JWT is a *pool* of sessions (one or more jwt_tokens). A Duolingo account stops computing
-    new contact matches once it has synced a lot (the already-synced matches are sticky and can't be
-    removed), so the pool is rotated automatically: each lookup uses a live session, and a session is
-    frozen (skipped from then on) when it misses an address that another live session then matches, or
-    when it expires. Top the pool up with fresh throwaway accounts when they all go stale. Duolingo may
-    suggest a session's account to the owner in return, so keep them throwaways."""
-    tokens = _duo_tokens()
-    if not tokens:
-        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts) - one or more "
-                               "jwt_token cookies; add several so they can be rotated")
+    Sessions come from DUOLINGO_JWT (a pool of jwt_tokens the operator pastes) and from throwaway
+    accounts the toolkit provisions for itself. A Duolingo account stops computing new contact matches
+    once it has synced a lot (the already-synced matches are sticky and can't be removed), so sessions
+    are rotated automatically: each lookup uses a live one, and a session is frozen (skipped from then
+    on) when it misses an address that another live session then matches, or when it expires. When no
+    live session is left the toolkit creates a fresh one on its own, so it keeps working hands-off.
+    Duolingo may suggest a session's account to the owner in return, so these stay throwaways."""
+    autocreate = str(get_setting("DUOLINGO_AUTOCREATE") or "").strip().lower() in ("1", "true", "yes", "on")
+    pool = _duo_tokens() + _duo_auto_tokens()
+    if not pool and not autocreate:
+        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts): paste a jwt_token, "
+                               "or turn on auto-create to let the toolkit make its own throwaway accounts")
     key = _duo_hash(email)
     cached = _duo_cache_get(key)
     if cached is not None:
@@ -1085,31 +1139,45 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
             raise CheckError("Duolingo: this address isn't findable by contacts")
         return _duo_profile(cached)
     frozen = _duo_frozen()
-    live = [t for t in tokens if _tok_id(t) not in frozen] or tokens   # all frozen? try them anyway
-    missed, clean_miss = [], False
-    for token in live:
+    live = [t for t in pool if _tok_id(t) not in frozen]
+    missed: list = []            # (token, was_clean) for live sessions that didn't match this address
+
+    async def resolve(token: str) -> Optional[Answer]:
+        """Resolve on one session: on a match, freeze the live sessions that missed first (they were
+        stale, since a healthy account matches a findable address) and return the profile."""
         try:
             prof, was_clean = await _duo_resolve_with(token, email, http)
         except CheckError as e:
-            if str(e) == "expired":          # dead session: drop it and move on
+            if str(e) == "expired":
                 _duo_freeze(token)
-                continue
+                return None
             raise
         if prof:
-            # a live session that missed this address before a later one matched it was stale: freeze it
-            for stale in missed:
+            for stale, _ in missed:
                 _duo_freeze(stale)
             _duo_cache_put(key, prof)
             return _duo_profile(prof)
-        missed.append(token)
-        clean_miss = clean_miss or was_clean
-    if clean_miss:
-        # a session with no synced contacts saw nothing: a real "not findable", worth remembering
+        missed.append((token, was_clean))
+        return None
+
+    for token in live:
+        answer = await resolve(token)
+        if answer:
+            return answer
+    # a session that had synced nothing yet still saw no match means the address genuinely isn't findable
+    if any(was_clean for _, was_clean in missed):
         _duo_cache_put(key, {"notfound": True})
         raise CheckError("Duolingo: this address isn't findable by contacts (the account may have that "
                          "turned off, or there's no account for it)")
-    raise CheckError("Duolingo didn't match it, and every session in the pool looks stale (their contact "
-                     "matching has stopped). Add a fresh throwaway jwt_token in Settings.")
+    # no live session resolved it (pool empty or every one stale)
+    if not autocreate:
+        raise CheckError("Duolingo didn't match it, and every session looks stale. Add a fresh throwaway "
+                         "jwt_token in Settings, or turn on auto-create.")
+    answer = await resolve(await _duo_provision(http))      # make a fresh account and try once more
+    if answer:
+        return answer
+    _duo_cache_put(key, {"notfound": True})
+    raise CheckError("Duolingo: this address isn't findable by contacts")
 
 
 
@@ -1486,9 +1554,9 @@ CODE_CHECKS = [
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
-          note="With your Duolingo session pool (fresh throwaway accounts): the account found by syncing "
-               "the address as a contact - username, name, picture, XP, streak; sessions rotate as they go "
-               "stale, and the owner may see a session's account suggested"),
+          note="The Duolingo account behind an address, found by syncing it as a contact - username, "
+               "name, picture, XP, streak. Uses your session pool (or accounts it makes itself, if turned "
+               "on), rotating them as they go stale; the owner may see a session's account suggested"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),
