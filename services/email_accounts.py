@@ -440,8 +440,11 @@ def data_check(spec: dict[str, Any]) -> Check:
             details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
             if isinstance(details.get("Picture"), str) and STOCK_PICTURE.search(details["Picture"]):
                 details["Picture"] = None
-            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
-                          url=_profile(spec.get("profile"), values, data))
+            answer = Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                            url=_profile(spec.get("profile"), values, data))
+            if spec.get("enrich"):
+                await _enrich(spec, email, http, answer)
+            return answer
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
         # answers that mean the site can't tell, with why (a company's own sign-in, ...)
@@ -462,6 +465,94 @@ def data_check(spec: dict[str, Any]) -> Check:
 # ---------------------------------------------------------------------------
 # Checks that need code
 # ---------------------------------------------------------------------------
+
+async def _enrich(spec: dict[str, Any], email: str, http: BrowserClient, answer: Answer) -> None:
+    """The account's profile, asked once the site said the address is registered (a check's
+    ``enrich:``). Without it the answer stands: the profile is extra, the "registered" is not."""
+    try:
+        details, url = await ENRICHERS[spec["enrich"]](email, http)
+    except (CheckError, RequestError, RequestTimeout, KeyError, ValueError, TypeError, AttributeError) as e:
+        logger.info("Email check %s: no profile (%s)", spec["id"], describe(e))
+        return
+    answer.details.update({k: v for k, v in details.items() if v not in (None, "", [], {}, 0)})
+    answer.url = answer.url or url
+
+
+# Flickr's own API, with the key its pages use (it changes: read again when Flickr refuses it).
+# findByEmail only finds accounts whose owner lets people find them by address, so it adds the
+# profile to the Cognito check's answer and never decides it.
+FLICKR_API = "https://api.flickr.com/services/rest?format=json&nojsoncallback=1"
+FLICKR_KEY_PAGE = "https://www.flickr.com/photos/flickr/"
+FLICKR_KEY_AGE = 3600
+_flickr_key: dict[str, Any] = {"key": None, "at": 0.0}
+FLICKR_LINKS = (("Website", "website"), ("Facebook", "facebook"), ("X (Twitter)", "twitter"),
+                ("Instagram", "instagram"), ("Pinterest", "pinterest"), ("Tumblr", "tumblr"))
+
+
+async def _flickr(http: BrowserClient, method: str, **params: str) -> dict:
+    for attempt in range(2):
+        key = _flickr_key["key"] if time.monotonic() - _flickr_key["at"] < FLICKR_KEY_AGE else None
+        if not key:
+            page = await http.get(FLICKR_KEY_PAGE)
+            match = re.search(r"site_key[\"']?\s*[:=]\s*[\"']([0-9a-f]{32})", page.text)
+            if not match:
+                raise CheckError("Flickr's page has no API key")
+            key = match.group(1)
+            _flickr_key.update(key=key, at=time.monotonic())
+        query = "".join(f"&{k}={quote(v, safe='@')}" for k, v in {"method": method, "api_key": key, **params}.items())
+        response = await http.get(FLICKR_API + query)
+        try:
+            data = json.loads(response.content)
+        except ValueError:
+            raise _unexpected(response, "Flickr") from None
+        if data.get("code") == 100 and not attempt:      # "Invalid API Key": a new one from the page
+            _flickr_key["key"] = None
+            continue
+        return data
+    raise CheckError("Flickr refused its own key")
+
+
+def _flickr_text(value: Any) -> str:
+    text = value.get("_content") if isinstance(value, dict) else value
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(text or ""))).strip()
+
+
+async def flickr_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    """The Flickr account found by its address: username, name, places, links and photos."""
+    found = await _flickr(http, "flickr.people.findByEmail", find_email=email.strip())
+    nsid = str((found.get("user") or {}).get("nsid") or "")
+    if not nsid:
+        return {}, None
+    info, profile = await asyncio.gather(_flickr(http, "flickr.people.getInfo", user_id=nsid),
+                                         _flickr(http, "flickr.profile.getProfile", user_id=nsid))
+    person, p = info.get("person") or {}, profile.get("profile") or {}
+    photos = person.get("photos") or {}
+    server = str(person.get("iconserver") or "0")
+    place = ", ".join(x for x in (_flickr_text(p.get("city")), _flickr_text(p.get("country"))) if x)
+    details: dict[str, Any] = {
+        "Username": _flickr_text(person.get("username")) or _flickr_text((found.get("user") or {}).get("username")),
+        "Name": _flickr_text(person.get("realname")) or " ".join(
+            x for x in (_flickr_text(p.get("first_name")), _flickr_text(p.get("last_name"))) if x),
+        "Picture": f"https://farm{person.get('iconfarm')}.staticflickr.com/{server}/buddyicons/{nsid}.jpg"
+                   if server != "0" else None,
+        "Flickr ID": nsid, "Location": _flickr_text(person.get("location")) or place,
+        "Hometown": _flickr_text(p.get("hometown")), "Occupation": _flickr_text(p.get("occupation")),
+        "About": (_flickr_text(p.get("profile_description") or person.get("description")))[:300],
+        "Joined": _as_date(int(p["join_date"])) if str(p.get("join_date") or "").isdigit() else None,
+        "Photos": _flickr_text(photos.get("count")),
+        "First upload": _as_date(int(_flickr_text(photos.get("firstdate")) or 0)),
+        "Pro": "yes" if person.get("ispro") else None,
+        **{label: _flickr_text(p.get(key)) for label, key in FLICKR_LINKS},
+    }
+    if details["Photos"] == "0":
+        details["Photos"] = None
+    url = _flickr_text(person.get("profileurl")) or f"https://www.flickr.com/people/{nsid}/"
+    return details, url
+
+
+ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
+    "flickr": flickr_profile,
+}
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
     """A public profile, found by the address's hash: the name, place, and the accounts

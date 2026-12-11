@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -1005,3 +1006,46 @@ def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_s
     firebase = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase"]
     _run(firebase[0], "test@gmail.com", FakeClient(lambda *a: limited))
     assert _run(firebase[1], "test@gmail.com", FakeClient(lambda *a: _response(200, {"registered": True}))).status == REGISTERED
+
+
+FLICKR_PERSON = {"person": {"nsid": "123@N00", "ispro": 1, "iconserver": "65535", "iconfarm": 66,
+                            "username": {"_content": "jdoe"}, "realname": {"_content": "Jane Doe"},
+                            "location": {"_content": ""}, "photos": {"count": {"_content": 42},
+                                                                    "firstdate": {"_content": "1118361600"}},
+                            "profileurl": {"_content": "https://www.flickr.com/people/jdoe/"}}}
+FLICKR_PROFILE = {"profile": {"join_date": "1118361600", "hometown": "Lyon", "city": "Paris", "country": "France",
+                              "profile_description": "<b>Photos</b> of\ncats", "instagram": "jdoe.pics"}}
+
+
+def _flickr_client(found=True, stale_key=False):
+    def answer(method, url, body, form):
+        if "cognito-idp" in url:
+            return _response(200, {"ChallengeName": "PASSWORD_VERIFIER"})
+        if url.startswith(email_accounts.FLICKR_KEY_PAGE):
+            return _response(200, 'root.YUI_config.flickr.api.site_key = "' + "ab" * 16 + '";')
+        if stale_key and "api_key=" + "cd" * 16 in url:
+            return _response(200, {"stat": "fail", "code": 100, "message": "Invalid API Key (Key has expired)"})
+        if "findByEmail" in url:
+            return _response(200, {"user": {"nsid": "123@N00", "username": {"_content": "jdoe"}}, "stat": "ok"}
+                             if found else {"stat": "fail", "code": 1, "message": "User not found"})
+        return _response(200, FLICKR_PERSON if "getInfo" in url else FLICKR_PROFILE)
+    return FakeClient(answer)
+
+
+def test_flickr_adds_the_profile_found_by_the_address(monkeypatch):
+    monkeypatch.setattr(email_accounts, "_flickr_key", {"key": "cd" * 16, "at": time.monotonic()})
+    client = _flickr_client(stale_key=True)
+    answer = _run(_check("flickr"), "Jane@Example.com", client)
+    assert answer.status == REGISTERED and answer.url == "https://www.flickr.com/people/jdoe/"
+    assert answer.details == {"Username": "jdoe", "Name": "Jane Doe", "Flickr ID": "123@N00",
+                              "Picture": "https://farm66.staticflickr.com/65535/buddyicons/123@N00.jpg",
+                              "Location": "Paris, France", "Hometown": "Lyon", "About": "Photos of cats",
+                              "Joined": "2005-06-10", "Photos": "42", "First upload": "2005-06-10", "Pro": "yes",
+                              "Instagram": "jdoe.pics"}
+    # the expired key was read again from Flickr's page
+    assert any(a["url"] == email_accounts.FLICKR_KEY_PAGE for a in client.asked)
+    # an account hidden from search by address, or Flickr failing: still registered, without a profile
+    assert _run(_check("flickr"), "jane@example.com", _flickr_client(found=False)).details == {}
+    broken = FakeClient(lambda m, url, *a: _response(200, {"ChallengeName": "PASSWORD_VERIFIER"})
+                        if "cognito-idp" in url else _response(503, "<html>down</html>"))
+    assert _run(_check("flickr"), "jane@example.com", broken).status == REGISTERED

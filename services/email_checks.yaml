@@ -43,6 +43,7 @@
 #                                          isn't https://<site>)
 #     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
+#   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
 #                                          join endpoint: why it can't make an account (no username,
 #                                          a password the site refuses...). A sign-up that went through
@@ -4524,6 +4525,8 @@ checks:
     site: flickr.com
     category: social
     cognito: {region: us-east-1, client: 3ck15a1ov4f0d3o97vs3tbjb52}
+    # then the profile by Flickr's findByEmail (when its owner allows it): name, places, links, photos
+    enrich: flickr
     known: [test@gmail.com]
   - id: tandem
     name: Tandem
