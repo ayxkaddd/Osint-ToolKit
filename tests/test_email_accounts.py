@@ -1011,18 +1011,23 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
 
-    client, state = _duo_client()
+    # a stale match from an earlier upload is already present; the new upload must be told apart
+    stale = {"id": 555, "username": "staleguy"}
+    client, state = _duo_client(known={email_accounts._duo_hash("jane@mail.test"): {"id": 123, "username": "jdoe42",
+                                        "name": "John", "picture": "https://simg-ssl.duolingo.com/x.png",
+                                        "totalXp": 5000, "monthlyXp": 400, "isVerified": True},
+                                       "oldhash": stale})
+    state["synced"].add("oldhash")                    # staleguy already matched before this lookup
     answer = _run(_check("duolingo"), "Jane@Mail.test", client)
     assert answer.status == REGISTERED and answer.url == "https://www.duolingo.com/profile/jdoe42"
     assert answer.details == {"Username": "jdoe42", "Name": "John",
                               "Picture": "https://simg-ssl.duolingo.com/x.png", "Total XP": 5000,
                               "Monthly XP": 400, "Verified": True, "User ID": 123}
-    # it uploaded the address hashed as the app does (the real contact upload, not the empty clears)
-    uploads = [a for a in client.asked if a["method"] == "POST" and a["json"]["contacts"]]
-    assert uploads[0]["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
-    assert uploads[0]["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
-    # and it cleared up afterwards: the match was dismissed and the contacts emptied again
-    assert 123 in state["dismissed"] and state["synced"] == set()
+    # it uploaded the address hashed as the app does, and dismissed only its own new match (not staleguy)
+    upload = next(a for a in client.asked if a["method"] == "POST")
+    assert upload["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
+    assert upload["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
+    assert state["dismissed"] == {123}
 
     # a second lookup of the same address is served from the cache: no upload at all
     cached_client, _ = _duo_client()
