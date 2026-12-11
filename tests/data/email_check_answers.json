@@ -6921,5 +6921,189 @@
     "registered": false
    }
   ]
+ },
+ "ayopramukakwarnas": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "ccfolia": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "crisordemparanormal": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "deckmaker": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "driverdb": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "episodehive": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "flameproxies": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "foony": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "lactualite": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "piltoverarchive": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
  }
 }

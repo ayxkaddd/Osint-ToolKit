@@ -1805,6 +1805,57 @@ checks:
     category: other
     firebase: {key: AIzaSyCbVi4LxUXS_9TYT8VxNzVrycC57Lff5lk, page: 'https://netwerk24.com/'}
     known: [test@gmail.com]
+  # Scan hits confirmed with a real address (no throwaway known, left out of the self-test)
+  - id: ayopramukakwarnas
+    name: Ayopramuka-kwarnas
+    site: ayopramuka-kwarnas.id
+    category: social
+    firebase: {key: AIzaSyBi8D1rxeJ_MNfZ7RUy__ocxIIr1UkUVJQ, page: 'https://ayopramuka-kwarnas.id/'}
+  - id: ccfolia
+    name: Ccfolia
+    site: ccfolia.com
+    category: social
+    firebase: {key: AIzaSyAMlcPs4ekVSBdzpRdEloqQ8lIgP9lEnRI, page: 'https://ccfolia.com/'}
+  - id: crisordemparanormal
+    name: Crisordemparanormal
+    site: crisordemparanormal.com
+    category: gaming
+    firebase: {key: AIzaSyADXkE6U5j_hlSRxK3nfqyylmPXgUeGWsQ, page: 'https://crisordemparanormal.com/'}
+  - id: deckmaker
+    name: Deck-maker
+    site: deck-maker.com
+    category: gaming
+    firebase: {key: AIzaSyCKhH2S_r29U5olfQC6AsXaaHNhqmJMR40, page: 'https://deck-maker.com/'}
+  - id: driverdb
+    name: Driverdb
+    site: driverdb.com
+    category: tech
+    clerk: clerk.driverdb.com
+  - id: episodehive
+    name: Episodehive
+    site: episodehive.com
+    category: gaming
+    clerk: clerk.episodehive.com
+  - id: flameproxies
+    name: Flameproxies
+    site: flameproxies.com
+    category: tech
+    clerk: clerk.flameproxies.com
+  - id: foony
+    name: Foony
+    site: foony.com
+    category: gaming
+    firebase: {key: AIzaSyA_gyes8d7hOtHtVB_fGhaujktwn3mMax8, page: 'https://foony.com/'}
+  - id: lactualite
+    name: Lactualite
+    site: lactualite.com
+    category: news
+    firebase: {key: AIzaSyDIxOgih8g2ucNX5zMHN4wA_qJq6gVbAzI, page: 'https://lactualite.com/'}
+  - id: piltoverarchive
+    name: Piltoverarchive
+    site: piltoverarchive.com
+    category: gaming
+    clerk: clerk.piltoverarchive.com
   - id: inkitt
     name: Inkitt
     site: inkitt.com

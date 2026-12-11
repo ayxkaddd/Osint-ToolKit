@@ -155,7 +155,9 @@ def test_the_check_list_is_quiet_and_complete():
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
-            "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai")   # no throwaway account
+            "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
+            "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
+            "flameproxies", "foony", "lactualite", "piltoverarchive")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser", "security") for k in check.known)
 
