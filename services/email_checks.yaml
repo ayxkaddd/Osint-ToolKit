@@ -2656,7 +2656,6 @@ checks:
       Last update: 'update_date|date'
       Seller: 'is_seller'
       Followers: 'follower_count'
-      Picture: 'avatar_url'
     known:
     - test@gmail.com
   - id: skyscanner
