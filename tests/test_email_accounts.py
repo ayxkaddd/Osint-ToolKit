@@ -99,7 +99,8 @@ TOKEN_ANSWERS = {
 }
 
 GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
-            "avatar_url": "https://0.gravatar.com/avatar/b642", "job_title": "",
+            "avatar_url": "https://0.gravatar.com/avatar/b642", "job_title": "", "pronouns": "he/him",
+            "registration_date": "2012-05-09T12:00:00Z", "links": [{"label": "blog", "url": "https://steve.example"}],
             "verified_accounts": [{"service_label": "GitHub", "url": "https://github.com/steve88", "is_hidden": False},
                                   {"service_label": "X", "url": "https://x.com/hidden", "is_hidden": True}]}
 
@@ -448,7 +449,8 @@ def test_gravatar_gives_the_profile_and_the_accounts_it_verified(monkeypatch):
     answer = _run(_check("gravatar"), "Test@Test.com", FakeClient(lambda *a: _response(200, GRAVATAR)))
     assert answer.status == REGISTERED and answer.url == "https://gravatar.com/steve88"
     assert answer.details == {"Name": "Steve", "Username": "steve88", "Location": "Berlin",
-                              "Picture": "https://0.gravatar.com/avatar/b642",
+                              "Picture": "https://0.gravatar.com/avatar/b642", "Pronouns": "he/him",
+                              "Joined": "2012-05-09", "Links": ["https://steve.example"],
                               "Verified accounts": [{"service": "GitHub", "url": "https://github.com/steve88"}]}
     client = FakeClient(lambda *a: _response(404, {"error": "Profile not found"}))
     assert _run(_check("gravatar"), "nobody@gmail.com", client).status == NOT_REGISTERED

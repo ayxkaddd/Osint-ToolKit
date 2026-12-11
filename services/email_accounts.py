@@ -481,9 +481,11 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
     profile = str(p.get("profile_url") or "")
     accounts = [{"service": a.get("service_label") or a.get("service_type"), "url": a.get("url")}
                 for a in p.get("verified_accounts") or [] if isinstance(a, dict) and not a.get("is_hidden") and a.get("url")]
+    links = [a.get("url") for a in p.get("links") or [] if isinstance(a, dict) and a.get("url")]
     details = {"Name": p.get("display_name"), "Username": urlsplit(profile).path.strip("/") or None,
                "Location": p.get("location"), "Job": p.get("job_title"), "Company": p.get("company"),
-               "About": p.get("description"), "Picture": p.get("avatar_url"), "Verified accounts": accounts}
+               "Pronouns": p.get("pronouns"), "About": p.get("description"), "Picture": p.get("avatar_url"),
+               "Joined": _as_date(p.get("registration_date")), "Links": links, "Verified accounts": accounts}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
                   url=profile or None)
 
