@@ -1544,6 +1544,82 @@ checks:
     category: other
     firebase: {key: AIzaSyDNREGi3j-g_-WYXXUifEIsp4Nt3AVpl_4, page: 'https://financialmodelingprep.com/'}
     known: [test@gmail.com]
+  # Scan hits confirmed with a real address (no throwaway known, left out of the self-test)
+  - id: autoreelapp
+    name: Autoreelapp
+    site: autoreelapp.com
+    category: tech
+    clerk: clerk.autoreelapp.com
+  - id: croatia
+    name: Croatia
+    site: croatia.hr
+    category: other
+    firebase: {key: AIzaSyB70vi8s9pJhOlO9iOvGIbma_GhhvTomh8, page: 'https://croatia.hr/'}
+  - id: daysai
+    name: Days-ai
+    site: days-ai.com
+    category: tech
+    firebase: {key: AIzaSyCB2QAvaGcf0kGJ4OfP-Ab6IWfytqfSYmw, page: 'https://days-ai.com/'}
+  - id: dorar
+    name: Dorar
+    site: dorar.net
+    category: other
+    firebase: {key: AIzaSyBGVfI-kNGzF-AzKOCL1AZYTeu5GWmTyTA, page: 'https://dorar.net/'}
+  - id: exp
+    name: Exp
+    site: exp.world
+    category: other
+    firebase: {key: AIzaSyB8qvmkjBJ0x9Uu2cmcOzIL5QLPSzcDDjA, page: 'https://exp.world/'}
+  - id: goonlinetools
+    name: Goonlinetools
+    site: goonlinetools.com
+    category: tech
+    firebase: {key: AIzaSyD8HmmpoWBz_2MzqE5WPa1P6d53Lpf9GVU, page: 'https://goonlinetools.com/'}
+  - id: lockedinai
+    name: Lockedinai
+    site: lockedinai.com
+    category: tech
+    clerk: clerk.lockedinai.com
+  - id: mockuuups
+    name: Mockuuups
+    site: mockuuups.studio
+    category: other
+    firebase: {key: AIzaSyCJ_c5wVRmGNkGO0SRIcZsbY4xkn8J3SZ4, page: 'https://mockuuups.studio/'}
+  - id: supportai
+    name: Supportai
+    site: supportai.com
+    category: tech
+    firebase: {key: AIzaSyA57eBVmeWzYSoLAP1Nedqqp1kL1xPJq0w, page: 'https://supportai.com/'}
+  - id: talto
+    name: Talto
+    site: talto.cc
+    category: other
+    firebase: {key: AIzaSyDy4rDHCO9ISQwl3FYvds5UYTd8E6KDSBY, page: 'https://talto.cc/'}
+  - id: thetopvillas
+    name: Thetopvillas
+    site: thetopvillas.com
+    category: other
+    clerk: clerk.thetopvillas.com
+  - id: thewatchpages
+    name: Thewatchpages
+    site: thewatchpages.com
+    category: other
+    clerk: clerk.thewatchpages.com
+  - id: vibemeai
+    name: Vibemeai
+    site: vibemeai.net
+    category: tech
+    clerk: clerk.vibemeai.net
+  - id: wokiapp
+    name: Wokiapp
+    site: wokiapp.com
+    category: tech
+    firebase: {key: AIzaSyC27sePTfkH94Y4gB3q8uGXDhkHt8aHJ4Y, page: 'https://wokiapp.com/'}
+  - id: zonos
+    name: Zonos
+    site: zonos.com
+    category: other
+    clerk: clerk.zonos.com
   - id: inkitt
     name: Inkitt
     site: inkitt.com
