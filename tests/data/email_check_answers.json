@@ -4850,5 +4850,41 @@
     "registered": false
    }
   ]
+ },
+ "launchpad": {
+  "registered": [
+   200,
+   {
+    "name": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   "null"
+  ]
+ },
+ "orcid": {
+  "registered": [
+   200,
+   {
+    "num-found": 1
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "num-found": 0
+   }
+  ]
+ },
+ "google_calendar": {
+  "registered": [
+   200,
+   "BEGIN:VCALENDAR"
+  ],
+  "not_registered": [
+   404,
+   "<title>Error 404 (Not Found)!!1</title>"
+  ]
  }
 }

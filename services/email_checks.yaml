@@ -13,7 +13,7 @@
 #                                          then {name} in the request (one client: same cookies, one IP)
 #   request:
 #     method: GET | POST
-#     url: ...                             {email} the address (URL-encoded here), {md5},
+#     url: ...                             {email} the address (URL-encoded here; {lower} in lower case), {md5},
 #                                          {sha256} its hashes, {random} a made-up name
 #     query / json / form: {...}           the same, and the tokens
 #     headers: {...}
@@ -40,6 +40,7 @@
 #     clerk: clerk.<site>                  Clerk's sign-in first step ({host, origin} when the site
 #                                          isn't https://<site>)
 #     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
+#   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   cannot_create: why                     required for a request to a register, sign-up, create or
 #                                          join endpoint: why it can't make an account (no username,
 #                                          a password the site refuses...). A sign-up that went through
@@ -535,6 +536,58 @@ checks:
     # the address's key: made with the account unless it was replaced later
     details: {Key fingerprint: 're:pub:([0-9a-fA-F]+):', Key created: 're:pub:[0-9a-fA-F]+:\d+:\d*:(\d+):|date'}
     known: [support@proton.me]
+
+  # Public profiles found by an address their owner made public
+  - id: launchpad
+    name: Launchpad
+    site: launchpad.net
+    category: tech
+    method: signin
+    note: Only an account that shows its address (Launchpad hides them unless the owner chose otherwise)
+    request:
+      url: https://api.launchpad.net/devel/people
+      query: {ws.op: getByEmail, email: "{email}"}
+    registered: {status: 200, json: name, exists: true}
+    not_registered: {status: 200, body: "null"}
+    details: {Username: name, Name: display_name, Joined: date_created|date, Karma: karma, Team: '[is_team=true].is_team', Time zone: time_zone}
+    profile: "{web_link}"
+    known: [security@ubuntu.com]
+  - id: orcid
+    name: ORCID
+    site: orcid.org
+    category: learning
+    method: signin
+    note: A researcher's ORCID record that lists the address publicly
+    request:
+      url: https://pub.orcid.org/v3.0/expanded-search/
+      query: {q: 'email:"{lower}"', rows: "3"}
+      headers: {Accept: application/json}
+    registered: {status: 200, json: num-found, gt: 0}
+    not_registered: {status: 200, json: num-found, equals: 0}
+    details:
+      ORCID iD: 'expanded-result[0].orcid-id'
+      Name: ['expanded-result[0].given-names', 'expanded-result[0].family-names']
+      Other names: 'expanded-result[0].other-name'
+      Works at: 'expanded-result[0].institution-name'
+      Other emails: 'expanded-result[0].email'
+    profile: "https://orcid.org/{expanded-result[0].orcid-id}"
+    known: [support@rostr.in]
+  - id: google_calendar
+    name: Google Calendar (public)
+    site: calendar.google.com
+    category: work
+    method: signin
+    note: Only a calendar its owner made public; "not registered" here means no public calendar, not no Google account
+    request:
+      url: https://calendar.google.com/calendar/ical/{email}/public/basic.ics
+    registered: {status: 200, contains: "BEGIN:VCALENDAR"}
+    not_registered: {status: 404}
+    details:
+      Calendar: 're:X-WR-CALNAME:([^\r\n]+)'
+      About: 're:X-WR-CALDESC:([^\r\n]+)'
+      Time zone: 're:X-WR-TIMEZONE:([^\r\n]+)'
+      An event: 're:SUMMARY:([^\r\n]+)'
+    profile: "https://calendar.google.com/calendar/embed?src={email}"
 
   - id: dropbox
     name: Dropbox

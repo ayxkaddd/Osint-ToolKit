@@ -182,18 +182,19 @@ def _matches(rule: Any, response: BrowserResponse, data: Any) -> bool:
 
 
 PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+JSON_PLACEHOLDER_RE = re.compile(r"\{([^{}\s]+)\}")     # {a.b[0].c} in a check's profile URL
 
 
 def _values(email: str) -> dict[str, str]:
-    """What a check's request can use: {email}, its hashes, a made-up {random} name."""
+    """What a check's request can use: {email} ({lower}: in lower case), its hashes, a made-up {random} name."""
     low = email.strip().lower()
-    return {"email": email, "md5": hashlib.md5(low.encode()).hexdigest(),
+    return {"email": email, "lower": low, "md5": hashlib.md5(low.encode()).hexdigest(),
             "sha256": hashlib.sha256(low.encode()).hexdigest(),
             "random": "".join(random.choices(string.ascii_lowercase, k=10))}
 
 
 # Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL)
-ENCODED_IN_URL = {"email", "md5", "sha256", "random"}
+ENCODED_IN_URL = {"email", "lower", "md5", "sha256", "random"}
 
 
 def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
@@ -272,10 +273,24 @@ def _detail(data: Any, path: Any, text: str = "") -> Any:
         value = _flags(_path(data, path))
     if how == "date" and isinstance(value, (int, float)) and value > 0:
         return time.strftime("%Y-%m-%d", time.gmtime(value / 1000 if value > 1e11 else value))
+    if how == "date" and isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value):
+        return value[:10]       # 2005-11-07T18:21:30+00:00
     if how == "methods" and value is not None:
         said = [_method(v) for v in (value if isinstance(value, list) else [value])]
         return list(dict.fromkeys(m for m in said if m)) or None
     return value
+
+
+def _profile(template: Any, values: dict[str, str], data: Any) -> Optional[str]:
+    """The account's page: ``profile`` with {email} and the like, and {a.b} from the JSON answer;
+    None when a part of it isn't there."""
+    if not isinstance(template, str):
+        return None
+    url = _fill(template, values, in_url=True)
+    parts = {m: _path(data, m) for m in JSON_PLACEHOLDER_RE.findall(url)}
+    if any(not isinstance(v, (str, int)) or str(v) == "" for v in parts.values()):
+        return None
+    return JSON_PLACEHOLDER_RE.sub(lambda m: str(parts[m.group(1)]), url)
 
 
 def _flags(value: Any) -> Any:
@@ -389,7 +404,8 @@ def data_check(spec: dict[str, Any]) -> Check:
             details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
             if isinstance(details.get("Picture"), str) and STOCK_PICTURE.search(details["Picture"]):
                 details["Picture"] = None
-            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                          url=_profile(spec.get("profile"), values, data))
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
         # answers that mean the site can't tell, with why (a company's own sign-in, ...)

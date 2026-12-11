@@ -150,9 +150,9 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber")   # no throwaway account
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser") for k in check.known)
+        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser", "security") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -898,3 +898,24 @@ def test_a_search_adds_the_breaches_only_when_asked(monkeypatch, tmp_path):
     assert breach["kind"] == "breach" and "password" in breach["flags"] and breach["date"].startswith("2026")
     keys = {e.key for e, _ in extract_entities(saved, "email_accounts")}
     assert "domain:doordash.com" not in keys                 # the breached site isn't the target's
+
+
+def test_public_profiles_link_to_the_account_and_say_who():
+    orcid = {"num-found": 1, "expanded-result": [{"orcid-id": "0000-0002-1825-0097", "given-names": "Josiah",
+                                                  "family-names": "Carberry", "institution-name": ["Brown University"],
+                                                  "email": ["j.carberry@mail.test"]}]}
+    client = FakeClient(lambda *a: _response(200, orcid))
+    answer = _run(_check("orcid"), "J.Carberry@mail.test", client)
+    assert parse_qs(urlsplit(client.asked[0]["url"]).query)["q"] == ['email:"j.carberry@mail.test"']   # it's case-sensitive
+    assert answer.url == "https://orcid.org/0000-0002-1825-0097"
+    assert answer.details["Name"] == "Josiah Carberry" and answer.details["Works at"] == ["Brown University"]
+    person = {"name": "jcarberry", "display_name": "Josiah Carberry", "date_created": "2005-11-07T18:21:30+00:00",
+              "is_team": False, "web_link": "https://launchpad.net/~jcarberry"}
+    answer = _run(_check("launchpad"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, person)))
+    assert answer.url == "https://launchpad.net/~jcarberry" and answer.details["Joined"] == "2005-11-07"
+    assert "Team" not in answer.details
+    del person["web_link"]
+    assert _run(_check("launchpad"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, person))).url is None
+    ics = "BEGIN:VCALENDAR\r\nX-WR-CALNAME:Josiah Carberry\r\nX-WR-TIMEZONE:America/New_York\r\nBEGIN:VEVENT\r\nSUMMARY:Office hours\r\n"
+    answer = _run(_check("google_calendar"), "j.carberry@mail.test", FakeClient(lambda *a: _response(200, ics)))
+    assert answer.details == {"Calendar": "Josiah Carberry", "Time zone": "America/New_York", "An event": "Office hours"}
