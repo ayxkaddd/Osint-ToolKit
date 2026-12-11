@@ -1183,6 +1183,367 @@ checks:
     site: topai.tools
     category: tech
     firebase: {key: AIzaSyCIkYxnqa1RS102ufSY0R-rcdrJiqCiH30, page: 'https://topai.tools/'}
+  # Confirmed open projects from the fast scan (each registered a throwaway address)
+  - id: set
+    name: Set
+    site: set.live
+    category: other
+    firebase: {key: AIzaSyA85SXfL34USxOT-6zq-ccUbXbH2CsQo8U, page: 'https://set.live/'}
+    known: [test@test.com]
+  - id: myvolumio
+    name: Myvolumio
+    site: myvolumio.org
+    category: other
+    firebase: {key: AIzaSyDzEZmwJZS4KZtG9pEXOxlm1XcZikP0KbA, page: 'https://myvolumio.org/'}
+    known: [test@gmail.com]
+  - id: thekrazycouponlady
+    name: Thekrazycouponlady
+    site: thekrazycouponlady.com
+    category: other
+    firebase: {key: AIzaSyC2PWDRVz7S_JBp5CLS2_LhPmrbZ_efJIM, page: 'https://thekrazycouponlady.com/'}
+    known: [test@gmail.com]
+  - id: getgalatea
+    name: Getgalatea
+    site: getgalatea.com
+    category: other
+    firebase: {key: AIzaSyDt5bGtQpbhRrI_paq48paRDqPmN2lu42Q, page: 'https://getgalatea.com/'}
+    known: [test@gmail.com]
+  - id: userstyles
+    name: Userstyles
+    site: userstyles.org
+    category: other
+    firebase: {key: AIzaSyA3-hE37jaQZ9a2ZlSlY4MESTBUbRbxpE8, page: 'https://userstyles.org/'}
+    known: [test@gmail.com]
+  - id: thejc
+    name: Thejc
+    site: thejc.com
+    category: other
+    clerk: clerk.thejc.com
+    known: [test@gmail.com]
+  - id: streamlinehq
+    name: Streamlinehq
+    site: streamlinehq.com
+    category: entertainment
+    firebase: {key: AIzaSyCHKw0Ss271_0_7bpBfOL_M-K4fCn5omM0, page: 'https://streamlinehq.com/'}
+    known: [test@gmail.com]
+  - id: themeateater
+    name: Themeateater
+    site: themeateater.com
+    category: other
+    firebase: {key: AIzaSyAYrXzNTUKWZJZzQK4ZVz4kAJdfmlcsc9o, page: 'https://themeateater.com/'}
+    known: [test@gmail.com]
+  - id: nibbleapp
+    name: Nibble-app
+    site: nibble-app.com
+    category: tech
+    firebase: {key: AIzaSyDqWk4tG91khYrIIpFFPT2INkYuRkjc4hg, page: 'https://nibble-app.com/'}
+    known: [test@gmail.com]
+  - id: thegardenisland
+    name: Thegardenisland
+    site: thegardenisland.com
+    category: other
+    firebase: {key: AIzaSyB6K5672AEthAAWENyOsnIVRk5Zu-th1vs, page: 'https://thegardenisland.com/'}
+    known: [test@gmail.com]
+  - id: finalroundai
+    name: Finalroundai
+    site: finalroundai.com
+    category: other
+    clerk: clerk.finalroundai.com
+    known: [test@gmail.com]
+  - id: getplanta
+    name: Getplanta
+    site: getplanta.com
+    category: other
+    firebase: {key: AIzaSyDUkkA32ZLdDdf32CttLALoUgws7FbCwOg, page: 'https://getplanta.com/'}
+    known: [test@gmail.com]
+  - id: theimpression
+    name: Theimpression
+    site: theimpression.com
+    category: news
+    firebase: {key: AIzaSyD_fcEGhXf6baNGwWhLN4mKUzU3X00XSik, page: 'https://theimpression.com/'}
+    known: [test@gmail.com]
+  - id: goodmoves
+    name: Goodmoves
+    site: goodmoves.org
+    category: other
+    firebase: {key: AIzaSyAuGAacoIdUgbtfI42UXTHDosMS4pP5Teg, page: 'https://goodmoves.org/'}
+    known: [test@test.com]
+  - id: tryquinn
+    name: Tryquinn
+    site: tryquinn.com
+    category: other
+    firebase: {key: AIzaSyAXd98EoBT-v-KYgeOcHreT77wPryeSPlI, page: 'https://tryquinn.com/'}
+    known: [test@gmail.com]
+  - id: jointaro
+    name: Jointaro
+    site: jointaro.com
+    category: other
+    firebase: {key: AIzaSyCLb4btWFv8DL7ST1mt5ugs8SPYac0JMfo, page: 'https://jointaro.com/'}
+    known: [test@gmail.com]
+  - id: googlefeud
+    name: Googlefeud
+    site: googlefeud.com
+    category: other
+    firebase: {key: AIzaSyAc3l1-sfLlz0pLrBnqrMv5ajk8gGkJUbA, page: 'https://googlefeud.com/'}
+    known: [test@gmail.com]
+  - id: myhartono
+    name: Myhartono
+    site: myhartono.com
+    category: entertainment
+    firebase: {key: AIzaSyDoiC-LuZbjxszNjC0I6_3tfIywmMpVrkc, page: 'https://myhartono.com/'}
+    known: [test@gmail.com]
+  - id: chatba
+    name: Chatba
+    site: chatba.com
+    category: social
+    firebase: {key: AIzaSyBkK38FD16UjKCA9Qv5OKvjuEZZ-3_AELw, page: 'https://chatba.com/'}
+    known: [test@gmail.com]
+  - id: getmimo
+    name: Getmimo
+    site: getmimo.com
+    category: other
+    firebase: {key: AIzaSyCmjHOtgjUJFO6Fvn6lLQDfzzVv21boYNY, page: 'https://getmimo.com/'}
+    known: [test@gmail.com]
+  - id: tattoosai
+    name: Tattoosai
+    site: tattoosai.com
+    category: other
+    firebase: {key: AIzaSyDtPyAdYyn-_JT5wXTm_WKqh9WEM67qZ1A, page: 'https://tattoosai.com/'}
+    known: [test@test.com]
+  - id: mycarcheck
+    name: Mycarcheck
+    site: mycarcheck.com
+    category: other
+    firebase: {key: AIzaSyA14wrbdqdHgkPlVgGDVUttcbmT_ItpobI, page: 'https://mycarcheck.com/'}
+    known: [test@test.com]
+  - id: mypersonality
+    name: Mypersonality
+    site: mypersonality.net
+    category: other
+    firebase: {key: AIzaSyAwDzFFG0ocbh2p4TW1zjC5DpuXJ2jBbZg, page: 'https://mypersonality.net/'}
+    known: [test@test.com]
+  - id: goworkship
+    name: Goworkship
+    site: goworkship.com
+    category: other
+    firebase: {key: AIzaSyAYOSJD6pw35KWWgNJIJBvQvvILsvmgeRU, page: 'https://goworkship.com/'}
+    known: [test@gmail.com]
+  - id: thenorthfacerenewed
+    name: Thenorthfacerenewed
+    site: thenorthfacerenewed.com
+    category: other
+    firebase: {key: AIzaSyCZ5ZmubG4FCCCUMVrXouLdOZTrlxiGvcg, page: 'https://thenorthfacerenewed.com/'}
+    known: [test@test.com]
+  - id: tryparrotai
+    name: Tryparrotai
+    site: tryparrotai.com
+    category: other
+    firebase: {key: AIzaSyBFDqtq8x0RqKvdTZMywU_R6erkYV4sFf0, page: 'https://tryparrotai.com/'}
+    known: [test@gmail.com]
+  - id: mymusclechef
+    name: Mymusclechef
+    site: mymusclechef.com
+    category: other
+    clerk: clerk.mymusclechef.com
+    known: [test@gmail.com]
+  - id: myboardprep
+    name: Myboardprep
+    site: myboardprep.com
+    category: other
+    firebase: {key: AIzaSyB5Eh3FBryhp4WiG_Y9jviuwTa074WFB1I, page: 'https://myboardprep.com/'}
+    known: [test@gmail.com]
+  - id: theexpert
+    name: Theexpert
+    site: theexpert.com
+    category: other
+    firebase: {key: AIzaSyDNFJ5-Pz_qz7i5IMplWNGMahfDSIiq9iQ, page: 'https://theexpert.com/'}
+    known: [test@gmail.com]
+  - id: sondakika
+    name: Sondakika
+    site: sondakika.com
+    category: other
+    firebase: {key: AIzaSyAzWb_e-hqxyWMWxj8Zcv-TbJuqg_dJacI, page: 'https://sondakika.com/'}
+    known: [test@test.com]
+  - id: pewresearch
+    name: Pewresearch
+    site: pewresearch.org
+    category: other
+    firebase: {key: AIzaSyCrK2dKMxf9Fmhpym2M4dajfcKyMY4_MBA, page: 'https://pewresearch.org/'}
+    known: [test@gmail.com]
+  - id: europapress
+    name: Europapress
+    site: europapress.es
+    category: news
+    firebase: {key: AIzaSyA_LuVY5Wz3qNClwtt7cCKQ5tBM__k5QMo, page: 'https://europapress.es/'}
+    known: [test@test.com]
+  - id: lapresse
+    name: Lapresse
+    site: lapresse.ca
+    category: news
+    firebase: {key: AIzaSyDRtzD-EJvsMY_NX4L-wFL1tuMAyP8CvsU, page: 'https://lapresse.ca/'}
+    known: [test@gmail.com]
+  - id: onefootball
+    name: Onefootball
+    site: onefootball.com
+    category: sport
+    firebase: {key: AIzaSyB-2eXq_HiF3zifHUjFAZULi4F11nQvtJ8, page: 'https://onefootball.com/'}
+    known: [test@gmail.com]
+  - id: news24
+    name: News24
+    site: news24.com
+    category: news
+    firebase: {key: AIzaSyAF0e8EWih3vOtr9Zh00MYGEM1SYZ1amqU, page: 'https://news24.com/'}
+    known: [test@test.com]
+  - id: pangocloud
+    name: Pango-cloud
+    site: pango-cloud.com
+    category: tech
+    firebase: {key: AIzaSyBjJGXAQW9wuT7O1_bHMoLPaT6YSM1ELGU, page: 'https://pango-cloud.com/'}
+    known: [test@gmail.com]
+  - id: radios
+    name: Radios
+    site: radios.com.br
+    category: music
+    firebase: {key: AIzaSyBcjjA69xB5NZvhtzI0yCAUru-IDDbto1c, page: 'http://localhost', headers: false}
+    known: [test@test.com]
+  - id: zerohedge
+    name: Zerohedge
+    site: zerohedge.com
+    category: other
+    firebase: {key: AIzaSyCf8fXJkGM9Jgtzl6sdaMLe_ipwtmWdvNc, page: 'https://zerohedge.com/'}
+    known: [test@gmail.com]
+  - id: nationalreview
+    name: Nationalreview
+    site: nationalreview.com
+    category: other
+    clerk: clerk.nationalreview.com
+    known: [test@gmail.com]
+  - id: yenisafak
+    name: Yenisafak
+    site: yenisafak.com
+    category: other
+    firebase: {key: AIzaSyApJpWZ-MOuPsBJUGa8EAQmXl97CGOf-0U, page: 'https://yenisafak.com/'}
+    known: [test@gmail.com]
+  - id: sutochno
+    name: Sutochno
+    site: sutochno.ru
+    category: other
+    firebase: {key: AIzaSyCAGPh-V1pVQ20CcakqMbcju3a4iwOoPRs, page: 'https://sutochno.ru/'}
+    known: [test@test.com]
+  - id: dreame
+    name: Dreame
+    site: dreame.com
+    category: other
+    firebase: {key: AIzaSyCZqzf-v00mPpTKdW66vgJppj-yI-h-5nY, page: 'https://dreame.com/'}
+    known: [test@test.com]
+  - id: voetbalzone
+    name: Voetbalzone
+    site: voetbalzone.nl
+    category: other
+    firebase: {key: AIzaSyBgY4waz80ZQ18FRh_8Iy5rg8pR3I6ingk, page: 'https://voetbalzone.nl/'}
+    known: [test@gmail.com]
+  - id: equidia
+    name: Equidia
+    site: equidia.fr
+    category: other
+    firebase: {key: AIzaSyB6RTduG7n6otPshQxSyYfDV12UL844FcA, page: 'https://equidia.fr/'}
+    known: [test@gmail.com]
+  - id: toobit
+    name: Toobit
+    site: toobit.com
+    category: other
+    firebase: {key: AIzaSyDPCQFQZJNWi3eE_mij2_eBleC4aoRrHAs, page: 'https://toobit.com/'}
+    known: [test@test.com]
+  - id: patient
+    name: Patient
+    site: patient.info
+    category: other
+    clerk: clerk.patient.info
+    known: [example@gmail.com]
+  - id: engelvoelkers
+    name: Engelvoelkers
+    site: engelvoelkers.com
+    category: other
+    clerk: clerk.engelvoelkers.com
+    known: [test@gmail.com]
+  - id: selfstudys
+    name: Selfstudys
+    site: selfstudys.com
+    category: learning
+    firebase: {key: AIzaSyC5r5d41xPsZnK6hWsBWKxe6UbXJjawRQ4, page: 'https://selfstudys.com/'}
+    known: [test@gmail.com]
+  - id: tabletmag
+    name: Tabletmag
+    site: tabletmag.com
+    category: other
+    firebase: {key: AIzaSyAi598rW9SJI3lOEtjB1enr9rPAR2ukxhg, page: 'https://tabletmag.com/'}
+    known: [example@gmail.com]
+  - id: sfstandard
+    name: Sfstandard
+    site: sfstandard.com
+    category: other
+    clerk: clerk.sfstandard.com
+    known: [test@gmail.com]
+  - id: worldstarhiphop
+    name: Worldstarhiphop
+    site: worldstarhiphop.com
+    category: other
+    firebase: {key: AIzaSyCHcbax-cz17PSX-2PsHgLcR4SI6RK9B1A, page: 'https://worldstarhiphop.com/'}
+    known: [test@gmail.com]
+  - id: trademarkia
+    name: Trademarkia
+    site: trademarkia.com
+    category: other
+    firebase: {key: AIzaSyAqlVAHj6hQ5rdnNY-oq31VvmVCSTJiGSU, page: 'https://trademarkia.com/'}
+    known: [test@gmail.com]
+  - id: fashionphile
+    name: Fashionphile
+    site: fashionphile.com
+    category: shopping
+    clerk: clerk.fashionphile.com
+    known: [test@gmail.com]
+  - id: somon
+    name: Somon
+    site: somon.tj
+    category: other
+    firebase: {key: AIzaSyB1OETfa8dRqq5PewJn1xU6aIMrYqokmO0, page: 'https://somon.tj/'}
+    known: [test@test.com]
+  - id: spox
+    name: Spox
+    site: spox.com
+    category: other
+    firebase: {key: AIzaSyBeK070gfvJ-7YSoTCZRRr6mqM1JeTeIZc, page: 'https://spox.com/'}
+    known: [test@test.com]
+  - id: pff
+    name: Pff
+    site: pff.com
+    category: other
+    clerk: clerk.pff.com
+    known: [test@gmail.com]
+  - id: frontofficesports
+    name: Frontofficesports
+    site: frontofficesports.com
+    category: gaming
+    firebase: {key: AIzaSyDD8QrkJI4L8c9VG581Y4jx27je10yPhn0, page: 'https://frontofficesports.com/'}
+    known: [test@gmail.com]
+  - id: lizalive
+    name: Lizalive
+    site: lizalive.com
+    category: other
+    firebase: {key: AIzaSyDrCeOmhQ1U126Ef75Tsx-lYV8OiCv4DCk, page: 'https://lizalive.com/'}
+    known: [test@gmail.com]
+  - id: noticiascaracol
+    name: Noticiascaracol
+    site: noticiascaracol.com
+    category: other
+    firebase: {key: AIzaSyCQ9SDeXKlfyCsmMEN4BpqVf7XBL-1xvWc, page: 'https://noticiascaracol.com/'}
+    known: [test@test.com]
+  - id: financialmodelingprep
+    name: Financialmodelingprep
+    site: financialmodelingprep.com
+    category: other
+    firebase: {key: AIzaSyDNREGi3j-g_-WYXXUifEIsp4Nt3AVpl_4, page: 'https://financialmodelingprep.com/'}
+    known: [test@gmail.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com

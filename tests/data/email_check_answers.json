@@ -5208,5 +5208,944 @@
     "registered": false
    }
   ]
+ },
+ "set": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "myvolumio": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "thekrazycouponlady": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "getgalatea": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "userstyles": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "thejc": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "streamlinehq": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "themeateater": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "nibbleapp": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "thegardenisland": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "finalroundai": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "getplanta": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "theimpression": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "goodmoves": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "tryquinn": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "jointaro": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "googlefeud": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "myhartono": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "chatba": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "getmimo": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "tattoosai": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "mycarcheck": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "mypersonality": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "goworkship": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "thenorthfacerenewed": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "tryparrotai": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "mymusclechef": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "myboardprep": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "theexpert": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "sondakika": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "pewresearch": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "europapress": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "lapresse": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "onefootball": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "news24": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "pangocloud": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "radios": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "zerohedge": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "nationalreview": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "yenisafak": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "sutochno": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "dreame": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "voetbalzone": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "equidia": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "toobit": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "patient": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "engelvoelkers": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "selfstudys": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "tabletmag": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "sfstandard": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "worldstarhiphop": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "trademarkia": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "fashionphile": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "somon": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "spox": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "pff": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "frontofficesports": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "lizalive": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "noticiascaracol": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "financialmodelingprep": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
  }
 }
