@@ -1780,6 +1780,31 @@ checks:
     site: rephraseai.com
     category: tech
     clerk: clerk.rephraseai.com
+  # More scan hits confirmed with a throwaway address
+  - id: satyaterrabhinneka
+    name: Satyaterrabhinneka
+    site: satyaterrabhinneka.ac.id
+    category: other
+    firebase: {key: AIzaSyBcOqjiLRsrVl0AGy9iLZHz8B08qqmb6Mc, page: 'http://localhost', headers: false}
+    known: [test@gmail.com]
+  - id: carbmanager
+    name: Carbmanager
+    site: carbmanager.com
+    category: other
+    firebase: {key: AIzaSyBwFpGj8nxbX2Zs6OcenrijxgomBfhvvg8, page: 'https://carbmanager.com/'}
+    known: [test@gmail.com]
+  - id: manifold
+    name: Manifold
+    site: manifold.markets
+    category: other
+    firebase: {key: AIzaSyBoq3rzUa8Ekyo3ZaTnlycQYPRCA26VpOw, page: 'https://manifold.markets/'}
+    known: [test@test.com]
+  - id: netwerk24
+    name: Netwerk24
+    site: netwerk24.com
+    category: other
+    firebase: {key: AIzaSyCbVi4LxUXS_9TYT8VxNzVrycC57Lff5lk, page: 'https://netwerk24.com/'}
+    known: [test@gmail.com]
   - id: inkitt
     name: Inkitt
     site: inkitt.com
