@@ -331,9 +331,13 @@ def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
     whether the identifier is a user and how that user signs in (a phone, masked, when they have one)."""
     host, origin = (clerk, None) if isinstance(clerk, str) else (clerk["host"], clerk.get("origin"))
     origin = origin or f"https://{spec['site']}"
+    headers = {"Origin": origin, "Referer": origin + "/"}
     request = {"method": "POST", "url": f"https://{host}/v1/client/sign_ins?_clerk_js_version=5.0.0",
-               "form": {"identifier": "{email}"}, "headers": {"Origin": origin, "Referer": origin + "/"}}
-    return {"request": request, "registered": {"json": "response.status", "exists": True},
+               "form": {"identifier": "{email}"}, "headers": headers}
+    # the client first, as Clerk's script does: a sign-in without one counts against a small budget
+    # per IP shared by every Clerk site (20, then 429 for 10 minutes); with it all 43 answered, in parallel
+    before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5.0.0", "headers": headers}]
+    return {"request": request, "before": before, "registered": {"json": "response.status", "exists": True},
             "not_registered": {"json": "errors[0].code", "equals": "form_identifier_not_found"},
             "details": {"Name": ["response.user_data.first_name", "response.user_data.last_name"],
                         "Picture": "response.user_data[has_image=true].image_url",
@@ -377,13 +381,43 @@ def expand(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
+# A shared sign-in service that rate-limits this IP (Clerk: one budget for all its sites): until when,
+# so its other checks say so at once instead of each asking and failing
+_locked_until: dict[str, float] = {}
+LOCK_MAX = 15 * 60
+SHARED_LIMIT = {"clerk"}       # Firebase and Cognito limit each project or pool on its own
+
+
+def _lock(provider: str, response: BrowserResponse) -> None:
+    try:
+        wait = min(float(response.headers.get("retry-after") or 600), LOCK_MAX)
+    except ValueError:
+        wait = 600
+    _locked_until[provider] = time.time() + wait
+    _wait_out(provider)
+
+
+def _wait_out(provider: Optional[str]) -> None:
+    left = _locked_until.get(provider or "", 0) - time.time()
+    if left > 0:
+        raise CheckError(f"{provider.title()} is rate-limiting this connection (all its sites at once): "
+                         f"try again in {max(1, round(left / 60))} min")
+
+
 def data_check(spec: dict[str, Any]) -> Check:
     spec = expand(spec)
     request = spec["request"]
     tokens = spec.get("tokens") or {}
+    before = spec.get("before") or []
+    provider = spec.get("provider") if spec.get("provider") in SHARED_LIMIT else None
 
     async def run(email: str, http: BrowserClient) -> Answer:
         values = _values(email)
+        _wait_out(provider)
+        for step in before:
+            # what the site's own script asks first, so its cookies go with the question
+            await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
+                               headers=_fill(step.get("headers"), values))
         for name, step in tokens.items():
             values[name] = await _token(spec["name"], step, values, http)
         url = _fill(request["url"], values, in_url=True)
@@ -394,6 +428,8 @@ def data_check(spec: dict[str, Any]) -> Check:
         response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
                                       data=_fill(request.get("form"), values),
                                       headers=_fill(request.get("headers"), values))
+        if provider and response.status_code == 429:
+            _lock(provider, response)
         try:
             data = json.loads(response.content) if response.content.strip()[:1] in (b"{", b"[") else None
         except ValueError:
@@ -419,7 +455,7 @@ def data_check(spec: dict[str, Any]) -> Check:
         raise _unexpected(response, spec["name"])
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
-                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens),
+                 run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
                  direct=bool(spec.get("direct")), spec=spec)
 
 

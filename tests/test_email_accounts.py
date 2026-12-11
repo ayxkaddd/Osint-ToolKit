@@ -974,3 +974,26 @@ def test_duolingo_with_a_session_returns_the_profile(monkeypatch):
     assert _run(_check("duolingo"), "nobody@mail.test", client).status == NOT_REGISTERED
     expired = _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(401, "")))
     assert expired.status == ERROR and "expired" in expired.reason
+
+
+def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
+    monkeypatch.setattr(email_accounts, "_locked_until", {})
+    clerk = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk"]
+    assert all(c.steps for c in clerk)            # its own client, so the handshake's cookies go with the question
+    found = {"response": {"status": "needs_first_factor", "supported_first_factors": [{"strategy": "password"}]}}
+    client = FakeClient(lambda *a: _response(200, found))
+    assert _run(clerk[0], "test@gmail.com", client).status == REGISTERED
+    assert [(a["method"], a["url"].split("?")[0].rsplit("/v1/", 1)[1]) for a in client.asked] == [
+        ("GET", "client"), ("POST", "client/sign_ins")]
+
+    limited = BrowserResponse(status_code=429, headers={"retry-after": "491", "content-type": "application/json"},
+                              content=b'{"errors":[{"code":"too_many_requests"}]}')
+    first = _run(clerk[0], "test@gmail.com", FakeClient(lambda *a: limited))
+    assert first.status == ERROR and "Clerk is rate-limiting this connection" in first.reason and "8 min" in first.reason
+    others = FakeClient(lambda *a: _response(200, found))
+    later = _run(clerk[1], "test@gmail.com", others)
+    assert later.status == ERROR and "rate-limiting" in later.reason and not others.asked     # nothing sent
+    # a Firebase project's own limit doesn't stop the others
+    firebase = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase"]
+    _run(firebase[0], "test@gmail.com", FakeClient(lambda *a: limited))
+    assert _run(firebase[1], "test@gmail.com", FakeClient(lambda *a: _response(200, {"registered": True}))).status == REGISTERED

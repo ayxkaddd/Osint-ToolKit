@@ -25,6 +25,8 @@
 #     body: text                           the whole answer, trimmed
 #     contains: text                       (without json:) somewhere in the answer
 #     all: [set, set]                      several sets that must all hold (two JSON fields)
+#   before: [{url, headers}]               asked first on the check's own client (its cookies go with
+#                                          the question), as the site's script does
 #   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
 #   reason: json path                      the site's own words when the answer is neither
 #   details: {label: json path}            kept from a registered answer. a.b[*].c: the first item that
