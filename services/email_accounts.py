@@ -972,7 +972,8 @@ async def gitlab(email: str, http: BrowserClient) -> Answer:
             user = candidate
             break
     if not user:
-        return Answer(NOT_REGISTERED)
+        # GitLab keeps addresses private unless the owner shows one on the profile
+        return Answer(NOT_REGISTERED, "No account shows it as its public email (a private one can't be found)")
     picture = str(user.get("avatar_url") or "")
     if "gravatar.com" in picture and "d=identicon" in picture:      # a pattern GitLab draws, not a photo
         picture = ""
