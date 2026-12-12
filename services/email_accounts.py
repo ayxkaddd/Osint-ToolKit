@@ -24,8 +24,11 @@ login or send a sign-up form that could succeed are not used.
 Run from the command line: python -m services.email_accounts check EMAIL
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
+                           python -m services.email_accounts docs (writes docs/email_modules.md)
 """
 import asyncio
+import base64
+import contextvars
 import hashlib
 import json
 import logging
@@ -90,6 +93,8 @@ class Check:
     self_test: bool = True             # False: not tested in the background (the operator's own session)
     steps: bool = False                # a token first, then the question: its own client, one address
     spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
+    returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
+    needs: str = ""                    # the settings it needs, in words
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -440,8 +445,11 @@ def data_check(spec: dict[str, Any]) -> Check:
             details = {label: _detail(data, path, text) for label, path in (spec.get("details") or {}).items()}
             if isinstance(details.get("Picture"), str) and STOCK_PICTURE.search(details["Picture"]):
                 details["Picture"] = None
-            return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
-                          url=_profile(spec.get("profile"), values, data))
+            answer = Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                            url=_profile(spec.get("profile"), values, data))
+            if spec.get("enrich"):
+                await _enrich(spec, email, http, answer)
+            return answer
         if _matches(spec.get("not_registered"), response, data):
             return Answer(NOT_REGISTERED)
         # answers that mean the site can't tell, with why (a company's own sign-in, ...)
@@ -463,6 +471,322 @@ def data_check(spec: dict[str, Any]) -> Check:
 # Checks that need code
 # ---------------------------------------------------------------------------
 
+async def _enrich(spec: dict[str, Any], email: str, http: BrowserClient, answer: Answer) -> None:
+    """The account's profile, asked once the site said the address is registered (a check's
+    ``enrich:``). Without it the answer stands: the profile is extra, the "registered" is not."""
+    try:
+        details, url = await ENRICHERS[spec["enrich"]](email, http)
+    except (CheckError, RequestError, RequestTimeout, KeyError, ValueError, TypeError, AttributeError) as e:
+        logger.info("Email check %s: no profile (%s)", spec["id"], describe(e))
+        return
+    answer.details.update({k: v for k, v in details.items() if v not in (None, "", [], {}, 0)})
+    answer.url = answer.url or url
+
+
+# Flickr's own API, with the key its pages use (it changes: read again when Flickr refuses it).
+# findByEmail only finds accounts whose owner lets people find them by address, so it adds the
+# profile to the Cognito check's answer and never decides it.
+FLICKR_API = "https://api.flickr.com/services/rest?format=json&nojsoncallback=1"
+FLICKR_KEY_PAGE = "https://www.flickr.com/photos/flickr/"
+FLICKR_KEY_AGE = 3600
+_flickr_key: dict[str, Any] = {"key": None, "at": 0.0}
+FLICKR_LINKS = (("Website", "website"), ("Facebook", "facebook"), ("X (Twitter)", "twitter"),
+                ("Instagram", "instagram"), ("Pinterest", "pinterest"), ("Tumblr", "tumblr"))
+
+
+async def _flickr(http: BrowserClient, method: str, **params: str) -> dict:
+    for attempt in range(2):
+        key = _flickr_key["key"] if time.monotonic() - _flickr_key["at"] < FLICKR_KEY_AGE else None
+        if not key:
+            page = await http.get(FLICKR_KEY_PAGE)
+            match = re.search(r"site_key[\"']?\s*[:=]\s*[\"']([0-9a-f]{32})", page.text)
+            if not match:
+                raise CheckError("Flickr's page has no API key")
+            key = match.group(1)
+            _flickr_key.update(key=key, at=time.monotonic())
+        query = "".join(f"&{k}={quote(v, safe='@')}" for k, v in {"method": method, "api_key": key, **params}.items())
+        response = await http.get(FLICKR_API + query)
+        try:
+            data = json.loads(response.content)
+        except ValueError:
+            raise _unexpected(response, "Flickr") from None
+        if data.get("code") == 100 and not attempt:      # "Invalid API Key": a new one from the page
+            _flickr_key["key"] = None
+            continue
+        return data
+    raise CheckError("Flickr refused its own key")
+
+
+def _flickr_text(value: Any) -> str:
+    text = value.get("_content") if isinstance(value, dict) else value
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(text or ""))).strip()
+
+
+async def flickr_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    """The Flickr account found by its address: username, name, places, links and photos."""
+    found = await _flickr(http, "flickr.people.findByEmail", find_email=email.strip())
+    nsid = str((found.get("user") or {}).get("nsid") or "")
+    if not nsid:
+        return {}, None
+    info, profile = await asyncio.gather(_flickr(http, "flickr.people.getInfo", user_id=nsid),
+                                         _flickr(http, "flickr.profile.getProfile", user_id=nsid))
+    person, p = info.get("person") or {}, profile.get("profile") or {}
+    photos = person.get("photos") or {}
+    server = str(person.get("iconserver") or "0")
+    place = ", ".join(x for x in (_flickr_text(p.get("city")), _flickr_text(p.get("country"))) if x)
+    details: dict[str, Any] = {
+        "Username": _flickr_text(person.get("username")) or _flickr_text((found.get("user") or {}).get("username")),
+        "Name": _flickr_text(person.get("realname")) or " ".join(
+            x for x in (_flickr_text(p.get("first_name")), _flickr_text(p.get("last_name"))) if x),
+        "Picture": f"https://farm{person.get('iconfarm')}.staticflickr.com/{server}/buddyicons/{nsid}.jpg"
+                   if server != "0" else None,
+        "Flickr ID": nsid, "Location": _flickr_text(person.get("location")) or place,
+        "Hometown": _flickr_text(p.get("hometown")), "Occupation": _flickr_text(p.get("occupation")),
+        "About": (_flickr_text(p.get("profile_description") or person.get("description")))[:300],
+        "Joined": _as_date(int(p["join_date"])) if str(p.get("join_date") or "").isdigit() else None,
+        "Photos": _flickr_text(photos.get("count")),
+        "First upload": _as_date(int(_flickr_text(photos.get("firstdate")) or 0)),
+        "Pro": "yes" if person.get("ispro") else None,
+        **{label: _flickr_text(p.get(key)) for label, key in FLICKR_LINKS},
+    }
+    if details["Photos"] == "0":
+        details["Photos"] = None
+    url = _flickr_text(person.get("profileurl")) or f"https://www.flickr.com/people/{nsid}/"
+    return details, url
+
+
+# With the operator's Dropbox session (DROPBOX_COOKIES), the name behind a registered address.
+# Dropbox names no address before something is shared with it: its share box only names the
+# session's own contacts, and a contact added by hand isn't linked to its account. So the address
+# is added quietly (``quiet``: no email) to an empty folder of the session's, the member list says
+# whose account it is, and it is removed again at once. Tried on 2026-12-12 with an account of the
+# operator's: no email, no notification, nothing in its Shared page. The account's id is kept
+# (DROPBOX_CACHE), so an address is shared with once; users/get_account reads it after that.
+DROPBOX_API = "https://www.dropbox.com/2/"
+DROPBOX_FOLDER = "/Shared files"
+DROPBOX_CACHE = Path("assets/dropbox-accounts.json")        # address hash -> account id
+# Dropbox ends a session that is used from another browser or system than the one it was made in
+# (a Mac or Chrome User-Agent on a Linux Firefox session: signed out at the first request), so every
+# request carries the operator's own User-Agent (DROPBOX_USER_AGENT) and that browser's fingerprint
+DROPBOX_BUDGET = 12.0               # seconds; the check's "registered" must not time out waiting for it
+_dropbox_folder: dict[str, Any] = {}                        # uid -> (folder id, shared folder id)
+_dropbox_removals: set[asyncio.Task] = set()
+SELF_TESTING = contextvars.ContextVar("email_accounts_self_testing", default=False)
+
+
+def dropbox_session() -> Optional[dict[str, Any]]:
+    """DROPBOX_COOKIES as request headers: a browser extension's cookie export (JSON) or a Cookie
+    header as copied. The account's id (X-Dropbox-Uid) is in its ``jar`` cookie."""
+    raw = (get_setting("DROPBOX_COOKIES") or "").strip()
+    try:
+        items = json.loads(raw) if raw.startswith("[") else None
+    except ValueError:
+        items = None
+    if isinstance(items, list):
+        cookies = {str(c["name"]): str(c["value"]) for c in items
+                   if isinstance(c, dict) and c.get("name") and c.get("value")}
+    else:
+        pairs = (part.strip().partition("=") for part in re.sub(r"^cookie:\s*", "", raw, flags=re.I).split(";"))
+        cookies = {name: value for name, _, value in pairs if name and value}
+    uid = None
+    for name in ("jar", "bjar"):
+        try:
+            value = unquote(cookies.get(name, ""))
+            uid = json.loads(base64.b64decode(value + "=" * (-len(value) % 4)))[0]["uid"]
+            break
+        except (ValueError, IndexError, KeyError, TypeError):
+            continue
+    csrf = cookies.get("t") or cookies.get("__Host-js_csrf")
+    if not (uid and csrf):
+        return None
+    agent = re.sub(r"^user-agent:\s*", "", (get_setting("DROPBOX_USER_AGENT") or "").strip(), flags=re.I).strip("\"'")
+    if not agent.startswith("Mozilla/"):
+        raise CheckError("Add your browser's user agent to DROPBOX_USER_AGENT in Settings: without it "
+                         "Dropbox signs the session out")
+    return {"uid": str(uid), "browser": "chrome" if "Chrome/" in agent and "Firefox/" not in agent else "firefox147",
+            "headers": {
+                "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()), "X-CSRF-Token": csrf,
+                "X-Dropbox-Uid": str(uid), "User-Agent": agent, "Origin": "https://www.dropbox.com",
+                "Referer": "https://www.dropbox.com/home"}}
+
+
+def _dropbox_client(session: dict[str, Any]) -> BrowserClient:
+    return BrowserClient(timeout=10, direct=True, impersonate=session["browser"])
+
+
+async def _dbx(http: BrowserClient, session: dict[str, Any], route: str, body: Any) -> tuple[int, Any]:
+    """One call to Dropbox's API as its website makes it: (status, answer). 409 is the route's own
+    error (``error``/``error_summary``), left to the caller."""
+    response = await http.request("POST", DROPBOX_API + route, json=body, headers=session["headers"])
+    if response.status_code == 401:
+        raise CheckError("Your Dropbox session has expired: sign in at dropbox.com again and copy its "
+                         "cookies into DROPBOX_COOKIES in Settings")
+    if response.status_code not in (200, 409):
+        raise _unexpected(response, "Dropbox")
+    try:
+        return response.status_code, json.loads(response.content or b"null")
+    except ValueError:
+        raise _unexpected(response, "Dropbox") from None
+
+
+async def _dropbox_wait(http: BrowserClient, session: dict[str, Any], route: str, data: Any) -> Any:
+    """An answer that may be a job (``async_job_id``), followed until it's done."""
+    job = data.get("async_job_id") if isinstance(data, dict) else None
+    for _ in range(12):
+        if not job or not (isinstance(data, dict) and data.get(".tag") in ("async_job_id", "in_progress")):
+            return data
+        await asyncio.sleep(0.5)
+        _, data = await _dbx(http, session, route, {"async_job_id": job})
+    return data
+
+
+async def _dropbox_remove(session: dict[str, Any], shared_id: str, member: dict[str, Any]) -> None:
+    """Take an address (or account) out of the lookup folder again; never raises."""
+    try:
+        async with _dropbox_client(session) as http:
+            status, data = await _dbx(http, session, "sharing/remove_folder_member",
+                                      {"shared_folder_id": shared_id, "member": member, "leave_a_copy": False})
+            if status == 200:
+                await _dropbox_wait(http, session, "sharing/check_remove_member_job_status", data)
+    except Exception as e:  # noqa: BLE001 - logged: someone left in the folder is removed at the next start
+        logger.warning("Dropbox: couldn't remove a lookup from the folder (%s)", describe(e))
+
+
+async def _dropbox_setup(http: BrowserClient, session: dict[str, Any]) -> tuple[str, str]:
+    """The empty shared folder lookups use, made once. Anyone a lookup left in it (the app stopped
+    before it removed them) is removed first."""
+    if session["uid"] in _dropbox_folder:
+        return _dropbox_folder[session["uid"]]
+    await _dbx(http, session, "files/create_folder_v2", {"path": DROPBOX_FOLDER, "autorename": False})
+    _, listed = await _dbx(http, session, "files/list_folder", {"path": DROPBOX_FOLDER, "limit": 1})
+    if not isinstance(listed, dict) or listed.get("entries"):
+        raise CheckError(f"The folder \"{DROPBOX_FOLDER.strip('/')}\" in your Dropbox has files in it: lookups share "
+                         "it for a moment, so it must stay empty")
+    status, shared = await _dbx(http, session, "sharing/share_folder", {"path": DROPBOX_FOLDER})
+    if status == 409:                                  # shared already: the error carries its metadata
+        shared = ((shared or {}).get("error") or {}).get("bad_path") or {}
+    else:
+        shared = await _dropbox_wait(http, session, "sharing/check_share_job_status", shared)
+    folder_id, shared_id = shared.get("folder_id"), shared.get("shared_folder_id")
+    if not (folder_id and shared_id):
+        raise CheckError("Dropbox didn't share the lookup folder")
+    _, members = await _dbx(http, session, "sharing/list_folder_members", {"shared_folder_id": shared_id})
+    for user in (members or {}).get("users") or []:
+        account = (user.get("user") or {}).get("account_id")
+        if account and (user.get("access_type") or {}).get(".tag") != "owner":
+            await _dropbox_remove(session, shared_id, {".tag": "dropbox_id", "dropbox_id": account})
+    for invitee in (members or {}).get("invitees") or []:
+        if (invitee.get("invitee") or {}).get("email"):
+            await _dropbox_remove(session, shared_id, {".tag": "email", "email": invitee["invitee"]["email"]})
+    _dropbox_folder[session["uid"]] = (folder_id, shared_id)
+    return folder_id, shared_id
+
+
+async def _dropbox_find(http: BrowserClient, session: dict[str, Any], email: str) -> Optional[str]:
+    """The account id behind an address: added to the lookup folder without an email, read from
+    its members, removed again (also when this is cut off)."""
+    folder_id, shared_id = await _dropbox_setup(http, session)
+    # an account's own address only: one that is only someone's recovery address would be invited by email
+    _, checked = await _dbx(http, session, "sharing/targets/validate", {
+        "content_type": "folder", "content_id": folder_id, "access_level": "viewer",
+        "members": [{".tag": "email", "email": email}]})
+    result = (((checked or {}).get("results") or [{}])[0] or {}).get("result") or {}
+    if result.get(".tag") != "allowed" or (result.get("allowed") or {}).get(".tag") == "not_dropbox_user":
+        return None
+    member = {".tag": "email", "email": email}
+    try:
+        status, _ = await _dbx(http, session, "sharing/add_folder_member", {
+            "shared_folder_id": shared_id, "quiet": True,
+            "members": [{"member": member, "access_level": {".tag": "viewer"}}]})
+        if status != 200:
+            return None
+        _, members = await _dbx(http, session, "sharing/list_folder_members", {"shared_folder_id": shared_id})
+    finally:
+        removal = asyncio.ensure_future(_dropbox_remove(session, shared_id, member))
+        _dropbox_removals.add(removal)
+        removal.add_done_callback(_dropbox_removals.discard)
+        await asyncio.shield(removal)
+    for entry in [*((members or {}).get("users") or []), *((members or {}).get("invitees") or [])]:
+        user = entry.get("user") or {}
+        if str(user.get("email") or "").lower() == email.lower() or \
+                str((entry.get("invitee") or {}).get("email") or "").lower() == email.lower():
+            return user.get("account_id")
+    return None
+
+
+def _dropbox_key(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()
+
+
+def _dropbox_cache(key: str, account: Optional[str] = None, drop: bool = False) -> Optional[str]:
+    try:
+        data = json.loads(DROPBOX_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if account is None and not drop:
+        return data.get(key)
+    if drop:
+        data.pop(key, None)
+    else:
+        data[key] = account
+    try:
+        DROPBOX_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        DROPBOX_CACHE.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+    return account
+
+
+async def _dropbox_lookup(email: str) -> tuple[dict[str, Any], Optional[str]]:
+    session = dropbox_session()
+    if not session:
+        return {}, None
+    email = email.strip()
+    async with _dropbox_client(session) as http:
+        key = _dropbox_key(email)
+        account = _dropbox_cache(key)
+        if not account:
+            account = await _dropbox_find(http, session, email)
+            if not account:
+                return {}, None
+            _dropbox_cache(key, account)
+        status, data = await _dbx(http, session, "users/get_account", {"account_id": account})
+        if status != 200 or not isinstance(data, dict):
+            _dropbox_cache(key, drop=True)      # the account is gone: look the address up again next time
+            return {}, None
+    name = data.get("name") or {}
+    other = str(data.get("email") or "")
+    return {"Name": name.get("display_name"), "Picture": data.get("profile_photo_url"),
+            "Dropbox ID": account, "Address verified": "yes" if data.get("email_verified") else "no",
+            "Account's address": other if other.lower() != email.lower() else None,
+            "Disabled": "yes" if data.get("disabled") else None}, None
+
+
+async def dropbox_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    """The name on the Dropbox account behind an address, with the operator's session (never
+    through the proxy pool, never in a self-test). Its trouble is said in the answer."""
+    if SELF_TESTING.get():
+        return {}, None
+    try:
+        return await asyncio.wait_for(_dropbox_lookup(email), DROPBOX_BUDGET)
+    except asyncio.TimeoutError:
+        return {"Name not read": "Dropbox took too long"}, None
+    except (CheckError, RequestError) as e:
+        return {"Name not read": str(e)}, None
+
+
+ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
+    "flickr": flickr_profile,
+    "dropbox": dropbox_profile,
+}
+# what each adds, and what it needs (docs/email_modules.md)
+ENRICH_DOCS = {
+    "flickr": ("the profile, when its owner lets people find them by address: username, name, picture, "
+               "Flickr ID, place, hometown, occupation, about, join date, photo count, first upload, Pro, "
+               "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
+    "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
+}
+
 async def gravatar(email: str, http: BrowserClient) -> Answer:
     """A public profile, found by the address's hash: the name, place, and the accounts
     its owner verified on Gravatar (links to their other profiles)."""
@@ -481,9 +805,11 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
     profile = str(p.get("profile_url") or "")
     accounts = [{"service": a.get("service_label") or a.get("service_type"), "url": a.get("url")}
                 for a in p.get("verified_accounts") or [] if isinstance(a, dict) and not a.get("is_hidden") and a.get("url")]
+    links = [a.get("url") for a in p.get("links") or [] if isinstance(a, dict) and a.get("url")]
     details = {"Name": p.get("display_name"), "Username": urlsplit(profile).path.strip("/") or None,
                "Location": p.get("location"), "Job": p.get("job_title"), "Company": p.get("company"),
-               "About": p.get("description"), "Picture": p.get("avatar_url"), "Verified accounts": accounts}
+               "Pronouns": p.get("pronouns"), "About": p.get("description"), "Picture": p.get("avatar_url"),
+               "Joined": _as_date(p.get("registration_date")), "Links": links, "Verified accounts": accounts}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
                   url=profile or None)
 
@@ -795,46 +1121,365 @@ async def teams(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details=details)
 
 
-DUOLINGO_USERS = "https://www.duolingo.com/2017-06-30/users?email={email}"
+# Duolingo removed the find-by-email lookup (it answers empty for everyone now). What still works is
+# contact sync, the app's "find friends from your contacts": upload the address (hashed as the app
+# does), and an account that allows being found by its contacts shows up as a direct match on
+# /contacts/associations (fast and clean - the recommendations endpoint answers the same but lags a
+# minute and mixes in IP-based suggestions, so it isn't used). The match's id gives the full profile.
+DUOLINGO_CONTACTS = "https://android-api-cf.duolingo.com/contacts"
+DUOLINGO_ASSOC = "https://android-api-cf.duolingo.com/contacts/associations"
+DUOLINGO_USER = ("https://www.duolingo.com/2017-06-30/users/{id}?fields=username,name,picture,"
+                 "totalXp,streak,creationDate,courses,hasPlus,location,bio")
+DUOLINGO_SIGNUP = "https://www.duolingo.com/2017-06-30/users?fields=id"
+DUOLINGO_UPDATE = "https://www.duolingo.com/2017-06-30/users/{id}"
+DUOLINGO_UA = "Duodroid/5.141.7 Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230805.001)"
+DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
+DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
+DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
+DUOLINGO_POLLS = 5                                          # reads of the associations, ~1 s apart
+DUOLINGO_POLL_WAIT = 1.0                                    # a real match lands in ~0-1 s, so this is plenty
 
 
-async def duolingo(email: str, http: BrowserClient) -> Answer:
-    """With the operator's Duolingo session (DUOLINGO_JWT, the site's jwt_token cookie), the
-    account the address belongs to: Duolingo's own "find friends by email". Its profile is public:
-    username, name, picture, streak, courses, when they joined."""
-    token = _bearer(get_setting("DUOLINGO_JWT"))
-    if not token:
-        return Answer(SKIPPED, "Needs your Duolingo session (Settings, Email accounts)")
-    response = await http.get(DUOLINGO_USERS.format(email=quote(email, safe="@")),
-                              headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+def _duo_uid(token: str) -> Optional[int]:
+    """The account's own id, from the jwt's ``sub``."""
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        sub = json.loads(base64.urlsafe_b64decode(payload)).get("sub")
+        return int(sub) if sub is not None else None
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+def _duo_hash(email: str) -> str:
+    """The address hashed as the Android app hashes a contact (the last 16 hex of its SHA-256,
+    lower-cased), what ``hashed_identifiers`` in the contact upload holds."""
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()[-16:]
+
+
+def _duo_expired(response: BrowserResponse) -> None:
     if response.status_code in (401, 403):
         raise CheckError("Your Duolingo session has expired: sign in at duolingo.com again and copy "
                          "the jwt_token cookie into DUOLINGO_JWT in Settings")
     if response.status_code != 200:
         raise _unexpected(response, "Duolingo")
-    try:
-        users = json.loads(response.text).get("users")
-    except (ValueError, AttributeError):
-        raise _unexpected(response, "Duolingo") from None
-    if not isinstance(users, list):
-        raise _unexpected(response, "Duolingo")
-    if not users or not isinstance(users[0], dict):
-        return Answer(NOT_REGISTERED)
-    user = users[0]
-    picture = str(user.get("picture") or "")
-    if picture:
-        picture = ("https:" + picture if picture.startswith("//") else picture) + "/xlarge"
+
+
+def _duo_picture(url: Any) -> Optional[str]:
+    """A loadable avatar URL. Duolingo's built-avatar render URLs (…/static/render/…) 400 unless a
+    size is appended, and its photo avatars can be protocol-relative; both are fixed here."""
+    url = str(url or "").strip()
+    if not url:
+        return None
+    if url.startswith("//"):
+        url = "https:" + url
+    if "/static/render/" in url and not re.search(r"/(small|medium|large|xlarge)$", url):
+        url = url.rstrip("/") + "/xlarge"
+    return url
+
+
+def _duo_profile(prof: dict) -> Answer:
+    """A merged profile (the contact match plus the account's public fields) as a registered answer."""
+    picture = _duo_picture(prof.get("picture")) or ""
+    name = prof.get("name")
+    if isinstance(name, str) and (not name.strip() or set(name.strip()) <= {"?"}):
+        name = None                                        # Duolingo shows "???" for a nameless account
     courses = [f"{c.get('title')} ({c.get('xp')} XP)" if c.get("xp") else str(c.get("title"))
-               for c in user.get("courses") or [] if isinstance(c, dict) and c.get("title")]
-    details = {"Username": user.get("username"), "Name": user.get("name"),
+               for c in prof.get("courses") or [] if isinstance(c, dict) and c.get("title")]
+    details = {"Username": prof.get("username"), "Name": name, "Location": prof.get("location"),
+               "Bio": prof.get("bio"),
                "Picture": picture if picture and not STOCK_PICTURE.search(picture) else None,
-               "Bio": user.get("bio"), "Joined": _as_date(user.get("creationDate")), "Streak": user.get("streak"),
-               "Total XP": user.get("totalXp"), "Courses": courses[:8] or None,
-               "Super": True if user.get("hasPlus") else None, "User ID": user.get("id")}
-    username = user.get("username")
+               "Joined": _as_date(prof.get("creationDate")), "Streak": prof.get("streak"),
+               "Total XP": prof.get("totalXp"), "Courses": courses[:8] or None,
+               "Super": True if prof.get("hasPlus") else None, "User ID": prof.get("id")}
+    username = prof.get("username")
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], 0)},
                   url=f"https://www.duolingo.com/profile/{quote(str(username))}" if username else None)
 
+
+def _duo_cache_get(key: str) -> Optional[dict]:
+    try:
+        return json.loads(DUOLINGO_CACHE.read_text(encoding="utf-8")).get(key)
+    except (OSError, ValueError):
+        return None
+
+
+def _duo_cache_put(key: str, prof: dict) -> None:
+    try:
+        data = json.loads(DUOLINGO_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data[key] = prof
+    try:
+        DUOLINGO_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_CACHE.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _duo_tokens() -> list[str]:
+    """The Duolingo sessions in DUOLINGO_JWT - the pool, one or more jwt_tokens separated by
+    whitespace, commas or newlines. Dead-shaped ones (no ``sub``) are dropped, order kept."""
+    raw = get_setting("DUOLINGO_JWT") or ""
+    out, seen = [], set()
+    for part in re.split(r"[\s,]+", raw):
+        token = _bearer(part)
+        if token and token not in seen and _duo_uid(token) is not None:
+            seen.add(token)
+            out.append(token)
+    return out
+
+
+def _tok_id(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()[:16]
+
+
+def _duo_frozen() -> set[str]:
+    """The ids of sessions found stale (contact matching stopped) or expired, so they're skipped."""
+    try:
+        return set(json.loads(DUOLINGO_FROZEN.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
+def _duo_freeze(token: str) -> None:
+    frozen = _duo_frozen()
+    frozen.add(_tok_id(token))
+    try:
+        DUOLINGO_FROZEN.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_FROZEN.write_text(json.dumps(sorted(frozen)), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _duo_auto_tokens() -> list[str]:
+    """Sessions the toolkit created for itself (most recent last)."""
+    try:
+        data = json.loads(DUOLINGO_AUTO.read_text(encoding="utf-8"))
+        return [t for t in data if isinstance(t, str)] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _duo_auto_add(token: str) -> None:
+    tokens = [t for t in _duo_auto_tokens() if t != token]
+    tokens.append(token)
+    try:
+        DUOLINGO_AUTO.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_AUTO.write_text(json.dumps(tokens[-20:]), encoding="utf-8")   # keep the last few
+    except OSError:
+        pass
+
+
+async def _duo_provision(http: BrowserClient) -> str:
+    """Create a throwaway Duolingo account the toolkit owns and return its session. A bare new account
+    can't contact-match until it has an email set (no verification needed), so one is set to a reserved
+    example.com address that reaches nobody. Automating account creation is against Duolingo's terms;
+    this exists only because the operator asked for hands-off rotation on their own single-user tool."""
+    name = "u" + "".join(random.choices(string.ascii_lowercase + string.digits, k=11))
+    headers = {"User-Agent": DUOLINGO_UA, "Accept": "application/json", "Content-Type": "application/json"}
+    created = await http.request("POST", DUOLINGO_SIGNUP, headers=headers,
+                                 json={"distinctId": uuid.uuid4().hex, "fromLanguage": "en",
+                                       "learningLanguage": "es", "timezone": "America/New_York",
+                                       "username": name, "age": 25})
+    token = created.headers.get("jwt") or created.headers.get("jwt_token") or ""
+    if created.status_code != 200 or not token:
+        raise CheckError("Couldn't create a Duolingo session (sign-up refused)")
+    try:
+        uid = json.loads(created.content).get("id")
+    except ValueError:
+        raise CheckError("Couldn't create a Duolingo session (unexpected sign-up answer)") from None
+    auth = {**headers, "Authorization": f"Bearer {token}"}
+    # a set email (to a domain that can't deliver) is what lets the account be matched by contacts
+    updated = await http.request("PATCH", DUOLINGO_UPDATE.format(id=uid), headers=auth,
+                                 json={"email": f"{name}@example.com",
+                                       "password": "Dl" + "".join(random.choices(string.ascii_letters + string.digits, k=14))})
+    if updated.status_code >= 400:
+        raise CheckError("Couldn't set up a Duolingo session (email update refused)")
+    _duo_auto_add(token)
+    return token
+
+
+async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tuple[Optional[dict], bool]:
+    """Upload the address on this one session and return (profile or None, the account was clean).
+    "clean" means it had no synced contacts yet, so a miss is a real "not findable", not a freeze.
+    Raises CheckError("expired") when the session is dead, so the caller drops it."""
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    try:
+        before = set(await _duo_associations(http, headers))
+    except CheckError as e:
+        raise CheckError("expired") from e
+    body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
+            "contacts": [{"email_address": email.strip(), "phone_number": None,
+                          "hashed_identifiers": [_duo_hash(email)]}]}
+    upload = await http.request("POST", DUOLINGO_CONTACTS, json=body,
+                                headers={**headers, "Content-Type": "application/json"})
+    if upload.status_code in (401, 403):
+        raise CheckError("expired")
+    if upload.status_code >= 400:
+        raise _unexpected(upload, "Duolingo")
+    for attempt in range(DUOLINGO_POLLS):
+        new = [a for rid, a in (await _duo_associations(http, headers)).items() if rid not in before]
+        if new:
+            return await _duo_full_profile(http, new[0], headers), not before
+        if attempt < DUOLINGO_POLLS - 1:
+            await asyncio.sleep(DUOLINGO_POLL_WAIT)
+    return None, not before
+
+
+async def _duo_associations(http: BrowserClient, headers: dict) -> dict[int, dict]:
+    """The accounts matched to a synced contact (``/contacts/associations``, direct matches only),
+    by id -> the association entry. This updates right after an upload, unlike recommendations."""
+    response = await http.get(DUOLINGO_ASSOC, headers=headers)
+    _duo_expired(response)
+    try:
+        items = json.loads(response.text).get("associations") or []
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "Duolingo") from None
+    out = {}
+    for a in items:
+        if isinstance(a, dict) and a.get("is_direct_match") and a.get("user_id") is not None:
+            out[int(a["user_id"])] = a
+    return out
+
+
+async def _duo_full_profile(http: BrowserClient, assoc: dict, headers: dict) -> dict:
+    """The matched account's public profile (XP, streak, courses, join date), merged over the names
+    and picture the association already gives. The association alone is enough if the fetch fails."""
+    prof = {"id": assoc.get("user_id"), "username": assoc.get("user_name"),
+            "name": assoc.get("display_name"), "picture": assoc.get("picture")}
+    try:
+        response = await http.get(DUOLINGO_USER.format(id=quote(str(assoc.get("user_id")))), headers=headers)
+        if response.status_code == 200:
+            full = json.loads(response.text)
+            if isinstance(full, dict):
+                prof.update({k: v for k, v in full.items() if v not in (None, "", [])})
+    except (ValueError, RequestError, RequestTimeout):
+        pass
+    return prof
+
+
+async def duolingo(email: str, http: BrowserClient) -> Answer:
+    """The Duolingo account an address belongs to, through contact sync: the address is uploaded as a
+    contact (hashed as the app does) and an account that allows being found by its contacts shows up
+    as a direct match on /contacts/associations, whose public profile (username, name, picture, XP,
+    streak, courses) is read by its id.
+
+    Sessions come from DUOLINGO_JWT (a pool of jwt_tokens the operator pastes) and from throwaway
+    accounts the toolkit provisions for itself. A Duolingo account stops computing new contact matches
+    once it has synced a lot (the already-synced matches are sticky and can't be removed), so sessions
+    are rotated automatically: each lookup uses a live one, and a session is frozen (skipped from then
+    on) when it misses an address that another live session then matches, or when it expires. When no
+    live session is left the toolkit creates a fresh one on its own, so it keeps working hands-off.
+    Duolingo may suggest a session's account to the owner in return, so these stay throwaways."""
+    autocreate = str(get_setting("DUOLINGO_AUTOCREATE") or "").strip().lower() in ("1", "true", "yes", "on")
+    pool = _duo_tokens() + _duo_auto_tokens()
+    if not pool and not autocreate:
+        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts): paste a jwt_token, "
+                               "or turn on auto-create to let the toolkit make its own throwaway accounts")
+    key = _duo_hash(email)
+    cached = _duo_cache_get(key)
+    if cached is not None:
+        if cached.get("notfound"):
+            raise CheckError("Duolingo: this address isn't findable by contacts")
+        return _duo_profile(cached)
+    frozen = _duo_frozen()
+    live = [t for t in pool if _tok_id(t) not in frozen]
+    missed: list = []            # (token, was_clean) for live sessions that didn't match this address
+
+    async def resolve(token: str) -> Optional[Answer]:
+        """Resolve on one session: on a match, freeze the live sessions that missed first (they were
+        stale, since a healthy account matches a findable address) and return the profile."""
+        try:
+            prof, was_clean = await _duo_resolve_with(token, email, http)
+        except CheckError as e:
+            if str(e) == "expired":
+                _duo_freeze(token)
+                return None
+            raise
+        if prof:
+            for stale, _ in missed:
+                _duo_freeze(stale)
+            _duo_cache_put(key, prof)
+            return _duo_profile(prof)
+        missed.append((token, was_clean))
+        return None
+
+    for token in live:
+        answer = await resolve(token)
+        if answer:
+            return answer
+    # a session that had synced nothing yet still saw no match means the address genuinely isn't findable
+    if any(was_clean for _, was_clean in missed):
+        _duo_cache_put(key, {"notfound": True})
+        raise CheckError("Duolingo: this address isn't findable by contacts (the account may have that "
+                         "turned off, or there's no account for it)")
+    # no live session resolved it (pool empty or every one stale)
+    if not autocreate:
+        raise CheckError("Duolingo didn't match it, and every session looks stale. Add a fresh throwaway "
+                         "jwt_token in Settings, or turn on auto-create.")
+    answer = await resolve(await _duo_provision(http))      # make a fresh account and try once more
+    if answer:
+        return answer
+    _duo_cache_put(key, {"notfound": True})
+    raise CheckError("Duolingo: this address isn't findable by contacts")
+
+
+
+GITLAB_API = "https://gitlab.com/api/v4"
+GITLAB_PROFILE = (("Name", "name"), ("Pronouns", "pronouns"), ("Bio", "bio"), ("Location", "location"),
+                  ("Job", "job_title"), ("Organization", "organization"), ("Website", "website_url"),
+                  ("LinkedIn", "linkedin"), ("X (Twitter)", "twitter"), ("Discord", "discord"),
+                  ("Mastodon", "mastodon"), ("GitHub", "github"), ("Followers", "followers"))
+
+
+async def gitlab(email: str, http: BrowserClient) -> Answer:
+    """With the operator's GitLab token (GITLAB_TOKEN, a basic token with read_user), the account
+    that shows the address as its public email: GitLab's user search matches the whole address
+    there (a private one isn't found), then the account's public profile."""
+    token = _bearer(get_setting("GITLAB_TOKEN"))
+    if not token:
+        return Answer(SKIPPED, "Needs a GitLab token (Settings, Email accounts)")
+    headers = {"PRIVATE-TOKEN": token, "Accept": "application/json"}
+
+    async def get(path: str) -> Any:
+        response = await http.get(GITLAB_API + path, headers=headers)
+        if response.status_code in (401, 403):
+            raise CheckError("GitLab refused the token: make a basic one with the read_user scope "
+                             "and put it in GITLAB_TOKEN in Settings")
+        if response.status_code == 429:
+            raise CheckError("Rate limited by GitLab - try again in a minute")
+        if response.status_code != 200:
+            raise _unexpected(response, "GitLab")
+        try:
+            return json.loads(response.content)
+        except ValueError:
+            raise _unexpected(response, "GitLab") from None
+
+    wanted = email.strip().lower()
+    found = await get("/users?per_page=5&search=" + quote(wanted, safe="@"))
+    user = None
+    for item in (found if isinstance(found, list) else [])[:3]:
+        if not isinstance(item, dict) or not str(item.get("id") or "").isdigit():
+            continue
+        candidate = await get(f"/users/{item['id']}")
+        # the search also matches names; the profile's public email says it is this address
+        if isinstance(candidate, dict) and str(candidate.get("public_email") or "").strip().lower() == wanted:
+            user = candidate
+            break
+    if not user:
+        # GitLab keeps addresses private unless the owner shows one on the profile
+        return Answer(NOT_REGISTERED, "No account shows it as its public email (a private one can't be found)")
+    picture = str(user.get("avatar_url") or "")
+    if "gravatar.com" in picture and "d=identicon" in picture:      # a pattern GitLab draws, not a photo
+        picture = ""
+    details: dict[str, Any] = {"Username": user.get("username"), "Picture": picture or None}
+    details.update({label: user.get(key) for label, key in GITLAB_PROFILE})
+    details.update({"Joined": _as_date(user.get("created_at")), "User ID": user.get("id"),
+                    "State": user.get("state") if user.get("state") not in (None, "active") else None,
+                    "Bot": True if user.get("bot") else None})
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {}, 0)},
+                  url=user.get("web_url") or f"https://gitlab.com/{quote(str(user.get('username')))}")
 
 # Stripe's payment form asks this when an address is typed (Stripe.js, Stripe's Android SDK), with a
 # merchant's public key: Substack's, from its homepage. Any live key works; when Stripe refuses it, the
@@ -1130,37 +1775,69 @@ async def google(email: str, http: BrowserClient) -> Answer:
 
 CODE_CHECKS = [
     Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
+          returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
+                  "owner verified, join date",
           note="A public profile: name, place and the accounts its owner verified"),
     Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
+          returns="Username, picture, profile (name, company, place, bio, website, X, public email, "
+                  "repositories, followers, join date), names on commits, repositories committed to, other "
+                  "accounts",
           note="The account its public commits with the address are linked to (verified addresses only)"),
     Check("pgp", "PGP keys", "keyserver.ubuntu.com", "tech", "signin", pgp_keys, known=["test@gmail.com"],
+          returns="Number of keys, the first key, names and other addresses on the keys",
           note="Public keys for the address on the keyserver pool: names and other addresses"),
     Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
+          returns="Registered or not",
           note="Asked through Pandora's app API: its website lets only browsers in"),
     Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
           known=["test@test.com", "example@gmail.com"],
+          returns="Registered or not",
           note="Whether the address has an AliExpress account (its login's next-step call)"),
     # no known address: only people who publish packages are found, never a throwaway one
     Check("npm", "npm", "npmjs.com", "tech", "signin", npm, known=[],
+          returns="Username, name, packages and their count, repository, other accounts, sign-in details",
           note="The npm account that publishes packages under the address: username, name, packages"),
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
-          direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+          direct=True,
+          returns="Registered or not; with the session: username, name, picture, place, join date, last active",
+          needs="Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile",
+          note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
     # with the operator's own sessions, never through the proxy pool, never self-tested (each test
     # would be a lookup on the operator's account); without one: not asked
     Check("teams", "Microsoft Teams", "teams.microsoft.com", "work", "signin", teams, direct=True,
-          self_test=False, note="With your Teams token: the name, organisation and availability behind "
-                                "a work or personal address (Teams' search for people outside your organisation)"),
+          self_test=False,
+          returns="Name, organisation, sign-in name, account type, tenant ID, object ID, disabled, "
+                  "availability, activity, device, out-of-office note",
+          needs="`TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it",
+          note="With your Teams token: the name, organisation and availability behind "
+               "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
+          returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
+                  "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
+          needs="`GITLAB_TOKEN`; not asked without it",
+          note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
-          note="With your Duolingo session: the account's username, name, picture, streak and courses"),
+          returns="Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID",
+          needs="`DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them",
+          note="The Duolingo account behind an address, found by syncing it as a contact - username, "
+               "name, picture, XP, streak. Uses your session pool (or accounts it makes itself, if turned "
+               "on), rotating them as they go stale; the owner may see a session's account suggested"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
+          returns="Account ID, masked phone and its country, default payment and its type and brand, saved "
+                  "payment methods, masked saved cards and shipping addresses, sign-in methods, Link "
+                  "balance, partner accounts",
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
+          returns="How it signs in (password, passwordless, phone, security key, federated with "
+                  "Google/GitHub/...), masked phones and other addresses",
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
     Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
+          returns="Registered or not, Gaia ID",
+          needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
 ]
 
@@ -1278,6 +1955,7 @@ async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
 
 async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check (also saved)."""
+    SELF_TESTING.set(True)      # this task's own context: no lookups with the operator's sessions
     fake = await _ask(check, made_up_address(), http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
@@ -1492,6 +2170,7 @@ def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
 
 async def record(ids: list[str]) -> dict[str, Any]:
     """Each data check's answer for its known address and a made-up one, pruned."""
+    SELF_TESTING.set(True)
     out: dict[str, Any] = {}
     for check in [c for c in find_checks(ids) if c.spec]:
         row: dict[str, Any] = {}
@@ -1514,6 +2193,71 @@ async def record(ids: list[str]) -> dict[str, Any]:
     return out
 
 
+DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
+ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
+        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in"}
+
+
+def _cell(text: Any) -> str:
+    return str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def docs() -> str:
+    """docs/email_modules.md: every check, how it asks and what it returns (``docs`` on the command line
+    writes it; a test keeps it in step with the checks)."""
+    checks = sorted(all_checks(), key=lambda c: (c.category, c.name.lower()))
+    rows: dict[str, list[str]] = {}
+    sessions = []
+    for c in checks:
+        spec = c.spec or {}
+        if c.spec:
+            fields = list(spec.get("details") or {})
+            returns = ", ".join(fields) if fields else "Registered or not"
+            if spec.get("profile"):
+                returns += ", link to the account"
+            needs = ""
+            if spec.get("enrich") in ENRICH_DOCS:
+                extra, needs = ENRICH_DOCS[spec["enrich"]]
+                returns += "; then " + extra
+            asks = ASKS.get(spec.get("provider") or c.method, c.method)
+        else:
+            returns, needs = c.returns or "Registered or not", c.needs
+            asks = f"Code ({ASKS.get(c.method, c.method).lower()})"
+        if needs:
+            sessions.append(f"- **{c.name}** (`{c.id}`): {needs}")
+        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "") if x)
+        rows.setdefault(c.category, []).append(
+            f"| [{_cell(c.name)}](https://{c.site}) | `{c.id}` | {asks} | {_cell(returns)} | {_cell(note)} |")
+    out = [
+        "# Email modules",
+        "",
+        "<!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the",
+        "     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
+        "",
+        f"The Email accounts module (`/email-accounts`) asks {len(checks)} sites whether an address is registered "
+        "there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner "
+        "(no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, "
+        "not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the "
+        "address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).",
+        "",
+        "**Returns** is what a registered answer adds besides \"registered\". \"Signs in with\" is how the "
+        "account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are "
+        "asked through those services' own sign-in first step, with the site's public key.",
+        "",
+        "## Checks that use your sessions or keys",
+        "",
+        "Never sent through the proxy pool, and never used by the background self-test.",
+        "",
+        *sessions,
+        "",
+        "## By category",
+    ]
+    for category in sorted(rows):
+        out += ["", f"### {category.capitalize()} ({len(rows[category])})", "",
+                "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
+    return "\n".join(out) + "\n"
+
+
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
         async for event in search(args[1]):
@@ -1522,6 +2266,10 @@ async def _cli(args: list[str]) -> None:
                 print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")
     elif args[:1] == ["record"] and len(args) > 1:
         print(json.dumps(await record(args[1:]), ensure_ascii=False, indent=1))
+    elif args[:1] == ["docs"]:
+        DOCS_FILE.parent.mkdir(exist_ok=True)
+        DOCS_FILE.write_text(docs(), encoding="utf-8")
+        print(f"Wrote {DOCS_FILE}")
     elif args[:1] == ["selftest"]:
         for check_id, entry in sorted((await self_test(args[1:] or None)).items()):
             print(f"{check_id:14} {entry['status']:10} {entry.get('detail') or ''}")

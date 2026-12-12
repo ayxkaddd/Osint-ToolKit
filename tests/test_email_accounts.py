@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -99,7 +100,8 @@ TOKEN_ANSWERS = {
 }
 
 GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
-            "avatar_url": "https://0.gravatar.com/avatar/b642", "job_title": "",
+            "avatar_url": "https://0.gravatar.com/avatar/b642", "job_title": "", "pronouns": "he/him",
+            "registration_date": "2012-05-09T12:00:00Z", "links": [{"label": "blog", "url": "https://steve.example"}],
             "verified_accounts": [{"service_label": "GitHub", "url": "https://github.com/steve88", "is_hidden": False},
                                   {"service_label": "X", "url": "https://x.com/hidden", "is_hidden": True}]}
 
@@ -142,7 +144,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -150,7 +152,13 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar")   # no throwaway account
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "consensus", "diffit", "imgly",
+            "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
+            "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
+            "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
+            "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
+            "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
+            "flameproxies", "foony", "lactualite", "piltoverarchive")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser", "security") for k in check.known)
 
@@ -444,7 +452,8 @@ def test_gravatar_gives_the_profile_and_the_accounts_it_verified(monkeypatch):
     answer = _run(_check("gravatar"), "Test@Test.com", FakeClient(lambda *a: _response(200, GRAVATAR)))
     assert answer.status == REGISTERED and answer.url == "https://gravatar.com/steve88"
     assert answer.details == {"Name": "Steve", "Username": "steve88", "Location": "Berlin",
-                              "Picture": "https://0.gravatar.com/avatar/b642",
+                              "Picture": "https://0.gravatar.com/avatar/b642", "Pronouns": "he/him",
+                              "Joined": "2012-05-09", "Links": ["https://steve.example"],
                               "Verified accounts": [{"service": "GitHub", "url": "https://github.com/steve88"}]}
     client = FakeClient(lambda *a: _response(404, {"error": "Profile not found"}))
     assert _run(_check("gravatar"), "nobody@gmail.com", client).status == NOT_REGISTERED
@@ -956,24 +965,191 @@ def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
     assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
 
 
-def test_duolingo_with_a_session_returns_the_profile(monkeypatch):
+def _duo_jwt(sub=290380859557903):
+    import base64
+    body = base64.urlsafe_b64encode(json.dumps({"sub": sub}).encode()).decode().rstrip("=")
+    return f"eyJ0.{body}.sig"
+
+
+def _duo_assoc(uid, user_name, display_name=None, picture=None):
+    return {"user_id": uid, "user_name": user_name, "display_name": display_name,
+            "picture": picture, "is_direct_match": True, "common_contacts_score": 0.0}
+
+
+def _duo_client(known=None, profiles=None):
+    """Models Duolingo contact sync: /contacts POST adds the synced hashes; an account whose hash is
+    synced shows on /contacts/associations as a direct match; /users/<id> returns its public profile.
+    ``known`` maps an address hash to the account's association entry; ``profiles`` maps id -> extra
+    profile fields (XP, courses, ...)."""
+    known = known if known is not None else {
+        email_accounts._duo_hash("jane@mail.test"): _duo_assoc(123, "jdoe42", "John",
+                                                               "https://simg-ssl.duolingo.com/x.png")}
+    profiles = profiles if profiles is not None else {123: {"totalXp": 5000, "streak": 30,
+                                                           "courses": [{"title": "Spanish", "xp": 4000}]}}
+    state = {"synced": set(), "posts": 0}
+
+    def answer(method, url, body, form):
+        if method == "POST" and "/contacts" in url:
+            state["posts"] += 1
+            state["synced"] |= {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
+            return _response(200, {})
+        if "/contacts/associations" in url:
+            return _response(200, {"associations": [a for h, a in known.items() if h in state["synced"]]})
+        if "/users/" in url:                                  # the profile fetch by id
+            uid = int(url.split("/users/")[1].split("?")[0])
+            return _response(200, {"id": uid, **profiles.get(uid, {})})
+        return _response(404, "")
+    return FakeClient(answer), state
+
+
+def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch)
-    assert _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
-    _with_settings(monkeypatch, DUOLINGO_JWT="eyJ0.a.b")
-    user = {"id": 123, "username": "jdoe42", "name": "John", "picture": "//simg-ssl.duolingo.com/ssr-avatars/123/SSR-x",
-            "creationDate": 1420070400, "streak": 30, "totalXp": 5000, "hasPlus": False,
-            "courses": [{"title": "Spanish", "xp": 4000}, {"title": "French", "xp": 0}]}
-    client = FakeClient(lambda m, url, b, f: _response(200, {"users": [] if "nobody" in url else [user]}))
-    answer = _run(_check("duolingo"), "j.doe@mail.test", client)
-    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.a.b"
-    assert answer.url == "https://www.duolingo.com/profile/jdoe42"
+    assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
+
+    # a stale match from an earlier upload is already synced; the new upload must be told apart
+    known = {email_accounts._duo_hash("jane@mail.test"): _duo_assoc(123, "jdoe42", "John",
+                                                                   "https://simg-ssl.duolingo.com/x.png"),
+             "oldhash": _duo_assoc(555, "staleguy")}
+    client, state = _duo_client(known=known)
+    state["synced"].add("oldhash")                    # staleguy already matched before this lookup
+    answer = _run(_check("duolingo"), "Jane@Mail.test", client)
+    assert answer.status == REGISTERED and answer.url == "https://www.duolingo.com/profile/jdoe42"
     assert answer.details == {"Username": "jdoe42", "Name": "John",
-                              "Picture": "https://simg-ssl.duolingo.com/ssr-avatars/123/SSR-x/xlarge",
-                              "Joined": "2015-01-01", "Streak": 30, "Total XP": 5000,
-                              "Courses": ["Spanish (4000 XP)", "French"], "User ID": 123}
-    assert _run(_check("duolingo"), "nobody@mail.test", client).status == NOT_REGISTERED
-    expired = _run(_check("duolingo"), "j.doe@mail.test", FakeClient(lambda *a: _response(401, "")))
-    assert expired.status == ERROR and "expired" in expired.reason
+                              "Picture": "https://simg-ssl.duolingo.com/x.png", "Streak": 30,
+                              "Total XP": 5000, "Courses": ["Spanish (4000 XP)"], "User ID": 123}
+    # it uploaded the address hashed as the app does; staleguy (already synced) was never returned
+    upload = next(a for a in client.asked if a["method"] == "POST")
+    assert upload["json"]["contacts"][0]["hashed_identifiers"] == [email_accounts._duo_hash("jane@mail.test")]
+    assert upload["json"]["contacts"][0]["email_address"] == "Jane@Mail.test"
+
+    # a second lookup of the same address is served from the cache: no upload at all
+    cached_client, _ = _duo_client()
+    again = _run(_check("duolingo"), "jane@mail.test", cached_client)
+    assert again.status == REGISTERED and again.details["Username"] == "jdoe42"
+    assert not any(a["method"] == "POST" for a in cached_client.asked)
+
+
+def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    frozen_file = tmp_path / "frozen.json"
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", frozen_file)
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    stale_tok, good_tok = _duo_jwt(111), _duo_jwt(222)
+    _with_settings(monkeypatch, DUOLINGO_JWT=f"{stale_tok}\n{good_tok}")
+
+    # the first session is stale (has an old synced contact but never matches anything new); the second
+    # is a healthy account that matches jane. One client serves both, keyed by the bearer token.
+    jane = email_accounts._duo_hash("jane@mail.test")
+    synced = {good_tok: set(), stale_tok: set()}
+
+    def answer(method, url, body, form, headers=None):
+        tok = good_tok if good_tok in (headers or {}).get("Authorization", "") else stale_tok
+        if method == "POST" and "/contacts" in url:
+            synced[tok] |= {h for c in body.get("contacts", []) for h in c.get("hashed_identifiers", [])}
+            return _response(200, {})
+        if "/contacts/associations" in url:
+            if tok == good_tok:                       # healthy account matches jane once she's synced
+                return _response(200, {"associations": [_duo_assoc(123, "jdoe42", "John")] if jane in synced[tok] else []})
+            return _response(200, {"associations": [_duo_assoc(999, "oldcontact")]})  # stale: only an old one, never new
+        if "/users/" in url:
+            return _response(200, {"id": int(url.split("/users/")[1].split("?")[0]), "totalXp": 10})
+        return _response(404, "")
+
+    class TokClient(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+            return answer(method, url, json, data, headers)
+
+    client = TokClient(lambda *a: _response(404, ""))
+    result = _run(_check("duolingo"), "jane@mail.test", client)
+    assert result.status == REGISTERED and result.details["Username"] == "jdoe42"
+    # the stale session missed jane, so it was frozen and will be skipped next time
+    assert email_accounts._tok_id(stale_tok) in email_accounts._duo_frozen()
+    assert email_accounts._tok_id(good_tok) not in email_accounts._duo_frozen()
+
+
+def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
+    client, _ = _duo_client(known={})                 # a clean account that matches nobody
+    answer = _run(_check("duolingo"), "nobody@mail.test", client)
+    assert answer.status == ERROR and "isn't findable" in answer.reason
+    # remembered, so a repeat doesn't re-upload
+    cached, _ = _duo_client(known={})
+    assert _run(_check("duolingo"), "nobody@mail.test", cached).status == ERROR
+    assert not any(a["method"] == "POST" for a in cached.asked)
+
+
+def test_duolingo_avatar_url_is_made_loadable():
+    render = ("https://d3gq3s1iyyx31w.cloudfront.net/static/render/bg/BackgroundColor-13/Body-4/"
+              "SkinTone-7/Wrinkles-0")
+    # a built-avatar render URL 400s bare: a size is appended so it loads
+    assert email_accounts._duo_picture(render) == render + "/xlarge"
+    # already sized -> left alone; protocol-relative photo -> https added; empty -> None
+    assert email_accounts._duo_picture(render + "/large") == render + "/large"
+    assert email_accounts._duo_picture("//simg-ssl.duolingo.com/a/b.png") == "https://simg-ssl.duolingo.com/a/b.png"
+    assert email_accounts._duo_picture("") is None
+
+
+def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    # no session pasted, auto-create off -> skipped
+    _with_settings(monkeypatch)
+    assert _run(_check("duolingo"), "jane@mail.test", FakeClient(lambda *a: _response(200, {}))).status == email_accounts.SKIPPED
+
+    # auto-create on -> it signs up, sets an example.com email, then matches
+    _with_settings(monkeypatch, DUOLINGO_AUTOCREATE="true")
+    jane = email_accounts._duo_hash("jane@mail.test")
+    synced, made = set(), {}
+
+    class ProvClient(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+            if method == "POST" and url.startswith(email_accounts.DUOLINGO_SIGNUP):
+                made["signup"] = json
+                return BrowserResponse(status_code=200, headers={"jwt": _duo_jwt(42), "content-type": "application/json"},
+                                       content=b'{"id": 42}')
+            if method == "PATCH" and "/users/42" in url:
+                made["patch"] = json
+                return _response(200, {"id": 42, "email": json.get("email")})
+            if method == "POST" and "/contacts" in url:
+                synced.update(h for c in json.get("contacts", []) for h in c.get("hashed_identifiers", []))
+                return _response(200, {})
+            if "/contacts/associations" in url:
+                return _response(200, {"associations": [_duo_assoc(123, "jdoe42", "John")] if jane in synced else []})
+            if "/users/" in url:
+                return _response(200, {"id": 123, "totalXp": 9})
+            return _response(404, "")
+
+    client = ProvClient(lambda *a: _response(404, ""))
+    answer = _run(_check("duolingo"), "jane@mail.test", client)
+    assert answer.status == REGISTERED and answer.details["Username"] == "jdoe42"
+    assert made["patch"]["email"].endswith("@example.com")       # nobody real is emailed
+    assert made["signup"]["username"] and made["signup"]["age"]
+    # the created session was saved so the next lookup reuses it
+    assert email_accounts._duo_auto_tokens() == [_duo_jwt(42)]
+
+
+def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    # a single expired session: it's frozen, and with none left the pool is reported stale
+    _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
+    expired = _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(401, "")))
+    assert expired.status == ERROR and "stale" in expired.reason
+    # no usable token at all -> skipped (not a hard error)
+    _with_settings(monkeypatch, DUOLINGO_JWT="not-a-jwt")
+    assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(200, {}))).status == email_accounts.SKIPPED
 
 
 def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
@@ -997,3 +1173,256 @@ def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_s
     firebase = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "firebase"]
     _run(firebase[0], "test@gmail.com", FakeClient(lambda *a: limited))
     assert _run(firebase[1], "test@gmail.com", FakeClient(lambda *a: _response(200, {"registered": True}))).status == REGISTERED
+
+
+FLICKR_PERSON = {"person": {"nsid": "123@N00", "ispro": 1, "iconserver": "65535", "iconfarm": 66,
+                            "username": {"_content": "jdoe"}, "realname": {"_content": "Jane Doe"},
+                            "location": {"_content": ""}, "photos": {"count": {"_content": 42},
+                                                                    "firstdate": {"_content": "1118361600"}},
+                            "profileurl": {"_content": "https://www.flickr.com/people/jdoe/"}}}
+FLICKR_PROFILE = {"profile": {"join_date": "1118361600", "hometown": "Lyon", "city": "Paris", "country": "France",
+                              "profile_description": "<b>Photos</b> of\ncats", "instagram": "jdoe.pics"}}
+
+
+def _flickr_client(found=True, stale_key=False):
+    def answer(method, url, body, form):
+        if "cognito-idp" in url:
+            return _response(200, {"ChallengeName": "PASSWORD_VERIFIER"})
+        if url.startswith(email_accounts.FLICKR_KEY_PAGE):
+            return _response(200, 'root.YUI_config.flickr.api.site_key = "' + "ab" * 16 + '";')
+        if stale_key and "api_key=" + "cd" * 16 in url:
+            return _response(200, {"stat": "fail", "code": 100, "message": "Invalid API Key (Key has expired)"})
+        if "findByEmail" in url:
+            return _response(200, {"user": {"nsid": "123@N00", "username": {"_content": "jdoe"}}, "stat": "ok"}
+                             if found else {"stat": "fail", "code": 1, "message": "User not found"})
+        return _response(200, FLICKR_PERSON if "getInfo" in url else FLICKR_PROFILE)
+    return FakeClient(answer)
+
+
+def test_flickr_adds_the_profile_found_by_the_address(monkeypatch):
+    monkeypatch.setattr(email_accounts, "_flickr_key", {"key": "cd" * 16, "at": time.monotonic()})
+    client = _flickr_client(stale_key=True)
+    answer = _run(_check("flickr"), "Jane@Example.com", client)
+    assert answer.status == REGISTERED and answer.url == "https://www.flickr.com/people/jdoe/"
+    assert answer.details == {"Username": "jdoe", "Name": "Jane Doe", "Flickr ID": "123@N00",
+                              "Picture": "https://farm66.staticflickr.com/65535/buddyicons/123@N00.jpg",
+                              "Location": "Paris, France", "Hometown": "Lyon", "About": "Photos of cats",
+                              "Joined": "2005-06-10", "Photos": "42", "First upload": "2005-06-10", "Pro": "yes",
+                              "Instagram": "jdoe.pics"}
+    # the expired key was read again from Flickr's page
+    assert any(a["url"] == email_accounts.FLICKR_KEY_PAGE for a in client.asked)
+    # an account hidden from search by address, or Flickr failing: still registered, without a profile
+    assert _run(_check("flickr"), "jane@example.com", _flickr_client(found=False)).details == {}
+    broken = FakeClient(lambda m, url, *a: _response(200, {"ChallengeName": "PASSWORD_VERIFIER"})
+                        if "cognito-idp" in url else _response(503, "<html>down</html>"))
+    assert _run(_check("flickr"), "jane@example.com", broken).status == REGISTERED
+
+
+def test_gitlab_with_a_token_finds_the_account_by_its_public_email(monkeypatch):
+    _with_settings(monkeypatch)
+    assert _run(_check("gitlab"), "jane@example.com", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
+    _with_settings(monkeypatch, GITLAB_TOKEN="glpat-abc")
+    users = {7: {"id": 7, "username": "janed", "name": "Jane Doe", "public_email": "Jane@Example.com",
+                 "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/7/avatar.png", "state": "active",
+                 "bio": "", "location": "Kyiv", "linkedin": "janedoe", "created_at": "2016-03-01T10:00:00.000Z",
+                 "web_url": "https://gitlab.com/janed", "followers": 0},
+             8: {"id": 8, "username": "jane", "name": "jane@example.com fan", "public_email": "",
+                 "avatar_url": "https://secure.gravatar.com/avatar/x?s=80&d=identicon"}}
+
+    def answer(method, url, body, form):
+        if "/users?" in url:
+            return _response(200, [{"id": 8}, {"id": 7}] if "jane" in url else [])
+        return _response(200, users[int(url.rsplit("/", 1)[1])])
+    client = FakeClient(answer)
+    found = _run(_check("gitlab"), "jane@example.com", client)
+    assert client.asked[0]["headers"]["PRIVATE-TOKEN"] == "glpat-abc"
+    assert found.status == REGISTERED and found.url == "https://gitlab.com/janed"
+    assert found.details == {"Username": "janed", "Name": "Jane Doe", "Location": "Kyiv", "LinkedIn": "janedoe",
+                             "Picture": "https://gitlab.com/uploads/-/system/user/avatar/7/avatar.png",
+                             "Joined": "2016-03-01", "User ID": 7}
+    # only a name matched: not this address
+    users[7]["public_email"] = ""
+    assert _run(_check("gitlab"), "jane@example.com", client).status == NOT_REGISTERED
+    assert _run(_check("gitlab"), "nobody@example.com", client).status == NOT_REGISTERED
+    refused = _run(_check("gitlab"), "jane@example.com", FakeClient(lambda *a: _response(401, {"message": "401"})))
+    assert refused.status == ERROR and "read_user" in refused.reason
+
+
+# --- Dropbox: the name with the operator's session ---------------------------------------------
+
+DROPBOX_JAR = "W3sidWlkIjogNDIsICJucyI6IDcsICJyZW1lbWJlciI6IHRydWV9XQ=="      # [{"uid": 42, "ns": 7, "remember": true}]
+DROPBOX_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+DROPBOX_EXPORT = json.dumps([{"name": "t", "value": "CSRF9", "domain": ".dropbox.com"},
+                             {"name": "jar", "value": DROPBOX_JAR, "domain": ".www.dropbox.com"},
+                             {"name": "rl_auth", "value": "", "domain": ".dropbox.com"},
+                             {"name": "__Secure-dbx_consent", "value": '{"consentType":1}', "domain": ".dropbox.com"}])
+
+
+class FakeDropbox:
+    """Dropbox's API for one session: a folder, its members, accounts by address."""
+
+    def __init__(self, accounts=None, expired=False, files=(), shared=False):
+        self.accounts = accounts or {}           # address -> (account id, name)
+        self.expired, self.files, self.shared = expired, list(files), shared
+        self.members: dict[str, str] = {}         # address -> account id
+        self.asked: list[tuple[str, dict]] = []
+
+    def __call__(self, session):                  # stands in for _dropbox_client(session)
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+    async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+        route = url.split("/2/", 1)[1]
+        self.asked.append((route, json))
+        assert headers["X-Dropbox-Uid"] == "42" and headers["X-CSRF-Token"] == "CSRF9"
+        assert headers["User-Agent"] == DROPBOX_AGENT
+        if self.expired:
+            return _response(401, {"error": {".tag": "user_not_logged_in"}})
+        shared = {"folder_id": "id:F1", "shared_folder_id": "77"}
+        if route == "files/create_folder_v2":
+            return _response(409, {"error_summary": "path/conflict/folder/"}) if self.shared else _response(200, {})
+        if route == "files/list_folder":
+            return _response(200, {"entries": [{"name": f} for f in self.files]})
+        if route == "sharing/share_folder":
+            if self.shared:
+                return _response(409, {"error": {".tag": "bad_path", "bad_path": {".tag": "already_shared", **shared}}})
+            self.shared = True
+            return _response(200, {".tag": "complete", **shared})
+        if route == "sharing/targets/validate":
+            known = json["members"][0]["email"].lower() in self.accounts
+            return _response(200, {"results": [{"result": {".tag": "allowed", "allowed": {
+                ".tag": "no_warning" if known else "not_dropbox_user"}}}]})
+        if route == "sharing/add_folder_member":
+            address = json["members"][0]["member"]["email"].lower()
+            assert json["quiet"] is True
+            self.members[address] = self.accounts[address][0]
+            return _response(200, "null")
+        if route == "sharing/list_folder_members":
+            return _response(200, {"invitees": [], "users": [
+                {"access_type": {".tag": "viewer"}, "user": {"account_id": a, "email": e}} for e, a in self.members.items()]})
+        if route == "sharing/remove_folder_member":
+            member = json["member"]
+            gone = (member.get("email") or "").lower() or next(e for e, a in self.members.items() if a == member.get("dropbox_id"))
+            self.members.pop(gone, None)
+            return _response(200, {".tag": "async_job_id", "async_job_id": "J1"})
+        if route == "sharing/check_remove_member_job_status":
+            return _response(200, {".tag": "complete"})
+        if route == "users/get_account":
+            for address, (account, name) in self.accounts.items():
+                if account == json["account_id"]:
+                    return _response(200, {"account_id": account, "email": address, "email_verified": True,
+                                           "disabled": False, "name": {"display_name": name}})
+            return _response(409, {"error_summary": "no_account/"})
+        raise AssertionError(route)
+
+
+@pytest.fixture
+def dropbox(monkeypatch, tmp_path):
+    def make(cookies=DROPBOX_EXPORT, **kwargs):
+        server = FakeDropbox(**kwargs)
+        settings = {"DROPBOX_COOKIES": cookies, "DROPBOX_USER_AGENT": DROPBOX_AGENT}
+        monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+        monkeypatch.setattr(email_accounts, "_dropbox_client", server)
+        monkeypatch.setattr(email_accounts, "DROPBOX_CACHE", tmp_path / f"dropbox-{id(server)}.json")
+        monkeypatch.setattr(email_accounts, "_dropbox_folder", {})
+        return server
+    return make
+
+
+def _dropbox_lookup(email):
+    return asyncio.run(email_accounts.dropbox_profile(email, None))
+
+
+def test_dropbox_session_from_a_cookie_export_or_header(monkeypatch):
+    settings = {"DROPBOX_COOKIES": DROPBOX_EXPORT, "DROPBOX_USER_AGENT": f'"{DROPBOX_AGENT}" '}
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+    session = email_accounts.dropbox_session()
+    assert session["uid"] == "42" and session["headers"]["X-CSRF-Token"] == "CSRF9"
+    assert session["headers"]["User-Agent"] == DROPBOX_AGENT and session["browser"].startswith("firefox")
+    assert "rl_auth" not in session["headers"]["Cookie"]          # empty cookies dropped
+    settings["DROPBOX_COOKIES"] = f"Cookie: t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
+    assert email_accounts.dropbox_session()["headers"]["Cookie"] == f"t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
+    settings["DROPBOX_USER_AGENT"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0"
+    assert email_accounts.dropbox_session()["browser"] == "chrome"
+    settings["DROPBOX_USER_AGENT"] = ""                             # Dropbox would sign the session out
+    with pytest.raises(email_accounts.CheckError, match="user agent"):
+        email_accounts.dropbox_session()
+    settings["DROPBOX_COOKIES"] = "sid=S1"
+    assert email_accounts.dropbox_session() is None                 # no account id or CSRF token
+
+
+def test_dropbox_names_the_account_and_takes_the_address_out_again(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+    details, _ = _dropbox_lookup("Jane@mail.test ")
+    assert details["Name"] == "Jane Doe" and details["Dropbox ID"] == "dbid:AAJ"
+    assert server.members == {}                                      # removed again
+    routes = [r for r, _ in server.asked]
+    assert routes.index("sharing/targets/validate") < routes.index("sharing/add_folder_member")
+    # the next time: the kept account id, nothing shared again
+    server.asked.clear()
+    assert _dropbox_lookup("jane@mail.test")[0]["Name"] == "Jane Doe"
+    assert [r for r, _ in server.asked] == ["users/get_account"]
+
+
+def test_dropbox_never_shares_with_an_address_that_is_no_account(dropbox):
+    server = dropbox(accounts={})
+    assert _dropbox_lookup("nobody@mail.test") == ({}, None)
+    assert "sharing/add_folder_member" not in [r for r, _ in server.asked]
+
+
+def test_dropbox_removes_the_address_even_when_reading_the_members_fails(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+    answer = server.request
+
+    async def broken(method, url, **kwargs):
+        if url.endswith("list_folder_members") and server.members:
+            raise email_accounts.RequestError("reset")
+        return await answer(method, url, **kwargs)
+    server.request = broken
+    details, _ = _dropbox_lookup("jane@mail.test")
+    assert "Name" not in details and server.members == {}
+
+
+def test_dropbox_clears_out_leftovers_and_keeps_out_of_a_folder_with_files(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, shared=True)
+    server.members = {"left@mail.test": "dbid:AAL"}                 # the app stopped mid-lookup
+    assert _dropbox_lookup("jane@mail.test")[0]["Name"] == "Jane Doe"
+    assert server.members == {}
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, files=["notes.txt"])
+    details, _ = _dropbox_lookup("jane@mail.test")
+    assert "has files in it" in details["Name not read"]
+    assert "sharing/add_folder_member" not in [r for r, _ in server.asked]
+
+
+def test_dropbox_says_when_the_session_expired_and_skips_self_tests(dropbox):
+    dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, expired=True)
+    assert "session has expired" in _dropbox_lookup("jane@mail.test")[0]["Name not read"]
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+
+    async def as_self_test():
+        email_accounts.SELF_TESTING.set(True)
+        return await email_accounts.dropbox_profile("jane@mail.test", None)
+    assert asyncio.run(as_self_test()) == ({}, None) and server.asked == []
+
+
+def test_dropbox_check_adds_the_name_to_registered(dropbox):
+    dropbox(accounts={"jdoe@mail.test": ("dbid:AAJ", "Jane Doe")})
+    registered = (200, {"exists": True, "exists_as_recovery_email": False, "has_passkey": False})
+    answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", registered))
+    assert answer.status == REGISTERED and answer.details["Name"] == "Jane Doe"
+
+
+def test_the_email_modules_doc_lists_every_check():
+    """docs/email_modules.md is made from the checks: after adding or changing one, run
+    python -m services.email_accounts docs"""
+    made = email_accounts.docs()
+    assert email_accounts.DOCS_FILE.read_text(encoding="utf-8") == made, \
+        "docs/email_modules.md is out of step: run python -m services.email_accounts docs"
+    for check in email_accounts.all_checks():
+        assert f"`{check.id}`" in made
+    assert all(c.returns for c in email_accounts.CODE_CHECKS)      # a code check says what it returns

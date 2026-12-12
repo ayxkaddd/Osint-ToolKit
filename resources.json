@@ -105,6 +105,11 @@
         "OSINT"
       ],
       "settings": {
+        "GITLAB_TOKEN": {
+          "type": "password",
+          "label": "GitLab token (optional)",
+          "help": "For the GitLab account that shows the address as its public email: its username, name, picture, bio, place, work and links. A basic personal access token with only the read_user scope (gitlab.com, Preferences, Access tokens). Without it GitLab isn't asked."
+        },
         "EMAIL_BREACHES": {
           "type": "checkbox",
           "default": "true",
@@ -120,6 +125,16 @@
           "type": "password",
           "label": "MapMy Api-Key",
           "help": "The Api-Key header from the same web-api.mapmyfitness.com request. Needed together with the session token."
+        },
+        "DROPBOX_COOKIES": {
+          "type": "password",
+          "label": "Dropbox cookies (optional)",
+          "help": "Shows the name on the Dropbox account behind an address. Paste all your dropbox.com cookies here (not just one). How: 1) In Firefox, sign in at dropbox.com with a throwaway account (not your real one). 2) Press F12, open the Network tab and reload the page. 3) Click any request to www.dropbox.com, find \"Cookie\" under Request Headers, right-click it and copy its value (a long line like \"t=...; jar=...; sid=...\"). 4) Paste that whole line here. A Cookie-Editor export (Export > JSON) works too. 5) Fill in your browser's user agent in the next field, or Dropbox signs the session out. If you sign out of that account, the cookies stop working; copy them again. How it works: Dropbox only shows a name once something is shared with the address, so the toolkit shares an empty folder (\"Shared files\") in the throwaway account with the address for a second or two without sending an email, reads the name and takes the share back. Tested on a real account: no email, no notification, nothing left in its Shared page. Without this, the check only says whether the address is registered."
+        },
+        "DROPBOX_USER_AGENT": {
+          "type": "text",
+          "label": "Dropbox: your browser's user agent",
+          "help": "Needed with the Dropbox cookies. Dropbox signs a session out as soon as it is used from a different browser, so the toolkit must send exactly the user agent of the browser you copied the cookies from. In that browser, open about:support (Firefox) and copy the \"User Agent\" line, or search \"what is my user agent\". It looks like: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0. If your browser updates, copy it again."
         },
         "TEAMS_TOKEN": {
           "type": "password",
@@ -139,7 +154,13 @@
         "DUOLINGO_JWT": {
           "type": "password",
           "label": "Duolingo session (optional)",
-          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses). Sign in at duolingo.com and copy the value of its jwt_token cookie (browser storage, cookies, duolingo.com). Used only for this check, never through a proxy."
+          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses), found by syncing the address as a contact. Sign in at duolingo.com with a throwaway account and copy its jwt_token cookie (browser storage, cookies, duolingo.com); paste several (one per line) so they rotate. A Duolingo account stops matching new contacts once it has synced many, so sessions go stale with use and are skipped automatically - top up with fresh ones when they all do, or turn on auto-create below. Used only for this check, never through a proxy. The owner may see a session's account suggested to them in return, so keep them throwaways."
+        },
+        "DUOLINGO_AUTOCREATE": {
+          "type": "checkbox",
+          "default": "false",
+          "label": "Let the toolkit create its own Duolingo accounts",
+          "help": "When the sessions above run out (or you add none), the toolkit creates its own throwaway Duolingo accounts to keep looking addresses up, so you never have to add sessions by hand. Automating account creation is against Duolingo's terms of service; leave this off unless you accept that. The accounts are set to an unroutable example.com address (nobody is emailed) and used only for this check."
         }
       }
     },
