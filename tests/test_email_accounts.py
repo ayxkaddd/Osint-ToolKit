@@ -387,6 +387,17 @@ def test_a_shared_sign_in_service_fills_in_the_check():
     assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
 
 
+def test_a_token_step_sends_its_json_object_and_reads_a_json_field():
+    client = FakeClient(lambda *a: _response(200, {"data": {"token": "T1"}}))
+    sent = {"url": "https://x.test/t", "method": "POST", "json": {"query": "q", "id": "{random}"},
+            "pattern": '"token": "([^"]+)"'}
+    assert asyncio.run(email_accounts._token("X", sent, {"random": "r1"}, client)) == "T1"
+    assert client.asked[0]["json"] == {"query": "q", "id": "r1"}       # an object is the body (OkCupid)
+    read = {"url": "https://x.test/t", "json": "data.token"}
+    assert asyncio.run(email_accounts._token("X", read, {}, client)) == "T1"
+    assert client.asked[1]["json"] is None                             # a path is only read (Deezer)
+
+
 def test_a_check_has_its_own_time_limit():
     async def slow(email, http):
         await asyncio.sleep(0.3)

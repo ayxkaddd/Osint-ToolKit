@@ -219,9 +219,11 @@ def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
 async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
     """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
     key in its script) that the question must carry."""
-    # body: the JSON the step sends; json: the field of the answer the token is read from
+    # body (or a json: that is an object): the JSON the step sends; json: "a.b", the field the token is in
+    path = step.get("json") if isinstance(step.get("json"), str) else None
+    body = step.get("body", step.get("json") if path is None else None)
     response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
-                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("body"), values),
+                                  headers=_fill(step.get("headers"), values), json=_fill(body, values),
                                   data=_fill(step.get("form"), values))
     found = None
     if step.get("cookie"):
@@ -233,9 +235,9 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
         if found and step.get("unescape"):
             # a string in the page's script, written with \x2D-style escapes (Okta's stateToken)
             found = re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), found)
-    elif step.get("json"):
+    elif path:
         try:
-            found = _path(json.loads(response.content), step["json"])
+            found = _path(json.loads(response.content), path)
         except ValueError:
             found = None
     if not found:
