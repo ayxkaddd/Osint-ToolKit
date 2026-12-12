@@ -60,7 +60,7 @@ CHECKS_FILE = Path(__file__).with_name("email_checks.yaml")
 HEALTH_FILE = Path("assets/email-check-health.json")
 
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
-CHECK_TIMEOUT = 20.0
+CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
 MAX_PARALLEL = 16
 
 # Self-test states
@@ -96,6 +96,7 @@ class Check:
     spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
     returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
     needs: str = ""                    # the settings it needs, in words
+    timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -1195,7 +1196,7 @@ DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> sa
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
 DUOLINGO_USED = Path("assets/duolingo-used.json")           # ids of sessions it has synced through
-DUOLINGO_POLLS = 5                                          # reads of the associations, ~1 s apart
+DUOLINGO_POLLS = 3                                          # reads of the associations, ~1 s apart
 DUOLINGO_POLL_WAIT = 1.0                                    # a real match lands in ~0-1 s, so this is plenty
 
 
@@ -1963,7 +1964,9 @@ CODE_CHECKS = [
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
           needs="`GITLAB_TOKEN`; not asked without it",
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
+    # tries the session pool one by one (~5 s each that misses) and may make a fresh account
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
+          timeout=90.0,
           returns="Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID",
           needs="`DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them",
           note="The Duolingo account behind an address, found by syncing it as a contact - username, "
@@ -2087,9 +2090,9 @@ async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
 
 async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
     try:
-        return await asyncio.wait_for(_run(check, email, http), CHECK_TIMEOUT)
+        return await asyncio.wait_for(_run(check, email, http), check.timeout)
     except (asyncio.TimeoutError, RequestTimeout):
-        return Answer(ERROR, "Timeout")
+        return Answer(ERROR, f"Timeout (no answer in {check.timeout:.0f} s)")
     except CheckError as e:
         return Answer(ERROR, str(e))
     except RequestError:

@@ -387,6 +387,20 @@ def test_a_shared_sign_in_service_fills_in_the_check():
     assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
 
 
+def test_a_check_has_its_own_time_limit():
+    async def slow(email, http):
+        await asyncio.sleep(0.3)
+        return email_accounts.Answer(REGISTERED)
+
+    quick = email_accounts.Check("s", "Slow", "slow.test", "other", "signin", slow, timeout=0.05)
+    answer = _run(quick, "test@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == ERROR and answer.reason.startswith("Timeout (no answer in")
+    patient = email_accounts.Check("s", "Slow", "slow.test", "other", "signin", slow, timeout=1.0)
+    assert _run(patient, "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    # Duolingo tries its sessions one by one and may make an account: more than the usual limit
+    assert _check("duolingo").timeout > email_accounts.CHECK_TIMEOUT
+
+
 def test_an_okta_site_reads_its_state_from_the_page_and_names_the_account():
     page = '<script>var oktaData = {"signIn":{"stateToken":"02.id.ab\\x2Dcd\\x5F9"}};</script>'
 
