@@ -28,6 +28,9 @@
 #   before: [{url, headers}]               asked first on the check's own client (its cookies go with
 #                                          the question), as the site's script does
 #   unclear: [{conditions, say: text}]     answers that mean the site can't tell, and why
+#   control: same_domain                   a "registered" answer counts only when a made-up address at the
+#                                          same domain comes back free (a site that turns a whole domain
+#                                          down answers "taken" for every address there)
 #   reason: json path                      the site's own words when the answer is neither
 #   details: {label: json path}            kept from a registered answer. a.b[*].c: the first item that
 #                                          has c; a.b[].c: every item's c; a.b[k=v].c: the item whose k
@@ -42,6 +45,7 @@
 #     clerk: clerk.<site>                  Clerk's sign-in first step ({host, origin} when the site
 #                                          isn't https://<site>)
 #     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
+#     vtex: <store host>                   a VTEX store's checkout profile step (masked profile, saved cards)
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
@@ -653,6 +657,328 @@ checks:
     known: [test@gmail.com]
 
   # found by watching each site's own login page check a made-up address
+  - id: typeform
+    name: Typeform
+    site: typeform.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://api.typeform.com/auth/user-check
+      json: {email: "{email}"}
+      headers: {Origin: "https://admin.typeform.com", Referer: "https://admin.typeform.com/"}
+    registered: {status: 200, json: has_password, exists: true}
+    not_registered: {status: 404}
+    details: {Name: name, Verified: is_verified, SSO: is_sso}
+    known: [test@gmail.com, example@gmail.com]
+  - id: fiton
+    name: FitOn
+    site: fitonapp.com
+    category: health
+    method: signin
+    request:
+      method: POST
+      url: https://api.fitonapp.com/api/v1/user/exist
+      json: {email: "{email}"}
+      headers: {authorizationsource: Web, Origin: "https://app.fitonapp.com", Referer: "https://app.fitonapp.com/"}
+    registered: {json: data.exist, equals: true}
+    not_registered: {json: data.exist, equals: false}
+    reason: msg
+    known: [test@gmail.com]
+  - id: sleepcycle
+    name: Sleep Cycle
+    site: sleepcycle.com
+    category: health
+    method: signin
+    tokens:
+      flow: {url: "https://auth.sleepcycle.com/self-service/login/api", headers: {Accept: application/json}, pattern: '"action":"([^"]+)"'}
+    request:
+      method: POST
+      url: "{flow}"
+      json: {method: identifier_first, identifier: "{email}"}
+      headers: {Accept: application/json}
+    registered: {json: "ui.nodes[group=identifier_first].attributes.type", equals: hidden}
+    not_registered: {json: "ui.nodes[*].messages[id=4000037].id", equals: 4000037}
+    known: [test@gmail.com]
+  - id: sportstracker
+    name: Sports Tracker
+    site: sports-tracker.com
+    category: sport
+    method: signin
+    request:
+      url: https://api.sports-tracker.com/apiserver/v1/user/nameoremail/{email}
+    registered: {json: payload.username, exists: true}
+    not_registered: {json: error.code, equals: "404"}
+    reason: error.description
+    details: {Username: payload.username, Name: payload.realName, Picture: payload.profileImageUrl,
+              Joined: payload.createdDate|date, Last sign-in: payload.lastLogin|date, Blocked: payload.blocked}
+    profile: https://www.sports-tracker.com/view_profile/{payload.username}
+    known: [test@test.com]
+  - id: masterclass
+    name: MasterClass
+    site: masterclass.com
+    category: learning
+    method: signin
+    request:
+      url: https://www.masterclass.com/api/v1/accounts/check_email
+      query: {email: "{email}"}
+      headers: {Accept: application/json, Referer: "https://www.masterclass.com/"}
+    registered: {status: 200, json: email, exists: true}
+    not_registered: {status: 404, body: "{}"}
+    details: {Facebook sign-in: is_facebook_login, Setup unfinished: needs_setup}
+    known: [test@gmail.com]
+  - id: ea
+    name: Electronic Arts
+    site: ea.com
+    category: gaming
+    method: signup
+    before: [{url: "https://signin.ea.com/p/juno/login"}]
+    request:
+      url: https://signin.ea.com/p/ajax/user/checkEmailExisted
+      query: {requestorId: portal, email: "{email}"}
+      headers: {Accept: application/json, X-Requested-With: XMLHttpRequest, Referer: "https://signin.ea.com/p/juno/login"}
+    registered: {json: message, equals: register_email_existed}
+    not_registered: {json: message, equals: register_email_not_existed}
+    reason: message
+    known: [test@gmail.com]
+  # Inspire Brands' sign-in asks its customer service whether the address has an account (name, sign-in options)
+  - id: arbys
+    name: Arby's
+    site: arbys.com
+    category: food
+    method: signin
+    request:
+      url: https://api.arbys.com/arb/digital-exp-api/v2/customers/account
+      query: {type: EMAIL, value: "{email}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.arbys.com", Referer: "https://www.arbys.com/"}
+    registered: {status: 200, json: "customers[0].email", exists: true}
+    not_registered: {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: {Name: ["customers[0].firstName", "customers[0].lastName"], Signs in with: "customers[0].references",
+              Phone sign-in: "customers[0].phoneLoginEnabled", Email verified (MFA): "customers[0].mfaEmailStatus",
+              Phone verified (MFA): "customers[0].mfaSmsStatus"}
+    known: [test@gmail.com]
+  - id: buffalowildwings
+    name: Buffalo Wild Wings
+    site: buffalowildwings.com
+    category: food
+    method: signin
+    request:
+      url: https://api-idp.buffalowildwings.com/bww/digital-exp-api/v2/customers/account
+      query: {type: EMAIL, value: "{email}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.buffalowildwings.com", Referer: "https://www.buffalowildwings.com/"}
+    registered: {status: 200, json: "customers[0].email", exists: true}
+    not_registered: {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: {Name: ["customers[0].firstName", "customers[0].lastName"], Signs in with: "customers[0].references",
+              Phone sign-in: "customers[0].phoneLoginEnabled", Email verified (MFA): "customers[0].mfaEmailStatus",
+              Phone verified (MFA): "customers[0].mfaSmsStatus"}
+    known: [test@gmail.com]
+  # VTEX stores: the checkout asks for the address first and fills in a buyer's profile from it (masked)
+  - id: exito
+    name: Éxito
+    site: exito.com
+    category: shopping
+    vtex: www.exito.com
+    known: [test@gmail.com]
+  - id: americanas
+    name: Americanas
+    site: americanas.com.br
+    category: shopping
+    vtex: www.americanas.com.br
+    known: [teste@gmail.com]
+  - id: coolbox
+    name: Coolbox
+    site: coolbox.pe
+    category: shopping
+    vtex: www.coolbox.pe
+    known: [test@gmail.com]
+  - id: elektra
+    name: Elektra
+    site: elektra.mx
+    category: shopping
+    vtex: www.elektra.mx
+    known: [test@gmail.com]
+  - id: polishop
+    name: Polishop
+    site: polishop.com.br
+    category: shopping
+    vtex: www.polishop.com.br
+    known: [test@gmail.com]
+  - id: saojoao
+    name: Farmácias São João
+    site: saojoaofarmacias.com.br
+    category: shopping
+    vtex: www.saojoaofarmacias.com.br
+    known: [teste@gmail.com]
+  - id: multilaser
+    name: Multilaser
+    site: multilaser.com.br
+    category: shopping
+    vtex: www.multilaser.com.br
+    known: [teste@gmail.com]
+  - id: reserva
+    name: Reserva
+    site: usereserva.com
+    category: shopping
+    vtex: www.usereserva.com
+    known: [test@gmail.com]
+  - id: rihappy
+    name: Ri Happy
+    site: rihappy.com.br
+    category: shopping
+    vtex: www.rihappy.com.br
+    known: [test@test.com]
+  - id: farmrio
+    name: FARM Rio
+    site: farmrio.com.br
+    category: shopping
+    vtex: www.farmrio.com.br
+    known: [test@gmail.com]
+  - id: juleriaque
+    name: Juleriaque
+    site: juleriaque.com.ar
+    category: shopping
+    vtex: www.juleriaque.com.ar
+    known: [test@gmail.com]
+  - id: velez
+    name: Vélez
+    site: velez.com.co
+    category: shopping
+    vtex: www.velez.com.co
+    known: [test@gmail.com]
+  - id: hering
+    name: Hering
+    site: hering.com.br
+    category: shopping
+    vtex: www.hering.com.br
+    known: [teste@gmail.com]
+  - id: trackfield
+    name: Track&Field
+    site: tf.com.br
+    category: shopping
+    vtex: www.tf.com.br
+    known: [teste@gmail.com]
+  - id: cea
+    name: C&A Brasil
+    site: cea.com.br
+    category: shopping
+    vtex: www.cea.com.br
+    known: [test@gmail.com]
+  - id: footloose
+    name: Footloose
+    site: footloose.pe
+    category: shopping
+    vtex: www.footloose.pe
+    known: [test@gmail.com]
+  - id: bumeran
+    name: Bumeran
+    site: bumeran.com.ar
+    category: work
+    method: signup
+    request:
+      url: https://www.bumeran.com.ar/api/ajustes/cuenta/validate-email/{email}
+      headers: {Accept: application/json, x-site-id: BMAR, Referer: "https://www.bumeran.com.ar/"}
+    registered: {json: inUse, equals: true}
+    not_registered: {json: inUse, equals: false}
+    details: {Candidate ID: idPostulante}
+    known: [test@gmail.com]
+  - id: gather
+    name: Gather
+    site: gather.town
+    category: work
+    firebase: {key: AIzaSyCifrUkqu11lgjkz2jtp4Fx_GJh58HDlFQ, page: 'https://app.gather.town/signin'}
+    known: [test@gmail.com]
+  - id: sonic
+    name: Sonic Drive-In
+    site: sonicdrivein.com
+    category: food
+    method: signin
+    request:
+      url: https://api-idp.sonicdrivein.com/snc/digital-exp-api/v2/customers/account
+      query: {type: EMAIL, value: "{email}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.sonicdrivein.com", Referer: "https://www.sonicdrivein.com/"}
+    registered: {status: 200, json: "customers[0].email", exists: true}
+    not_registered: {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: {Name: ["customers[0].firstName", "customers[0].lastName"], Signs in with: "customers[0].references",
+              Phone sign-in: "customers[0].phoneLoginEnabled", Email verified (MFA): "customers[0].mfaEmailStatus",
+              Phone verified (MFA): "customers[0].mfaSmsStatus"}
+    known: [test@gmail.com]
+  - id: dunkin
+    name: Dunkin'
+    site: dunkindonuts.com
+    category: food
+    method: signin
+    request:
+      url: https://api-idp.dunkindonuts.com/dun/digital-exp-api/v2/customers/account
+      query: {type: EMAIL, value: "{email}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.dunkindonuts.com", Referer: "https://www.dunkindonuts.com/"}
+    registered: {status: 200, json: "customers[0].email", exists: true}
+    not_registered: {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: {Name: ["customers[0].firstName", "customers[0].lastName"], Signs in with: "customers[0].references",
+              Phone sign-in: "customers[0].phoneLoginEnabled", Email verified (MFA): "customers[0].mfaEmailStatus",
+              Phone verified (MFA): "customers[0].mfaSmsStatus"}
+    known: [test@gmail.com]
+  - id: fravega
+    name: Frávega
+    site: fravega.com
+    category: shopping
+    vtex: www.fravega.com
+    known: [test@gmail.com]
+  - id: drogariasaopaulo
+    name: Drogaria São Paulo
+    site: drogariasaopaulo.com.br
+    category: shopping
+    vtex: www.drogariasaopaulo.com.br
+    known: [teste@gmail.com]
+  - id: tubi
+    name: Tubi
+    site: tubi.tv
+    category: entertainment
+    method: signup
+    request:
+      url: https://account.production-public.tubi.io/user/email_available
+      query: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://tubitv.com", Referer: "https://tubitv.com/"}
+    registered: {json: taken, equals: true}
+    not_registered: {json: taken, equals: false}
+    known: [test@gmail.com]
+  # the Android app's sign-up asks whether an address is free, with an anonymous session it gets first
+  - id: okcupid
+    name: OkCupid
+    site: okcupid.com
+    category: dating
+    method: signup
+    tokens:
+      tok:
+        method: POST
+        url: https://e2p-okapi.api.okcupid.com/graphql/AnonAuthToken
+        json:
+          operationName: AnonAuthToken
+          variables: {input: {deviceId: "{random}", siteCode: 36}}
+          query: "mutation AnonAuthToken($input: AuthAnonymousInput!) { authAnonymous(input: $input) { token } }"
+          extensions: {clientLibrary: {name: apollo-kotlin, version: 4.4.3}}
+        headers: &okcupid {User-Agent: Android 115.1.0, Accept: application/json, x-okcupid-device-id: "Android; Pixel 6; 13; {random};",
+                           x-okcupid-app: OkCupid Android App 115.1.0, x-okcupid-platform: Android, x-okcupid-version: 115.1.0,
+                           x-okcupid-locale: en-US, x-okcupid-auth-v: "1", x-okcupid-emulator: "false",
+                           x-match-useragent: OkCupid/115.1.0 REL/13, x-apollo-operation: AnonAuthToken,
+                           x-emb-path: /graphql/AnonAuthToken}
+        pattern: '"token":"([^"]+)"'
+    request:
+      method: POST
+      url: https://e2p-okapi.api.okcupid.com/graphql/ValidateEmail
+      json:
+        operationName: ValidateEmail
+        variables: {email: "{email}"}
+        query: "query ValidateEmail($email: String!) { auth { isEmailValid(email: $email) } }"
+        extensions: {clientLibrary: {name: apollo-kotlin, version: 4.4.3}}
+      headers: {<<: *okcupid, authorization: "{tok}", x-apollo-operation: ValidateEmail, x-emb-path: /graphql/ValidateEmail}
+    registered: {json: data.auth.isEmailValid, equals: false}
+    not_registered: {json: data.auth.isEmailValid, equals: true}
+    control: same_domain
+    known: [test@gmail.com]
   - id: grammarly
     name: Grammarly
     site: grammarly.com
