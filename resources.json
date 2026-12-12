@@ -128,8 +128,8 @@
         },
         "DROPBOX_COOKIES": {
           "type": "password",
-          "label": "Dropbox session (optional)",
-          "help": "For the name on the Dropbox account behind an address, and its Dropbox ID. Sign in at dropbox.com with a throwaway account in Firefox and export its cookies for dropbox.com with a cookie extension (Cookie-Editor: Export, JSON), or copy the Cookie header of any www.dropbox.com request; paste it here. Dropbox only names an address once something is shared with it, so the toolkit adds the address to an empty folder of that account (\"Shared files\") without an email, reads the name and removes it again within a second or two; each address once, after that its ID is reused. Tried with a real account: no email, no notification, nothing left in its Shared page. Used only for this check, never through a proxy. Without it the check only says whether the address is registered."
+          "label": "Dropbox cookies (optional)",
+          "help": "Shows the name on the Dropbox account behind an address. Paste all your dropbox.com cookies here (not just one). How: 1) In Firefox, sign in at dropbox.com with a throwaway account (not your real one). 2) Press F12, open the Network tab and reload the page. 3) Click any request to www.dropbox.com, find \"Cookie\" under Request Headers, right-click it and copy its value (a long line like \"t=...; jar=...; sid=...\"). 4) Paste that whole line here. A Cookie-Editor export (Export > JSON) works too. If you sign out of that account, the cookies stop working; copy them again. How it works: Dropbox only shows a name once something is shared with the address, so the toolkit shares an empty folder (\"Shared files\") in the throwaway account with the address for a second or two without sending an email, reads the name and takes the share back. Tested on a real account: no email, no notification, nothing left in its Shared page. Without this, the check only says whether the address is registered."
         },
         "TEAMS_TOKEN": {
           "type": "password",
