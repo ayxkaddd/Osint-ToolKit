@@ -698,6 +698,37 @@ checks:
     known: [test@gmail.com]
   # FitOn Health (Peerfit), FitOn's employer-benefits accounts, a separate system from the app's: its
   # web app asks this before sign-in; an employer's sponsor ID comes with a sponsored account
+  # Hand & Stone books through Zenoti; its web store's guest-username lookup (the email is the username)
+  # tells whether the org has a guest account. Two inits: one for the anonymous web-API host (the org's
+  # Zenoti pod), one for its anonymous bearer token; then the lookup. No account, password or booking sent
+  - id: handandstone
+    name: Hand & Stone
+    site: handandstone.com
+    category: health
+    method: signin
+    tokens:
+      host:
+        method: POST
+        url: https://handandstone.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers: &handstone {Authorization: bearer undefined, application_name: Webstore V2, application_version: 1.0.0,
+                  Accept: "application/json, text/plain, */*", Origin: "https://handandstone.zenoti.com",
+                  Referer: "https://handandstone.zenoti.com/webstoreNew/"}
+        pattern: 'webApiUrl\\"\s*:\s*\\"(https://[^"\\]+?)/?\\'
+      tok:
+        method: POST
+        url: https://handandstone.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers: *handstone
+        pattern: 'webApiToken\\"\s*:\s*\\"(AN:[^"\\]+)'
+    request:
+      method: GET
+      url: "{host}/api/Catalog/Guests/CheckUserName?username={email}"
+      headers: {Authorization: "bearer {tok}", application_name: Webstore V2, application_version: 1.0.0, Accept: application/json}
+    registered: {json: NumOfMatches, gt: 0}
+    not_registered: {json: NumOfMatches, equals: 0}
+    details: {Zenoti password: hasZenotiCreds, Suspended: IsAccountSuspended}
+    known: [test@gmail.com]
   - id: fitonhealth
     name: FitOn Health (Peerfit)
     site: fitonhealth.com

@@ -7922,5 +7922,25 @@
     "is_registered": false
    }
   ]
+ },
+ "handandstone": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
  }
 }
