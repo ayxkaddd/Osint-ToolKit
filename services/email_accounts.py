@@ -562,7 +562,9 @@ async def flickr_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any
 DROPBOX_API = "https://www.dropbox.com/2/"
 DROPBOX_FOLDER = "/Shared files"
 DROPBOX_CACHE = Path("assets/dropbox-accounts.json")        # address hash -> account id
-DROPBOX_BROWSER = "firefox147"      # the session comes from the operator's Firefox: look like it
+# Dropbox ends a session that is used from another browser or system than the one it was made in
+# (a Mac or Chrome User-Agent on a Linux Firefox session: signed out at the first request), so every
+# request carries the operator's own User-Agent (DROPBOX_USER_AGENT) and that browser's fingerprint
 DROPBOX_BUDGET = 12.0               # seconds; the check's "registered" must not time out waiting for it
 _dropbox_folder: dict[str, Any] = {}                        # uid -> (folder id, shared folder id)
 _dropbox_removals: set[asyncio.Task] = set()
@@ -594,13 +596,19 @@ def dropbox_session() -> Optional[dict[str, Any]]:
     csrf = cookies.get("t") or cookies.get("__Host-js_csrf")
     if not (uid and csrf):
         return None
-    return {"uid": str(uid), "headers": {
-        "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()), "X-CSRF-Token": csrf,
-        "X-Dropbox-Uid": str(uid), "Origin": "https://www.dropbox.com", "Referer": "https://www.dropbox.com/home"}}
+    agent = re.sub(r"^user-agent:\s*", "", (get_setting("DROPBOX_USER_AGENT") or "").strip(), flags=re.I).strip("\"'")
+    if not agent.startswith("Mozilla/"):
+        raise CheckError("Add your browser's user agent to DROPBOX_USER_AGENT in Settings: without it "
+                         "Dropbox signs the session out")
+    return {"uid": str(uid), "browser": "chrome" if "Chrome/" in agent and "Firefox/" not in agent else "firefox147",
+            "headers": {
+                "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()), "X-CSRF-Token": csrf,
+                "X-Dropbox-Uid": str(uid), "User-Agent": agent, "Origin": "https://www.dropbox.com",
+                "Referer": "https://www.dropbox.com/home"}}
 
 
-def _dropbox_client() -> BrowserClient:
-    return BrowserClient(timeout=10, direct=True, impersonate=DROPBOX_BROWSER)
+def _dropbox_client(session: dict[str, Any]) -> BrowserClient:
+    return BrowserClient(timeout=10, direct=True, impersonate=session["browser"])
 
 
 async def _dbx(http: BrowserClient, session: dict[str, Any], route: str, body: Any) -> tuple[int, Any]:
@@ -632,7 +640,7 @@ async def _dropbox_wait(http: BrowserClient, session: dict[str, Any], route: str
 async def _dropbox_remove(session: dict[str, Any], shared_id: str, member: dict[str, Any]) -> None:
     """Take an address (or account) out of the lookup folder again; never raises."""
     try:
-        async with _dropbox_client() as http:
+        async with _dropbox_client(session) as http:
             status, data = await _dbx(http, session, "sharing/remove_folder_member",
                                       {"shared_folder_id": shared_id, "member": member, "leave_a_copy": False})
             if status == 200:
@@ -731,7 +739,7 @@ async def _dropbox_lookup(email: str) -> tuple[dict[str, Any], Optional[str]]:
     if not session:
         return {}, None
     email = email.strip()
-    async with _dropbox_client() as http:
+    async with _dropbox_client(session) as http:
         key = _dropbox_key(email)
         account = _dropbox_cache(key)
         if not account:

@@ -1251,6 +1251,7 @@ def test_gitlab_with_a_token_finds_the_account_by_its_public_email(monkeypatch):
 # --- Dropbox: the name with the operator's session ---------------------------------------------
 
 DROPBOX_JAR = "W3sidWlkIjogNDIsICJucyI6IDcsICJyZW1lbWJlciI6IHRydWV9XQ=="      # [{"uid": 42, "ns": 7, "remember": true}]
+DROPBOX_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
 DROPBOX_EXPORT = json.dumps([{"name": "t", "value": "CSRF9", "domain": ".dropbox.com"},
                              {"name": "jar", "value": DROPBOX_JAR, "domain": ".www.dropbox.com"},
                              {"name": "rl_auth", "value": "", "domain": ".dropbox.com"},
@@ -1266,7 +1267,7 @@ class FakeDropbox:
         self.members: dict[str, str] = {}         # address -> account id
         self.asked: list[tuple[str, dict]] = []
 
-    def __call__(self):                           # stands in for _dropbox_client()
+    def __call__(self, session):                  # stands in for _dropbox_client(session)
         return self
 
     async def __aenter__(self):
@@ -1279,6 +1280,7 @@ class FakeDropbox:
         route = url.split("/2/", 1)[1]
         self.asked.append((route, json))
         assert headers["X-Dropbox-Uid"] == "42" and headers["X-CSRF-Token"] == "CSRF9"
+        assert headers["User-Agent"] == DROPBOX_AGENT
         if self.expired:
             return _response(401, {"error": {".tag": "user_not_logged_in"}})
         shared = {"folder_id": "id:F1", "shared_folder_id": "77"}
@@ -1323,8 +1325,8 @@ class FakeDropbox:
 def dropbox(monkeypatch, tmp_path):
     def make(cookies=DROPBOX_EXPORT, **kwargs):
         server = FakeDropbox(**kwargs)
-        monkeypatch.setattr(email_accounts, "get_setting",
-                            lambda key, default=None: cookies if key == "DROPBOX_COOKIES" else default)
+        settings = {"DROPBOX_COOKIES": cookies, "DROPBOX_USER_AGENT": DROPBOX_AGENT}
+        monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
         monkeypatch.setattr(email_accounts, "_dropbox_client", server)
         monkeypatch.setattr(email_accounts, "DROPBOX_CACHE", tmp_path / f"dropbox-{id(server)}.json")
         monkeypatch.setattr(email_accounts, "_dropbox_folder", {})
@@ -1337,14 +1339,20 @@ def _dropbox_lookup(email):
 
 
 def test_dropbox_session_from_a_cookie_export_or_header(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: DROPBOX_EXPORT)
+    settings = {"DROPBOX_COOKIES": DROPBOX_EXPORT, "DROPBOX_USER_AGENT": f'"{DROPBOX_AGENT}" '}
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
     session = email_accounts.dropbox_session()
     assert session["uid"] == "42" and session["headers"]["X-CSRF-Token"] == "CSRF9"
+    assert session["headers"]["User-Agent"] == DROPBOX_AGENT and session["browser"].startswith("firefox")
     assert "rl_auth" not in session["headers"]["Cookie"]          # empty cookies dropped
-    header = f"Cookie: t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: header)
+    settings["DROPBOX_COOKIES"] = f"Cookie: t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
     assert email_accounts.dropbox_session()["headers"]["Cookie"] == f"t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: "sid=S1")
+    settings["DROPBOX_USER_AGENT"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0"
+    assert email_accounts.dropbox_session()["browser"] == "chrome"
+    settings["DROPBOX_USER_AGENT"] = ""                             # Dropbox would sign the session out
+    with pytest.raises(email_accounts.CheckError, match="user agent"):
+        email_accounts.dropbox_session()
+    settings["DROPBOX_COOKIES"] = "sid=S1"
     assert email_accounts.dropbox_session() is None                 # no account id or CSRF token
 
 
