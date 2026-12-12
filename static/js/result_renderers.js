@@ -1228,8 +1228,8 @@ function emailAccountCard(a) {
     const facts = Object.entries(details).filter(([label]) => !EMAIL_ACCOUNT_HEAD.has(label));
     // the account's own picture, with the site's icon on its corner; else the site's icon
     const avatar = picture
-        ? `<div class="relative shrink-0">
-            <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-11 h-11 rounded-full object-cover bg-gray-800">
+        ? `<div class="relative shrink-0" data-fallback-wrap>
+            <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" data-fallback-site="${escapeAttr(a.site || '')}" data-placeholder-size="w-11 h-11 rounded-full shrink-0" class="w-11 h-11 rounded-full object-cover bg-gray-800">
             <span class="absolute -bottom-1 -right-1">${mailboxIcon(a.name, `x@${a.site}`, 'w-5 h-5')}</span>
         </div>`
         : mailboxIcon(a.name, `x@${a.site}`, 'w-9 h-9');
@@ -1885,19 +1885,32 @@ function renderWebSearch(data) {
         </div>`;
 }
 
-// Stands in for a photo that can't load (links to target photos often expire).
-// Small avatars show only the icon.
-function imagePlaceholderHtml(sizeClass, iconOnly = false) {
+// Stands in for a photo that can't load (links to target photos often expire). When the photo
+// belongs to a site (an account's profile picture), the site's own icon reads better than a blank
+// box, so it falls back to that (then Google's favicon, then a globe). Small avatars show only the
+// icon.
+function imagePlaceholderHtml(sizeClass, iconOnly = false, site = '') {
+    if (site) {
+        return `<div class="${sizeClass} flex items-center justify-center bg-gray-800 shrink-0"><img
+            src="/api/oi/icon/${encodeURIComponent(site)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+            data-site="${escapeAttr(site)}" data-img-error="siteIconFailed" class="w-1/2 h-1/2 object-contain rounded-sm"></div>`;
+    }
     return `<div class="${sizeClass} flex flex-col items-center justify-center gap-2 bg-gray-800 text-gray-500 text-xs" title="Image unavailable"><i class="fas fa-user ${iconOnly ? '' : 'text-3xl'}"></i>${iconOnly ? '' : 'Image unavailable'}</div>`;
 }
 
-// onerror of an <img data-placeholder-size="...">: replaces it, or the button around it that opens the viewer
+// onerror of an <img data-placeholder-size="...">: replaces it (or its viewer button, or a
+// data-fallback-wrap ancestor so a corner badge goes with it) with the placeholder. A
+// data-fallback-site turns the placeholder into that site's icon instead of a blank box.
 function imageLoadFailed(img) {
     img.onerror = null;
-    const target = img.closest('[data-image-view]') || img;
+    const target = img.closest('[data-fallback-wrap]') || img.closest('[data-image-view]') || img;
     target.insertAdjacentHTML(
         'afterend',
-        imagePlaceholderHtml(img.dataset.placeholderSize, 'placeholderIconOnly' in img.dataset)
+        imagePlaceholderHtml(
+            img.dataset.placeholderSize,
+            'placeholderIconOnly' in img.dataset,
+            img.dataset.fallbackSite || ''
+        )
     );
     target.remove();
 }
@@ -2239,8 +2252,14 @@ function oathnetVictim(v, creds, searchId) {
 
 function oathnetAccount(icon, title, a, rows, url) {
     const open = url && safeUrl(url);
+    let site = '';
+    try {
+        if (open) site = new URL(open).hostname.replace(/^www\./, '');
+    } catch (e) {
+        site = '';
+    }
     return `<div class="panel flex gap-3 min-w-0">
-        ${a.avatar && safeUrl(a.avatar) ? `<img src="${escapeAttr(safeUrl(a.avatar))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" class="w-12 h-12 rounded-full object-cover shrink-0">` : ''}
+        ${a.avatar && safeUrl(a.avatar) ? `<img src="${escapeAttr(safeUrl(a.avatar))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" data-fallback-site="${escapeAttr(site)}" data-placeholder-size="w-12 h-12 rounded-full shrink-0" class="w-12 h-12 rounded-full object-cover shrink-0">` : ''}
         <div class="min-w-0 flex-1">
             <div class="font-semibold text-white mb-1"><i class="${icon} text-purple-300 mr-2"></i>${escapeHtml(title)}${open ? ` <a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white ml-1"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}</div>
             ${rows.map(([label, html]) => webRow(label, html)).join('')}

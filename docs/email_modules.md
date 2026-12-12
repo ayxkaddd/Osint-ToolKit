@@ -3,9 +3,9 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 480 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 513 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
-**Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key.
+**Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
 ## Checks that use your sessions or keys
 
@@ -53,7 +53,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [WePhone](https://wephoneapp.com) | `wephone` | Firebase sign-in | Signs in with |  |
 | [Whoscall](https://whoscall.com) | `whoscall` | Firebase sign-in | Signs in with |  |
 
-### Dating (6)
+### Dating (7)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -63,6 +63,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [E-kontakti](https://e-kontakti.fi) | `ekontakti` | Sign-up form | Registered or not |  |
 | [HappyPancake](https://happypancake.se) | `happypancake` | Sign-up form | Registered or not |  |
 | [LoveNudge](https://lovenudgeapp.com) | `lovenudge` | Sign-up form | Registered or not |  |
+| [OkCupid](https://okcupid.com) | `okcupid` | Sign-up form | Registered or not |  |
 
 ### Dev (3)
 
@@ -85,7 +86,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Proton Mail](https://proton.me) | `proton` | Sign-in step | Key fingerprint, Key created | Also an address on a custom domain hosted at Proton |
 | [Rambler ID](https://rambler.ru) | `rambler` | Sign-up form | Registered or not |  |
 
-### Entertainment (33)
+### Entertainment (34)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -120,6 +121,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [SuperLive](https://superlivechat.tv) | `superlivechat` | Firebase sign-in | Signs in with |  |
 | [SweetDream](https://sweetdream.ai) | `sweetdream` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Talkie](https://talkie-ai.com) | `talkie` | Firebase sign-in | Signs in with |  |
+| [Tubi](https://tubi.tv) | `tubi` | Sign-up form | Registered or not |  |
 | [VinoLive](https://vinolive.chat) | `vinolive` | Firebase sign-in | Signs in with |  |
 | [Watchparty](https://watchparty.me) | `watchparty` | Firebase sign-in | Signs in with |  |
 
@@ -139,14 +141,18 @@ Never sent through the proxy pool, and never used by the background self-test.
 |---|---|---|---|---|
 | [Fitness Blender](https://fitnessblender.com) | `fitnessblender` | Sign-up form | Registered or not |  |
 
-### Food (2)
+### Food (6)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Arby's](https://arbys.com) | `arbys` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [Buffalo Wild Wings](https://buffalowildwings.com) | `buffalowildwings` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [Dunkin'](https://dunkindonuts.com) | `dunkin` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 | [Menupp](https://menupp.co) | `menupp` | Firebase sign-in | Signs in with |  |
 | [Myrealfood](https://myrealfood.app) | `myrealfood` | Firebase sign-in | Signs in with |  |
+| [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 
-### Gaming (36)
+### Gaming (37)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -158,6 +164,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Crisordemparanormal](https://crisordemparanormal.com) | `crisordemparanormal` | Firebase sign-in | Signs in with |  |
 | [Deck-maker](https://deck-maker.com) | `deckmaker` | Firebase sign-in | Signs in with |  |
 | [Dreamborn](https://dreamborn.ink) | `dreamborn` | Firebase sign-in | Signs in with |  |
+| [Electronic Arts](https://ea.com) | `ea` | Sign-up form | Registered or not |  |
 | [Episodehive](https://episodehive.com) | `episodehive` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Fishingpoints](https://fishingpoints.app) | `fishingpoints` | Firebase sign-in | Signs in with |  |
 | [Foony](https://foony.com) | `foony` | Firebase sign-in | Signs in with |  |
@@ -187,7 +194,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (13)
+### Health (16)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -195,17 +202,20 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
 | [Femometer](https://femometer.com) | `femometer` | Sign-in step | User id, Server |  |
 | [Finch](https://finchcare.com) | `finch` | Firebase sign-in | Signs in with |  |
+| [FitOn](https://fitonapp.com) | `fiton` | Sign-in step | Registered or not |  |
 | [iYoni](https://iyoni.pl) | `iyoni` | Firebase sign-in | Signs in with |  |
 | [MapMyWalk](https://mapmywalk.com) | `mapmywalk` | Code (sign-in step) | Registered or not; with the session: username, name, picture, place, join date, last active | Under Armour's MapMy apps; with your MapMy session, the account's profile; needs Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile |
 | [Medisearch](https://medisearch.io) | `medisearch` | Firebase sign-in | Signs in with |  |
 | [Period Tracker](https://period-tracker.com) | `periodtracker` | Sign-up form | Registered or not |  |
 | [Rocketgoal](https://rocketgoal.io) | `rocketgoal` | Firebase sign-in | Signs in with |  |
+| [Sleep Cycle](https://sleepcycle.com) | `sleepcycle` | Sign-in step | Registered or not |  |
 | [SobrietyHub](https://sobrietyhub.app) | `sobrietyhub` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Top Doctors ES](https://topdoctors.es) | `topdoctorses` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Top Doctors UK](https://topdoctors.co.uk) | `topdoctorsuk` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Topdoctors](https://topdoctors.com.co) | `topdoctors` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Vagaro](https://vagaro.com) | `vagaro` | Code (sign-up form) | Name, phone, city, picture, user ID | The Vagaro account behind an address (salons, spas, fitness bookings): its booking page's customer lookup returns the name, cell, city and photo, no session |
 
-### Learning (31)
+### Learning (32)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -231,6 +241,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [edX](https://edx.org) | `edx` | Sign-up form | Registered or not |  |
 | [GradGPT](https://gradgpt.com) | `gradgpt` | Firebase sign-in | Signs in with |  |
 | [Knowledgeboat](https://knowledgeboat.com) | `knowledgeboat` | Firebase sign-in | Signs in with |  |
+| [MasterClass](https://masterclass.com) | `masterclass` | Sign-in step | Facebook sign-in, Setup unfinished |  |
 | [ORCID](https://orcid.org) | `orcid` | Sign-in step | ORCID iD, Name, Other names, Works at, Other emails, link to the account | A researcher's ORCID record that lists the address publicly |
 | [Quizizz](https://quizizz.com) | `quizizz` | Sign-in step | Corporate SSO | Quizizz (now Wayground); the login's own "is this email available" check |
 | [Quizlet](https://quizlet.com) | `quizlet` | Sign-up form | Signs in with |  |
@@ -350,7 +361,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Zerohedge](https://zerohedge.com) | `zerohedge` | Firebase sign-in | Signs in with |  |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (22)
+### Shopping (40)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -361,21 +372,39 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Alza.hu](https://alza.hu) | `alza_hu` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.sk](https://alza.sk) | `alza_sk` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Amazon](https://amazon.com) | `amazon` | Sign-in step | Registered or not |  |
+| [Americanas](https://americanas.com.br) | `americanas` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Artcurial](https://artcurial.com) | `artcurial` | Firebase sign-in | Signs in with |  |
 | [Azuki](https://azuki.co) | `azuki` | Firebase sign-in | Signs in with |  |
+| [C&A Brasil](https://cea.com.br) | `cea` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Coolbox](https://coolbox.pe) | `coolbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Drogaria São Paulo](https://drogariasaopaulo.com.br) | `drogariasaopaulo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Elektra](https://elektra.mx) | `elektra` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Etsy](https://etsy.com) | `etsy` | Sign-in step | Username, Name, First name, Last name, Display name, Gender, Location, Bio, Joined, Picture, Last update, Seller, Followers |  |
+| [FARM Rio](https://farmrio.com.br) | `farmrio` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Farmácias São João](https://saojoaofarmacias.com.br) | `saojoao` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Fashionphile](https://fashionphile.com) | `fashionphile` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
+| [Footloose](https://footloose.pe) | `footloose` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Frávega](https://fravega.com) | `fravega` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Hering](https://hering.com.br) | `hering` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Inkafarma](https://inkafarma.pe) | `inkafarma` | Firebase sign-in | Signs in with |  |
+| [Juleriaque](https://juleriaque.com.ar) | `juleriaque` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Koupon](https://koupon.ai) | `koupon` | Firebase sign-in | Signs in with |  |
 | [Kyte](https://kyte.site) | `kyte` | Firebase sign-in | Signs in with |  |
 | [Lafourche](https://lafourche.fr) | `lafourche` | Firebase sign-in | Signs in with |  |
 | [Link (Stripe)](https://link.com) | `stripe_link` | Code (sign-in step) | Account ID, masked phone and its country, default payment and its type and brand, saved payment methods, masked saved cards and shipping addresses, sign-in methods, Link balance, partner accounts | Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in |
 | [Moda](https://moda.app) | `moda` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Multilaser](https://multilaser.com.br) | `multilaser` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Polishop](https://polishop.com.br) | `polishop` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [PromptBase](https://promptbase.com) | `promptbase` | Firebase sign-in | Signs in with |  |
+| [Reserva](https://usereserva.com) | `reserva` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Ri Happy](https://rihappy.com.br) | `rihappy` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Threadless](https://threadless.com) | `threadless` | Sign-up form | Registered or not |  |
 | [Tindie](https://tindie.com) | `tindie` | Sign-up form | Registered or not |  |
+| [Track&Field](https://tf.com.br) | `trackfield` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Vélez](https://velez.com.co) | `velez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Whering](https://whering.co.uk) | `whering` | Firebase sign-in | Signs in with |  |
+| [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
 ### Social (30)
 
@@ -412,7 +441,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [WordPress.com](https://wordpress.com) | `wordpress` | Sign-in step | Registered or not |  |
 | [X (Twitter)](https://x.com) | `twitter` | Sign-up form | Registered or not |  |
 
-### Sport (10)
+### Sport (11)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -424,6 +453,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [MyFitnessPal](https://myfitnesspal.com) | `myfitnesspal` | Sign-in step | Registered or not |  |
 | [NBA](https://nba.com) | `nba` | Sign-in step | Full profile |  |
 | [Onefootball](https://onefootball.com) | `onefootball` | Firebase sign-in | Signs in with |  |
+| [Sports Tracker](https://sports-tracker.com) | `sportstracker` | Sign-in step | Username, Name, Picture, Joined, Last sign-in, Blocked, link to the account |  |
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
@@ -557,7 +587,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [TheTravel](https://thetravel.com) | `thetravel` | Sign-up form | Registered or not |  |
 | [Vrbo (Expedia Group)](https://vrbo.com) | `vrbo` | Sign-in step | Registered or not |  |
 
-### Work (48)
+### Work (51)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -568,6 +598,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Beautiful.ai](https://beautiful.ai) | `beautifulai` | Firebase sign-in | Signs in with |  |
 | [Billo](https://billo.app) | `billo` | Firebase sign-in | Signs in with |  |
 | [Box](https://box.com) | `box` | Sign-up form | Registered or not |  |
+| [Bumeran](https://bumeran.com.ar) | `bumeran` | Sign-up form | Candidate ID |  |
 | [Calendly](https://calendly.com) | `calendly` | Sign-in step | Name, Signs in with, Account |  |
 | [Canva](https://canva.com) | `canva` | Sign-in step | Registered or not |  |
 | [ChatGPT Writer](https://chatgptwriter.ai) | `chatgptwriter` | Firebase sign-in | Signs in with |  |
@@ -579,6 +610,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Figma](https://figma.com) | `figma` | Sign-in step | Registered or not |  |
 | [Fiverr](https://fiverr.com) | `fiverr` | Sign-up form | Registered or not |  |
 | [Freelancer](https://freelancer.com) | `freelancer` | Sign-up form | Registered or not |  |
+| [Gather](https://gather.town) | `gather` | Firebase sign-in | Signs in with |  |
 | [Google Calendar (public)](https://calendar.google.com) | `google_calendar` | Sign-in step | Calendar, About, Time zone, An event, link to the account | Only a calendar its owner made public; "not registered" here means no public calendar, not no Google account |
 | [Grammarly](https://grammarly.com) | `grammarly` | Sign-in step | Signs in with, Social login, Passwordless |  |
 | [Hercul](https://hercul.hr) | `hercul` | Sign-up form | Registered or not |  |
@@ -604,6 +636,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Sunday](https://sundayapp.io) | `sundayapp` | Firebase sign-in | Signs in with |  |
 | [TrackBee](https://trackbee.ai) | `trackbee` | Firebase sign-in | Signs in with |  |
 | [Tuaagenda](https://tuaagenda.app) | `tuaagenda` | Firebase sign-in | Signs in with |  |
+| [Typeform](https://typeform.com) | `typeform` | Sign-in step | Name, Verified, SSO |  |
 | [Wix](https://wix.com) | `wix` | Sign-in step | Name, Picture, Verified email, Single sign-on |  |
 | [Zapier](https://zapier.com) | `zapier` | Sign-in step | Single sign-on |  |
 | [Zcal](https://zcal.co) | `zcal` | Firebase sign-in | Signs in with |  |

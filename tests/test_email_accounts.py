@@ -144,7 +144,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -160,7 +160,7 @@ def test_the_check_list_is_quiet_and_complete():
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "example", "support", "torbrowser", "security") for k in check.known)
+        assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -182,14 +182,29 @@ def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
         return "TOKEN"      # the token steps: tested with the two-step sites below
     monkeypatch.setattr(email_accounts, "_token", token)
     check = _check(check_id)
+    free = RECORDED[check_id]["not_registered"]
     for expected, (status, body) in ((REGISTERED, RECORDED[check_id]["registered"]),
-                                     (NOT_REGISTERED, RECORDED[check_id]["not_registered"])):
-        answer = FakeClient(lambda *a, status=status, body=body: _response(status, body))
-        assert _run(check, "test@gmail.com", answer).status == expected
+                                     (NOT_REGISTERED, free)):
+        def said(method, url, asked, form, status=status, body=body):
+            if check.spec.get("control") and "test@gmail.com" not in str([url, asked, form]):
+                return _response(*free)     # the made-up address at the same domain is free
+            return _response(status, body)
+        assert _run(check, "test@gmail.com", FakeClient(said)).status == expected
     odd = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, {"something": "new"})))
     assert odd.status == ERROR
     page = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>")))
     assert page.status == ERROR      # a bot check's page is never "not registered"
+
+
+def test_a_site_that_turns_a_whole_domain_down_cant_tell(monkeypatch):
+    async def token(name, step, values, http):
+        return "TOKEN"
+    monkeypatch.setattr(email_accounts, "_token", token)
+    taken = FakeClient(lambda *a: _response(*RECORDED["okcupid"]["registered"]))
+    answer = _run(_check("okcupid"), "jdoe@yandex.ru", taken)
+    assert answer.status == ERROR and "every address at yandex.ru" in answer.reason
+    asked = [q["json"]["variables"]["email"] for q in taken.asked if "ValidateEmail" in q["url"]]
+    assert asked[0] == "jdoe@yandex.ru" and asked[1].endswith("@yandex.ru") and asked[1] != asked[0]
 
 
 def _two_step(check_id, answer):
@@ -1002,8 +1017,36 @@ def _duo_client(known=None, profiles=None):
     return FakeClient(answer), state
 
 
+def test_vagaro_sends_the_pages_aes_headers():
+    import base64
+    import pyaes
+    key, iv = base64.b64encode(b"k" * 16).decode(), base64.b64encode(b"i" * 16).decode()
+    page = f'<input type="hidden" id="hdnAESKey" value="{key}" /><input id="hdnAESIV" type="hidden" value="{iv}">'
+
+    def client(d):
+        return FakeClient(lambda method, url, body, form: _response(200, page) if method == "GET"
+                          else _response(200, {"d": d}))
+    profile = {"UserID": 123, "FirstName": "Jane", "LastName": "Doe", "Cell": "5551234567",
+               "City": "Austin", "Photo": "x.jpg", "CDNUrl": "https://assets.vagaro.com/s-user/"}
+    taken = client(profile)
+    answer = _run(_check("vagaro"), "jane@mail.test", taken)
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "Jane Doe", "Phone": "5551234567", "City": "Austin",
+                              "Picture": "https://assets.vagaro.com/s-user/x.jpg", "User ID": 123}
+    asked = taken.asked[-1]
+    assert asked["headers"]["K"] == key and asked["headers"]["I"] == iv
+    opened = pyaes.Decrypter(pyaes.AESModeOfOperationCBC(b"k" * 16, iv=b"i" * 16))
+    assert opened.feed(base64.b64decode(asked["headers"]["Val"])) + opened.feed() == iv.encode()
+    assert json.loads(json.loads(asked["form"])["Data"])["objEntity"]["EmailId"] == "jane@mail.test"
+    assert _run(_check("vagaro"), "nobody@mail.test", client(None)).status == NOT_REGISTERED
+    gone = FakeClient(lambda *a: _response(200, "<html>changed</html>"))
+    answer = _run(_check("vagaro"), "nobody@mail.test", gone)
+    assert answer.status == ERROR and "needs updating" in answer.reason
+
+
 def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch)
@@ -1035,6 +1078,7 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
 
 def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
     frozen_file = tmp_path / "frozen.json"
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", frozen_file)
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
@@ -1074,6 +1118,7 @@ def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_pa
 
 def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
@@ -1099,6 +1144,7 @@ def test_duolingo_avatar_url_is_made_loadable():
 
 def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
@@ -1139,8 +1185,56 @@ def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tm
     assert email_accounts._duo_auto_tokens() == [_duo_jwt(42)]
 
 
+def test_duolingo_a_used_session_without_matches_is_not_clean(monkeypatch, tmp_path):
+    """An account the toolkit made earlier and has synced through, with no matches, may have stopped
+    matching: its miss is never "not findable"; with auto-create a fresh account is made and asked."""
+    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    old, fresh = _duo_jwt(7), _duo_jwt(42)
+    email_accounts._duo_auto_add(old)           # made before the used list was kept: counts as used
+    _with_settings(monkeypatch, DUOLINGO_AUTOCREATE="true")
+    jane = email_accounts._duo_hash("jane@mail.test")
+    synced = {old: set(), fresh: set()}
+
+    class Client(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+            tok = (headers or {}).get("Authorization", "").removeprefix("Bearer ")
+            if method == "POST" and url.startswith(email_accounts.DUOLINGO_SIGNUP):
+                return BrowserResponse(status_code=200, headers={"jwt": fresh, "content-type": "application/json"},
+                                       content=b'{"id": 42}')
+            if method == "PATCH":
+                return _response(200, {"id": 42})
+            if method == "POST" and "/contacts" in url:
+                synced[tok].update(h for c in json.get("contacts", []) for h in c.get("hashed_identifiers", []))
+                return _response(200, {})
+            if "/contacts/associations" in url:     # the old account stopped matching: never anything
+                hit = tok == fresh and jane in synced[tok]
+                return _response(200, {"associations": [_duo_assoc(123, "jdoe42", "John")] if hit else []})
+            if "/users/" in url:
+                return _response(200, {"id": 123})
+            return _response(404, "")
+
+    answer = _run(_check("duolingo"), "jane@mail.test", Client(lambda *a: _response(404, "")))
+    assert answer.status == REGISTERED and answer.details["Username"] == "jdoe42"
+    assert email_accounts._duo_auto_tokens() == [old, fresh]
+    assert email_accounts._tok_id(old) in email_accounts._duo_frozen()
+    assert email_accounts._tok_id(fresh) in email_accounts._duo_used()
+    # without auto-create the old account's miss is "stale", not a cached "not findable"
+    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen2.json")
+    _with_settings(monkeypatch)
+    email_accounts.DUOLINGO_AUTO.write_text(json.dumps([old]), encoding="utf-8")
+    missed = _run(_check("duolingo"), "nobody@mail.test", Client(lambda *a: _response(404, "")))
+    assert missed.status == ERROR and "stale" in missed.reason
+    assert email_accounts._duo_cache_get(email_accounts._duo_hash("nobody@mail.test")) is None
+
+
 def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
     monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
     monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
     # a single expired session: it's frozen, and with none left the pool is reported stale

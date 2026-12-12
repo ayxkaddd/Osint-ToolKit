@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote, unquote, urlsplit
 
+import pyaes      # Telethon's own dependency, so always installed
 import yaml
 
 from services import email_breaches, mailbox_service
@@ -367,7 +368,28 @@ def _cognito(spec: dict[str, Any], cognito: dict[str, Any]) -> dict[str, Any]:
             "not_registered": {"json": "__type", "contains": "UserNotFoundException"}}
 
 
-PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito}
+def _vtex(spec: dict[str, Any], host: str) -> dict[str, Any]:
+    """``vtex: <store host>``: a VTEX store's checkout, which asks for the address first and fills in a
+    customer's profile from it, masked: the address has bought there (or made an account), not only
+    signed up. The profile ID is VTEX's own, the same in every store."""
+    request = {"url": f"https://{host}/api/checkout/pub/profiles", "query": {"email": "{email}"},
+               "headers": {"Accept": "application/json", "Referer": f"https://{host}/checkout/"}}
+    return {"request": request, "method": "signin",
+            "registered": {"status": 200, "json": "userProfileId", "exists": True},
+            "not_registered": {"status": 200, "all": [{"json": "userProfileId", "exists": False},
+                                                      {"json": "availableAddresses", "empty": True},
+                                                      {"json": "isComplete", "equals": False}]},
+            "details": {"Profile ID": "userProfileId",
+                        "Name (masked)": ["userProfile.firstName", "userProfile.lastName"],
+                        "Document (masked)": ["userProfile.documentType", "userProfile.document"],
+                        "Phone (masked)": "userProfile.phone", "Company": "userProfile.corporateName",
+                        "Saved cards": "availableAccounts[].paymentSystemName",
+                        "Card numbers (masked)": "availableAccounts[].cardNumber",
+                        "Address states": "availableAddresses[].state",
+                        "Address cities (masked)": "availableAddresses[].city"}}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex}
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
@@ -416,15 +438,7 @@ def data_check(spec: dict[str, Any]) -> Check:
     before = spec.get("before") or []
     provider = spec.get("provider") if spec.get("provider") in SHARED_LIMIT else None
 
-    async def run(email: str, http: BrowserClient) -> Answer:
-        values = _values(email)
-        _wait_out(provider)
-        for step in before:
-            # what the site's own script asks first, so its cookies go with the question
-            await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
-                               headers=_fill(step.get("headers"), values))
-        for name, step in tokens.items():
-            values[name] = await _token(spec["name"], step, values, http)
+    async def question(values: dict[str, str], http: BrowserClient) -> tuple[Any, Any]:
         url = _fill(request["url"], values, in_url=True)
         query = _fill(request.get("query"), values)
         if query:
@@ -439,6 +453,28 @@ def data_check(spec: dict[str, Any]) -> Check:
             data = json.loads(response.content) if response.content.strip()[:1] in (b"{", b"[") else None
         except ValueError:
             data = None
+        return response, data
+
+    async def run(email: str, http: BrowserClient) -> Answer:
+        values = _values(email)
+        _wait_out(provider)
+        for step in before:
+            # what the site's own script asks first, so its cookies go with the question
+            await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
+                               headers=_fill(step.get("headers"), values))
+        for name, step in tokens.items():
+            values[name] = await _token(spec["name"], step, values, http)
+        response, data = await question(values, http)
+        if _matches(spec.get("registered"), response, data) and spec.get("control") == "same_domain":
+            # a site that turns a whole domain down answers "taken" for every address there:
+            # a made-up address at the same domain must come back free
+            domain = email.rsplit("@", 1)[-1]
+            stranger = made_up_address().split("@")[0] + "@" + domain
+            other, other_data = await question({**values, **_values(stranger)}, http)
+            if _matches(spec.get("registered"), other, other_data):
+                raise CheckError(f"{spec['name']} turns down every address at {domain}, so it can't tell")
+            if not _matches(spec.get("not_registered"), other, other_data):
+                raise _unexpected(other, spec["name"])
         if _matches(spec.get("registered"), response, data):
             text = response.content.decode("utf-8", "replace") if any(
                 "re:" in str(p) for p in (spec.get("details") or {}).values()) else ""
@@ -1136,6 +1172,7 @@ DUOLINGO_UA = "Duodroid/5.141.7 Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Buil
 DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
+DUOLINGO_USED = Path("assets/duolingo-used.json")           # ids of sessions it has synced through
 DUOLINGO_POLLS = 5                                          # reads of the associations, ~1 s apart
 DUOLINGO_POLL_WAIT = 1.0                                    # a real match lands in ~0-1 s, so this is plenty
 
@@ -1252,6 +1289,28 @@ def _duo_freeze(token: str) -> None:
         pass
 
 
+def _duo_used() -> set[str]:
+    """The ids of sessions the toolkit has synced a contact through. Only a session's first sync tells
+    "not findable" for sure: a used one with no matches may simply have stopped matching. Before this
+    was kept, the accounts it had made were all used, so they start out in it."""
+    try:
+        return set(json.loads(DUOLINGO_USED.read_text(encoding="utf-8")))
+    except ValueError:
+        return set()
+    except OSError:
+        used = {_tok_id(t) for t in _duo_auto_tokens()}
+        _duo_mark_used(used)
+        return used
+
+
+def _duo_mark_used(ids: set[str]) -> None:
+    try:
+        DUOLINGO_USED.parent.mkdir(parents=True, exist_ok=True)
+        DUOLINGO_USED.write_text(json.dumps(sorted(ids)), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def _duo_auto_tokens() -> list[str]:
     """Sessions the toolkit created for itself (most recent last)."""
     try:
@@ -1302,9 +1361,12 @@ async def _duo_provision(http: BrowserClient) -> str:
 
 async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tuple[Optional[dict], bool]:
     """Upload the address on this one session and return (profile or None, the account was clean).
-    "clean" means it had no synced contacts yet, so a miss is a real "not findable", not a freeze.
+    "clean" means it had synced nothing yet (its first sync, no matches), so a miss is a real "not
+    findable", not a session that stopped matching.
     Raises CheckError("expired") when the session is dead, so the caller drops it."""
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    used = _duo_used()
+    first = _tok_id(token) not in used
     try:
         before = set(await _duo_associations(http, headers))
     except CheckError as e:
@@ -1318,13 +1380,14 @@ async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tupl
         raise CheckError("expired")
     if upload.status_code >= 400:
         raise _unexpected(upload, "Duolingo")
+    _duo_mark_used(used | {_tok_id(token)})
     for attempt in range(DUOLINGO_POLLS):
         new = [a for rid, a in (await _duo_associations(http, headers)).items() if rid not in before]
         if new:
-            return await _duo_full_profile(http, new[0], headers), not before
+            return await _duo_full_profile(http, new[0], headers), first and not before
         if attempt < DUOLINGO_POLLS - 1:
             await asyncio.sleep(DUOLINGO_POLL_WAIT)
-    return None, not before
+    return None, first and not before
 
 
 async def _duo_associations(http: BrowserClient, headers: dict) -> dict[int, dict]:
@@ -1383,6 +1446,7 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
         if cached.get("notfound"):
             raise CheckError("Duolingo: this address isn't findable by contacts")
         return _duo_profile(cached)
+    _duo_used()          # once: the sessions made before it was kept count as used, never a new one
     frozen = _duo_frozen()
     live = [t for t in pool if _tok_id(t) not in frozen]
     missed: list = []            # (token, was_clean) for live sessions that didn't match this address
@@ -1691,6 +1755,61 @@ async def aliexpress(email: str, http: BrowserClient) -> Answer:
     raise _unexpected(response, "AliExpress") if response else CheckError("AliExpress did not answer")
 
 
+# The booking page's customer lookup, a PageMethods proxy: it answers the whole customer profile
+# (name, cell, city, photo) for a known address and null for an unknown one, with no session. The
+# sign-up's plain availability check (CheckUserNameAvailabilityWithEmail, "d" 1/0) gives only yes/no.
+VAGARO_LOOKUP = ("https://www.vagaro.com/WebServices/MySampleService.asmx/"
+                 "PageMethodsProxyJson?token=CheckUserExistsByEmailID")
+
+
+def _vagaro_field(page: str, name: str) -> Optional[str]:
+    match = (re.search(rf'id="{name}"[^>]*value="([^"]*)"', page)
+             or re.search(rf'value="([^"]*)"[^>]*id="{name}"', page))
+    return match.group(1) if match else None
+
+
+def _vagaro_profile(prof: dict) -> Answer:
+    """The customer's masked-nothing profile from a lookup hit (Vagaro returns it in full)."""
+    photo, cdn = str(prof.get("Photo") or ""), str(prof.get("CDNUrl") or "")
+    picture = (cdn + photo) if photo else None
+    phone = next((str(prof[k]) for k in ("Cell", "DayPhone", "NightPhone") if prof.get(k)), None)
+    details = {"Name": " ".join(p for p in (prof.get("FirstName"), prof.get("LastName")) if p) or None,
+               "Phone": phone, "City": prof.get("City"), "Picture": picture,
+               "User ID": prof.get("UserID")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def vagaro(email: str, http: BrowserClient) -> Answer:
+    """The Vagaro account an address belongs to, from the customer lookup its booking page makes: a
+    found account's name, cell, city and photo come back (nothing is sent), null for none. Its web
+    services want the page's AES key and IV (K, I) and the IV encrypted with them (Val), as the
+    page's script sends."""
+    page = (await http.get("https://www.vagaro.com/")).text
+    key, iv = _vagaro_field(page, "hdnAESKey"), _vagaro_field(page, "hdnAESIV")
+    if not key or not iv:
+        raise CheckError("Vagaro's page no longer hands out what the check needs: the check needs updating")
+    try:
+        sealed = pyaes.Encrypter(pyaes.AESModeOfOperationCBC(base64.b64decode(key), iv=base64.b64decode(iv)))
+        val = base64.b64encode(sealed.feed(iv.encode()) + sealed.feed()).decode()
+    except ValueError:
+        raise CheckError("Vagaro's page key changed shape: the check needs updating") from None
+    inner = json.dumps({"objEntity": {"EmailId": email.strip(), "ParentPage": "onlineappointment"}})
+    body = json.dumps({"Data": inner, "Token": "CheckUserExistsByEmailID"})
+    response = await http.request("POST", VAGARO_LOOKUP, data=body,
+                                  headers={"K": key, "I": iv, "Val": val, "X-Requested-With": "XMLHttpRequest",
+                                           "Content-Type": "application/json; charset=utf-8",
+                                           "Origin": "https://www.vagaro.com", "Referer": "https://www.vagaro.com/"})
+    try:
+        said = json.loads(response.content).get("d")
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "Vagaro") from None
+    if isinstance(said, dict):
+        return _vagaro_profile(said)
+    if said is None:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "Vagaro")
+
+
 # npm's public registry search: it finds people who publish packages, by matching the address in a
 # package's publisher/maintainer/author email. A "found" means they publish on npm; no match can't
 # tell (an account with no packages, or one ranked past the page, is invisible), so never
@@ -1793,6 +1912,11 @@ CODE_CHECKS = [
           known=["test@test.com", "example@gmail.com"],
           returns="Registered or not",
           note="Whether the address has an AliExpress account (its login's next-step call)"),
+    Check("vagaro", "Vagaro", "vagaro.com", "health", "signup", vagaro, steps=True,
+          known=["test@gmail.com", "example@gmail.com"],
+          returns="Name, phone, city, picture, user ID",
+          note="The Vagaro account behind an address (salons, spas, fitness bookings): its booking "
+               "page's customer lookup returns the name, cell, city and photo, no session"),
     # no known address: only people who publish packages are found, never a throwaway one
     Check("npm", "npm", "npmjs.com", "tech", "signin", npm, known=[],
           returns="Username, name, packages and their count, repository, other accounts, sign-in details",
@@ -2188,14 +2312,16 @@ async def record(ids: list[str]) -> dict[str, Any]:
             if answer.status != label or not seen:
                 row = {"problem": f"{label}: {answer.status} {answer.reason or ''}".strip()}
                 break
-            row[label] = pruned_answer(check.spec, seen[-1].status_code, seen[-1].text)
+            # a registered answer with a control question after it: the answer is the one before
+            said = seen[-2] if label == REGISTERED and check.spec.get("control") and len(seen) > 1 else seen[-1]
+            row[label] = pruned_answer(check.spec, said.status_code, said.text)
         out[check.id] = row
     return out
 
 
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
-        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in"}
+        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout"}
 
 
 def _cell(text: Any) -> str:
@@ -2242,7 +2368,9 @@ def docs() -> str:
         "",
         "**Returns** is what a registered answer adds besides \"registered\". \"Signs in with\" is how the "
         "account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are "
-        "asked through those services' own sign-in first step, with the site's public key.",
+        "asked through those services' own sign-in first step, with the site's public key. VTEX stores "
+        "are asked through their checkout's first step, which fills in a buyer's profile from the address "
+        "(masked).",
         "",
         "## Checks that use your sessions or keys",
         "",

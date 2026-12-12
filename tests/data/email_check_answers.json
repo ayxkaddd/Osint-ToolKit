@@ -7105,5 +7105,616 @@
     ]
    }
   ]
+ },
+ "okcupid": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "auth": {
+      "isEmailValid": false
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "auth": {
+      "isEmailValid": true
+     }
+    }
+   }
+  ]
+ },
+ "typeform": {
+  "registered": [
+   200,
+   {
+    "has_password": "x"
+   }
+  ],
+  "not_registered": [
+   404,
+   ""
+  ]
+ },
+ "fiton": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "exist": true
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "exist": false
+    }
+   }
+  ]
+ },
+ "sleepcycle": {
+  "registered": [
+   400,
+   {
+    "ui": {
+     "nodes": [
+      {
+       "group": "identifier_first",
+       "attributes": {
+        "type": "hidden"
+       }
+      },
+      {
+       "group": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "ui": {
+     "nodes": [
+      {
+       "group": "identifier_first",
+       "attributes": {
+        "type": "text"
+       },
+       "messages": [
+        {
+         "id": 4000037
+        }
+       ]
+      },
+      {
+       "group": "oidc"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "sportstracker": {
+  "registered": [
+   200,
+   {
+    "payload": {
+     "username": "x"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "error": {
+     "code": "404"
+    }
+   }
+  ]
+ },
+ "masterclass": {
+  "registered": [
+   200,
+   {
+    "email": "x"
+   }
+  ],
+  "not_registered": [
+   404,
+   {}
+  ]
+ },
+ "ea": {
+  "registered": [
+   200,
+   {
+    "message": "register_email_existed"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "message": "register_email_not_existed"
+   }
+  ]
+ },
+ "arbys": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "email": "x"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "buffalowildwings": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "email": "x"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "exito": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "americanas": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "coolbox": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "elektra": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "polishop": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "saojoao": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "multilaser": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "reserva": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "rihappy": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "farmrio": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "juleriaque": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "velez": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "hering": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "trackfield": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cea": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "footloose": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bumeran": {
+  "registered": [
+   200,
+   {
+    "inUse": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "inUse": false
+   }
+  ]
+ },
+ "gather": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "sonic": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "email": "x"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "dunkin": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "email": "x"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "fravega": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "drogariasaopaulo": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tubi": {
+  "registered": [
+   200,
+   {
+    "taken": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "taken": false
+   }
+  ]
  }
 }
