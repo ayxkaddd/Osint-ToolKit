@@ -5051,3 +5051,14 @@ checks:
     cannot_create: no name and a one-character password (the form needs ten), so it is turned down every time
     note: one question every few minutes from one address
     known: [test@gmail.com]
+  # Spur's Clerk lets in only its users: anyone else is "not allowed to access this application" (403)
+  # rather than not found. Every @spur.us address is its company SSO, not an account
+  - id: spur
+    name: Spur
+    site: spur.us
+    category: osint
+    clerk: {host: clerk.spur.us, origin: "https://app.spur.us"}
+    not_registered:
+      - {json: "errors[0].code", equals: form_identifier_not_found}
+      - {status: 403, json: "errors[0].code", equals: not_allowed_access}
+    known: [test@example.com]

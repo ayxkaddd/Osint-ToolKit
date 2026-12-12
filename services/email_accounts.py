@@ -444,12 +444,14 @@ PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex"
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
     """A check written with a provider's shorthand as a full one; the entry's own ``details`` add to
-    the provider's."""
+    the provider's, and its own registered / not_registered / unclear take the provider's place (a
+    site that answers its own way: Spur's Clerk turns every stranger away as not allowed)."""
     for name, build in PROVIDERS.items():
         if name in spec:
             filled = build(spec, spec[name])
             extra = spec.get("details") or {}
-            spec = {**{k: v for k, v in spec.items() if k != name}, **filled}
+            own = {k: spec[k] for k in ("registered", "not_registered", "unclear") if k in spec}
+            spec = {**{k: v for k, v in spec.items() if k != name}, **filled, **own}
             spec.setdefault("method", "signin")
             if filled.get("details") or extra:
                 spec["details"] = {**(filled.get("details") or {}), **extra}

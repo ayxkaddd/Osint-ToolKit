@@ -7888,5 +7888,25 @@
    200,
    "<li>The first name field is required.</li><li>The password must be at least 10 characters.</li>"
   ]
+ },
+ "spur": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "x"
+    }
+   }
+  ],
+  "not_registered": [
+   403,
+   {
+    "errors": [
+     {
+      "code": "not_allowed_access"
+     }
+    ]
+   }
+  ]
  }
 }

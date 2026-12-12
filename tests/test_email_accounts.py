@@ -385,6 +385,10 @@ def test_a_shared_sign_in_service_fills_in_the_check():
     assert clerk["request"]["headers"] == {"Origin": "https://app.x.com", "Referer": "https://app.x.com/"}
     assert clerk["details"]["Plan"] == "response.plan" and "Signs in with" in clerk["details"]
     assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
+    # a site that answers its own way keeps its own rule in place of the provider's
+    own = email_accounts.expand({"id": "x", "site": "x.com", "clerk": "clerk.x.com",
+                                 "not_registered": {"status": 403, "json": "errors[0].code", "equals": "not_allowed_access"}})
+    assert own["not_registered"]["equals"] == "not_allowed_access" and own["registered"] == clerk["registered"]
 
 
 def test_a_token_step_sends_its_json_object_and_reads_a_json_field():
