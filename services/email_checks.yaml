@@ -598,7 +598,9 @@ checks:
     category: tech
     method: signin
     # the sign-in page's question; it also says whether the address is another account's
-    # recovery address (then it is someone's too) and whether the account has a passkey
+    # recovery address (then it is someone's too) and whether the account has a passkey.
+    # With the operator's session (DROPBOX_COOKIES) the account's name too (dropbox_profile)
+    note: With your Dropbox session, the name on the account and its Dropbox ID
     tokens:
       csrf: {url: "https://www.dropbox.com/", cookie: t}
     request:
@@ -610,6 +612,7 @@ checks:
     not_registered: {all: [{json: exists, equals: false}, {json: exists_as_recovery_email, equals: false}]}
     details: {Account's own address: exists, Recovery address of an account: exists_as_recovery_email, Passkey: has_passkey}
     reason: error_summary
+    enrich: dropbox
     known: [test@gmail.com]
 
   - id: openpgp

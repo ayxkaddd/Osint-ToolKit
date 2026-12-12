@@ -27,6 +27,7 @@ Run from the command line: python -m services.email_accounts check EMAIL
 """
 import asyncio
 import base64
+import contextvars
 import hashlib
 import json
 import logging
@@ -551,8 +552,221 @@ async def flickr_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any
     return details, url
 
 
+# With the operator's Dropbox session (DROPBOX_COOKIES), the name behind a registered address.
+# Dropbox names no address before something is shared with it: its share box only names the
+# session's own contacts, and a contact added by hand isn't linked to its account. So the address
+# is added quietly (``quiet``: no email) to an empty folder of the session's, the member list says
+# whose account it is, and it is removed again at once. Tried on 2026-12-12 with an account of the
+# operator's: no email, no notification, nothing in its Shared page. The account's id is kept
+# (DROPBOX_CACHE), so an address is shared with once; users/get_account reads it after that.
+DROPBOX_API = "https://www.dropbox.com/2/"
+DROPBOX_FOLDER = "/Shared files"
+DROPBOX_CACHE = Path("assets/dropbox-accounts.json")        # address hash -> account id
+DROPBOX_BROWSER = "firefox147"      # the session comes from the operator's Firefox: look like it
+DROPBOX_BUDGET = 12.0               # seconds; the check's "registered" must not time out waiting for it
+_dropbox_folder: dict[str, Any] = {}                        # uid -> (folder id, shared folder id)
+_dropbox_removals: set[asyncio.Task] = set()
+SELF_TESTING = contextvars.ContextVar("email_accounts_self_testing", default=False)
+
+
+def dropbox_session() -> Optional[dict[str, Any]]:
+    """DROPBOX_COOKIES as request headers: a browser extension's cookie export (JSON) or a Cookie
+    header as copied. The account's id (X-Dropbox-Uid) is in its ``jar`` cookie."""
+    raw = (get_setting("DROPBOX_COOKIES") or "").strip()
+    try:
+        items = json.loads(raw) if raw.startswith("[") else None
+    except ValueError:
+        items = None
+    if isinstance(items, list):
+        cookies = {str(c["name"]): str(c["value"]) for c in items
+                   if isinstance(c, dict) and c.get("name") and c.get("value")}
+    else:
+        pairs = (part.strip().partition("=") for part in re.sub(r"^cookie:\s*", "", raw, flags=re.I).split(";"))
+        cookies = {name: value for name, _, value in pairs if name and value}
+    uid = None
+    for name in ("jar", "bjar"):
+        try:
+            value = unquote(cookies.get(name, ""))
+            uid = json.loads(base64.b64decode(value + "=" * (-len(value) % 4)))[0]["uid"]
+            break
+        except (ValueError, IndexError, KeyError, TypeError):
+            continue
+    csrf = cookies.get("t") or cookies.get("__Host-js_csrf")
+    if not (uid and csrf):
+        return None
+    return {"uid": str(uid), "headers": {
+        "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()), "X-CSRF-Token": csrf,
+        "X-Dropbox-Uid": str(uid), "Origin": "https://www.dropbox.com", "Referer": "https://www.dropbox.com/home"}}
+
+
+def _dropbox_client() -> BrowserClient:
+    return BrowserClient(timeout=10, direct=True, impersonate=DROPBOX_BROWSER)
+
+
+async def _dbx(http: BrowserClient, session: dict[str, Any], route: str, body: Any) -> tuple[int, Any]:
+    """One call to Dropbox's API as its website makes it: (status, answer). 409 is the route's own
+    error (``error``/``error_summary``), left to the caller."""
+    response = await http.request("POST", DROPBOX_API + route, json=body, headers=session["headers"])
+    if response.status_code == 401:
+        raise CheckError("Your Dropbox session has expired: sign in at dropbox.com again and copy its "
+                         "cookies into DROPBOX_COOKIES in Settings")
+    if response.status_code not in (200, 409):
+        raise _unexpected(response, "Dropbox")
+    try:
+        return response.status_code, json.loads(response.content or b"null")
+    except ValueError:
+        raise _unexpected(response, "Dropbox") from None
+
+
+async def _dropbox_wait(http: BrowserClient, session: dict[str, Any], route: str, data: Any) -> Any:
+    """An answer that may be a job (``async_job_id``), followed until it's done."""
+    job = data.get("async_job_id") if isinstance(data, dict) else None
+    for _ in range(12):
+        if not job or not (isinstance(data, dict) and data.get(".tag") in ("async_job_id", "in_progress")):
+            return data
+        await asyncio.sleep(0.5)
+        _, data = await _dbx(http, session, route, {"async_job_id": job})
+    return data
+
+
+async def _dropbox_remove(session: dict[str, Any], shared_id: str, member: dict[str, Any]) -> None:
+    """Take an address (or account) out of the lookup folder again; never raises."""
+    try:
+        async with _dropbox_client() as http:
+            status, data = await _dbx(http, session, "sharing/remove_folder_member",
+                                      {"shared_folder_id": shared_id, "member": member, "leave_a_copy": False})
+            if status == 200:
+                await _dropbox_wait(http, session, "sharing/check_remove_member_job_status", data)
+    except Exception as e:  # noqa: BLE001 - logged: someone left in the folder is removed at the next start
+        logger.warning("Dropbox: couldn't remove a lookup from the folder (%s)", describe(e))
+
+
+async def _dropbox_setup(http: BrowserClient, session: dict[str, Any]) -> tuple[str, str]:
+    """The empty shared folder lookups use, made once. Anyone a lookup left in it (the app stopped
+    before it removed them) is removed first."""
+    if session["uid"] in _dropbox_folder:
+        return _dropbox_folder[session["uid"]]
+    await _dbx(http, session, "files/create_folder_v2", {"path": DROPBOX_FOLDER, "autorename": False})
+    _, listed = await _dbx(http, session, "files/list_folder", {"path": DROPBOX_FOLDER, "limit": 1})
+    if not isinstance(listed, dict) or listed.get("entries"):
+        raise CheckError(f"The folder \"{DROPBOX_FOLDER.strip('/')}\" in your Dropbox has files in it: lookups share "
+                         "it for a moment, so it must stay empty")
+    status, shared = await _dbx(http, session, "sharing/share_folder", {"path": DROPBOX_FOLDER})
+    if status == 409:                                  # shared already: the error carries its metadata
+        shared = ((shared or {}).get("error") or {}).get("bad_path") or {}
+    else:
+        shared = await _dropbox_wait(http, session, "sharing/check_share_job_status", shared)
+    folder_id, shared_id = shared.get("folder_id"), shared.get("shared_folder_id")
+    if not (folder_id and shared_id):
+        raise CheckError("Dropbox didn't share the lookup folder")
+    _, members = await _dbx(http, session, "sharing/list_folder_members", {"shared_folder_id": shared_id})
+    for user in (members or {}).get("users") or []:
+        account = (user.get("user") or {}).get("account_id")
+        if account and (user.get("access_type") or {}).get(".tag") != "owner":
+            await _dropbox_remove(session, shared_id, {".tag": "dropbox_id", "dropbox_id": account})
+    for invitee in (members or {}).get("invitees") or []:
+        if (invitee.get("invitee") or {}).get("email"):
+            await _dropbox_remove(session, shared_id, {".tag": "email", "email": invitee["invitee"]["email"]})
+    _dropbox_folder[session["uid"]] = (folder_id, shared_id)
+    return folder_id, shared_id
+
+
+async def _dropbox_find(http: BrowserClient, session: dict[str, Any], email: str) -> Optional[str]:
+    """The account id behind an address: added to the lookup folder without an email, read from
+    its members, removed again (also when this is cut off)."""
+    folder_id, shared_id = await _dropbox_setup(http, session)
+    # an account's own address only: one that is only someone's recovery address would be invited by email
+    _, checked = await _dbx(http, session, "sharing/targets/validate", {
+        "content_type": "folder", "content_id": folder_id, "access_level": "viewer",
+        "members": [{".tag": "email", "email": email}]})
+    result = (((checked or {}).get("results") or [{}])[0] or {}).get("result") or {}
+    if result.get(".tag") != "allowed" or (result.get("allowed") or {}).get(".tag") == "not_dropbox_user":
+        return None
+    member = {".tag": "email", "email": email}
+    try:
+        status, _ = await _dbx(http, session, "sharing/add_folder_member", {
+            "shared_folder_id": shared_id, "quiet": True,
+            "members": [{"member": member, "access_level": {".tag": "viewer"}}]})
+        if status != 200:
+            return None
+        _, members = await _dbx(http, session, "sharing/list_folder_members", {"shared_folder_id": shared_id})
+    finally:
+        removal = asyncio.ensure_future(_dropbox_remove(session, shared_id, member))
+        _dropbox_removals.add(removal)
+        removal.add_done_callback(_dropbox_removals.discard)
+        await asyncio.shield(removal)
+    for entry in [*((members or {}).get("users") or []), *((members or {}).get("invitees") or [])]:
+        user = entry.get("user") or {}
+        if str(user.get("email") or "").lower() == email.lower() or \
+                str((entry.get("invitee") or {}).get("email") or "").lower() == email.lower():
+            return user.get("account_id")
+    return None
+
+
+def _dropbox_key(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()
+
+
+def _dropbox_cache(key: str, account: Optional[str] = None, drop: bool = False) -> Optional[str]:
+    try:
+        data = json.loads(DROPBOX_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if account is None and not drop:
+        return data.get(key)
+    if drop:
+        data.pop(key, None)
+    else:
+        data[key] = account
+    try:
+        DROPBOX_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        DROPBOX_CACHE.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+    return account
+
+
+async def _dropbox_lookup(email: str) -> tuple[dict[str, Any], Optional[str]]:
+    session = dropbox_session()
+    if not session:
+        return {}, None
+    email = email.strip()
+    async with _dropbox_client() as http:
+        key = _dropbox_key(email)
+        account = _dropbox_cache(key)
+        if not account:
+            account = await _dropbox_find(http, session, email)
+            if not account:
+                return {}, None
+            _dropbox_cache(key, account)
+        status, data = await _dbx(http, session, "users/get_account", {"account_id": account})
+        if status != 200 or not isinstance(data, dict):
+            _dropbox_cache(key, drop=True)      # the account is gone: look the address up again next time
+            return {}, None
+    name = data.get("name") or {}
+    other = str(data.get("email") or "")
+    return {"Name": name.get("display_name"), "Picture": data.get("profile_photo_url"),
+            "Dropbox ID": account, "Address verified": "yes" if data.get("email_verified") else "no",
+            "Account's address": other if other.lower() != email.lower() else None,
+            "Disabled": "yes" if data.get("disabled") else None}, None
+
+
+async def dropbox_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    """The name on the Dropbox account behind an address, with the operator's session (never
+    through the proxy pool, never in a self-test). Its trouble is said in the answer."""
+    if SELF_TESTING.get():
+        return {}, None
+    try:
+        return await asyncio.wait_for(_dropbox_lookup(email), DROPBOX_BUDGET)
+    except asyncio.TimeoutError:
+        return {"Name not read": "Dropbox took too long"}, None
+    except (CheckError, RequestError) as e:
+        return {"Name not read": str(e)}, None
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
+    "dropbox": dropbox_profile,
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
@@ -1695,6 +1909,7 @@ async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
 
 async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check (also saved)."""
+    SELF_TESTING.set(True)      # this task's own context: no lookups with the operator's sessions
     fake = await _ask(check, made_up_address(), http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
@@ -1909,6 +2124,7 @@ def pruned_answer(spec: dict[str, Any], status: int, body: str) -> list:
 
 async def record(ids: list[str]) -> dict[str, Any]:
     """Each data check's answer for its known address and a made-up one, pruned."""
+    SELF_TESTING.set(True)
     out: dict[str, Any] = {}
     for check in [c for c in find_checks(ids) if c.spec]:
         row: dict[str, Any] = {}

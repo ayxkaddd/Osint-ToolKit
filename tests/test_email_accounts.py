@@ -1246,3 +1246,164 @@ def test_gitlab_with_a_token_finds_the_account_by_its_public_email(monkeypatch):
     assert _run(_check("gitlab"), "nobody@example.com", client).status == NOT_REGISTERED
     refused = _run(_check("gitlab"), "jane@example.com", FakeClient(lambda *a: _response(401, {"message": "401"})))
     assert refused.status == ERROR and "read_user" in refused.reason
+
+
+# --- Dropbox: the name with the operator's session ---------------------------------------------
+
+DROPBOX_JAR = "W3sidWlkIjogNDIsICJucyI6IDcsICJyZW1lbWJlciI6IHRydWV9XQ=="      # [{"uid": 42, "ns": 7, "remember": true}]
+DROPBOX_EXPORT = json.dumps([{"name": "t", "value": "CSRF9", "domain": ".dropbox.com"},
+                             {"name": "jar", "value": DROPBOX_JAR, "domain": ".www.dropbox.com"},
+                             {"name": "rl_auth", "value": "", "domain": ".dropbox.com"},
+                             {"name": "__Secure-dbx_consent", "value": '{"consentType":1}', "domain": ".dropbox.com"}])
+
+
+class FakeDropbox:
+    """Dropbox's API for one session: a folder, its members, accounts by address."""
+
+    def __init__(self, accounts=None, expired=False, files=(), shared=False):
+        self.accounts = accounts or {}           # address -> (account id, name)
+        self.expired, self.files, self.shared = expired, list(files), shared
+        self.members: dict[str, str] = {}         # address -> account id
+        self.asked: list[tuple[str, dict]] = []
+
+    def __call__(self):                           # stands in for _dropbox_client()
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+    async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+        route = url.split("/2/", 1)[1]
+        self.asked.append((route, json))
+        assert headers["X-Dropbox-Uid"] == "42" and headers["X-CSRF-Token"] == "CSRF9"
+        if self.expired:
+            return _response(401, {"error": {".tag": "user_not_logged_in"}})
+        shared = {"folder_id": "id:F1", "shared_folder_id": "77"}
+        if route == "files/create_folder_v2":
+            return _response(409, {"error_summary": "path/conflict/folder/"}) if self.shared else _response(200, {})
+        if route == "files/list_folder":
+            return _response(200, {"entries": [{"name": f} for f in self.files]})
+        if route == "sharing/share_folder":
+            if self.shared:
+                return _response(409, {"error": {".tag": "bad_path", "bad_path": {".tag": "already_shared", **shared}}})
+            self.shared = True
+            return _response(200, {".tag": "complete", **shared})
+        if route == "sharing/targets/validate":
+            known = json["members"][0]["email"].lower() in self.accounts
+            return _response(200, {"results": [{"result": {".tag": "allowed", "allowed": {
+                ".tag": "no_warning" if known else "not_dropbox_user"}}}]})
+        if route == "sharing/add_folder_member":
+            address = json["members"][0]["member"]["email"].lower()
+            assert json["quiet"] is True
+            self.members[address] = self.accounts[address][0]
+            return _response(200, "null")
+        if route == "sharing/list_folder_members":
+            return _response(200, {"invitees": [], "users": [
+                {"access_type": {".tag": "viewer"}, "user": {"account_id": a, "email": e}} for e, a in self.members.items()]})
+        if route == "sharing/remove_folder_member":
+            member = json["member"]
+            gone = (member.get("email") or "").lower() or next(e for e, a in self.members.items() if a == member.get("dropbox_id"))
+            self.members.pop(gone, None)
+            return _response(200, {".tag": "async_job_id", "async_job_id": "J1"})
+        if route == "sharing/check_remove_member_job_status":
+            return _response(200, {".tag": "complete"})
+        if route == "users/get_account":
+            for address, (account, name) in self.accounts.items():
+                if account == json["account_id"]:
+                    return _response(200, {"account_id": account, "email": address, "email_verified": True,
+                                           "disabled": False, "name": {"display_name": name}})
+            return _response(409, {"error_summary": "no_account/"})
+        raise AssertionError(route)
+
+
+@pytest.fixture
+def dropbox(monkeypatch, tmp_path):
+    def make(cookies=DROPBOX_EXPORT, **kwargs):
+        server = FakeDropbox(**kwargs)
+        monkeypatch.setattr(email_accounts, "get_setting",
+                            lambda key, default=None: cookies if key == "DROPBOX_COOKIES" else default)
+        monkeypatch.setattr(email_accounts, "_dropbox_client", server)
+        monkeypatch.setattr(email_accounts, "DROPBOX_CACHE", tmp_path / f"dropbox-{id(server)}.json")
+        monkeypatch.setattr(email_accounts, "_dropbox_folder", {})
+        return server
+    return make
+
+
+def _dropbox_lookup(email):
+    return asyncio.run(email_accounts.dropbox_profile(email, None))
+
+
+def test_dropbox_session_from_a_cookie_export_or_header(monkeypatch):
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: DROPBOX_EXPORT)
+    session = email_accounts.dropbox_session()
+    assert session["uid"] == "42" and session["headers"]["X-CSRF-Token"] == "CSRF9"
+    assert "rl_auth" not in session["headers"]["Cookie"]          # empty cookies dropped
+    header = f"Cookie: t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: header)
+    assert email_accounts.dropbox_session()["headers"]["Cookie"] == f"t=CSRF9; jar={DROPBOX_JAR}; sid=S1"
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: "sid=S1")
+    assert email_accounts.dropbox_session() is None                 # no account id or CSRF token
+
+
+def test_dropbox_names_the_account_and_takes_the_address_out_again(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+    details, _ = _dropbox_lookup("Jane@mail.test ")
+    assert details["Name"] == "Jane Doe" and details["Dropbox ID"] == "dbid:AAJ"
+    assert server.members == {}                                      # removed again
+    routes = [r for r, _ in server.asked]
+    assert routes.index("sharing/targets/validate") < routes.index("sharing/add_folder_member")
+    # the next time: the kept account id, nothing shared again
+    server.asked.clear()
+    assert _dropbox_lookup("jane@mail.test")[0]["Name"] == "Jane Doe"
+    assert [r for r, _ in server.asked] == ["users/get_account"]
+
+
+def test_dropbox_never_shares_with_an_address_that_is_no_account(dropbox):
+    server = dropbox(accounts={})
+    assert _dropbox_lookup("nobody@mail.test") == ({}, None)
+    assert "sharing/add_folder_member" not in [r for r, _ in server.asked]
+
+
+def test_dropbox_removes_the_address_even_when_reading_the_members_fails(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+    answer = server.request
+
+    async def broken(method, url, **kwargs):
+        if url.endswith("list_folder_members") and server.members:
+            raise email_accounts.RequestError("reset")
+        return await answer(method, url, **kwargs)
+    server.request = broken
+    details, _ = _dropbox_lookup("jane@mail.test")
+    assert "Name" not in details and server.members == {}
+
+
+def test_dropbox_clears_out_leftovers_and_keeps_out_of_a_folder_with_files(dropbox):
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, shared=True)
+    server.members = {"left@mail.test": "dbid:AAL"}                 # the app stopped mid-lookup
+    assert _dropbox_lookup("jane@mail.test")[0]["Name"] == "Jane Doe"
+    assert server.members == {}
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, files=["notes.txt"])
+    details, _ = _dropbox_lookup("jane@mail.test")
+    assert "has files in it" in details["Name not read"]
+    assert "sharing/add_folder_member" not in [r for r, _ in server.asked]
+
+
+def test_dropbox_says_when_the_session_expired_and_skips_self_tests(dropbox):
+    dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")}, expired=True)
+    assert "session has expired" in _dropbox_lookup("jane@mail.test")[0]["Name not read"]
+    server = dropbox(accounts={"jane@mail.test": ("dbid:AAJ", "Jane Doe")})
+
+    async def as_self_test():
+        email_accounts.SELF_TESTING.set(True)
+        return await email_accounts.dropbox_profile("jane@mail.test", None)
+    assert asyncio.run(as_self_test()) == ({}, None) and server.asked == []
+
+
+def test_dropbox_check_adds_the_name_to_registered(dropbox):
+    dropbox(accounts={"jdoe@mail.test": ("dbid:AAJ", "Jane Doe")})
+    registered = (200, {"exists": True, "exists_as_recovery_email": False, "has_passkey": False})
+    answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", registered))
+    assert answer.status == REGISTERED and answer.details["Name"] == "Jane Doe"
