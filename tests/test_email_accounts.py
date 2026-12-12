@@ -1415,3 +1415,14 @@ def test_dropbox_check_adds_the_name_to_registered(dropbox):
     registered = (200, {"exists": True, "exists_as_recovery_email": False, "has_passkey": False})
     answer = _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", registered))
     assert answer.status == REGISTERED and answer.details["Name"] == "Jane Doe"
+
+
+def test_the_email_modules_doc_lists_every_check():
+    """docs/email_modules.md is made from the checks: after adding or changing one, run
+    python -m services.email_accounts docs"""
+    made = email_accounts.docs()
+    assert email_accounts.DOCS_FILE.read_text(encoding="utf-8") == made, \
+        "docs/email_modules.md is out of step: run python -m services.email_accounts docs"
+    for check in email_accounts.all_checks():
+        assert f"`{check.id}`" in made
+    assert all(c.returns for c in email_accounts.CODE_CHECKS)      # a code check says what it returns

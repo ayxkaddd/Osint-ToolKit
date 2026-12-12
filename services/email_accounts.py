@@ -24,6 +24,7 @@ login or send a sign-up form that could succeed are not used.
 Run from the command line: python -m services.email_accounts check EMAIL
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
+                           python -m services.email_accounts docs (writes docs/email_modules.md)
 """
 import asyncio
 import base64
@@ -92,6 +93,8 @@ class Check:
     self_test: bool = True             # False: not tested in the background (the operator's own session)
     steps: bool = False                # a token first, then the question: its own client, one address
     spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
+    returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
+    needs: str = ""                    # the settings it needs, in words
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -775,6 +778,13 @@ async def dropbox_profile(email: str, http: BrowserClient) -> tuple[dict[str, An
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
+}
+# what each adds, and what it needs (docs/email_modules.md)
+ENRICH_DOCS = {
+    "flickr": ("the profile, when its owner lets people find them by address: username, name, picture, "
+               "Flickr ID, place, hometown, occupation, about, join date, photo count, first upload, Pro, "
+               "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
+    "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
@@ -1765,41 +1775,69 @@ async def google(email: str, http: BrowserClient) -> Answer:
 
 CODE_CHECKS = [
     Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
+          returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
+                  "owner verified, join date",
           note="A public profile: name, place and the accounts its owner verified"),
     Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
+          returns="Username, picture, profile (name, company, place, bio, website, X, public email, "
+                  "repositories, followers, join date), names on commits, repositories committed to, other "
+                  "accounts",
           note="The account its public commits with the address are linked to (verified addresses only)"),
     Check("pgp", "PGP keys", "keyserver.ubuntu.com", "tech", "signin", pgp_keys, known=["test@gmail.com"],
+          returns="Number of keys, the first key, names and other addresses on the keys",
           note="Public keys for the address on the keyserver pool: names and other addresses"),
     Check("pandora", "Pandora", "pandora.com", "music", "signup", pandora, known=["test@gmail.com"],
+          returns="Registered or not",
           note="Asked through Pandora's app API: its website lets only browsers in"),
     Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
           known=["test@test.com", "example@gmail.com"],
+          returns="Registered or not",
           note="Whether the address has an AliExpress account (its login's next-step call)"),
     # no known address: only people who publish packages are found, never a throwaway one
     Check("npm", "npm", "npmjs.com", "tech", "signin", npm, known=[],
+          returns="Username, name, packages and their count, repository, other accounts, sign-in details",
           note="The npm account that publishes packages under the address: username, name, packages"),
     # direct: the operator's MapMy token (when set) must never go through the proxy pool
     Check("mapmywalk", "MapMyWalk", "mapmywalk.com", "health", "signin", mapmywalk, known=["test@gmail.com"],
-          direct=True, note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
+          direct=True,
+          returns="Registered or not; with the session: username, name, picture, place, join date, last active",
+          needs="Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile",
+          note="Under Armour's MapMy apps; with your MapMy session, the account's profile"),
     # with the operator's own sessions, never through the proxy pool, never self-tested (each test
     # would be a lookup on the operator's account); without one: not asked
     Check("teams", "Microsoft Teams", "teams.microsoft.com", "work", "signin", teams, direct=True,
-          self_test=False, note="With your Teams token: the name, organisation and availability behind "
-                                "a work or personal address (Teams' search for people outside your organisation)"),
+          self_test=False,
+          returns="Name, organisation, sign-in name, account type, tenant ID, object ID, disabled, "
+                  "availability, activity, device, out-of-office note",
+          needs="`TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it",
+          note="With your Teams token: the name, organisation and availability behind "
+               "a work or personal address (Teams' search for people outside your organisation)"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
+          returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
+                  "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
+          needs="`GITLAB_TOKEN`; not asked without it",
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
+          returns="Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID",
+          needs="`DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them",
           note="The Duolingo account behind an address, found by syncing it as a contact - username, "
                "name, picture, XP, streak. Uses your session pool (or accounts it makes itself, if turned "
                "on), rotating them as they go stale; the owner may see a session's account suggested"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
+          returns="Account ID, masked phone and its country, default payment and its type and brand, saved "
+                  "payment methods, masked saved cards and shipping addresses, sign-in methods, Link "
+                  "balance, partner accounts",
           note="Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in"),
     Check("microsoft", "Microsoft", "microsoft.com", "tech", "signin", microsoft, known=["test@outlook.com"],
+          returns="How it signs in (password, passwordless, phone, security key, federated with "
+                  "Google/GitHub/...), masked phones and other addresses",
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
     Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
+          returns="Registered or not, Gaia ID",
+          needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
 ]
 
@@ -2155,6 +2193,71 @@ async def record(ids: list[str]) -> dict[str, Any]:
     return out
 
 
+DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
+ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
+        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in"}
+
+
+def _cell(text: Any) -> str:
+    return str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def docs() -> str:
+    """docs/email_modules.md: every check, how it asks and what it returns (``docs`` on the command line
+    writes it; a test keeps it in step with the checks)."""
+    checks = sorted(all_checks(), key=lambda c: (c.category, c.name.lower()))
+    rows: dict[str, list[str]] = {}
+    sessions = []
+    for c in checks:
+        spec = c.spec or {}
+        if c.spec:
+            fields = list(spec.get("details") or {})
+            returns = ", ".join(fields) if fields else "Registered or not"
+            if spec.get("profile"):
+                returns += ", link to the account"
+            needs = ""
+            if spec.get("enrich") in ENRICH_DOCS:
+                extra, needs = ENRICH_DOCS[spec["enrich"]]
+                returns += "; then " + extra
+            asks = ASKS.get(spec.get("provider") or c.method, c.method)
+        else:
+            returns, needs = c.returns or "Registered or not", c.needs
+            asks = f"Code ({ASKS.get(c.method, c.method).lower()})"
+        if needs:
+            sessions.append(f"- **{c.name}** (`{c.id}`): {needs}")
+        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "") if x)
+        rows.setdefault(c.category, []).append(
+            f"| [{_cell(c.name)}](https://{c.site}) | `{c.id}` | {asks} | {_cell(returns)} | {_cell(note)} |")
+    out = [
+        "# Email modules",
+        "",
+        "<!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the",
+        "     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
+        "",
+        f"The Email accounts module (`/email-accounts`) asks {len(checks)} sites whether an address is registered "
+        "there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner "
+        "(no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, "
+        "not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the "
+        "address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).",
+        "",
+        "**Returns** is what a registered answer adds besides \"registered\". \"Signs in with\" is how the "
+        "account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are "
+        "asked through those services' own sign-in first step, with the site's public key.",
+        "",
+        "## Checks that use your sessions or keys",
+        "",
+        "Never sent through the proxy pool, and never used by the background self-test.",
+        "",
+        *sessions,
+        "",
+        "## By category",
+    ]
+    for category in sorted(rows):
+        out += ["", f"### {category.capitalize()} ({len(rows[category])})", "",
+                "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
+    return "\n".join(out) + "\n"
+
+
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
         async for event in search(args[1]):
@@ -2163,6 +2266,10 @@ async def _cli(args: list[str]) -> None:
                 print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")
     elif args[:1] == ["record"] and len(args) > 1:
         print(json.dumps(await record(args[1:]), ensure_ascii=False, indent=1))
+    elif args[:1] == ["docs"]:
+        DOCS_FILE.parent.mkdir(exist_ok=True)
+        DOCS_FILE.write_text(docs(), encoding="utf-8")
+        print(f"Wrote {DOCS_FILE}")
     elif args[:1] == ["selftest"]:
         for check_id, entry in sorted((await self_test(args[1:] or None)).items()):
             print(f"{check_id:14} {entry['status']:10} {entry.get('detail') or ''}")
