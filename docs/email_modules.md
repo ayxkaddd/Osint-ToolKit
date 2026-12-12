@@ -11,6 +11,7 @@ The Email accounts module (`/email-accounts`) asks 524 sites whether an address 
 
 Never sent through the proxy pool, and never used by the background self-test.
 
+- **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
@@ -202,7 +203,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
 | [Femometer](https://femometer.com) | `femometer` | Sign-in step | User id, Server |  |
 | [Finch](https://finchcare.com) | `finch` | Firebase sign-in | Signs in with |  |
-| [FitOn](https://fitonapp.com) | `fiton` | Sign-in step | Registered or not |  |
+| [FitOn](https://fitonapp.com) | `fiton` | Sign-in step | Registered or not; then username, picture, city, birthday, gender and FitOn ID | needs `FITON_TOKEN` for the profile |
 | [FitOn Health (Peerfit)](https://fitonhealth.com) | `fitonhealth` | Sign-in step | Employer sponsor ID |  |
 | [iYoni](https://iyoni.pl) | `iyoni` | Firebase sign-in | Signs in with |  |
 | [MapMyWalk](https://mapmywalk.com) | `mapmywalk` | Code (sign-in step) | Registered or not; with the session: username, name, picture, place, join date, last active | Under Armour's MapMy apps; with your MapMy session, the account's profile; needs Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile |

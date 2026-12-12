@@ -693,6 +693,7 @@ checks:
       headers: {authorizationsource: Web, Origin: "https://app.fitonapp.com", Referer: "https://app.fitonapp.com/"}
     registered: {json: data.exist, equals: true}
     not_registered: {json: data.exist, equals: false}
+    enrich: fiton_profile      # with FITON_TOKEN: the account's profile (username, city, birthday, gender)
     reason: msg
     known: [test@gmail.com]
   # FitOn Health (Peerfit), FitOn's employer-benefits accounts, a separate system from the app's: its

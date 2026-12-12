@@ -123,6 +123,12 @@ class FakeClient:
     def cookie(self, name):
         return self.cookies.get(name)
 
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
     async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
         self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
         return self.answer(method, url, json, data)
@@ -249,6 +255,31 @@ def test_dropbox_a_recovery_address_is_someones_too():
     assert answer.details == {"Account's own address": False, "Recovery address of an account": True, "Passkey": False}
     half = (200, {"exists": False})     # one field missing: not enough to say "not registered"
     assert _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", half)).status == ERROR
+
+
+def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypatch):
+    found = {"data": {"addressbook": [{"id": "1", "fiton": {"status": "INUSE", "id": 1785829,
+             "userName": "jdoe42", "avatar": "https://static.fitonapp.com/avatar/default_head.png",
+             "birthday": 1010188800000, "gender": 2, "city": "Berlin"}}]}}
+    client = FakeClient(lambda *a: _response(200, found))
+    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: client)
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: "Bearer tok" if key == "FITON_TOKEN" else default)
+    details, url = asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client))
+    # the stock avatar is dropped (None, _enrich strips it); birthday ms becomes a date; gender is read
+    assert details == {"Username": "jdoe42", "Picture": None, "City": "Berlin", "Birthday": "2002-01-05",
+                       "Gender": "female", "FitOn ID": 1785829}
+    assert client.asked[0]["json"]["addressbook"][0]["hashes"] == [hashlib.md5(b"jdoe@gmail.com").hexdigest()]  # noqa: S324
+    # a made-up address: no match, nothing added
+    empty = FakeClient(lambda *a: _response(200, {"data": {"addressbook": []}}))
+    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: empty)
+    assert asyncio.run(email_accounts.fiton_profile("nobody@gmail.com", empty)) == ({}, None)
+    # during the background self-test it never uses the operator's session
+    email_accounts.SELF_TESTING.set(True)
+    assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
+    email_accounts.SELF_TESTING.set(False)
+    # with no token it stays quiet too
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
 
 
 def test_atlassian_an_account_that_also_signs_in_with_google():

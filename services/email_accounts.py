@@ -863,9 +863,49 @@ async def dropbox_profile(email: str, http: BrowserClient) -> tuple[dict[str, An
         return {"Name not read": str(e)}, None
 
 
+# FitOn's "find friends from your contacts": upload the address (md5, as the app hashes it) and an
+# account that allows being found by contacts comes back as a direct match with its public profile.
+# With the operator's FitOn session (FITON_TOKEN), never through the proxy pool, never in a self-test;
+# it uploads the address as a contact of that account, so FitOn may suggest it to the owner - keep the
+# session a throwaway. The endpoint validates no signature, only the bearer token.
+FITON_CONTACTS = "https://api.fitonapp.com/api/v2/user/contact/web"
+FITON_GENDERS = {1: "male", 2: "female"}
+
+
+async def fiton_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    if SELF_TESTING.get():
+        return {}, None
+    token = _bearer(get_setting("FITON_TOKEN"))
+    if not token:
+        return {}, None
+    digest = hashlib.md5(email.strip().encode()).hexdigest()      # noqa: S324 - FitOn hashes contacts with md5
+    body = {"addressbook": [{"id": "1", "hashes": [digest]}]}
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+               "platform": "web", "app_version": "7.5.2"}
+    async with BrowserClient(timeout=15, direct=True) as own:
+        response = await own.request("POST", FITON_CONTACTS, json=body, headers=headers)
+    if response.status_code == 401:
+        return {"Profile not read": "Your FitOn session has expired: sign in at app.fitonapp.com "
+                                    "again and update FITON_TOKEN in Settings"}, None
+    try:
+        match = (((json.loads(response.content) or {}).get("data") or {}).get("addressbook") or [{}])[0]
+        fiton = match.get("fiton") if isinstance(match, dict) else None
+    except (ValueError, AttributeError, IndexError):
+        fiton = None
+    if not isinstance(fiton, dict) or fiton.get("id") is None:
+        return {}, None
+    details = {"Username": fiton.get("userName"), "Picture": fiton.get("avatar"),
+               "City": fiton.get("city"), "Birthday": _as_date(fiton.get("birthday")),
+               "Gender": FITON_GENDERS.get(fiton.get("gender")), "FitOn ID": fiton.get("id")}
+    if isinstance(details["Picture"], str) and STOCK_PICTURE.search(details["Picture"]):
+        details["Picture"] = None
+    return details, None
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
+    "fiton_profile": fiton_profile,
 }
 # what each adds, and what it needs (docs/email_modules.md)
 ENRICH_DOCS = {
@@ -873,6 +913,7 @@ ENRICH_DOCS = {
                "Flickr ID, place, hometown, occupation, about, join date, photo count, first upload, Pro, "
                "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
     "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
+    "fiton_profile": ("username, picture, city, birthday, gender and FitOn ID", "`FITON_TOKEN` for the profile"),
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
