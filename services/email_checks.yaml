@@ -5005,3 +5005,26 @@ checks:
     category: osint
     okta: {start: "https://bugcrowd.com/user/sign_in", host: login.hackers.bugcrowd.com}
     known: [test@gmail.com]
+  - id: cybrary
+    name: Cybrary
+    site: cybrary.it
+    category: osint
+    firebase: {key: AIzaSyCX9ru6j70PX2My1Eq6Q1zoMAhuTdXlzSw, page: 'https://app.cybrary.it/'}
+    known: [test@gmail.com]
+  # Clerk instances that name a missing account (form_identifier_not_found), so they can tell; no
+  # throwaway or role address is registered in any of them, so they have no self-test address
+  - id: sherlockeye
+    name: Sherlockeye
+    site: sherlockeye.io
+    category: osint
+    clerk: {host: clerk.sherlockeye.io, origin: "https://app.sherlockeye.io"}
+  - id: huntio
+    name: Hunt.io
+    site: hunt.io
+    category: osint
+    clerk: {host: clerk.hunt.io, origin: "https://app.hunt.io"}
+  - id: merklemap
+    name: MerkleMap
+    site: merklemap.com
+    category: osint
+    clerk: clerk.merklemap.com
