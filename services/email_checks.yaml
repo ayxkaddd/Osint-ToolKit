@@ -10,7 +10,10 @@
 #   method: signup | signin                what the site is asked
 #   tokens:                                what the sign-up page hands out first, in order
 #     name: {url, cookie: name | pattern: regex (its first group) | json: path}
-#                                          then {name} in the request (one client: same cookies, one IP)
+#                                          then {name} in the request (one client: same cookies, one IP);
+#                                          method, headers, body (JSON sent) and form as in a request;
+#                                          unescape: true reads \x2D-style escapes of a page's script
+#                                          string
 #   request:
 #     method: GET | POST
 #     url: ...                             {email} the address (URL-encoded here; {lower} in lower case), {md5},
@@ -46,6 +49,9 @@
 #                                          isn't https://<site>)
 #     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
 #     vtex: <store host>                   a VTEX store's checkout profile step (masked profile, saved cards)
+#     okta: {start, host}                  an Okta Identity Engine sign-in's identify step (no password): every
+#                                          address gets the password step, an account is named in `user`;
+#                                          start is the site's sign-in link (lands on the page with the state)
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
@@ -4970,3 +4976,32 @@ checks:
     site: getblabber.com
     category: social
     firebase: {key: AIzaSyDxHjHNzIYBNdAJEQjlqfr3k_KTEt9p4jo, page: 'http://localhost', headers: false}
+
+  # OSINT, threat intelligence and security services (category osint): an account on one says the person
+  # investigates, hunts bugs or watches the internet. Most of them ask for the password on the same screen
+  # as the address and say nothing before it; these sign in through a service that names an account first.
+  - id: visualping
+    name: Visualping
+    site: visualping.io
+    category: osint
+    cognito: {region: us-west-2, client: 7cnu4rrshp5onnh7gtpfhvg9dl}
+    known: [test@gmail.com]
+  - id: hashmob
+    name: HashMob
+    site: hashmob.net
+    category: osint
+    firebase: {key: AIzaSyAOWoRQGoegkmwnCca7B2GG5GUG_ZP1lcM, page: 'https://hashmob.net/login'}
+    known: [test@gmail.com]
+  - id: bellingcat_osm
+    name: Bellingcat OSM Search
+    site: osm-search.bellingcat.com
+    category: osint
+    firebase: {key: AIzaSyBN5oJ8c_VGhcfesAxXPVmuVnJ_V5MM8JM, page: 'https://osm-search.bellingcat.com/'}
+    known: [test@gmail.com]
+  # Okta's identify step; about six sign-in flows from one address, then 429 for a while
+  - id: bugcrowd
+    name: Bugcrowd
+    site: bugcrowd.com
+    category: osint
+    okta: {start: "https://bugcrowd.com/user/sign_in", host: login.hackers.bugcrowd.com}
+    known: [test@gmail.com]

@@ -218,8 +218,9 @@ def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
 async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
     """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
     key in its script) that the question must carry."""
+    # body: the JSON the step sends; json: the field of the answer the token is read from
     response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
-                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("json"), values),
+                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("body"), values),
                                   data=_fill(step.get("form"), values))
     found = None
     if step.get("cookie"):
@@ -228,6 +229,9 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     elif step.get("pattern"):
         match = re.search(step["pattern"], response.text)
         found = match.group(1) if match else None
+        if found and step.get("unescape"):
+            # a string in the page's script, written with \x2D-style escapes (Okta's stateToken)
+            found = re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), found)
     elif step.get("json"):
         try:
             found = _path(json.loads(response.content), step["json"])
@@ -389,7 +393,25 @@ def _vtex(spec: dict[str, Any], host: str) -> dict[str, Any]:
                         "Address cities (masked)": "availableAddresses[].city"}}
 
 
-PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex}
+def _okta(spec: dict[str, Any], okta: dict[str, Any]) -> dict[str, Any]:
+    """``okta: {start, host}``: an Okta Identity Engine sign-in's first step (identify, no password).
+    Okta asks every address for its password, but names the account (``user``) only when there is
+    one. ``start`` is the site's sign-in link, which lands on the Okta page holding the stateToken."""
+    host = f"https://{okta['host']}"
+    headers = {"Accept": "application/json; okta-version=1.0.0", "Content-Type": "application/json",
+               "Origin": host, "Referer": f"{host}/"}
+    return {"tokens": {"state": {"url": okta["start"], "pattern": '"stateToken":"([^"]+)"', "unescape": True},
+                       "handle": {"url": f"{host}/idp/idx/introspect", "method": "POST", "headers": headers,
+                                  "body": {"stateToken": "{state}"}, "json": "stateHandle"}},
+            "request": {"method": "POST", "url": f"{host}/idp/idx/identify", "headers": headers,
+                        "json": {"identifier": "{email}", "stateHandle": "{handle}"}},
+            "registered": {"status": 200, "json": "user.value.identifier", "exists": True},
+            "not_registered": {"status": 200, "all": [{"json": "remediation.value[0].name", "exists": True},
+                                                      {"json": "user.value.identifier", "exists": False}]},
+            "reason": "messages.value[0].message"}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta}
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
@@ -2321,7 +2343,8 @@ async def record(ids: list[str]) -> dict[str, Any]:
 
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
-        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout"}
+        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
+        "okta": "Okta sign-in (identify)"}
 
 
 def _cell(text: Any) -> str:
@@ -2368,7 +2391,8 @@ def docs() -> str:
         "",
         "**Returns** is what a registered answer adds besides \"registered\". \"Signs in with\" is how the "
         "account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are "
-        "asked through those services' own sign-in first step, with the site's public key. VTEX stores "
+        "asked through those services' own sign-in first step, with the site's public key; Okta sites through "
+        "its identify step, which names an account before the password. VTEX stores "
         "are asked through their checkout's first step, which fills in a buyer's profile from the address "
         "(masked).",
         "",
@@ -2381,7 +2405,8 @@ def docs() -> str:
         "## By category",
     ]
     for category in sorted(rows):
-        out += ["", f"### {category.capitalize()} ({len(rows[category])})", "",
+        title = {"osint": "OSINT and security"}.get(category, category.capitalize())
+        out += ["", f"### {title} ({len(rows[category])})", "",
                 "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
     return "\n".join(out) + "\n"
 

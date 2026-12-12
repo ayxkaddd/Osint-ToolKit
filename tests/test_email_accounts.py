@@ -387,6 +387,28 @@ def test_a_shared_sign_in_service_fills_in_the_check():
     assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
 
 
+def test_an_okta_site_reads_its_state_from_the_page_and_names_the_account():
+    page = '<script>var oktaData = {"signIn":{"stateToken":"02.id.ab\\x2Dcd\\x5F9"}};</script>'
+
+    def okta(user):
+        def answer(method, url, body, form):
+            if url.endswith("/idp/idx/introspect"):
+                return _response(200, {"stateHandle": "HANDLE1"})
+            if url.endswith("/idp/idx/identify"):
+                said = {"remediation": {"value": [{"name": "challenge-authenticator"}]}}
+                return _response(200, {**said, "user": {"value": {"identifier": body["identifier"]}}} if user else said)
+            return _response(200, page)
+        return FakeClient(answer)
+
+    client = okta(user=True)
+    assert _run(_check("bugcrowd"), "test@gmail.com", client).status == REGISTERED
+    # the escaped state goes to introspect as the page meant it, its handle to identify; no password anywhere
+    assert client.asked[1]["json"] == {"stateToken": "02.id.ab-cd_9"}
+    assert client.asked[2]["json"] == {"identifier": "test@gmail.com", "stateHandle": "HANDLE1"}
+    assert "password" not in json.dumps([q["json"] for q in client.asked])
+    assert _run(_check("bugcrowd"), "nobody@gmail.com", okta(user=False)).status == NOT_REGISTERED
+
+
 def test_a_clerk_site_says_how_its_user_signs_in():
     check = next(c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk")
     found = {"response": {"status": "needs_first_factor", "supported_first_factors": [

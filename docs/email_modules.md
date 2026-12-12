@@ -3,9 +3,9 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 513 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 517 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
-**Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
+**Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
 ## Checks that use your sessions or keys
 
@@ -284,6 +284,15 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Nin](https://nin.rs) | `nin` | Firebase sign-in | Signs in with |  |
 | [Theimpression](https://theimpression.com) | `theimpression` | Firebase sign-in | Signs in with |  |
 | [Times of India, Gaana](https://indiatimes.com) | `timesinternet` | Sign-in step | Status |  |
+
+### OSINT and security (4)
+
+| Site | ID | Asks | Returns | Note |
+|---|---|---|---|---|
+| [Bellingcat OSM Search](https://osm-search.bellingcat.com) | `bellingcat_osm` | Firebase sign-in | Signs in with |  |
+| [Bugcrowd](https://bugcrowd.com) | `bugcrowd` | Okta sign-in (identify) | Registered or not |  |
+| [HashMob](https://hashmob.net) | `hashmob` | Firebase sign-in | Signs in with |  |
+| [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
 ### Other (71)
 

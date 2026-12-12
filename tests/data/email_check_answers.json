@@ -7716,5 +7716,78 @@
     "taken": false
    }
   ]
+ },
+ "visualping": {
+  "registered": [
+   400,
+   {
+    "__type": "PasswordResetRequiredException"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "__type": "UserNotFoundException"
+   }
+  ]
+ },
+ "hashmob": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "bugcrowd": {
+  "registered": [
+   200,
+   {
+    "user": {
+     "value": {
+      "identifier": "x"
+     }
+    },
+    "remediation": {
+     "value": [
+      {
+       "name": "x"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "remediation": {
+     "value": [
+      {
+       "name": "x"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "bellingcat_osm": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
  }
 }

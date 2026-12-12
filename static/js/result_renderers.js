@@ -1202,6 +1202,7 @@ const EMAIL_ACCOUNT_CATEGORIES = {
     entertainment: 'Entertainment',
     gaming: 'Gaming',
     learning: 'Learning',
+    osint: 'OSINT and security',
     news: 'News',
     sport: 'Sport',
     health: 'Health',
