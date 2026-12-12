@@ -4754,7 +4754,7 @@ checks:
     name: Zcal
     site: zcal.co
     category: work
-    firebase: {key: AIzaSyAFraqGCbjFN72LyOEWzR-naPQKiZ8pbdc, page: 'https://zcal.co/'}
+    firebase: {key: AIzaSyB0Dr18VbtlO23m32thch4R7CexBz4gEkU, page: 'https://zcal.co/signin'}
     known: [test@gmail.com]
   - id: fishingpoints
     name: Fishingpoints
