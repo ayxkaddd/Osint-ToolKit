@@ -398,6 +398,30 @@ def test_a_token_step_sends_its_json_object_and_reads_a_json_field():
     assert client.asked[1]["json"] is None                             # a path is only read (Deezer)
 
 
+def test_a_keycloak_realm_is_asked_through_its_registration_form():
+    realm = "https://id.x.test/realms/main"
+    check = email_accounts.data_check({"id": "kc", "name": "KC", "site": "x.test", "keycloak": realm})
+    action = f"{realm}/login-actions/registration?session_code=S1&amp;execution=E1&amp;client_id=account&amp;tab_id=T1"
+    page = f'<form id="kc-register-form" action="{action}" method="post"><input name="email"></form>'
+
+    def keycloak(errors):
+        def answer(method, url, body, form):
+            if method == "GET":
+                return _response(200, page)
+            return _response(200, page + "".join(f'<span class="input-error">{e}</span>' for e in errors))
+        return FakeClient(answer)
+
+    taken = keycloak(["Email already exists.", "Password confirmation doesn't match."])
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    sent = taken.asked[1]
+    assert sent["url"] == f"{realm}/login-actions/registration?session_code=S1&execution=E1&client_id=account&tab_id=T1"
+    assert sent["form"]["email"] == "test@gmail.com" and sent["form"]["password"] != sent["form"]["password-confirm"]
+    assert "client_id=account" in taken.asked[0]["url"]
+    assert _run(check, "nobody@gmail.com", keycloak(["Password confirmation doesn't match."])).status == NOT_REGISTERED
+    # a realm whose CAPTCHA hides the other errors can't tell
+    assert _run(check, "nobody@gmail.com", keycloak(["Invalid Recaptcha"])).status == ERROR
+
+
 def test_a_check_has_its_own_time_limit():
     async def slow(email, http):
         await asyncio.sleep(0.3)

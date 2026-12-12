@@ -52,6 +52,10 @@
 #     okta: {start, host}                  an Okta Identity Engine sign-in's identify step (no password): every
 #                                          address gets the password step, an account is named in `user`;
 #                                          start is the site's sign-in link (lands on the page with the state)
+#     keycloak: https://<host>/realms/<r>  a Keycloak realm's registration form (its `account` client, or
+#                                          {realm, client, redirect}): every error is listed at once, "Email
+#                                          already exists" among them; the two passwords never match. A realm
+#                                          whose CAPTCHA hides the other errors can't tell
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or

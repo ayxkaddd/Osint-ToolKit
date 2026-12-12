@@ -30,6 +30,7 @@ import asyncio
 import base64
 import contextvars
 import hashlib
+import html
 import json
 import logging
 import random
@@ -233,8 +234,9 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
         match = re.search(step["pattern"], response.text)
         found = match.group(1) if match else None
         if found and step.get("unescape"):
-            # a string in the page's script, written with \x2D-style escapes (Okta's stateToken)
-            found = re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), found)
+            # a string in the page's script, written with \x2D-style escapes (Okta's stateToken),
+            # or an HTML attribute with &amp; (Keycloak's form action)
+            found = html.unescape(re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), found))
     elif path:
         try:
             found = _path(json.loads(response.content), path)
@@ -414,7 +416,30 @@ def _okta(spec: dict[str, Any], okta: dict[str, Any]) -> dict[str, Any]:
             "reason": "messages.value[0].message"}
 
 
-PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta}
+def _keycloak(spec: dict[str, Any], realm: Any) -> dict[str, Any]:
+    """``keycloak: https://<host>/realms/<realm>`` (or ``{realm, client, redirect}``): a Keycloak realm's
+    registration form, opened through the realm's own ``account`` client unless the site's is given. It
+    checks every field at once and lists the errors together, "Email already exists" among them; the
+    two passwords sent never match, so it can't make an account."""
+    realm = {"realm": realm} if isinstance(realm, str) else dict(realm)
+    base = realm["realm"].rstrip("/")
+    client = realm.get("client", "account")
+    redirect = quote(realm.get("redirect", f"{base}/account/"), safe="")
+    page = (f"{base}/protocol/openid-connect/registrations?client_id={client}&response_type=code"
+            f"&scope=openid&ui_locales=en&redirect_uri={redirect}")
+    return {"method": "signup",
+            "tokens": {"action": {"url": page, "headers": {"Accept-Language": "en"},
+                                  "pattern": r'action="([^"]*login-actions/registration[^"]*)"', "unescape": True}},
+            "request": {"method": "POST", "url": "{action}", "headers": {"Accept-Language": "en", "Referer": page},
+                        "form": {"firstName": "", "lastName": "", "email": "{email}", "username": "",
+                                 "password": "a", "password-confirm": "b"}},
+            "registered": {"contains": "Email already exists"},
+            "not_registered": {"contains": "Password confirmation doesn"},
+            "cannot_create": "the two passwords never match, so Keycloak turns the form down every time"}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta,
+             "keycloak": _keycloak}
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
@@ -2349,7 +2374,7 @@ async def record(ids: list[str]) -> dict[str, Any]:
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
         "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
-        "okta": "Okta sign-in (identify)"}
+        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form"}
 
 
 def _cell(text: Any) -> str:
