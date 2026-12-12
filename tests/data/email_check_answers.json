@@ -7878,5 +7878,15 @@
     "registered": false
    }
   ]
+ },
+ "abuseipdb": {
+  "registered": [
+   200,
+   "<li>The first name field is required.</li><li>That email address is already registered.</li><li>The password must be at least 10 characters.</li>"
+  ],
+  "not_registered": [
+   200,
+   "<li>The first name field is required.</li><li>The password must be at least 10 characters.</li>"
+  ]
  }
 }

@@ -5028,3 +5028,22 @@ checks:
     site: merklemap.com
     category: osint
     clerk: clerk.merklemap.com
+  # The sign-up form (Laravel) lists every field's error at once, "taken" among them; Cloudflare lets
+  # about one sign-up request through every few minutes from one address
+  - id: abuseipdb
+    name: AbuseIPDB
+    site: abuseipdb.com
+    category: osint
+    method: signup
+    tokens:
+      csrf: {url: "https://www.abuseipdb.com/register", pattern: 'name="_token" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.abuseipdb.com/register
+      form: {_token: "{csrf}", first_name: "", last_name: "", email: "{email}", password: "a", plan: free}
+      headers: {Origin: "https://www.abuseipdb.com", Referer: "https://www.abuseipdb.com/register"}
+    registered: {status: 200, contains: "That email address is already registered."}
+    not_registered: {status: 200, contains: "The password must be at least 10 characters."}
+    cannot_create: no name and a one-character password (the form needs ten), so it is turned down every time
+    note: one question every few minutes from one address
+    known: [test@gmail.com]
