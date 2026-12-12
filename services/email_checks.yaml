@@ -695,6 +695,22 @@ checks:
     not_registered: {json: data.exist, equals: false}
     reason: msg
     known: [test@gmail.com]
+  # FitOn Health (Peerfit), FitOn's employer-benefits accounts, a separate system from the app's: its
+  # web app asks this before sign-in; an employer's sponsor ID comes with a sponsored account
+  - id: fitonhealth
+    name: FitOn Health (Peerfit)
+    site: fitonhealth.com
+    category: health
+    method: signin
+    request:
+      method: POST
+      url: https://gateway-api.fitonhealth.com/api/authentication/public/email-lookup-v2
+      json: "{email}"
+      headers: {Origin: "https://app.fitonapp.com", Referer: "https://app.fitonapp.com/"}
+    registered: {json: is_registered, equals: true}
+    not_registered: {json: is_registered, equals: false}
+    details: {Employer sponsor ID: sponsor_id}
+    known: [test@gmail.com]
   - id: sleepcycle
     name: Sleep Cycle
     site: sleepcycle.com

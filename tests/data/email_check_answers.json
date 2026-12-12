@@ -7908,5 +7908,19 @@
     ]
    }
   ]
+ },
+ "fitonhealth": {
+  "registered": [
+   200,
+   {
+    "is_registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "is_registered": false
+   }
+  ]
  }
 }
