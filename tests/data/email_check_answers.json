@@ -9091,5 +9091,15 @@
     }
    }
   ]
+ },
+ "hackforum": {
+  "registered": [
+   200,
+   "found"
+  ],
+  "not_registered": [
+   200,
+   "notfound"
+  ]
  }
 }

@@ -5470,3 +5470,22 @@ checks:
     category: underground
     xenforo: https://blackbones.cc
     known: [test@gmail.com]
+  # IPB 3 (Invision's old board) checks the address as it's typed on its registration page:
+  # check-email-address answers found / notfound / banned. No throwaway or role address is registered
+  # there; the same module's username check names taken names ("admin"), so its answers are trusted
+  - id: hackforum
+    name: HACK-FORUM
+    site: hack-forum.com
+    category: underground
+    method: signup
+    tokens:
+      key: {url: "https://hack-forum.com/index.php?app=core&module=global&section=register", pattern: "secure_hash'\\]\\s*=\\s*'([0-9a-f]+)'"}
+    request:
+      method: POST
+      url: https://hack-forum.com/index.php?app=core&module=ajax&section=register&do=check-email-address
+      form: {email: "{email}", secure_key: "{key}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://hack-forum.com/index.php?app=core&module=global&section=register"}
+    registered: {body: found}
+    not_registered: {body: notfound}
+    unclear:
+      - {body: banned, say: HACK-FORUM bans this address or its domain from registering}
