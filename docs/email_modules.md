@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 585 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 586 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -304,7 +304,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Times of India, Gaana](https://indiatimes.com) | `timesinternet` | Sign-in step | Status |  |
 | [Yorkshire BusinessWoman](https://yorkshirebusinesswoman.co.uk) | `yorkshirebusinesswoman` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### OSINT and security (12)
+### OSINT and security (13)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -314,6 +314,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Cybrary](https://cybrary.it) | `cybrary` | Firebase sign-in | Signs in with |  |
 | [HashMob](https://hashmob.net) | `hashmob` | Firebase sign-in | Signs in with |  |
 | [Hunt.io](https://hunt.io) | `huntio` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [KeyScore](https://keysco.re) | `keyscore` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [MerkleMap](https://merklemap.com) | `merklemap` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Onchain Industries](https://onchain.industries) | `onchain` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Opsis](https://useopsis.com) | `opsis` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

@@ -5126,6 +5126,12 @@ checks:
     site: onchain.industries
     category: osint
     clerk: clerk.onchain.industries
+  # KeyScore, a leak search service: also gone, its Clerk instance still holds the accounts
+  - id: keyscore
+    name: KeyScore
+    site: keysco.re
+    category: osint
+    clerk: {host: clerk.keysco.re, origin: "https://x.keysco.re"}
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime
