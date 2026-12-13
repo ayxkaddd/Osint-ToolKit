@@ -166,7 +166,7 @@ def test_the_check_list_is_quiet_and_complete():
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact") for k in check.known)

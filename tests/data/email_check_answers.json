@@ -9121,5 +9121,25 @@
     ]
    }
   ]
+ },
+ "revng": {
+  "registered": [
+   200,
+   "Email already exists. Please specify username."
+  ],
+  "not_registered": [
+   200,
+   "Please specify username."
+  ]
+ },
+ "atlos": {
+  "registered": [
+   200,
+   "has already been taken Invalid captcha. Please try again."
+  ],
+  "not_registered": [
+   200,
+   "Invalid captcha. Please try again."
+  ]
  }
 }

@@ -5132,6 +5132,32 @@ checks:
     site: keysco.re
     category: osint
     clerk: {host: clerk.keysco.re, origin: "https://x.keysco.re"}
+  # rev.ng's Keycloak realm asks for no password on registration, so no "passwords don't match" either:
+  # the empty username is what turns it down. No throwaway or role address is registered there
+  - id: revng
+    name: rev.ng
+    site: rev.ng
+    category: osint
+    keycloak: https://sso.rev.ng/realms/users
+    not_registered: {contains: "Please specify username."}
+  # Atlos (open source, Phoenix): a registration without a CAPTCHA answer is turned down but the form is shown
+  # again through registration_changeset, whose unsafe_validate_unique(:email) says "has already been taken".
+  # No throwaway or role address is registered there
+  - id: atlos
+    name: Atlos
+    site: atlos.org
+    category: osint
+    method: signup
+    tokens:
+      csrf: {url: "https://platform.atlos.org/users/register", pattern: 'name="_csrf_token"[^>]*value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://platform.atlos.org/users/register
+      form: {_csrf_token: "{csrf}", "user[email]": "{email}", "user[username]": "", "user[password]": "a", "user[invite_code]": ""}
+      headers: {Referer: "https://platform.atlos.org/users/register", Origin: "https://platform.atlos.org"}
+    registered: {contains: "has already been taken"}
+    not_registered: {contains: "Invalid captcha"}
+    cannot_create: no CAPTCHA answer, no username and a one-character password, so Atlos shows the form again every time
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime
