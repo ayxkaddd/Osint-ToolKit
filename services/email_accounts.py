@@ -1662,40 +1662,54 @@ GITLAB_PROFILE = (("Name", "name"), ("Pronouns", "pronouns"), ("Bio", "bio"), ("
 EXPLOIT = "https://forum.exploit.in"
 
 
-def _exploit_pass(raw: str) -> tuple[str, Optional[float], str]:
-    """The captcha_custom cookie (pasted alone or with the others), when it expires and the IP it's for."""
-    found = re.search(r"captcha_custom=([^;\s]+)", raw)
-    value = (found.group(1) if found else raw).strip().strip("\"'")
+def _altcha(challenge: dict[str, Any]) -> Optional[int]:
+    """An ALTCHA proof of work (altcha.org): the number n, at most maxnumber, whose SHA-256 of salt + n is
+    the challenge. A browser takes a second or so; so does this."""
+    if str(challenge.get("algorithm", "SHA-256")).upper() != "SHA-256":
+        return None
+    salt, target = str(challenge.get("salt", "")), str(challenge.get("challenge", ""))
+    for number in range(int(challenge.get("maxnumber") or 1_000_000) + 1):
+        if hashlib.sha256(f"{salt}{number}".encode()).hexdigest() == target:
+            return number
+    return None
+
+
+async def _exploit_challenge(http: BrowserClient) -> None:
+    """Exploit.in's own CAPTCHA, an ALTCHA proof of work: solved here and posted as its page does, which
+    leaves the pass (the captcha_custom cookie, for this IP) on the client."""
+    page = EXPLOIT + "/challenge/?return=/"
+    asked = await http.get(EXPLOIT + "/get-challenge", headers={"Accept": "application/json", "Referer": page})
     try:
-        part = value.split(".")[0]
-        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
-        return value, float(claims.get("exp") or 0) or None, str(claims.get("ip") or "")
-    except (ValueError, TypeError, AttributeError):
-        return value, None, ""
+        challenge = json.loads(asked.text)
+    except ValueError:
+        raise _unexpected(asked, "Exploit.in") from None
+    started = time.time()
+    number = await asyncio.to_thread(_altcha, challenge) if isinstance(challenge, dict) else None
+    if number is None:
+        raise CheckError("Exploit.in's CAPTCHA has changed: the check needs updating")
+    solution = {"algorithm": challenge["algorithm"], "challenge": challenge["challenge"], "number": number,
+                "salt": challenge["salt"], "signature": challenge.get("signature"),
+                "took": int((time.time() - started) * 1000)}
+    await http.request("POST", EXPLOIT + "/verify?return=%2F", headers={"Referer": page, "Origin": EXPLOIT},
+                       data={"return": "/", "company": "", "altcha": base64.b64encode(json.dumps(solution).encode()).decode()})
 
 
 async def exploit_in(email: str, http: BrowserClient) -> Answer:
-    """Exploit.in's registration page checks the address as it's typed (Invision's emailExists). The forum
-    puts its own CAPTCHA in front of every page; the pass it gives (the captcha_custom cookie) is signed for
-    the operator's IP and lasts about a day, so this needs the operator's (EXPLOIT_CAPTCHA)."""
-    raw = (get_setting("EXPLOIT_CAPTCHA") or "").strip()
-    if not raw:
-        return Answer(SKIPPED, "Needs your Exploit.in CAPTCHA cookie (Settings, Email accounts)")
-    value, expires, ip = _exploit_pass(raw)
-    if expires and expires < time.time():
-        raise CheckError("Your Exploit.in CAPTCHA cookie has expired (it lasts about a day): pass its "
-                         "CAPTCHA in your browser again and copy captcha_custom into EXPLOIT_CAPTCHA")
-    headers = {"Cookie": f"captcha_custom={value}"}
-    page = await http.get(EXPLOIT + "/register/", headers=headers)
-    csrf = re.search(r'csrfKey["\']?\s*[:=]\s*["\']([0-9a-f]{32})', page.text or "")
+    """Exploit.in's registration page checks the address as it's typed (Invision's emailExists). Every page
+    is behind the forum's own CAPTCHA, a proof of work, which the check solves first."""
+    csrf = None
+    for attempt in range(2):
+        page = await http.get(EXPLOIT + "/register/")
+        csrf = re.search(r'csrfKey["\']?\s*[:=]\s*["\']([0-9a-f]{32})', page.text or "")
+        if csrf or attempt:
+            break
+        await _exploit_challenge(http)
     if not csrf:
-        where = f" (it was made for {ip})" if ip else ""
-        raise CheckError("Exploit.in asked for its CAPTCHA again: the cookie works only from the IP it was "
-                         f"made on{where} and for about a day - pass the CAPTCHA again and copy captcha_custom")
+        raise CheckError("Exploit.in didn't take the solved CAPTCHA")
     # the address encoded twice, as the page's script sends it (the forum decodes it once more)
     asked = await http.get(f"{EXPLOIT}/?app=core&module=system&controller=ajax&do=emailExists"
                            f"&csrfKey={csrf.group(1)}&input={quote(quote(email, safe=''), safe='')}",
-                           headers={**headers, "X-Requested-With": "XMLHttpRequest", "Referer": EXPLOIT + "/register/"})
+                           headers={"X-Requested-With": "XMLHttpRequest", "Referer": EXPLOIT + "/register/"})
     try:
         answer = json.loads(asked.text)
     except ValueError:
@@ -2151,11 +2165,6 @@ CODE_CHECKS = [
           needs="`TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
-    Check("exploit_in", "Exploit.in", "exploit.in", "underground", "signup", exploit_in, steps=True, direct=True,
-          self_test=False,
-          returns="Registered or not",
-          needs="`EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it",
-          note="The Russian-language hacking forum's registration-page address check, behind its own CAPTCHA"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
@@ -2169,6 +2178,11 @@ CODE_CHECKS = [
           note="The Duolingo account behind an address, found by syncing it as a contact - username, "
                "name, picture, XP, streak. Uses your session pool (or accounts it makes itself, if turned "
                "on), rotating them as they go stale; the owner may see a session's account suggested"),
+    # its own CAPTCHA, an ALTCHA proof of work, solved first; no throwaway is registered there
+    Check("exploit_in", "Exploit.in", "exploit.in", "underground", "signup", exploit_in, steps=True,
+          returns="Registered or not",
+          note="The Russian-language hacking forum's registration-page address check, behind its own "
+               "proof-of-work CAPTCHA, which the check solves"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           returns="Account ID, masked phone and its country, default payment and its type and brand, saved "

@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from services import email_accounts
-from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, Health
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, Health
 from services.entities import extract_entities
 from services.investigations.cards import build_cards
 from utils.browser_client import BrowserResponse
@@ -166,7 +166,7 @@ def test_the_check_list_is_quiet_and_complete():
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact") for k in check.known)
@@ -518,40 +518,43 @@ def test_a_xenforo_forum_reads_its_form_once_and_waits_out_its_timer(monkeypatch
     assert captcha.status == ERROR and "CAPTCHA" in captcha.reason
 
 
-def test_exploit_in_asks_with_the_operators_captcha_pass(monkeypatch):
-    def pass_for(exp, ip="203.0.113.5"):
-        claims = base64.urlsafe_b64encode(json.dumps({"exp": exp, "ip": ip}).encode()).decode().rstrip("=")
-        return f"{claims}.signature"
+def test_exploit_in_solves_its_proof_of_work_captcha_then_asks():
+    salt = "abc?expires=1&ip=203.0.113.5&"
+    challenge = {"algorithm": "SHA-256", "challenge": hashlib.sha256(f"{salt}4242".encode()).hexdigest(),
+                 "maxnumber": 10000, "salt": salt, "signature": "sig"}
+    assert email_accounts._altcha(challenge) == 4242
+    assert email_accounts._altcha({**challenge, "maxnumber": 100}) is None
+
+    def forum(result, solves=True):
+        state = {"passed": False}
+
+        def answer(method, url, body, form):
+            if url.endswith("/get-challenge"):
+                return _response(200, challenge)
+            if "/verify" in url:
+                sent = json.loads(base64.b64decode(form["altcha"]))
+                state["passed"] = solves and sent["number"] == 4242 and sent["signature"] == "sig" and form["company"] == ""
+                return _response(200, "<html>forum</html>")
+            if url.endswith("/register/"):
+                return _response(200, '<script>csrfKey: "0123456789abcdef0123456789abcdef"</script>' if state["passed"]
+                                 else "<title>Verify Humanity</title>")
+            return _response(200, result)
+        return FakeClient(answer)
 
     check = _check("exploit_in")
-    assert check.direct and not check.self_test and check.category == "underground"
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
-    assert _run(check, "a@b.com", FakeClient(lambda *a: _response(200, ""))).status == SKIPPED
-
-    cookie = pass_for(time.time() + 3600)
-    # pasted with the other cookies: only captcha_custom is sent
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: (
-        f"ips4_hasJS=true; captcha_custom={cookie}; ips4_noCache=1" if key == "EXPLOIT_CAPTCHA" else default))
-    page = "<script>ipsSettings = { csrfKey: \"0123456789abcdef0123456789abcdef\" }</script>"
-
-    def forum(result):
-        return FakeClient(lambda method, url, *a: _response(200, page) if url.endswith("/register/") else _response(200, result))
-
+    assert check.steps and check.category == "underground"
     taken = forum({"result": "fail", "message": "That email address is in use by another member."})
     assert _run(check, "j+doe@gmail.com", taken).status == REGISTERED
-    asked = taken.asked[1]
-    assert asked["headers"]["Cookie"] == f"captcha_custom={cookie}"
-    assert "csrfKey=0123456789abcdef0123456789abcdef" in asked["url"] and asked["url"].endswith("input=j%252Bdoe%2540gmail.com")
+    assert [a["url"].split("forum.exploit.in")[1].split("?")[0] for a in taken.asked] == [
+        "/register/", "/get-challenge", "/verify", "/register/", "/"]
+    asked = taken.asked[-1]["url"]
+    assert "csrfKey=0123456789abcdef0123456789abcdef" in asked and asked.endswith("input=j%252Bdoe%2540gmail.com")
     assert _run(check, "nobody@gmail.com", forum({"result": "ok"})).status == NOT_REGISTERED
     banned = _run(check, "x@yopmail.com", forum({"result": "fail", "message": "You are not allowed to use that email address on this site."}))
     assert banned.status == ERROR and "not allowed" in banned.reason
-    # the forum's CAPTCHA page instead of the form: the pass is for another IP or has run out
-    walled = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, "<title>Verify Humanity</title>")))
-    assert walled.status == ERROR and "203.0.113.5" in walled.reason
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: (
-        pass_for(time.time() - 60) if key == "EXPLOIT_CAPTCHA" else default))
-    expired = _run(check, "nobody@gmail.com", forum({"result": "ok"}))
-    assert expired.status == ERROR and "expired" in expired.reason
+    # a pass the forum doesn't take: couldn't tell, never "not registered"
+    refused = _run(check, "nobody@gmail.com", forum({"result": "ok"}, solves=False))
+    assert refused.status == ERROR and "CAPTCHA" in refused.reason
 
 
 def test_a_check_has_its_own_time_limit():

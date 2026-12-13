@@ -17,7 +17,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
-- **Exploit.in** (`exploit_in`): `EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it
 
 ## By category
@@ -646,7 +645,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [BlackBones](https://blackbones.cc) | `blackbones` | XenForo registration form | Registered or not |  |
-| [Exploit.in](https://exploit.in) | `exploit_in` | Code (sign-up form) | Registered or not | The Russian-language hacking forum's registration-page address check, behind its own CAPTCHA; needs `EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it |
+| [Exploit.in](https://exploit.in) | `exploit_in` | Code (sign-up form) | Registered or not | The Russian-language hacking forum's registration-page address check, behind its own proof-of-work CAPTCHA, which the check solves |
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
