@@ -113,7 +113,7 @@ def _solve_sync(page_url: str) -> Any:
         config["proxy"] = proxy
     try:
         # getattr, not sidecar.open(...): the encoding guard reads a literal .open( as a file open
-        session = getattr(sidecar, "open")("akamai", config)
+        session = getattr(sidecar, "open")("akamai", config)  # noqa: B009
         session.call("solve", {})
     except Exception as e:  # noqa: BLE001
         raise SolverError(f"warming an Akamai session for {page_url} failed: {e}") from e
