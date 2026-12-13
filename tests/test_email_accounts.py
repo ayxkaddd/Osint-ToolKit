@@ -123,6 +123,12 @@ class FakeClient:
     def cookie(self, name):
         return self.cookies.get(name)
 
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
     async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
         self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
         return self.answer(method, url, json, data)
@@ -152,15 +158,17 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "consensus", "diffit", "imgly",
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
-            "flameproxies", "foony", "lactualite", "piltoverarchive")   # no throwaway account
+            "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security") for k in check.known)
+        assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
+                                       "admin", "hello", "info", "contact") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -249,6 +257,31 @@ def test_dropbox_a_recovery_address_is_someones_too():
     assert answer.details == {"Account's own address": False, "Recovery address of an account": True, "Passkey": False}
     half = (200, {"exists": False})     # one field missing: not enough to say "not registered"
     assert _run(_check("dropbox"), "jdoe@mail.test", _two_step("dropbox", half)).status == ERROR
+
+
+def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypatch):
+    found = {"data": {"addressbook": [{"id": "1", "fiton": {"status": "INUSE", "id": 1785829,
+             "userName": "jdoe42", "avatar": "https://static.fitonapp.com/avatar/default_head.png",
+             "birthday": 1010188800000, "gender": 2, "city": "Berlin"}}]}}
+    client = FakeClient(lambda *a: _response(200, found))
+    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: client)
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: "Bearer tok" if key == "FITON_TOKEN" else default)
+    details, url = asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client))
+    # the stock avatar is dropped (None, _enrich strips it); birthday ms becomes a date; gender is read
+    assert details == {"Username": "jdoe42", "Picture": None, "City": "Berlin", "Birthday": "2002-01-05",
+                       "Gender": "female", "FitOn ID": 1785829}
+    assert client.asked[0]["json"]["addressbook"][0]["hashes"] == [hashlib.md5(b"jdoe@gmail.com").hexdigest()]  # noqa: S324
+    # a made-up address: no match, nothing added
+    empty = FakeClient(lambda *a: _response(200, {"data": {"addressbook": []}}))
+    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: empty)
+    assert asyncio.run(email_accounts.fiton_profile("nobody@gmail.com", empty)) == ({}, None)
+    # during the background self-test it never uses the operator's session
+    email_accounts.SELF_TESTING.set(True)
+    assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
+    email_accounts.SELF_TESTING.set(False)
+    # with no token it stays quiet too
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
 
 
 def test_atlassian_an_account_that_also_signs_in_with_google():
@@ -385,6 +418,81 @@ def test_a_shared_sign_in_service_fills_in_the_check():
     assert clerk["request"]["headers"] == {"Origin": "https://app.x.com", "Referer": "https://app.x.com/"}
     assert clerk["details"]["Plan"] == "response.plan" and "Signs in with" in clerk["details"]
     assert email_accounts.expand({"id": "x", "clerk": "clerk.x.com", "site": "x.com"})["request"]["headers"]["Origin"] == "https://x.com"
+    # a site that answers its own way keeps its own rule in place of the provider's
+    own = email_accounts.expand({"id": "x", "site": "x.com", "clerk": "clerk.x.com",
+                                 "not_registered": {"status": 403, "json": "errors[0].code", "equals": "not_allowed_access"}})
+    assert own["not_registered"]["equals"] == "not_allowed_access" and own["registered"] == clerk["registered"]
+
+
+def test_a_token_step_sends_its_json_object_and_reads_a_json_field():
+    client = FakeClient(lambda *a: _response(200, {"data": {"token": "T1"}}))
+    sent = {"url": "https://x.test/t", "method": "POST", "json": {"query": "q", "id": "{random}"},
+            "pattern": '"token": "([^"]+)"'}
+    assert asyncio.run(email_accounts._token("X", sent, {"random": "r1"}, client)) == "T1"
+    assert client.asked[0]["json"] == {"query": "q", "id": "r1"}       # an object is the body (OkCupid)
+    read = {"url": "https://x.test/t", "json": "data.token"}
+    assert asyncio.run(email_accounts._token("X", read, {}, client)) == "T1"
+    assert client.asked[1]["json"] is None                             # a path is only read (Deezer)
+
+
+def test_a_keycloak_realm_is_asked_through_its_registration_form():
+    realm = "https://id.x.test/realms/main"
+    check = email_accounts.data_check({"id": "kc", "name": "KC", "site": "x.test", "keycloak": realm})
+    action = f"{realm}/login-actions/registration?session_code=S1&amp;execution=E1&amp;client_id=account&amp;tab_id=T1"
+    page = f'<form id="kc-register-form" action="{action}" method="post"><input name="email"></form>'
+
+    def keycloak(errors):
+        def answer(method, url, body, form):
+            if method == "GET":
+                return _response(200, page)
+            return _response(200, page + "".join(f'<span class="input-error">{e}</span>' for e in errors))
+        return FakeClient(answer)
+
+    taken = keycloak(["Email already exists.", "Password confirmation doesn't match."])
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    sent = taken.asked[1]
+    assert sent["url"] == f"{realm}/login-actions/registration?session_code=S1&execution=E1&client_id=account&tab_id=T1"
+    assert sent["form"]["email"] == "test@gmail.com" and sent["form"]["password"] != sent["form"]["password-confirm"]
+    assert "client_id=account" in taken.asked[0]["url"]
+    assert _run(check, "nobody@gmail.com", keycloak(["Password confirmation doesn't match."])).status == NOT_REGISTERED
+    # a realm whose CAPTCHA hides the other errors can't tell
+    assert _run(check, "nobody@gmail.com", keycloak(["Invalid Recaptcha"])).status == ERROR
+
+
+def test_a_check_has_its_own_time_limit():
+    async def slow(email, http):
+        await asyncio.sleep(0.3)
+        return email_accounts.Answer(REGISTERED)
+
+    quick = email_accounts.Check("s", "Slow", "slow.test", "other", "signin", slow, timeout=0.05)
+    answer = _run(quick, "test@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == ERROR and answer.reason.startswith("Timeout (no answer in")
+    patient = email_accounts.Check("s", "Slow", "slow.test", "other", "signin", slow, timeout=1.0)
+    assert _run(patient, "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    # Duolingo tries its sessions one by one and may make an account: more than the usual limit
+    assert _check("duolingo").timeout > email_accounts.CHECK_TIMEOUT
+
+
+def test_an_okta_site_reads_its_state_from_the_page_and_names_the_account():
+    page = '<script>var oktaData = {"signIn":{"stateToken":"02.id.ab\\x2Dcd\\x5F9"}};</script>'
+
+    def okta(user):
+        def answer(method, url, body, form):
+            if url.endswith("/idp/idx/introspect"):
+                return _response(200, {"stateHandle": "HANDLE1"})
+            if url.endswith("/idp/idx/identify"):
+                said = {"remediation": {"value": [{"name": "challenge-authenticator"}]}}
+                return _response(200, {**said, "user": {"value": {"identifier": body["identifier"]}}} if user else said)
+            return _response(200, page)
+        return FakeClient(answer)
+
+    client = okta(user=True)
+    assert _run(_check("bugcrowd"), "test@gmail.com", client).status == REGISTERED
+    # the escaped state goes to introspect as the page meant it, its handle to identify; no password anywhere
+    assert client.asked[1]["json"] == {"stateToken": "02.id.ab-cd_9"}
+    assert client.asked[2]["json"] == {"identifier": "test@gmail.com", "stateHandle": "HANDLE1"}
+    assert "password" not in json.dumps([q["json"] for q in client.asked])
+    assert _run(_check("bugcrowd"), "nobody@gmail.com", okta(user=False)).status == NOT_REGISTERED
 
 
 def test_a_clerk_site_says_how_its_user_signs_in():
@@ -402,6 +510,10 @@ def test_a_clerk_site_says_how_its_user_signs_in():
                              supported_first_factors=[{"strategy": "email_link"}])
     answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
     assert answer.details == {"Signs in with": ["email link"]}
+    # a domain with its company's SSO there: Clerk asks every address at it for the SSO, user or not
+    sso = {"response": {"status": "needs_identifier", "supported_first_factors": [{"strategy": "enterprise_sso"}]}}
+    answer = _run(check, "anyone@company.com", FakeClient(lambda *a: _response(200, sso)))
+    assert answer.status == ERROR and "SSO" in answer.reason
 
 
 def test_proton_the_key_and_when_it_was_made():

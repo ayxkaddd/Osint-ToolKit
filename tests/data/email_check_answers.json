@@ -4262,7 +4262,7 @@
    200,
    {
     "response": {
-     "status": "x"
+     "status": "needs_first_factor"
     }
    }
   ],
@@ -4282,7 +4282,7 @@
    200,
    {
     "response": {
-     "status": "x"
+     "status": "needs_first_factor"
     }
    }
   ],
@@ -7714,6 +7714,1352 @@
    200,
    {
     "taken": false
+   }
+  ]
+ },
+ "visualping": {
+  "registered": [
+   400,
+   {
+    "__type": "PasswordResetRequiredException"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "__type": "UserNotFoundException"
+   }
+  ]
+ },
+ "hashmob": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "bugcrowd": {
+  "registered": [
+   200,
+   {
+    "user": {
+     "value": {
+      "identifier": "x"
+     }
+    },
+    "remediation": {
+     "value": [
+      {
+       "name": "x"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "remediation": {
+     "value": [
+      {
+       "name": "x"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "bellingcat_osm": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "sherlockeye": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "huntio": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "merklemap": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor",
+     "supported_first_factors": [
+      {
+       "strategy": "password"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "cybrary": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
+ },
+ "abuseipdb": {
+  "registered": [
+   200,
+   "<li>The first name field is required.</li><li>That email address is already registered.</li><li>The password must be at least 10 characters.</li>"
+  ],
+  "not_registered": [
+   200,
+   "<li>The first name field is required.</li><li>The password must be at least 10 characters.</li>"
+  ]
+ },
+ "spur": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   403,
+   {
+    "errors": [
+     {
+      "code": "not_allowed_access"
+     }
+    ]
+   }
+  ]
+ },
+ "fitonhealth": {
+  "registered": [
+   200,
+   {
+    "is_registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "is_registered": false
+   }
+  ]
+ },
+ "handandstone": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "jackandjill": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "tldraw": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "antevo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "autoradar": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "bont": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "dectris": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "elmwoodstudio": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "place2work": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "orelo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "pavoot": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "archplanai": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "reval": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "radiance": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "sidehustle": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "smilegeni": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "snapcheck": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "stationpaye": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "xreacher": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "xenovia": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "yourhavendesign": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "yorkshirebusinesswoman": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "doctonica": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "squaredonations": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "adapta": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "inngest": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "opsis": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "shipd": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "t3code": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "myhub": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "onchain": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "bourse": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "careconnect": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "cagnup": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "coreconverge": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "coribank": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "curiokeep": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "customsai": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "edubeacon": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "reqzi": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "certivo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "jobdealz": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "maizor": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "memorybank": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "noctide": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "orchestrahq": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "onebank": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "provehire": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "prodict": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "rema": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "salvexdata": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "secscan": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "statemint": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "suburbdata": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "tnsgo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "formai": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "trutee": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
    }
   ]
  }

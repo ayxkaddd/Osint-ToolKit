@@ -10,7 +10,10 @@
 #   method: signup | signin                what the site is asked
 #   tokens:                                what the sign-up page hands out first, in order
 #     name: {url, cookie: name | pattern: regex (its first group) | json: path}
-#                                          then {name} in the request (one client: same cookies, one IP)
+#                                          then {name} in the request (one client: same cookies, one IP);
+#                                          method, headers, body (JSON sent) and form as in a request;
+#                                          unescape: true reads \x2D-style escapes of a page's script
+#                                          string
 #   request:
 #     method: GET | POST
 #     url: ...                             {email} the address (URL-encoded here; {lower} in lower case), {md5},
@@ -46,6 +49,13 @@
 #                                          isn't https://<site>)
 #     cognito: {region, client}            an AWS Cognito pool's SRP sign-in first step
 #     vtex: <store host>                   a VTEX store's checkout profile step (masked profile, saved cards)
+#     okta: {start, host}                  an Okta Identity Engine sign-in's identify step (no password): every
+#                                          address gets the password step, an account is named in `user`;
+#                                          start is the site's sign-in link (lands on the page with the state)
+#     keycloak: https://<host>/realms/<r>  a Keycloak realm's registration form (its `account` client, or
+#                                          {realm, client, redirect}): every error is listed at once, "Email
+#                                          already exists" among them; the two passwords never match. A realm
+#                                          whose CAPTCHA hides the other errors can't tell
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
@@ -683,7 +693,55 @@ checks:
       headers: {authorizationsource: Web, Origin: "https://app.fitonapp.com", Referer: "https://app.fitonapp.com/"}
     registered: {json: data.exist, equals: true}
     not_registered: {json: data.exist, equals: false}
+    enrich: fiton_profile      # with FITON_TOKEN: the account's profile (username, city, birthday, gender)
     reason: msg
+    known: [test@gmail.com]
+  # FitOn Health (Peerfit), FitOn's employer-benefits accounts, a separate system from the app's: its
+  # web app asks this before sign-in; an employer's sponsor ID comes with a sponsored account
+  # Hand & Stone books through Zenoti; its web store's guest-username lookup (the email is the username)
+  # tells whether the org has a guest account. Two inits: one for the anonymous web-API host (the org's
+  # Zenoti pod), one for its anonymous bearer token; then the lookup. No account, password or booking sent
+  - id: handandstone
+    name: Hand & Stone
+    site: handandstone.com
+    category: health
+    method: signin
+    tokens:
+      host:
+        method: POST
+        url: https://handandstone.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers: &handstone {Authorization: bearer undefined, application_name: Webstore V2, application_version: 1.0.0,
+                  Accept: "application/json, text/plain, */*", Origin: "https://handandstone.zenoti.com",
+                  Referer: "https://handandstone.zenoti.com/webstoreNew/"}
+        pattern: 'webApiUrl\\"\s*:\s*\\"(https://[^"\\]+?)/?\\'
+      tok:
+        method: POST
+        url: https://handandstone.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers: *handstone
+        pattern: 'webApiToken\\"\s*:\s*\\"(AN:[^"\\]+)'
+    request:
+      method: GET
+      url: "{host}/api/Catalog/Guests/CheckUserName?username={email}"
+      headers: {Authorization: "bearer {tok}", application_name: Webstore V2, application_version: 1.0.0, Accept: application/json}
+    registered: {json: NumOfMatches, gt: 0}
+    not_registered: {json: NumOfMatches, equals: 0}
+    details: {Zenoti password: hasZenotiCreds, Suspended: IsAccountSuspended}
+    known: [test@gmail.com]
+  - id: fitonhealth
+    name: FitOn Health (Peerfit)
+    site: fitonhealth.com
+    category: health
+    method: signin
+    request:
+      method: POST
+      url: https://gateway-api.fitonhealth.com/api/authentication/public/email-lookup-v2
+      json: "{email}"
+      headers: {Origin: "https://app.fitonapp.com", Referer: "https://app.fitonapp.com/"}
+    registered: {json: is_registered, equals: true}
+    not_registered: {json: is_registered, equals: false}
+    details: {Employer sponsor ID: sponsor_id}
     known: [test@gmail.com]
   - id: sleepcycle
     name: Sleep Cycle
@@ -1478,6 +1536,7 @@ checks:
     site: consensus.app
     category: learning
     clerk: clerk.consensus.app
+    known: [support@consensus.app]
   - id: diffit
     name: Diffit
     site: diffit.me
@@ -4683,6 +4742,7 @@ checks:
     site: turso.tech
     category: tech
     clerk: clerk.turso.tech
+    known: [info@turso.tech]
   # Clerk: POST /v1/client/sign_ins with an identifier (no code sent, nothing created). An existing
   # account returns a sign-in (response.status, e.g. needs_first_factor, with the masked email/phone in
   # the factors); an unknown one errors form_identifier_not_found. The host decodes from the pk_live key.
@@ -4722,6 +4782,341 @@ checks:
     category: tech
     clerk: clerk.deepshi.ai
     known: [test@test.com]
+  # Clerk sites from the user's list and a fofa scan (2026-12-13); the self-test address is a role
+  # address at the site's own domain (a made-up one at the same domain is not found there)
+  - id: jackandjill
+    name: Jack & Jill
+    site: jackandjill.ai
+    category: work
+    clerk: {host: clerk.jackandjill.ai, origin: "https://app.jackandjill.ai"}
+    known: [test@jackandjill.ai]
+  - id: tldraw
+    name: tldraw
+    site: tldraw.com
+    category: tech
+    clerk: {host: clerk.tldraw.com, origin: "https://www.tldraw.com"}
+    known: [test@tldraw.com]
+  - id: antevo
+    name: Antevo Wealth
+    site: antevo.ch
+    category: finance
+    clerk: {host: clerk.antevo.ch, origin: "https://wealth.antevo.ch"}
+    known: [contact@antevo.ch]
+  - id: autoradar
+    name: AutoRadar.BG
+    site: autoradar.bg
+    category: work
+    clerk: clerk.autoradar.bg
+    known: [support@autoradar.bg]
+  - id: bont
+    name: BONT Academy
+    site: bont.academy
+    category: learning
+    clerk: {host: clerk.bont.academy, origin: "https://www.bont.academy"}
+    known: [info@bont.academy]
+  - id: dectris
+    name: DECTRIS D.LAB
+    site: dectris.cloud
+    category: tech
+    clerk: {host: clerk.dectris.cloud, origin: "https://app.dectris.cloud"}
+    known: [support@dectris.cloud]
+  - id: elmwoodstudio
+    name: Elmwood Studio
+    site: elmwoodstudio.lk
+    category: shopping
+    clerk: clerk.elmwoodstudio.lk
+    known: [admin@elmwoodstudio.lk]
+  - id: place2work
+    name: Place2Work
+    site: crafting-codes.com
+    category: work
+    clerk: {host: clerk.jobops.crafting-codes.com, origin: "https://jobops.crafting-codes.com"}
+    known: [contact@crafting-codes.com]
+  - id: orelo
+    name: Orelo
+    site: orelo.ai
+    category: work
+    clerk: {host: clerk.orelo.ai, origin: "https://beta.orelo.ai"}
+    known: [admin@orelo.ai]
+  - id: pavoot
+    name: Pavoot
+    site: pavoot.com
+    category: work
+    clerk: {host: clerk.pavoot.com, origin: "https://app.pavoot.com"}
+    known: [support@pavoot.com]
+  - id: archplanai
+    name: ArchplanAI
+    site: plancraftdaily.co.uk
+    category: work
+    clerk: {host: clerk.plancraftdaily.co.uk, origin: "https://app.plancraftdaily.co.uk"}
+    known: [contact@plancraftdaily.co.uk]
+  - id: reval
+    name: Reval
+    site: reval.site
+    category: work
+    clerk: {host: clerk.reval.site, origin: "https://www.reval.site"}
+    known: [admin@reval.site]
+  - id: radiance
+    name: Radiance AI Scheduling
+    site: radiancebase.com
+    category: work
+    clerk: {host: clerk.radiancebase.com, origin: "https://scheduler.ai.radiancebase.com"}
+    known: [test@radiancebase.com]
+  - id: sidehustle
+    name: SideHustle
+    site: sidehustlerbaby.com
+    category: work
+    clerk: clerk.sidehustlerbaby.com
+    known: [support@sidehustlerbaby.com]
+  - id: smilegeni
+    name: SmileGeni 3D
+    site: smilegeni.com.au
+    category: health
+    clerk: {host: clerk.smilegeni.com.au, origin: "https://designer.smilegeni.com.au"}
+    known: [info@smilegeni.com.au]
+  - id: snapcheck
+    name: SnapCheck
+    site: snapcheck.ch
+    category: finance
+    clerk: {host: clerk.snapcheck.ch, origin: "https://app.snapcheck.ch"}
+    known: [info@snapcheck.ch]
+  - id: stationpaye
+    name: Station Paye
+    site: stationpaye.com
+    category: work
+    clerk: {host: clerk.stationpaye.com, origin: "https://doc.stationpaye.com"}
+    known: [admin@stationpaye.com]
+  - id: xreacher
+    name: Xreacher
+    site: xreacher.com
+    category: work
+    clerk: {host: clerk.xreacher.com, origin: "https://beta.xreacher.com"}
+    known: [support@xreacher.com]
+  - id: xenovia
+    name: Xenovia
+    site: xenovia.io
+    category: tech
+    clerk: {host: clerk.xenovia.io, origin: "https://app.xenovia.io"}
+    known: [support@xenovia.io]
+  - id: yourhavendesign
+    name: Your Haven Design
+    site: yourhavendesign.com
+    category: work
+    clerk: {host: clerk.yourhavendesign.com, origin: "https://portal.yourhavendesign.com"}
+    known: [info@yourhavendesign.com]
+  - id: yorkshirebusinesswoman
+    name: Yorkshire BusinessWoman
+    site: yorkshirebusinesswoman.co.uk
+    category: news
+    clerk: clerk.yorkshirebusinesswoman.co.uk
+    known: [test@test.com]
+  - id: doctonica
+    name: Doctonica
+    site: doctonica.com
+    category: health
+    clerk: {host: clerk.doctonica.com, origin: "https://clinic.doctonica.com"}
+    known: [test@gmail.com]
+  - id: squaredonations
+    name: SquareDonations
+    site: squaredonations.com
+    category: finance
+    clerk: {host: clerk.squaredonations.com, origin: "https://dashboard.squaredonations.com"}
+    known: [test@gmail.com]
+  # Clerk sites urlscan.io has seen (its free search page.domain:clerk.*, 2026-12-13), confirmed the same way
+  - id: bourse
+    name: Bourse
+    site: bourse.run
+    category: tech
+    clerk: clerk.bourse.run
+    known: [contact@bourse.run]
+  - id: careconnect
+    name: CareConnect
+    site: care-connect.pl
+    category: health
+    clerk: clerk.care-connect.pl
+    known: [admin@care-connect.pl]
+  # its website is gone (Vercel's DEPLOYMENT_NOT_FOUND), its Clerk instance still holds the accounts
+  - id: cagnup
+    name: CagnUp
+    site: cagnotte.app
+    category: finance
+    clerk: {host: clerk.core.cagnotte.app, origin: "https://core.cagnotte.app"}
+    known: [test@gmail.com]
+  - id: coreconverge
+    name: CoreConverge
+    site: coreconverge.com.au
+    category: work
+    clerk: clerk.coreconverge.com.au
+    known: [support@coreconverge.com.au]
+  - id: coribank
+    name: CoriBank
+    site: coribank.app
+    category: finance
+    clerk: clerk.coribank.app
+    known: [admin@coribank.app]
+  - id: curiokeep
+    name: CurioKeep
+    site: curiokeep.app
+    category: social
+    clerk: clerk.curiokeep.app
+    known: [admin@curiokeep.app]
+  - id: customsai
+    name: CustomsAI
+    site: speedshift.co.uk
+    category: work
+    clerk: {host: clerk.customs.speedshift.co.uk, origin: "https://customs.speedshift.co.uk"}
+    known: [info@speedshift.co.uk]
+  - id: edubeacon
+    name: EduBeacon
+    site: edubeacon.co.in
+    category: learning
+    clerk: clerk.edubeacon.co.in
+    known: [info@edubeacon.co.in]
+  - id: reqzi
+    name: Reqzi Go
+    site: reqzi.com
+    category: work
+    clerk: {host: clerk.go.reqzi.com, origin: "https://go.reqzi.com"}
+    known: [hello@reqzi.com]
+  - id: certivo
+    name: Certivo
+    site: certivo.com
+    category: work
+    clerk: clerk.certivo.com
+    known: [support@certivo.com]
+  - id: jobdealz
+    name: JobDealz
+    site: jobdealz.de
+    category: shopping
+    clerk: clerk.jobdealz.de
+    known: [hello@jobdealz.de]
+  - id: maizor
+    name: Maizor
+    site: maizor.org
+    category: tech
+    clerk: clerk.maizor.org
+    known: [admin@maizor.org]
+  - id: memorybank
+    name: MemoryBank
+    site: mymemorybank.app
+    category: finance
+    clerk: clerk.mymemorybank.app
+    known: [support@mymemorybank.app]
+  - id: noctide
+    name: Noctide
+    site: noctide.com
+    category: other
+    clerk: clerk.noctide.com
+    known: [support@noctide.com]
+  - id: orchestrahq
+    name: Orchestra
+    site: orchestrahq.ai
+    category: tech
+    clerk: clerk.orchestrahq.ai
+    known: [admin@orchestrahq.ai]
+  - id: onebank
+    name: onebank
+    site: onebank.com.au
+    category: finance
+    clerk: clerk.onebank.com.au
+    known: [contact@onebank.com.au]
+  - id: provehire
+    name: ProveHire
+    site: provehire.com
+    category: work
+    clerk: clerk.provehire.com
+    known: [test@test.com]
+  - id: prodict
+    name: Prodict
+    site: prodict.app
+    category: sport
+    clerk: clerk.prodict.app
+    known: [info@prodict.app]
+  - id: rema
+    name: REMA
+    site: realestatemaps.app
+    category: work
+    clerk: clerk.realestatemaps.app
+    known: [support@realestatemaps.app]
+  - id: salvexdata
+    name: SalveX Data
+    site: salvexdata.com
+    category: work
+    clerk: clerk.salvexdata.com
+    known: [admin@salvexdata.com]
+  - id: secscan
+    name: SecScan
+    site: secscan.dev
+    category: tech
+    clerk: clerk.secscan.dev
+    known: [admin@secscan.dev]
+  - id: statemint
+    name: Statemint
+    site: statemint.live
+    category: other
+    clerk: clerk.statemint.live
+    known: [support@statemint.live]
+  - id: suburbdata
+    name: Suburb Data
+    site: suburbdata.com.au
+    category: finance
+    clerk: clerk.suburbdata.com.au
+    known: [admin@suburbdata.com.au]
+  - id: tnsgo
+    name: Tennessee SGO
+    site: tnsgo.org
+    category: learning
+    clerk: clerk.tnsgo.org
+    known: [info@tnsgo.org]
+  - id: formai
+    name: Form AI
+    site: tryformai.app
+    category: health
+    clerk: clerk.tryformai.app
+    known: [test@test.com]
+  - id: trutee
+    name: Trutee
+    site: trutee.app
+    category: work
+    clerk: clerk.trutee.app
+    known: [support@trutee.app]
+  # Clerk sites the user named that can tell, but no throwaway or role address is registered there
+  - id: adapta
+    name: Adapta ONE
+    site: adapta.one
+    category: tech
+    clerk: {host: clerk.agent.adapta.one, origin: "https://agent.adapta.one"}
+  - id: inngest
+    name: Inngest
+    site: inngest.com
+    category: tech
+    clerk: {host: clerk.inngest.com, origin: "https://app.inngest.com"}
+  - id: opsis
+    name: Opsis
+    site: useopsis.com
+    category: osint
+    clerk: clerk.useopsis.com
+  - id: shipd
+    name: Shipd
+    site: shipd.ai
+    category: work
+    clerk: clerk.shipd.ai
+  - id: t3code
+    name: T3 Code
+    site: t3.codes
+    category: tech
+    clerk: {host: clerk.t3.codes, origin: "https://app.t3.codes"}
+  - id: myhub
+    name: MyHUB.IA
+    site: myhub.ia.br
+    category: tech
+    clerk: clerk.myhub.ia.br
+  # its website is gone (Framer's "Site Not Found"), its Clerk instance still holds the accounts
+  - id: onchain
+    name: Onchain Industries
+    site: onchain.industries
+    category: osint
+    clerk: clerk.onchain.industries
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime
@@ -4748,7 +5143,7 @@ checks:
     name: Zcal
     site: zcal.co
     category: work
-    firebase: {key: AIzaSyAFraqGCbjFN72LyOEWzR-naPQKiZ8pbdc, page: 'https://zcal.co/'}
+    firebase: {key: AIzaSyB0Dr18VbtlO23m32thch4R7CexBz4gEkU, page: 'https://zcal.co/signin'}
     known: [test@gmail.com]
   - id: fishingpoints
     name: Fishingpoints
@@ -4970,3 +5365,85 @@ checks:
     site: getblabber.com
     category: social
     firebase: {key: AIzaSyDxHjHNzIYBNdAJEQjlqfr3k_KTEt9p4jo, page: 'http://localhost', headers: false}
+
+  # OSINT, threat intelligence and security services (category osint): an account on one says the person
+  # investigates, hunts bugs or watches the internet. Most of them ask for the password on the same screen
+  # as the address and say nothing before it; these sign in through a service that names an account first.
+  - id: visualping
+    name: Visualping
+    site: visualping.io
+    category: osint
+    cognito: {region: us-west-2, client: 7cnu4rrshp5onnh7gtpfhvg9dl}
+    known: [test@gmail.com]
+  - id: hashmob
+    name: HashMob
+    site: hashmob.net
+    category: osint
+    firebase: {key: AIzaSyAOWoRQGoegkmwnCca7B2GG5GUG_ZP1lcM, page: 'https://hashmob.net/login'}
+    known: [test@gmail.com]
+  - id: bellingcat_osm
+    name: Bellingcat OSM Search
+    site: osm-search.bellingcat.com
+    category: osint
+    firebase: {key: AIzaSyBN5oJ8c_VGhcfesAxXPVmuVnJ_V5MM8JM, page: 'https://osm-search.bellingcat.com/'}
+    known: [test@gmail.com]
+  # Okta's identify step; about six sign-in flows from one address, then 429 for a while
+  - id: bugcrowd
+    name: Bugcrowd
+    site: bugcrowd.com
+    category: osint
+    okta: {start: "https://bugcrowd.com/user/sign_in", host: login.hackers.bugcrowd.com}
+    known: [test@gmail.com]
+  - id: cybrary
+    name: Cybrary
+    site: cybrary.it
+    category: osint
+    firebase: {key: AIzaSyCX9ru6j70PX2My1Eq6Q1zoMAhuTdXlzSw, page: 'https://app.cybrary.it/'}
+    known: [test@gmail.com]
+  # Clerk instances that name a missing account (form_identifier_not_found), so they can tell; no
+  # throwaway or role address is registered in any of them, so they have no self-test address
+  - id: sherlockeye
+    name: Sherlockeye
+    site: sherlockeye.io
+    category: osint
+    clerk: {host: clerk.sherlockeye.io, origin: "https://app.sherlockeye.io"}
+  - id: huntio
+    name: Hunt.io
+    site: hunt.io
+    category: osint
+    clerk: {host: clerk.hunt.io, origin: "https://app.hunt.io"}
+  - id: merklemap
+    name: MerkleMap
+    site: merklemap.com
+    category: osint
+    clerk: clerk.merklemap.com
+  # The sign-up form (Laravel) lists every field's error at once, "taken" among them; Cloudflare lets
+  # about one sign-up request through every few minutes from one address
+  - id: abuseipdb
+    name: AbuseIPDB
+    site: abuseipdb.com
+    category: osint
+    method: signup
+    tokens:
+      csrf: {url: "https://www.abuseipdb.com/register", pattern: 'name="_token" value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.abuseipdb.com/register
+      form: {_token: "{csrf}", first_name: "", last_name: "", email: "{email}", password: "a", plan: free}
+      headers: {Origin: "https://www.abuseipdb.com", Referer: "https://www.abuseipdb.com/register"}
+    registered: {status: 200, contains: "That email address is already registered."}
+    not_registered: {status: 200, contains: "The password must be at least 10 characters."}
+    cannot_create: no name and a one-character password (the form needs ten), so it is turned down every time
+    note: one question every few minutes from one address
+    known: [test@gmail.com]
+  # Spur's Clerk lets in only its users: anyone else is "not allowed to access this application" (403)
+  # rather than not found. Every @spur.us address is its company SSO, not an account
+  - id: spur
+    name: Spur
+    site: spur.us
+    category: osint
+    clerk: {host: clerk.spur.us, origin: "https://app.spur.us"}
+    not_registered:
+      - {json: "errors[0].code", equals: form_identifier_not_found}
+      - {status: 403, json: "errors[0].code", equals: not_allowed_access}
+    known: [test@example.com]

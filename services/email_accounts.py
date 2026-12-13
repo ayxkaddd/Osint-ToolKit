@@ -30,6 +30,7 @@ import asyncio
 import base64
 import contextvars
 import hashlib
+import html
 import json
 import logging
 import random
@@ -60,7 +61,7 @@ CHECKS_FILE = Path(__file__).with_name("email_checks.yaml")
 HEALTH_FILE = Path("assets/email-check-health.json")
 
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
-CHECK_TIMEOUT = 20.0
+CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
 MAX_PARALLEL = 16
 
 # Self-test states
@@ -96,6 +97,7 @@ class Check:
     spec: Optional[dict[str, Any]] = None   # a data check's entry in email_checks.yaml
     returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
     needs: str = ""                    # the settings it needs, in words
+    timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -218,8 +220,11 @@ def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
 async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
     """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
     key in its script) that the question must carry."""
+    # body (or a json: that is an object): the JSON the step sends; json: "a.b", the field the token is in
+    path = step.get("json") if isinstance(step.get("json"), str) else None
+    body = step.get("body", step.get("json") if path is None else None)
     response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
-                                  headers=_fill(step.get("headers"), values), json=_fill(step.get("json"), values),
+                                  headers=_fill(step.get("headers"), values), json=_fill(body, values),
                                   data=_fill(step.get("form"), values))
     found = None
     if step.get("cookie"):
@@ -228,9 +233,13 @@ async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: 
     elif step.get("pattern"):
         match = re.search(step["pattern"], response.text)
         found = match.group(1) if match else None
-    elif step.get("json"):
+        if found and step.get("unescape"):
+            # a string in the page's script, written with \x2D-style escapes (Okta's stateToken),
+            # or an HTML attribute with &amp; (Keycloak's form action)
+            found = html.unescape(re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), found))
+    elif path:
         try:
-            found = _path(json.loads(response.content), step["json"])
+            found = _path(json.loads(response.content), path)
         except ValueError:
             found = None
     if not found:
@@ -343,8 +352,14 @@ def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
     # the client first, as Clerk's script does: a sign-in without one counts against a small budget
     # per IP shared by every Clerk site (20, then 429 for 10 minutes); with it all 43 answered, in parallel
     before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5.0.0", "headers": headers}]
-    return {"request": request, "before": before, "registered": {"json": "response.status", "exists": True},
+    # needs_identifier is no user: the address's domain signs in through its company's SSO there
+    # (SalesApe answers it for any made-up address at salesape.ai)
+    signed_in = ["needs_first_factor", "needs_second_factor", "needs_new_password", "complete"]
+    sso = (f"The address's domain signs in to {spec.get('name') or 'this site'} through its company's own "
+           "login (SSO), so it doesn't say whether this address has an account")
+    return {"request": request, "before": before, "registered": {"json": "response.status", "in": signed_in},
             "not_registered": {"json": "errors[0].code", "equals": "form_identifier_not_found"},
+            "unclear": [{"json": "response.status", "equals": "needs_identifier", "say": sso}],
             "details": {"Name": ["response.user_data.first_name", "response.user_data.last_name"],
                         "Picture": "response.user_data[has_image=true].image_url",
                         "Signs in with": "response.supported_first_factors[].strategy|methods",
@@ -389,17 +404,60 @@ def _vtex(spec: dict[str, Any], host: str) -> dict[str, Any]:
                         "Address cities (masked)": "availableAddresses[].city"}}
 
 
-PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex}
+def _okta(spec: dict[str, Any], okta: dict[str, Any]) -> dict[str, Any]:
+    """``okta: {start, host}``: an Okta Identity Engine sign-in's first step (identify, no password).
+    Okta asks every address for its password, but names the account (``user``) only when there is
+    one. ``start`` is the site's sign-in link, which lands on the Okta page holding the stateToken."""
+    host = f"https://{okta['host']}"
+    headers = {"Accept": "application/json; okta-version=1.0.0", "Content-Type": "application/json",
+               "Origin": host, "Referer": f"{host}/"}
+    return {"tokens": {"state": {"url": okta["start"], "pattern": '"stateToken":"([^"]+)"', "unescape": True},
+                       "handle": {"url": f"{host}/idp/idx/introspect", "method": "POST", "headers": headers,
+                                  "body": {"stateToken": "{state}"}, "json": "stateHandle"}},
+            "request": {"method": "POST", "url": f"{host}/idp/idx/identify", "headers": headers,
+                        "json": {"identifier": "{email}", "stateHandle": "{handle}"}},
+            "registered": {"status": 200, "json": "user.value.identifier", "exists": True},
+            "not_registered": {"status": 200, "all": [{"json": "remediation.value[0].name", "exists": True},
+                                                      {"json": "user.value.identifier", "exists": False}]},
+            "reason": "messages.value[0].message"}
+
+
+def _keycloak(spec: dict[str, Any], realm: Any) -> dict[str, Any]:
+    """``keycloak: https://<host>/realms/<realm>`` (or ``{realm, client, redirect}``): a Keycloak realm's
+    registration form, opened through the realm's own ``account`` client unless the site's is given. It
+    checks every field at once and lists the errors together, "Email already exists" among them; the
+    two passwords sent never match, so it can't make an account."""
+    realm = {"realm": realm} if isinstance(realm, str) else dict(realm)
+    base = realm["realm"].rstrip("/")
+    client = realm.get("client", "account")
+    redirect = quote(realm.get("redirect", f"{base}/account/"), safe="")
+    page = (f"{base}/protocol/openid-connect/registrations?client_id={client}&response_type=code"
+            f"&scope=openid&ui_locales=en&redirect_uri={redirect}")
+    return {"method": "signup",
+            "tokens": {"action": {"url": page, "headers": {"Accept-Language": "en"},
+                                  "pattern": r'action="([^"]*login-actions/registration[^"]*)"', "unescape": True}},
+            "request": {"method": "POST", "url": "{action}", "headers": {"Accept-Language": "en", "Referer": page},
+                        "form": {"firstName": "", "lastName": "", "email": "{email}", "username": "",
+                                 "password": "a", "password-confirm": "b"}},
+            "registered": {"contains": "Email already exists"},
+            "not_registered": {"contains": "Password confirmation doesn"},
+            "cannot_create": "the two passwords never match, so Keycloak turns the form down every time"}
+
+
+PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta,
+             "keycloak": _keycloak}
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
     """A check written with a provider's shorthand as a full one; the entry's own ``details`` add to
-    the provider's."""
+    the provider's, and its own registered / not_registered / unclear take the provider's place (a
+    site that answers its own way: Spur's Clerk turns every stranger away as not allowed)."""
     for name, build in PROVIDERS.items():
         if name in spec:
             filled = build(spec, spec[name])
             extra = spec.get("details") or {}
-            spec = {**{k: v for k, v in spec.items() if k != name}, **filled}
+            own = {k: spec[k] for k in ("registered", "not_registered", "unclear") if k in spec}
+            spec = {**{k: v for k, v in spec.items() if k != name}, **filled, **own}
             spec.setdefault("method", "signin")
             if filled.get("details") or extra:
                 spec["details"] = {**(filled.get("details") or {}), **extra}
@@ -811,9 +869,49 @@ async def dropbox_profile(email: str, http: BrowserClient) -> tuple[dict[str, An
         return {"Name not read": str(e)}, None
 
 
+# FitOn's "find friends from your contacts": upload the address (md5, as the app hashes it) and an
+# account that allows being found by contacts comes back as a direct match with its public profile.
+# With the operator's FitOn session (FITON_TOKEN), never through the proxy pool, never in a self-test;
+# it uploads the address as a contact of that account, so FitOn may suggest it to the owner - keep the
+# session a throwaway. The endpoint validates no signature, only the bearer token.
+FITON_CONTACTS = "https://api.fitonapp.com/api/v2/user/contact/web"
+FITON_GENDERS = {1: "male", 2: "female"}
+
+
+async def fiton_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    if SELF_TESTING.get():
+        return {}, None
+    token = _bearer(get_setting("FITON_TOKEN"))
+    if not token:
+        return {}, None
+    digest = hashlib.md5(email.strip().encode()).hexdigest()      # noqa: S324 - FitOn hashes contacts with md5
+    body = {"addressbook": [{"id": "1", "hashes": [digest]}]}
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+               "platform": "web", "app_version": "7.5.2"}
+    async with BrowserClient(timeout=15, direct=True) as own:
+        response = await own.request("POST", FITON_CONTACTS, json=body, headers=headers)
+    if response.status_code == 401:
+        return {"Profile not read": "Your FitOn session has expired: sign in at app.fitonapp.com "
+                                    "again and update FITON_TOKEN in Settings"}, None
+    try:
+        match = (((json.loads(response.content) or {}).get("data") or {}).get("addressbook") or [{}])[0]
+        fiton = match.get("fiton") if isinstance(match, dict) else None
+    except (ValueError, AttributeError, IndexError):
+        fiton = None
+    if not isinstance(fiton, dict) or fiton.get("id") is None:
+        return {}, None
+    details = {"Username": fiton.get("userName"), "Picture": fiton.get("avatar"),
+               "City": fiton.get("city"), "Birthday": _as_date(fiton.get("birthday")),
+               "Gender": FITON_GENDERS.get(fiton.get("gender")), "FitOn ID": fiton.get("id")}
+    if isinstance(details["Picture"], str) and STOCK_PICTURE.search(details["Picture"]):
+        details["Picture"] = None
+    return details, None
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
+    "fiton_profile": fiton_profile,
 }
 # what each adds, and what it needs (docs/email_modules.md)
 ENRICH_DOCS = {
@@ -821,6 +919,7 @@ ENRICH_DOCS = {
                "Flickr ID, place, hometown, occupation, about, join date, photo count, first upload, Pro, "
                "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
     "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
+    "fiton_profile": ("username, picture, city, birthday, gender and FitOn ID", "`FITON_TOKEN` for the profile"),
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
@@ -1173,7 +1272,7 @@ DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> sa
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
 DUOLINGO_USED = Path("assets/duolingo-used.json")           # ids of sessions it has synced through
-DUOLINGO_POLLS = 5                                          # reads of the associations, ~1 s apart
+DUOLINGO_POLLS = 3                                          # reads of the associations, ~1 s apart
 DUOLINGO_POLL_WAIT = 1.0                                    # a real match lands in ~0-1 s, so this is plenty
 
 
@@ -1941,7 +2040,9 @@ CODE_CHECKS = [
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
           needs="`GITLAB_TOKEN`; not asked without it",
           note="With your GitLab token: the account showing the address as its public email, and its profile"),
+    # tries the session pool one by one (~5 s each that misses) and may make a fresh account
     Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo, direct=True, self_test=False,
+          timeout=90.0,
           returns="Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID",
           needs="`DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them",
           note="The Duolingo account behind an address, found by syncing it as a contact - username, "
@@ -2065,9 +2166,9 @@ async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
 
 async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
     try:
-        return await asyncio.wait_for(_run(check, email, http), CHECK_TIMEOUT)
+        return await asyncio.wait_for(_run(check, email, http), check.timeout)
     except (asyncio.TimeoutError, RequestTimeout):
-        return Answer(ERROR, "Timeout")
+        return Answer(ERROR, f"Timeout (no answer in {check.timeout:.0f} s)")
     except CheckError as e:
         return Answer(ERROR, str(e))
     except RequestError:
@@ -2321,7 +2422,8 @@ async def record(ids: list[str]) -> dict[str, Any]:
 
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
-        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout"}
+        "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
+        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form"}
 
 
 def _cell(text: Any) -> str:
@@ -2368,7 +2470,8 @@ def docs() -> str:
         "",
         "**Returns** is what a registered answer adds besides \"registered\". \"Signs in with\" is how the "
         "account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are "
-        "asked through those services' own sign-in first step, with the site's public key. VTEX stores "
+        "asked through those services' own sign-in first step, with the site's public key; Okta sites through "
+        "its identify step, which names an account before the password. VTEX stores "
         "are asked through their checkout's first step, which fills in a buyer's profile from the address "
         "(masked).",
         "",
@@ -2381,7 +2484,8 @@ def docs() -> str:
         "## By category",
     ]
     for category in sorted(rows):
-        out += ["", f"### {category.capitalize()} ({len(rows[category])})", "",
+        title = {"osint": "OSINT and security"}.get(category, category.capitalize())
+        out += ["", f"### {title} ({len(rows[category])})", "",
                 "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
     return "\n".join(out) + "\n"
 
