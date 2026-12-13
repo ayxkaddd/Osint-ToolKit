@@ -5521,3 +5521,24 @@ checks:
     not_registered: {body: notfound}
     unclear:
       - {body: banned, say: HACK-FORUM bans this address or its domain from registering}
+
+  # --- Behind Akamai Bot Manager (needs the solver) -----------------------------------------
+  # These sites answer only from a page Akamai guards: plain and Chrome-fingerprint clients get a
+  # 403 "Access Denied". `akamai: <page_url>` (or {page_url}) sends the request through a session
+  # the external solver warms on that page by running the page's own sensor headlessly
+  # (services/akamai_solver.py, web-re-toolkit). The request, registered/not_registered, details
+  # and the like are written as usual; only the transport differs. Skipped, and left out of the
+  # background self-test, until the operator sets AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME.
+  - id: asics
+    name: OneASICS
+    site: asics.com
+    category: shopping
+    method: signin
+    akamai: {page_url: "https://id.asics.com/"}
+    request:
+      method: GET
+      url: https://id.asics.com/api/v2/public/users?email={email}
+    registered: {status: 200}
+    not_registered: {status: 404, json: "reasons[0]", equals: user_not_found}
+    # 404 "user_not_found" is live-confirmed. A registered answer is 200; its body fields (for
+    # details) and a `known` address are added once confirmed against a real OneASICS account.

@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 588 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 589 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -402,7 +402,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Zerohedge](https://zerohedge.com) | `zerohedge` | Firebase sign-in | Signs in with |  |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (42)
+### Shopping (43)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -438,6 +438,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Link (Stripe)](https://link.com) | `stripe_link` | Code (sign-in step) | Account ID, masked phone and its country, default payment and its type and brand, saved payment methods, masked saved cards and shipping addresses, sign-in methods, Link balance, partner accounts | Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in |
 | [Moda](https://moda.app) | `moda` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Multilaser](https://multilaser.com.br) | `multilaser` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [OneASICS](https://asics.com) | `asics` | Sign-in step | Registered or not |  |
 | [Polishop](https://polishop.com.br) | `polishop` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [PromptBase](https://promptbase.com) | `promptbase` | Firebase sign-in | Signs in with |  |
 | [Reserva](https://usereserva.com) | `reserva` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |

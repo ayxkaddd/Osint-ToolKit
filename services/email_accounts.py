@@ -48,7 +48,7 @@ from urllib.parse import quote, unquote, urlsplit
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
 
-from services import email_breaches, mailbox_service
+from services import akamai_solver, email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -551,6 +551,10 @@ def data_check(spec: dict[str, Any]) -> Check:
     tokens = spec.get("tokens") or {}
     before = spec.get("before") or []
     provider = spec.get("provider") if spec.get("provider") in SHARED_LIMIT else None
+    # akamai: <page_url> (or {page_url}): send the request through an Akamai session the
+    # solver warms on that page, instead of the proxy-pool client (utils.browser_client).
+    akamai = spec.get("akamai")
+    akamai_page = (akamai.get("page_url") if isinstance(akamai, dict) else akamai) if akamai else None
 
     async def question(values: dict[str, str], http: BrowserClient) -> tuple[Any, Any]:
         url = _fill(request["url"], values, in_url=True)
@@ -558,9 +562,18 @@ def data_check(spec: dict[str, Any]) -> Check:
         if query:
             url += ("&" if "?" in url else "?") + "&".join(f"{quote(str(k))}={quote(str(v), safe='@')}"
                                                          for k, v in query.items())
-        response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
-                                      data=_fill(request.get("form"), values),
-                                      headers=_fill(request.get("headers"), values))
+        if akamai_page:
+            try:
+                response = await akamai_solver.fetch(
+                    _fill(akamai_page, values, in_url=True), request.get("method", "GET"), url,
+                    headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
+                    form_body=_fill(request.get("form"), values))
+            except akamai_solver.SolverError as e:
+                raise CheckError(str(e)) from e
+        else:
+            response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
+                                          data=_fill(request.get("form"), values),
+                                          headers=_fill(request.get("headers"), values))
         if provider and response.status_code == 429:
             _lock(provider, response)
         try:
@@ -571,12 +584,14 @@ def data_check(spec: dict[str, Any]) -> Check:
 
     async def run(email: str, http: BrowserClient) -> Answer:
         values = _values(email)
+        if akamai_page and not akamai_solver.configured():
+            return Answer(SKIPPED, "The Akamai solver isn't set up (set AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME)")
         _wait_out(provider)
-        for step in before:
+        for step in before if not akamai_page else []:
             # what the site's own script asks first, so its cookies go with the question
             await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                headers=_fill(step.get("headers"), values))
-        for name, step in tokens.items():
+        for name, step in (tokens.items() if not akamai_page else []):
             found = await _token(spec["name"], step, values, http)
             if isinstance(found, dict):
                 values.update(found)
@@ -2338,7 +2353,9 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))]
+    solver = akamai_solver.configured()
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+              and (solver or not (c.spec and c.spec.get("akamai")))]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}

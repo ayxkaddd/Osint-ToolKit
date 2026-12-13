@@ -136,6 +136,21 @@
           "label": "Dropbox: your browser's user agent",
           "help": "Needed with the Dropbox cookies. Dropbox signs a session out as soon as it is used from a different browser, so the toolkit must send exactly the user agent of the browser you copied the cookies from. In that browser, open about:support (Firefox) and copy the \"User Agent\" line, or search \"what is my user agent\". It looks like: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0. If your browser updates, copy it again."
         },
+        "AKAMAI_SOLVER_BIN": {
+          "type": "text",
+          "label": "Akamai solver: wred binary (optional)",
+          "help": "Unlocks sites that answer only from a page Akamai Bot Manager guards (OneASICS, and more over time), which plain and Chrome-fingerprint clients can't reach (403 \"Access Denied\"). Path to the `wred` binary from web-re-toolkit (https://github.com/proofofbots/web-re-toolkit, MIT): clone it and run `cargo build --release -p wre-clientd`, then point this at target/release/wred. It runs the site's own sensor headlessly to warm a session; nothing of Akamai's is reimplemented. Off (those checks are skipped) until this and the runtime path below are set. Slower (~2 s per site) and an arms race the site can break."
+        },
+        "AKAMAI_RUNTIME": {
+          "type": "text",
+          "label": "Akamai solver: wre_runtime path",
+          "help": "Path to the wre_runtime Python package that drives wred, the `packages/python` folder inside the web-re-toolkit checkout. Needed together with the wred binary above."
+        },
+        "AKAMAI_SOLVER_PROXY": {
+          "type": "text",
+          "label": "Akamai solver: proxy (optional)",
+          "help": "A single http:// or socks5:// proxy the solver's session and sandbox both go through, for sites that also geo-block. Leave empty to connect directly. The toolkit's own proxy pool isn't used for the solver (it needs one stable address per warmed session)."
+        },
         "FITON_TOKEN": {
           "type": "password",
           "label": "FitOn session (optional)",

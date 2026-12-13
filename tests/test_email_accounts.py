@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from services import email_accounts
-from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, Health
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, Health
 from services.entities import extract_entities
 from services.investigations.cards import build_cards
 from utils.browser_client import BrowserResponse
@@ -151,7 +151,10 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
+    # akamai-transport checks go through the solver, not http, so they aren't in the recorded
+    # fixtures; they have their own test below.
+    akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -159,7 +162,9 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
+        # and has no throwaway account registered there
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
@@ -1730,3 +1735,48 @@ def test_the_email_modules_doc_lists_every_check():
     for check in email_accounts.all_checks():
         assert f"`{check.id}`" in made
     assert all(c.returns for c in email_accounts.CODE_CHECKS)      # a code check says what it returns
+
+
+def _solver_answer(status, body):
+    from services.akamai_solver import SolverResponse
+    raw = body if isinstance(body, str) else json.dumps(body)
+    return SolverResponse(status_code=status, content=raw.encode("utf-8"), headers={})
+
+
+def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
+    # ASICS answers only from a page Akamai guards; the request goes through the warmed session,
+    # not the http client. A registered address is a 200, a made-up one a 404 user_not_found.
+    check = _check("asics")
+    calls = []
+
+    async def fake_fetch(page_url, method, url, *, headers=None, json_body=None, form_body=None):
+        calls.append((page_url, method, url))
+        if "found" in url:
+            return _solver_answer(200, {"id": 42, "email": "found@gmail.com"})
+        return _solver_answer(404, {"reasons": ["user_not_found"], "details": None})
+
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
+    monkeypatch.setattr(email_accounts.akamai_solver, "fetch", fake_fetch)
+    assert _run(check, "found@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    assert _run(check, "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    # it warmed the session on the site's own page and sent the request there
+    assert calls and calls[0][0] == "https://id.asics.com/"
+    assert calls[-1][2].startswith("https://id.asics.com/api/v2/public/users?email=")
+
+
+def test_an_akamai_site_is_skipped_without_the_solver(monkeypatch):
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: False)
+    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == SKIPPED and "solver" in (answer.reason or "")
+
+
+def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
+    from services.akamai_solver import SolverError
+
+    async def broken(*a, **k):
+        raise SolverError("the Akamai solver (wred) couldn't start")
+
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
+    monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
+    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == ERROR and "solver" in (answer.reason or "")
