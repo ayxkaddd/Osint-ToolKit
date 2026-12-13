@@ -4262,7 +4262,7 @@
    200,
    {
     "response": {
-     "status": "x"
+     "status": "needs_first_factor"
     }
    }
   ],
@@ -4282,7 +4282,7 @@
    200,
    {
     "response": {
-     "status": "x"
+     "status": "needs_first_factor"
     }
    }
   ],
@@ -7894,7 +7894,7 @@
    200,
    {
     "response": {
-     "status": "x"
+     "status": "needs_first_factor"
     }
    }
   ],
@@ -7940,6 +7940,606 @@
     "ActualUserName": "",
     "hasZenotiCreds": false,
     "IsAccountSuspended": false
+   }
+  ]
+ },
+ "jackandjill": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "tldraw": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "antevo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "autoradar": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "bont": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "dectris": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "elmwoodstudio": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "place2work": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "orelo": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "pavoot": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "archplanai": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "reval": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "radiance": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "sidehustle": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "smilegeni": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "snapcheck": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "stationpaye": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "xreacher": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "xenovia": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "yourhavendesign": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "yorkshirebusinesswoman": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "doctonica": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "squaredonations": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "adapta": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "inngest": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "opsis": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "shipd": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "t3code": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "myhub": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "onchain": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
    }
   ]
  }

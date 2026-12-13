@@ -352,8 +352,14 @@ def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
     # the client first, as Clerk's script does: a sign-in without one counts against a small budget
     # per IP shared by every Clerk site (20, then 429 for 10 minutes); with it all 43 answered, in parallel
     before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5.0.0", "headers": headers}]
-    return {"request": request, "before": before, "registered": {"json": "response.status", "exists": True},
+    # needs_identifier is no user: the address's domain signs in through its company's SSO there
+    # (SalesApe answers it for any made-up address at salesape.ai)
+    signed_in = ["needs_first_factor", "needs_second_factor", "needs_new_password", "complete"]
+    sso = (f"The address's domain signs in to {spec.get('name') or 'this site'} through its company's own "
+           "login (SSO), so it doesn't say whether this address has an account")
+    return {"request": request, "before": before, "registered": {"json": "response.status", "in": signed_in},
             "not_registered": {"json": "errors[0].code", "equals": "form_identifier_not_found"},
+            "unclear": [{"json": "response.status", "equals": "needs_identifier", "say": sso}],
             "details": {"Name": ["response.user_data.first_name", "response.user_data.last_name"],
                         "Picture": "response.user_data[has_image=true].image_url",
                         "Signs in with": "response.supported_first_factors[].strategy|methods",

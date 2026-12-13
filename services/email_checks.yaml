@@ -1536,6 +1536,7 @@ checks:
     site: consensus.app
     category: learning
     clerk: clerk.consensus.app
+    known: [support@consensus.app]
   - id: diffit
     name: Diffit
     site: diffit.me
@@ -4741,6 +4742,7 @@ checks:
     site: turso.tech
     category: tech
     clerk: clerk.turso.tech
+    known: [info@turso.tech]
   # Clerk: POST /v1/client/sign_ins with an identifier (no code sent, nothing created). An existing
   # account returns a sign-in (response.status, e.g. needs_first_factor, with the masked email/phone in
   # the factors); an unknown one errors form_identifier_not_found. The host decodes from the pk_live key.
@@ -4780,6 +4782,183 @@ checks:
     category: tech
     clerk: clerk.deepshi.ai
     known: [test@test.com]
+  # Clerk sites from the user's list and a fofa scan (2026-12-13); the self-test address is a role
+  # address at the site's own domain (a made-up one at the same domain is not found there)
+  - id: jackandjill
+    name: Jack & Jill
+    site: jackandjill.ai
+    category: work
+    clerk: {host: clerk.jackandjill.ai, origin: "https://app.jackandjill.ai"}
+    known: [test@jackandjill.ai]
+  - id: tldraw
+    name: tldraw
+    site: tldraw.com
+    category: tech
+    clerk: {host: clerk.tldraw.com, origin: "https://www.tldraw.com"}
+    known: [test@tldraw.com]
+  - id: antevo
+    name: Antevo Wealth
+    site: antevo.ch
+    category: finance
+    clerk: {host: clerk.antevo.ch, origin: "https://wealth.antevo.ch"}
+    known: [contact@antevo.ch]
+  - id: autoradar
+    name: AutoRadar.BG
+    site: autoradar.bg
+    category: work
+    clerk: clerk.autoradar.bg
+    known: [support@autoradar.bg]
+  - id: bont
+    name: BONT Academy
+    site: bont.academy
+    category: learning
+    clerk: {host: clerk.bont.academy, origin: "https://www.bont.academy"}
+    known: [info@bont.academy]
+  - id: dectris
+    name: DECTRIS D.LAB
+    site: dectris.cloud
+    category: tech
+    clerk: {host: clerk.dectris.cloud, origin: "https://app.dectris.cloud"}
+    known: [support@dectris.cloud]
+  - id: elmwoodstudio
+    name: Elmwood Studio
+    site: elmwoodstudio.lk
+    category: shopping
+    clerk: clerk.elmwoodstudio.lk
+    known: [admin@elmwoodstudio.lk]
+  - id: place2work
+    name: Place2Work
+    site: crafting-codes.com
+    category: work
+    clerk: {host: clerk.jobops.crafting-codes.com, origin: "https://jobops.crafting-codes.com"}
+    known: [contact@crafting-codes.com]
+  - id: orelo
+    name: Orelo
+    site: orelo.ai
+    category: work
+    clerk: {host: clerk.orelo.ai, origin: "https://beta.orelo.ai"}
+    known: [admin@orelo.ai]
+  - id: pavoot
+    name: Pavoot
+    site: pavoot.com
+    category: work
+    clerk: {host: clerk.pavoot.com, origin: "https://app.pavoot.com"}
+    known: [support@pavoot.com]
+  - id: archplanai
+    name: ArchplanAI
+    site: plancraftdaily.co.uk
+    category: work
+    clerk: {host: clerk.plancraftdaily.co.uk, origin: "https://app.plancraftdaily.co.uk"}
+    known: [contact@plancraftdaily.co.uk]
+  - id: reval
+    name: Reval
+    site: reval.site
+    category: work
+    clerk: {host: clerk.reval.site, origin: "https://www.reval.site"}
+    known: [admin@reval.site]
+  - id: radiance
+    name: Radiance AI Scheduling
+    site: radiancebase.com
+    category: work
+    clerk: {host: clerk.radiancebase.com, origin: "https://scheduler.ai.radiancebase.com"}
+    known: [test@radiancebase.com]
+  - id: sidehustle
+    name: SideHustle
+    site: sidehustlerbaby.com
+    category: work
+    clerk: clerk.sidehustlerbaby.com
+    known: [support@sidehustlerbaby.com]
+  - id: smilegeni
+    name: SmileGeni 3D
+    site: smilegeni.com.au
+    category: health
+    clerk: {host: clerk.smilegeni.com.au, origin: "https://designer.smilegeni.com.au"}
+    known: [info@smilegeni.com.au]
+  - id: snapcheck
+    name: SnapCheck
+    site: snapcheck.ch
+    category: finance
+    clerk: {host: clerk.snapcheck.ch, origin: "https://app.snapcheck.ch"}
+    known: [info@snapcheck.ch]
+  - id: stationpaye
+    name: Station Paye
+    site: stationpaye.com
+    category: work
+    clerk: {host: clerk.stationpaye.com, origin: "https://doc.stationpaye.com"}
+    known: [admin@stationpaye.com]
+  - id: xreacher
+    name: Xreacher
+    site: xreacher.com
+    category: work
+    clerk: {host: clerk.xreacher.com, origin: "https://beta.xreacher.com"}
+    known: [support@xreacher.com]
+  - id: xenovia
+    name: Xenovia
+    site: xenovia.io
+    category: tech
+    clerk: {host: clerk.xenovia.io, origin: "https://app.xenovia.io"}
+    known: [support@xenovia.io]
+  - id: yourhavendesign
+    name: Your Haven Design
+    site: yourhavendesign.com
+    category: work
+    clerk: {host: clerk.yourhavendesign.com, origin: "https://portal.yourhavendesign.com"}
+    known: [info@yourhavendesign.com]
+  - id: yorkshirebusinesswoman
+    name: Yorkshire BusinessWoman
+    site: yorkshirebusinesswoman.co.uk
+    category: news
+    clerk: clerk.yorkshirebusinesswoman.co.uk
+    known: [test@test.com]
+  - id: doctonica
+    name: Doctonica
+    site: doctonica.com
+    category: health
+    clerk: {host: clerk.doctonica.com, origin: "https://clinic.doctonica.com"}
+    known: [test@gmail.com]
+  - id: squaredonations
+    name: SquareDonations
+    site: squaredonations.com
+    category: finance
+    clerk: {host: clerk.squaredonations.com, origin: "https://dashboard.squaredonations.com"}
+    known: [test@gmail.com]
+  # Clerk sites the user named that can tell, but no throwaway or role address is registered there
+  - id: adapta
+    name: Adapta ONE
+    site: adapta.one
+    category: tech
+    clerk: {host: clerk.agent.adapta.one, origin: "https://agent.adapta.one"}
+  - id: inngest
+    name: Inngest
+    site: inngest.com
+    category: tech
+    clerk: {host: clerk.inngest.com, origin: "https://app.inngest.com"}
+  - id: opsis
+    name: Opsis
+    site: useopsis.com
+    category: osint
+    clerk: clerk.useopsis.com
+  - id: shipd
+    name: Shipd
+    site: shipd.ai
+    category: work
+    clerk: clerk.shipd.ai
+  - id: t3code
+    name: T3 Code
+    site: t3.codes
+    category: tech
+    clerk: {host: clerk.t3.codes, origin: "https://app.t3.codes"}
+  - id: myhub
+    name: MyHUB.IA
+    site: myhub.ia.br
+    category: tech
+    clerk: clerk.myhub.ia.br
+  # its website is gone (Framer's "Site Not Found"), its Clerk instance still holds the accounts
+  - id: onchain
+    name: Onchain Industries
+    site: onchain.industries
+    category: osint
+    clerk: clerk.onchain.industries
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime

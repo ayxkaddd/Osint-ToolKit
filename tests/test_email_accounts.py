@@ -158,15 +158,17 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "turso", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "consensus", "diffit", "imgly",
+        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
-            "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap")   # no throwaway account
+            "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
-        assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security") for k in check.known)
+        assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
+                                       "admin", "hello", "info", "contact") for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -508,6 +510,10 @@ def test_a_clerk_site_says_how_its_user_signs_in():
                              supported_first_factors=[{"strategy": "email_link"}])
     answer = _run(check, "test@gmail.com", FakeClient(lambda *a: _response(200, found)))
     assert answer.details == {"Signs in with": ["email link"]}
+    # a domain with its company's SSO there: Clerk asks every address at it for the SSO, user or not
+    sso = {"response": {"status": "needs_identifier", "supported_first_factors": [{"strategy": "enterprise_sso"}]}}
+    answer = _run(check, "anyone@company.com", FakeClient(lambda *a: _response(200, sso)))
+    assert answer.status == ERROR and "SSO" in answer.reason
 
 
 def test_proton_the_key_and_when_it_was_made():
