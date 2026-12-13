@@ -4922,6 +4922,164 @@ checks:
     category: finance
     clerk: {host: clerk.squaredonations.com, origin: "https://dashboard.squaredonations.com"}
     known: [test@gmail.com]
+  # Clerk sites urlscan.io has seen (its free search page.domain:clerk.*, 2026-12-13), confirmed the same way
+  - id: bourse
+    name: Bourse
+    site: bourse.run
+    category: tech
+    clerk: clerk.bourse.run
+    known: [contact@bourse.run]
+  - id: careconnect
+    name: CareConnect
+    site: care-connect.pl
+    category: health
+    clerk: clerk.care-connect.pl
+    known: [admin@care-connect.pl]
+  # its website is gone (Vercel's DEPLOYMENT_NOT_FOUND), its Clerk instance still holds the accounts
+  - id: cagnup
+    name: CagnUp
+    site: cagnotte.app
+    category: finance
+    clerk: {host: clerk.core.cagnotte.app, origin: "https://core.cagnotte.app"}
+    known: [test@gmail.com]
+  - id: coreconverge
+    name: CoreConverge
+    site: coreconverge.com.au
+    category: work
+    clerk: clerk.coreconverge.com.au
+    known: [support@coreconverge.com.au]
+  - id: coribank
+    name: CoriBank
+    site: coribank.app
+    category: finance
+    clerk: clerk.coribank.app
+    known: [admin@coribank.app]
+  - id: curiokeep
+    name: CurioKeep
+    site: curiokeep.app
+    category: social
+    clerk: clerk.curiokeep.app
+    known: [admin@curiokeep.app]
+  - id: customsai
+    name: CustomsAI
+    site: speedshift.co.uk
+    category: work
+    clerk: {host: clerk.customs.speedshift.co.uk, origin: "https://customs.speedshift.co.uk"}
+    known: [info@speedshift.co.uk]
+  - id: edubeacon
+    name: EduBeacon
+    site: edubeacon.co.in
+    category: learning
+    clerk: clerk.edubeacon.co.in
+    known: [info@edubeacon.co.in]
+  - id: reqzi
+    name: Reqzi Go
+    site: reqzi.com
+    category: work
+    clerk: {host: clerk.go.reqzi.com, origin: "https://go.reqzi.com"}
+    known: [hello@reqzi.com]
+  - id: certivo
+    name: Certivo
+    site: certivo.com
+    category: work
+    clerk: clerk.certivo.com
+    known: [support@certivo.com]
+  - id: jobdealz
+    name: JobDealz
+    site: jobdealz.de
+    category: shopping
+    clerk: clerk.jobdealz.de
+    known: [hello@jobdealz.de]
+  - id: maizor
+    name: Maizor
+    site: maizor.org
+    category: tech
+    clerk: clerk.maizor.org
+    known: [admin@maizor.org]
+  - id: memorybank
+    name: MemoryBank
+    site: mymemorybank.app
+    category: finance
+    clerk: clerk.mymemorybank.app
+    known: [support@mymemorybank.app]
+  - id: noctide
+    name: Noctide
+    site: noctide.com
+    category: other
+    clerk: clerk.noctide.com
+    known: [support@noctide.com]
+  - id: orchestrahq
+    name: Orchestra
+    site: orchestrahq.ai
+    category: tech
+    clerk: clerk.orchestrahq.ai
+    known: [admin@orchestrahq.ai]
+  - id: onebank
+    name: onebank
+    site: onebank.com.au
+    category: finance
+    clerk: clerk.onebank.com.au
+    known: [contact@onebank.com.au]
+  - id: provehire
+    name: ProveHire
+    site: provehire.com
+    category: work
+    clerk: clerk.provehire.com
+    known: [test@test.com]
+  - id: prodict
+    name: Prodict
+    site: prodict.app
+    category: sport
+    clerk: clerk.prodict.app
+    known: [info@prodict.app]
+  - id: rema
+    name: REMA
+    site: realestatemaps.app
+    category: work
+    clerk: clerk.realestatemaps.app
+    known: [support@realestatemaps.app]
+  - id: salvexdata
+    name: SalveX Data
+    site: salvexdata.com
+    category: work
+    clerk: clerk.salvexdata.com
+    known: [admin@salvexdata.com]
+  - id: secscan
+    name: SecScan
+    site: secscan.dev
+    category: tech
+    clerk: clerk.secscan.dev
+    known: [admin@secscan.dev]
+  - id: statemint
+    name: Statemint
+    site: statemint.live
+    category: other
+    clerk: clerk.statemint.live
+    known: [support@statemint.live]
+  - id: suburbdata
+    name: Suburb Data
+    site: suburbdata.com.au
+    category: finance
+    clerk: clerk.suburbdata.com.au
+    known: [admin@suburbdata.com.au]
+  - id: tnsgo
+    name: Tennessee SGO
+    site: tnsgo.org
+    category: learning
+    clerk: clerk.tnsgo.org
+    known: [info@tnsgo.org]
+  - id: formai
+    name: Form AI
+    site: tryformai.app
+    category: health
+    clerk: clerk.tryformai.app
+    known: [test@test.com]
+  - id: trutee
+    name: Trutee
+    site: trutee.app
+    category: work
+    clerk: clerk.trutee.app
+    known: [support@trutee.app]
   # Clerk sites the user named that can tell, but no throwaway or role address is registered there
   - id: adapta
     name: Adapta ONE
