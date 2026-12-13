@@ -32,7 +32,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | --- | --- | --- |
 | Username search | Accounts on ~900 sites (11,000 deep), with names, photos and bios | Free |
 | Email finder | Which of 24 mail providers have that username as a mailbox | Free |
-| Email accounts | Which of ~580 sites an email is registered on, asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries: names, pictures, how the account signs in, masked phones (Stripe's Link, Microsoft, Clerk sites), a Proton key's date; public profiles that show the address (Launchpad, ORCID, a public Google Calendar); the breaches it is in, from XposedOrNot and LeakCheck; and with your own session or key, the person behind it on Microsoft Teams (name, organisation, availability), Duolingo, GitLab, Dropbox and FitOn ([every site and what it returns](docs/email_modules.md)) | Free |
+| Email accounts | Which of ~590 sites an email is registered on (hacking and fraud forums too), asked the way each site's own sign-up or sign-in page asks, with any profile the answer carries: names, pictures, how the account signs in, masked phones (Stripe's Link, Microsoft, Clerk sites), a Proton key's date; public profiles that show the address (Launchpad, ORCID, a public Google Calendar); the breaches it is in, from XposedOrNot and LeakCheck; and with your own session or key, the person behind it on Microsoft Teams (name, organisation, availability), Duolingo, GitLab, Dropbox and FitOn; with the optional [web-re-toolkit](https://github.com/proofofbots/web-re-toolkit) solver, sites behind Akamai's bot check ([every site and what it returns](docs/email_modules.md)) | Free |
 | Website contacts | Emails, phones, company details, linked accounts and payment IDs from a site's own pages, and the GitHub account behind a GitHub Pages site | Free (a GitHub token adds more) |
 | Payment link | Who a Stripe, SumUp, Revolut, Lydia or monobank link pays, without paying | Free |
 | Share link | Who shared a TikTok, Instagram, Pinterest, Substack, Suno, Xiaohongshu or LinkedIn link, who made a Discord, Telegram or Steam invite, a Bluesky starter pack or a Loom video, who shared a ChatGPT, Claude or Perplexity chat, who owns a Google Doc, OneDrive, iCloud or Box file or a Notion page, the address in a Google Calendar event link, a Teams meeting's organizer or a Microsoft Form's owner, who wrote a commit. Share links found in any other result are read on their own | Free |
@@ -51,6 +51,8 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | WHOIS history | Every archived WHOIS record of a domain | Paid (count is free) |
 | HLR lookup | Whether a number is live now, its network, ported, roaming | Paid |
 | Web dorking | Search engine dorks for a name, email, phone or username, run on DuckDuckGo (free) or, with a SerpAPI key, Google and Yandex | Free (paid with SerpAPI) |
+
+The Email accounts checks are used by [ithil.rest](https://ithil.rest).
 
 Plus a searchable directory of OSINT sites, and the bundled plugins: crt.sh, GitHub user, Gravatar and Hunter.io.
 

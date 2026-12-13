@@ -1,6 +1,7 @@
 """Email accounts: the sites an email address is registered on. No network: each check gets
 the answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
+import base64
 import hashlib
 import json
 import re
@@ -11,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from services import email_accounts
-from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, Health
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, Health
 from services.entities import extract_entities
 from services.investigations.cards import build_cards
 from utils.browser_client import BrowserResponse
@@ -150,7 +151,10 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro"} == set(ids)
+    # akamai-transport checks go through the solver, not http, so they aren't in the recorded
+    # fixtures; they have their own test below.
+    akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -158,14 +162,16 @@ def test_the_check_list_is_quiet_and_complete():
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
         assert check.method in ("signup", "signin") and check.site and check.name
-        assert check.known or not check.self_test or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
+        # and has no throwaway account registered there
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact") for k in check.known)
@@ -186,6 +192,9 @@ def test_each_site_reads_its_answers(check_id):
 
 @pytest.mark.parametrize("check_id", sorted(RECORDED))
 def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
+    async def no_pause(seconds):
+        return None
+    monkeypatch.setattr(email_accounts, "_pause", no_pause)
     async def token(name, step, values, http):
         return "TOKEN"      # the token steps: tested with the two-step sites below
     monkeypatch.setattr(email_accounts, "_token", token)
@@ -457,6 +466,100 @@ def test_a_keycloak_realm_is_asked_through_its_registration_form():
     assert _run(check, "nobody@gmail.com", keycloak(["Password confirmation doesn't match."])).status == NOT_REGISTERED
     # a realm whose CAPTCHA hides the other errors can't tell
     assert _run(check, "nobody@gmail.com", keycloak(["Invalid Recaptcha"])).status == ERROR
+
+
+def test_an_invision_forum_is_asked_through_its_registration_form():
+    check = email_accounts.data_check({"id": "ips", "name": "IPS", "site": "x.test", "ips": "https://x.test/forum/"})
+    page = '<form><input type="hidden" name="csrfKey" value="abc123"></form>'
+
+    def ips(rows):
+        def answer(method, url, body, form):
+            if method == "GET":
+                return _response(200, page)
+            return _response(200, "".join(f"<li class='ipsFieldRow ipsClearfix ipsFieldRow_error ' id=\"form_{r}\">" for r in rows))
+        return FakeClient(answer)
+
+    taken = ips(["username", "email_address", "password"])
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    sent = taken.asked[1]
+    assert sent["url"] == "https://x.test/forum/register/" and sent["form"]["csrfKey"] == "abc123"
+    assert sent["form"]["username"] == "" and sent["form"]["email_address"] == "test@gmail.com"
+    assert _run(check, "nobody@gmail.com", ips(["username", "password"])).status == NOT_REGISTERED
+    # a page without the refused form (a bot check, a closed registration) can't tell
+    assert _run(check, "nobody@gmail.com", ips([])).status == ERROR
+
+
+def test_a_xenforo_forum_reads_its_form_once_and_waits_out_its_timer(monkeypatch):
+    waited = []
+
+    async def pause(seconds):
+        waited.append(seconds)
+    monkeypatch.setattr(email_accounts, "_pause", pause)
+    check = email_accounts.data_check({"id": "xf", "name": "XF", "site": "x.test", "xenforo": "https://x.test"})
+    user, mail, password = "1" * 40, "2" * 40, "3" * 40
+    # the field names XenForo makes for each load of the form, a honeypot "email" among them
+    page = (f'<input type="hidden" name="_xfToken" value="17,ab" /><input type="hidden" name="reg_key" value="K1" />'
+            f'<input type="text" class="input" name="username" />'
+            f'<input type="text" data-validation-url="/misc/validate-username" name="{user}" />'
+            f'<input type="email" class="input" name="email" /><input type="email" class="input" name="{mail}" />'
+            f'<input type="password" class="input" name="{password}" />')
+
+    def xenforo(errors):
+        def answer(method, url, body, form):
+            return _response(200, page) if method == "GET" else _response(200, {"status": "error", "errors": errors})
+        return FakeClient(answer)
+
+    taken = xenforo({"username": "Please enter a valid name.", "email": "Email addresses must be unique."})
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    assert len(taken.asked) == 2 and waited == [email_accounts.XENFORO_WAIT]
+    sent = taken.asked[1]
+    assert sent["url"] == "https://x.test/register/register"
+    assert sent["form"][mail] == "test@gmail.com" and sent["form"][user] == "" and sent["form"]["email"] == ""
+    assert sent["form"]["_xfToken"] == "17,ab" and sent["form"]["reg_key"] == "K1" and password in sent["form"]
+    assert check.timeout > email_accounts.CHECK_TIMEOUT
+    assert _run(check, "nobody@gmail.com", xenforo({"username": "Please enter a valid name."})).status == NOT_REGISTERED
+    # a CAPTCHA on registration comes first: XenForo says only that, so it can't tell
+    captcha = _run(check, "nobody@gmail.com", xenforo(["Please complete the CAPTCHA verification."]))
+    assert captcha.status == ERROR and "CAPTCHA" in captcha.reason
+
+
+def test_exploit_in_solves_its_proof_of_work_captcha_then_asks():
+    salt = "abc?expires=1&ip=203.0.113.5&"
+    challenge = {"algorithm": "SHA-256", "challenge": hashlib.sha256(f"{salt}4242".encode()).hexdigest(),
+                 "maxnumber": 10000, "salt": salt, "signature": "sig"}
+    assert email_accounts._altcha(challenge) == 4242
+    assert email_accounts._altcha({**challenge, "maxnumber": 100}) is None
+
+    def forum(result, solves=True):
+        state = {"passed": False}
+
+        def answer(method, url, body, form):
+            if url.endswith("/get-challenge"):
+                return _response(200, challenge)
+            if "/verify" in url:
+                sent = json.loads(base64.b64decode(form["altcha"]))
+                state["passed"] = solves and sent["number"] == 4242 and sent["signature"] == "sig" and form["company"] == ""
+                return _response(200, "<html>forum</html>")
+            if url.endswith("/register/"):
+                return _response(200, '<script>csrfKey: "0123456789abcdef0123456789abcdef"</script>' if state["passed"]
+                                 else "<title>Verify Humanity</title>")
+            return _response(200, result)
+        return FakeClient(answer)
+
+    check = _check("exploit_in")
+    assert check.steps and check.category == "underground"
+    taken = forum({"result": "fail", "message": "That email address is in use by another member."})
+    assert _run(check, "j+doe@gmail.com", taken).status == REGISTERED
+    assert [a["url"].split("forum.exploit.in")[1].split("?")[0] for a in taken.asked] == [
+        "/register/", "/get-challenge", "/verify", "/register/", "/"]
+    asked = taken.asked[-1]["url"]
+    assert "csrfKey=0123456789abcdef0123456789abcdef" in asked and asked.endswith("input=j%252Bdoe%2540gmail.com")
+    assert _run(check, "nobody@gmail.com", forum({"result": "ok"})).status == NOT_REGISTERED
+    banned = _run(check, "x@yopmail.com", forum({"result": "fail", "message": "You are not allowed to use that email address on this site."}))
+    assert banned.status == ERROR and "not allowed" in banned.reason
+    # a pass the forum doesn't take: couldn't tell, never "not registered"
+    refused = _run(check, "nobody@gmail.com", forum({"result": "ok"}, solves=False))
+    assert refused.status == ERROR and "CAPTCHA" in refused.reason
 
 
 def test_a_check_has_its_own_time_limit():
@@ -1632,3 +1735,48 @@ def test_the_email_modules_doc_lists_every_check():
     for check in email_accounts.all_checks():
         assert f"`{check.id}`" in made
     assert all(c.returns for c in email_accounts.CODE_CHECKS)      # a code check says what it returns
+
+
+def _solver_answer(status, body):
+    from services.akamai_solver import SolverResponse
+    raw = body if isinstance(body, str) else json.dumps(body)
+    return SolverResponse(status_code=status, content=raw.encode("utf-8"), headers={})
+
+
+def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
+    # ASICS answers only from a page Akamai guards; the request goes through the warmed session,
+    # not the http client. A registered address is a 200, a made-up one a 404 user_not_found.
+    check = _check("asics")
+    calls = []
+
+    async def fake_fetch(page_url, method, url, *, headers=None, json_body=None, form_body=None):
+        calls.append((page_url, method, url))
+        if "found" in url:
+            return _solver_answer(200, {"id": 42, "email": "found@gmail.com"})
+        return _solver_answer(404, {"reasons": ["user_not_found"], "details": None})
+
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
+    monkeypatch.setattr(email_accounts.akamai_solver, "fetch", fake_fetch)
+    assert _run(check, "found@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    assert _run(check, "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    # it warmed the session on the site's own page and sent the request there
+    assert calls and calls[0][0] == "https://id.asics.com/"
+    assert calls[-1][2].startswith("https://id.asics.com/api/v2/public/users?email=")
+
+
+def test_an_akamai_site_is_skipped_without_the_solver(monkeypatch):
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: False)
+    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == SKIPPED and "solver" in (answer.reason or "")
+
+
+def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
+    from services.akamai_solver import SolverError
+
+    async def broken(*a, **k):
+        raise SolverError("the Akamai solver (wred) couldn't start")
+
+    monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
+    monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
+    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    assert answer.status == ERROR and "solver" in (answer.reason or "")

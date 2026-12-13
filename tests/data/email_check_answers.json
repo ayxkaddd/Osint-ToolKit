@@ -9062,5 +9062,84 @@
     ]
    }
   ]
+ },
+ "rstforums": {
+  "registered": [
+   200,
+   "ipsFieldRow_error ' id=\"form_email_address\""
+  ],
+  "not_registered": [
+   200,
+   "ipsFieldRow_error ' id=\"form_username\""
+  ]
+ },
+ "blackbones": {
+  "registered": [
+   200,
+   {
+    "errors": {
+     "username": "Please enter a valid name.",
+     "email": "Email addresses must be unique. The specified email address is already in use."
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errors": {
+     "username": "Please enter a valid name."
+    }
+   }
+  ]
+ },
+ "hackforum": {
+  "registered": [
+   200,
+   "found"
+  ],
+  "not_registered": [
+   200,
+   "notfound"
+  ]
+ },
+ "keyscore": {
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
+ },
+ "revng": {
+  "registered": [
+   200,
+   "Email already exists. Please specify username."
+  ],
+  "not_registered": [
+   200,
+   "Please specify username."
+  ]
+ },
+ "atlos": {
+  "registered": [
+   200,
+   "has already been taken Invalid captcha. Please try again."
+  ],
+  "not_registered": [
+   200,
+   "Invalid captcha. Please try again."
+  ]
  }
 }

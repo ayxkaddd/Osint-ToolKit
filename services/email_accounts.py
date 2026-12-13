@@ -42,13 +42,13 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 from urllib.parse import quote, unquote, urlsplit
 
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
 
-from services import email_breaches, mailbox_service
+from services import akamai_solver, email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -211,23 +211,31 @@ def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
                                              if in_url and m.group(1) in ENCODED_IN_URL else values[m.group(1)])
                                   if m.group(1) in values else m.group(0), value)
     if isinstance(value, dict):
-        return {k: _fill(v, values) for k, v in value.items()}
+        # keys too: a form whose field names the page hands out (XenForo's)
+        return {_fill(k, values): _fill(v, values) for k, v in value.items()}
     if isinstance(value, list):
         return [_fill(v, values) for v in value]
     return value
 
 
-async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
+async def _token(name: str, step: dict[str, Any], values: dict[str, str],
+                 http: BrowserClient) -> Union[str, dict[str, str]]:
     """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
-    key in its script) that the question must carry."""
+    key in its script) that the question must carry; with ``patterns``, several from the one page
+    (values a page makes anew each time it loads, so they must come from the same load)."""
     # body (or a json: that is an object): the JSON the step sends; json: "a.b", the field the token is in
     path = step.get("json") if isinstance(step.get("json"), str) else None
     body = step.get("body", step.get("json") if path is None else None)
     response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                   headers=_fill(step.get("headers"), values), json=_fill(body, values),
                                   data=_fill(step.get("form"), values))
-    found = None
-    if step.get("cookie"):
+    found: Any = None
+    if step.get("patterns"):
+        matches = {key: re.search(pattern, response.text) for key, pattern in step["patterns"].items()}
+        found = {key: m.group(1) for key, m in matches.items() if m} if all(matches.values()) else None
+        if found:
+            return found
+    elif step.get("cookie"):
         found = http.cookie(step["cookie"])
         found = unquote(found) if found else found     # XSRF-TOKEN cookies are URL-encoded
     elif step.get("pattern"):
@@ -444,8 +452,56 @@ def _keycloak(spec: dict[str, Any], realm: Any) -> dict[str, Any]:
             "cannot_create": "the two passwords never match, so Keycloak turns the form down every time"}
 
 
+# XenForo turns down a registration sent sooner than this after its form was loaded (its registration timer)
+XENFORO_WAIT = 11.0
+
+
+def _ips(spec: dict[str, Any], forum: str) -> dict[str, Any]:
+    """``ips: <forum URL>``: an Invision Community forum's registration form, sent with no username. It
+    checks every field at once and marks each wrong one, the email's row when the address is taken (in
+    any language, a CAPTCHA on the form or not); without a username it can't make an account."""
+    page = forum.rstrip("/") + "/register/"
+    return {"method": "signup",
+            "tokens": {"csrf": {"url": page, "pattern": r'name="csrfKey" value="([0-9a-f]+)"'}},
+            "request": {"method": "POST", "url": page, "headers": {"Referer": page},
+                        "form": {"form_submitted": "1", "csrfKey": "{csrf}", "username": "", "email_address": "{email}",
+                                 "password": "a", "password_confirm": "b"}},
+            "registered": {"contains": "ipsFieldRow_error ' id=\"form_email_address\""},
+            "not_registered": {"contains": "ipsFieldRow_error ' id=\"form_username\""},
+            "cannot_create": "no username, which Invision always asks for, so the form is turned down every time"}
+
+
+def _xenforo(spec: dict[str, Any], forum: str) -> dict[str, Any]:
+    """``xenforo: <forum URL>``: a XenForo forum's registration form, sent with no username after its timer.
+    Its JSON answer lists each field's error by name, ``email`` when the address is taken; without a
+    username it can't make an account. XenForo checks a CAPTCHA before anything else, so only forums
+    without one on registration can tell. The form's field names change with each load: read together."""
+    forum = forum.rstrip("/")
+    page = forum + "/register/"
+    field = lambda marks: r'<input(?=[^>]*' + marks + r')[^>]*name="([0-9a-f]{40})"'  # noqa: E731
+    return {"method": "signup",
+            "tokens": {"form": {"url": page, "patterns": {
+                "xf_token": r'name="_xfToken" value="([^"]+)"', "reg_key": r'name="reg_key" value="([^"]+)"',
+                "user_field": field("validate-username"), "email_field": field('type="email"'),
+                "password_field": field('type="password"')}}},
+            "wait": XENFORO_WAIT, "timeout": CHECK_TIMEOUT + XENFORO_WAIT,
+            "request": {"method": "POST", "url": forum + "/register/register",
+                        "headers": {"X-Requested-With": "XMLHttpRequest", "Referer": page},
+                        "form": {"_xfToken": "{xf_token}", "reg_key": "{reg_key}", "username": "", "email": "",
+                                 "{user_field}": "", "{email_field}": "{email}", "{password_field}": "a",
+                                 "accept": "1", "_xfResponseType": "json", "_xfWithData": "1"}},
+            "registered": {"json": "errors.email", "exists": True},
+            "not_registered": {"json": "errors.username", "exists": True},
+            "reason": "errors[0]",
+            "cannot_create": "no username, which XenForo always asks for, so the form is turned down every time"}
+
+
 PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta,
-             "keycloak": _keycloak}
+             "keycloak": _keycloak, "ips": _ips, "xenforo": _xenforo}
+
+
+async def _pause(seconds: float) -> None:
+    await asyncio.sleep(seconds)
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
@@ -495,6 +551,10 @@ def data_check(spec: dict[str, Any]) -> Check:
     tokens = spec.get("tokens") or {}
     before = spec.get("before") or []
     provider = spec.get("provider") if spec.get("provider") in SHARED_LIMIT else None
+    # akamai: <page_url> (or {page_url}): send the request through an Akamai session the
+    # solver warms on that page, instead of the proxy-pool client (utils.browser_client).
+    akamai = spec.get("akamai")
+    akamai_page = (akamai.get("page_url") if isinstance(akamai, dict) else akamai) if akamai else None
 
     async def question(values: dict[str, str], http: BrowserClient) -> tuple[Any, Any]:
         url = _fill(request["url"], values, in_url=True)
@@ -502,9 +562,18 @@ def data_check(spec: dict[str, Any]) -> Check:
         if query:
             url += ("&" if "?" in url else "?") + "&".join(f"{quote(str(k))}={quote(str(v), safe='@')}"
                                                          for k, v in query.items())
-        response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
-                                      data=_fill(request.get("form"), values),
-                                      headers=_fill(request.get("headers"), values))
+        if akamai_page:
+            try:
+                response = await akamai_solver.fetch(
+                    _fill(akamai_page, values, in_url=True), request.get("method", "GET"), url,
+                    headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
+                    form_body=_fill(request.get("form"), values))
+            except akamai_solver.SolverError as e:
+                raise CheckError(str(e)) from e
+        else:
+            response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
+                                          data=_fill(request.get("form"), values),
+                                          headers=_fill(request.get("headers"), values))
         if provider and response.status_code == 429:
             _lock(provider, response)
         try:
@@ -515,13 +584,22 @@ def data_check(spec: dict[str, Any]) -> Check:
 
     async def run(email: str, http: BrowserClient) -> Answer:
         values = _values(email)
+        if akamai_page and not akamai_solver.configured():
+            return Answer(SKIPPED, "The Akamai solver isn't set up (set AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME)")
         _wait_out(provider)
-        for step in before:
+        for step in before if not akamai_page else []:
             # what the site's own script asks first, so its cookies go with the question
             await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                headers=_fill(step.get("headers"), values))
-        for name, step in tokens.items():
-            values[name] = await _token(spec["name"], step, values, http)
+        for name, step in (tokens.items() if not akamai_page else []):
+            found = await _token(spec["name"], step, values, http)
+            if isinstance(found, dict):
+                values.update(found)
+            else:
+                values[name] = found
+        if spec.get("wait"):
+            # a form that turns down an answer sent sooner than a person could fill it in (XenForo's)
+            await _pause(float(spec["wait"]))
         response, data = await question(values, http)
         if _matches(spec.get("registered"), response, data) and spec.get("control") == "same_domain":
             # a site that turns a whole domain down answers "taken" for every address there:
@@ -558,7 +636,7 @@ def data_check(spec: dict[str, Any]) -> Check:
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
-                 direct=bool(spec.get("direct")), spec=spec)
+                 direct=bool(spec.get("direct")), spec=spec, timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
 
 
 # ---------------------------------------------------------------------------
@@ -1596,6 +1674,73 @@ GITLAB_PROFILE = (("Name", "name"), ("Pronouns", "pronouns"), ("Bio", "bio"), ("
                   ("Mastodon", "mastodon"), ("GitHub", "github"), ("Followers", "followers"))
 
 
+EXPLOIT = "https://forum.exploit.in"
+
+
+def _altcha(challenge: dict[str, Any]) -> Optional[int]:
+    """An ALTCHA proof of work (altcha.org): the number n, at most maxnumber, whose SHA-256 of salt + n is
+    the challenge. A browser takes a second or so; so does this."""
+    if str(challenge.get("algorithm", "SHA-256")).upper() != "SHA-256":
+        return None
+    salt, target = str(challenge.get("salt", "")), str(challenge.get("challenge", ""))
+    for number in range(int(challenge.get("maxnumber") or 1_000_000) + 1):
+        if hashlib.sha256(f"{salt}{number}".encode()).hexdigest() == target:
+            return number
+    return None
+
+
+async def _exploit_challenge(http: BrowserClient) -> None:
+    """Exploit.in's own CAPTCHA, an ALTCHA proof of work: solved here and posted as its page does, which
+    leaves the pass (the captcha_custom cookie, for this IP) on the client."""
+    page = EXPLOIT + "/challenge/?return=/"
+    asked = await http.get(EXPLOIT + "/get-challenge", headers={"Accept": "application/json", "Referer": page})
+    try:
+        challenge = json.loads(asked.text)
+    except ValueError:
+        raise _unexpected(asked, "Exploit.in") from None
+    started = time.time()
+    number = await asyncio.to_thread(_altcha, challenge) if isinstance(challenge, dict) else None
+    if number is None:
+        raise CheckError("Exploit.in's CAPTCHA has changed: the check needs updating")
+    solution = {"algorithm": challenge["algorithm"], "challenge": challenge["challenge"], "number": number,
+                "salt": challenge["salt"], "signature": challenge.get("signature"),
+                "took": int((time.time() - started) * 1000)}
+    await http.request("POST", EXPLOIT + "/verify?return=%2F", headers={"Referer": page, "Origin": EXPLOIT},
+                       data={"return": "/", "company": "", "altcha": base64.b64encode(json.dumps(solution).encode()).decode()})
+
+
+async def exploit_in(email: str, http: BrowserClient) -> Answer:
+    """Exploit.in's registration page checks the address as it's typed (Invision's emailExists). Every page
+    is behind the forum's own CAPTCHA, a proof of work, which the check solves first."""
+    csrf = None
+    for attempt in range(2):
+        page = await http.get(EXPLOIT + "/register/")
+        csrf = re.search(r'csrfKey["\']?\s*[:=]\s*["\']([0-9a-f]{32})', page.text or "")
+        if csrf or attempt:
+            break
+        await _exploit_challenge(http)
+    if not csrf:
+        raise CheckError("Exploit.in didn't take the solved CAPTCHA")
+    # the address encoded twice, as the page's script sends it (the forum decodes it once more)
+    asked = await http.get(f"{EXPLOIT}/?app=core&module=system&controller=ajax&do=emailExists"
+                           f"&csrfKey={csrf.group(1)}&input={quote(quote(email, safe=''), safe='')}",
+                           headers={"X-Requested-With": "XMLHttpRequest", "Referer": EXPLOIT + "/register/"})
+    try:
+        answer = json.loads(asked.text)
+    except ValueError:
+        raise _unexpected(asked, "Exploit.in") from None
+    if not isinstance(answer, dict):
+        raise _unexpected(asked, "Exploit.in")
+    if answer.get("result") == "ok":
+        return Answer(NOT_REGISTERED)
+    message = re.sub(r"<[^>]+>", "", str(answer.get("message") or "")).strip()
+    # Invision's own words for a taken address ("That email address is in use by another member")
+    if answer.get("result") == "fail" and re.search(r"in use|используется", message, re.I):
+        return Answer(REGISTERED)
+    # a banned address or domain (throwaway mail services, example.com) can't tell
+    raise CheckError(f"Exploit.in says: {message[:200]}" if message else "Exploit.in gave no answer")
+
+
 async def gitlab(email: str, http: BrowserClient) -> Answer:
     """With the operator's GitLab token (GITLAB_TOKEN, a basic token with read_user), the account
     that shows the address as its public email: GitLab's user search matches the whole address
@@ -2048,6 +2193,11 @@ CODE_CHECKS = [
           note="The Duolingo account behind an address, found by syncing it as a contact - username, "
                "name, picture, XP, streak. Uses your session pool (or accounts it makes itself, if turned "
                "on), rotating them as they go stale; the owner may see a session's account suggested"),
+    # its own CAPTCHA, an ALTCHA proof of work, solved first; no throwaway is registered there
+    Check("exploit_in", "Exploit.in", "exploit.in", "underground", "signup", exploit_in, steps=True,
+          returns="Registered or not",
+          note="The Russian-language hacking forum's registration-page address check, behind its own "
+               "proof-of-work CAPTCHA, which the check solves"),
     Check("stripe_link", "Link (Stripe)", "link.com", "shopping", "signin", stripe_link,
           known=["test@test.com", "test@gmail.com"],
           returns="Account ID, masked phone and its country, default payment and its type and brand, saved "
@@ -2203,7 +2353,9 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))]
+    solver = akamai_solver.configured()
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+              and (solver or not (c.spec and c.spec.get("akamai")))]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}
@@ -2423,7 +2575,8 @@ async def record(ids: list[str]) -> dict[str, Any]:
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
         "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
-        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form"}
+        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form",
+        "ips": "Invision registration form", "xenforo": "XenForo registration form"}
 
 
 def _cell(text: Any) -> str:
@@ -2484,7 +2637,7 @@ def docs() -> str:
         "## By category",
     ]
     for category in sorted(rows):
-        title = {"osint": "OSINT and security"}.get(category, category.capitalize())
+        title = {"osint": "OSINT and security", "underground": "Hacking and fraud forums"}.get(category, category.capitalize())
         out += ["", f"### {title} ({len(rows[category])})", "",
                 "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
     return "\n".join(out) + "\n"

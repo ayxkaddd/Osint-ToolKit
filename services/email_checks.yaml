@@ -13,7 +13,10 @@
 #                                          then {name} in the request (one client: same cookies, one IP);
 #                                          method, headers, body (JSON sent) and form as in a request;
 #                                          unescape: true reads \x2D-style escapes of a page's script
-#                                          string
+#                                          string; patterns: {name: regex, ...} reads several from the one
+#                                          page (values made anew each time it loads), each then {name}
+#   wait: seconds                          before the question, for a form that turns down an answer sent
+#                                          sooner than a person could fill it in
 #   request:
 #     method: GET | POST
 #     url: ...                             {email} the address (URL-encoded here; {lower} in lower case), {md5},
@@ -56,6 +59,12 @@
 #                                          {realm, client, redirect}): every error is listed at once, "Email
 #                                          already exists" among them; the two passwords never match. A realm
 #                                          whose CAPTCHA hides the other errors can't tell
+#     ips: <forum URL>                     an Invision forum's registration form with no username: each wrong
+#                                          field's row is marked, the email's when it's taken (any language,
+#                                          CAPTCHA or not)
+#     xenforo: <forum URL>                 a XenForo forum's registration form with no username, after its
+#                                          timer: errors by field name, `email` when it's taken. XenForo checks
+#                                          a CAPTCHA first, so only forums without one on registration
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
@@ -5117,6 +5126,38 @@ checks:
     site: onchain.industries
     category: osint
     clerk: clerk.onchain.industries
+  # KeyScore, a leak search service: also gone, its Clerk instance still holds the accounts
+  - id: keyscore
+    name: KeyScore
+    site: keysco.re
+    category: osint
+    clerk: {host: clerk.keysco.re, origin: "https://x.keysco.re"}
+  # rev.ng's Keycloak realm asks for no password on registration, so no "passwords don't match" either:
+  # the empty username is what turns it down. No throwaway or role address is registered there
+  - id: revng
+    name: rev.ng
+    site: rev.ng
+    category: osint
+    keycloak: https://sso.rev.ng/realms/users
+    not_registered: {contains: "Please specify username."}
+  # Atlos (open source, Phoenix): a registration without a CAPTCHA answer is turned down but the form is shown
+  # again through registration_changeset, whose unsafe_validate_unique(:email) says "has already been taken".
+  # No throwaway or role address is registered there
+  - id: atlos
+    name: Atlos
+    site: atlos.org
+    category: osint
+    method: signup
+    tokens:
+      csrf: {url: "https://platform.atlos.org/users/register", pattern: 'name="_csrf_token"[^>]*value="([^"]+)"'}
+    request:
+      method: POST
+      url: https://platform.atlos.org/users/register
+      form: {_csrf_token: "{csrf}", "user[email]": "{email}", "user[username]": "", "user[password]": "a", "user[invite_code]": ""}
+      headers: {Referer: "https://platform.atlos.org/users/register", Origin: "https://platform.atlos.org"}
+    registered: {contains: "has already been taken"}
+    not_registered: {contains: "Invalid captcha"}
+    cannot_create: no CAPTCHA answer, no username and a one-character password, so Atlos shows the form again every time
   # confirmed once with real accounts' addresses (no throwaway registered)
   - id: atime
     name: Atime
@@ -5447,3 +5488,57 @@ checks:
       - {json: "errors[0].code", equals: form_identifier_not_found}
       - {status: 403, json: "errors[0].code", equals: not_allowed_access}
     known: [test@example.com]
+  # Hacking and fraud forums: the forum engine's own registration form, sent with no username so it's always
+  # turned down; the errors it lists name a taken address
+  - id: rstforums
+    name: RST Forums
+    site: rstforums.com
+    category: underground
+    ips: https://rstforums.com/forum
+    known: [test@gmail.com]
+  - id: blackbones
+    name: BlackBones
+    site: blackbones.cc
+    category: underground
+    xenforo: https://blackbones.cc
+    known: [test@gmail.com]
+  # IPB 3 (Invision's old board) checks the address as it's typed on its registration page:
+  # check-email-address answers found / notfound / banned. No throwaway or role address is registered
+  # there; the same module's username check names taken names ("admin"), so its answers are trusted
+  - id: hackforum
+    name: HACK-FORUM
+    site: hack-forum.com
+    category: underground
+    method: signup
+    tokens:
+      key: {url: "https://hack-forum.com/index.php?app=core&module=global&section=register", pattern: "secure_hash'\\]\\s*=\\s*'([0-9a-f]+)'"}
+    request:
+      method: POST
+      url: https://hack-forum.com/index.php?app=core&module=ajax&section=register&do=check-email-address
+      form: {email: "{email}", secure_key: "{key}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://hack-forum.com/index.php?app=core&module=global&section=register"}
+    registered: {body: found}
+    not_registered: {body: notfound}
+    unclear:
+      - {body: banned, say: HACK-FORUM bans this address or its domain from registering}
+
+  # --- Behind Akamai Bot Manager (needs the solver) -----------------------------------------
+  # These sites answer only from a page Akamai guards: plain and Chrome-fingerprint clients get a
+  # 403 "Access Denied". `akamai: <page_url>` (or {page_url}) sends the request through a session
+  # the external solver warms on that page by running the page's own sensor headlessly
+  # (services/akamai_solver.py, web-re-toolkit). The request, registered/not_registered, details
+  # and the like are written as usual; only the transport differs. Skipped, and left out of the
+  # background self-test, until the operator sets AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME.
+  - id: asics
+    name: OneASICS
+    site: asics.com
+    category: shopping
+    method: signin
+    akamai: {page_url: "https://id.asics.com/"}
+    request:
+      method: GET
+      url: https://id.asics.com/api/v2/public/users?email={email}
+    registered: {status: 200}
+    not_registered: {status: 404, json: "reasons[0]", equals: user_not_found}
+    # 404 "user_not_found" is live-confirmed. A registered answer is 200; its body fields (for
+    # details) and a `known` address are added once confirmed against a real OneASICS account.
