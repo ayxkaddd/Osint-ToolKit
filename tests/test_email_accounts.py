@@ -1,6 +1,7 @@
 """Email accounts: the sites an email address is registered on. No network: each check gets
 the answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
+import base64
 import hashlib
 import json
 import re
@@ -11,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from services import email_accounts
-from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, Health
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, Health
 from services.entities import extract_entities
 from services.investigations.cards import build_cards
 from utils.browser_client import BrowserResponse
@@ -150,7 +151,7 @@ def test_the_check_list_is_quiet_and_complete():
     checks = email_accounts.all_checks()
     ids = [c.id for c in checks]
     assert len(ids) == len(set(ids)) >= 15
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -515,6 +516,42 @@ def test_a_xenforo_forum_reads_its_form_once_and_waits_out_its_timer(monkeypatch
     # a CAPTCHA on registration comes first: XenForo says only that, so it can't tell
     captcha = _run(check, "nobody@gmail.com", xenforo(["Please complete the CAPTCHA verification."]))
     assert captcha.status == ERROR and "CAPTCHA" in captcha.reason
+
+
+def test_exploit_in_asks_with_the_operators_captcha_pass(monkeypatch):
+    def pass_for(exp, ip="203.0.113.5"):
+        claims = base64.urlsafe_b64encode(json.dumps({"exp": exp, "ip": ip}).encode()).decode().rstrip("=")
+        return f"{claims}.signature"
+
+    check = _check("exploit_in")
+    assert check.direct and not check.self_test and check.category == "underground"
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    assert _run(check, "a@b.com", FakeClient(lambda *a: _response(200, ""))).status == SKIPPED
+
+    cookie = pass_for(time.time() + 3600)
+    # pasted with the other cookies: only captcha_custom is sent
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: (
+        f"ips4_hasJS=true; captcha_custom={cookie}; ips4_noCache=1" if key == "EXPLOIT_CAPTCHA" else default))
+    page = "<script>ipsSettings = { csrfKey: \"0123456789abcdef0123456789abcdef\" }</script>"
+
+    def forum(result):
+        return FakeClient(lambda method, url, *a: _response(200, page) if url.endswith("/register/") else _response(200, result))
+
+    taken = forum({"result": "fail", "message": "That email address is in use by another member."})
+    assert _run(check, "j+doe@gmail.com", taken).status == REGISTERED
+    asked = taken.asked[1]
+    assert asked["headers"]["Cookie"] == f"captcha_custom={cookie}"
+    assert "csrfKey=0123456789abcdef0123456789abcdef" in asked["url"] and asked["url"].endswith("input=j%252Bdoe%2540gmail.com")
+    assert _run(check, "nobody@gmail.com", forum({"result": "ok"})).status == NOT_REGISTERED
+    banned = _run(check, "x@yopmail.com", forum({"result": "fail", "message": "You are not allowed to use that email address on this site."}))
+    assert banned.status == ERROR and "not allowed" in banned.reason
+    # the forum's CAPTCHA page instead of the form: the pass is for another IP or has run out
+    walled = _run(check, "nobody@gmail.com", FakeClient(lambda *a: _response(200, "<title>Verify Humanity</title>")))
+    assert walled.status == ERROR and "203.0.113.5" in walled.reason
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: (
+        pass_for(time.time() - 60) if key == "EXPLOIT_CAPTCHA" else default))
+    expired = _run(check, "nobody@gmail.com", forum({"result": "ok"}))
+    assert expired.status == ERROR and "expired" in expired.reason
 
 
 def test_a_check_has_its_own_time_limit():

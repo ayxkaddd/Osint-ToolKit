@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 584 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 585 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -17,6 +17,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
+- **Exploit.in** (`exploit_in`): `EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it
 
 ## By category
@@ -640,11 +641,12 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [TheTravel](https://thetravel.com) | `thetravel` | Sign-up form | Registered or not |  |
 | [Vrbo (Expedia Group)](https://vrbo.com) | `vrbo` | Sign-in step | Registered or not |  |
 
-### Hacking and fraud forums (3)
+### Hacking and fraud forums (4)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [BlackBones](https://blackbones.cc) | `blackbones` | XenForo registration form | Registered or not |  |
+| [Exploit.in](https://exploit.in) | `exploit_in` | Code (sign-up form) | Registered or not | The Russian-language hacking forum's registration-page address check, behind its own CAPTCHA; needs `EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it |
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 

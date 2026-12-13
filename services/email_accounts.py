@@ -1659,6 +1659,59 @@ GITLAB_PROFILE = (("Name", "name"), ("Pronouns", "pronouns"), ("Bio", "bio"), ("
                   ("Mastodon", "mastodon"), ("GitHub", "github"), ("Followers", "followers"))
 
 
+EXPLOIT = "https://forum.exploit.in"
+
+
+def _exploit_pass(raw: str) -> tuple[str, Optional[float], str]:
+    """The captcha_custom cookie (pasted alone or with the others), when it expires and the IP it's for."""
+    found = re.search(r"captcha_custom=([^;\s]+)", raw)
+    value = (found.group(1) if found else raw).strip().strip("\"'")
+    try:
+        part = value.split(".")[0]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        return value, float(claims.get("exp") or 0) or None, str(claims.get("ip") or "")
+    except (ValueError, TypeError, AttributeError):
+        return value, None, ""
+
+
+async def exploit_in(email: str, http: BrowserClient) -> Answer:
+    """Exploit.in's registration page checks the address as it's typed (Invision's emailExists). The forum
+    puts its own CAPTCHA in front of every page; the pass it gives (the captcha_custom cookie) is signed for
+    the operator's IP and lasts about a day, so this needs the operator's (EXPLOIT_CAPTCHA)."""
+    raw = (get_setting("EXPLOIT_CAPTCHA") or "").strip()
+    if not raw:
+        return Answer(SKIPPED, "Needs your Exploit.in CAPTCHA cookie (Settings, Email accounts)")
+    value, expires, ip = _exploit_pass(raw)
+    if expires and expires < time.time():
+        raise CheckError("Your Exploit.in CAPTCHA cookie has expired (it lasts about a day): pass its "
+                         "CAPTCHA in your browser again and copy captcha_custom into EXPLOIT_CAPTCHA")
+    headers = {"Cookie": f"captcha_custom={value}"}
+    page = await http.get(EXPLOIT + "/register/", headers=headers)
+    csrf = re.search(r'csrfKey["\']?\s*[:=]\s*["\']([0-9a-f]{32})', page.text or "")
+    if not csrf:
+        where = f" (it was made for {ip})" if ip else ""
+        raise CheckError("Exploit.in asked for its CAPTCHA again: the cookie works only from the IP it was "
+                         f"made on{where} and for about a day - pass the CAPTCHA again and copy captcha_custom")
+    # the address encoded twice, as the page's script sends it (the forum decodes it once more)
+    asked = await http.get(f"{EXPLOIT}/?app=core&module=system&controller=ajax&do=emailExists"
+                           f"&csrfKey={csrf.group(1)}&input={quote(quote(email, safe=''), safe='')}",
+                           headers={**headers, "X-Requested-With": "XMLHttpRequest", "Referer": EXPLOIT + "/register/"})
+    try:
+        answer = json.loads(asked.text)
+    except ValueError:
+        raise _unexpected(asked, "Exploit.in") from None
+    if not isinstance(answer, dict):
+        raise _unexpected(asked, "Exploit.in")
+    if answer.get("result") == "ok":
+        return Answer(NOT_REGISTERED)
+    message = re.sub(r"<[^>]+>", "", str(answer.get("message") or "")).strip()
+    # Invision's own words for a taken address ("That email address is in use by another member")
+    if answer.get("result") == "fail" and re.search(r"in use|используется", message, re.I):
+        return Answer(REGISTERED)
+    # a banned address or domain (throwaway mail services, example.com) can't tell
+    raise CheckError(f"Exploit.in says: {message[:200]}" if message else "Exploit.in gave no answer")
+
+
 async def gitlab(email: str, http: BrowserClient) -> Answer:
     """With the operator's GitLab token (GITLAB_TOKEN, a basic token with read_user), the account
     that shows the address as its public email: GitLab's user search matches the whole address
@@ -2098,6 +2151,11 @@ CODE_CHECKS = [
           needs="`TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("exploit_in", "Exploit.in", "exploit.in", "underground", "signup", exploit_in, steps=True, direct=True,
+          self_test=False,
+          returns="Registered or not",
+          needs="`EXPLOIT_CAPTCHA` (the forum's CAPTCHA pass, for your IP, about a day); not asked without it",
+          note="The Russian-language hacking forum's registration-page address check, behind its own CAPTCHA"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",

@@ -141,6 +141,11 @@
           "label": "FitOn session (optional)",
           "help": "For the FitOn profile (username, city, birthday, gender, picture) behind an address, found by syncing it as a contact. Sign in at app.fitonapp.com with a throwaway account, open your browser's network tab, click any request to api.fitonapp.com and copy its Authorization header (after \"Bearer \"). Used only for this check, never through a proxy. Syncing uploads the address as a contact of that account, so FitOn may suggest it to the owner - keep the account a throwaway."
         },
+        "EXPLOIT_CAPTCHA": {
+          "type": "password",
+          "label": "Exploit.in CAPTCHA cookie (optional)",
+          "help": "For whether an address has an account on the Exploit.in forum. Open forum.exploit.in and pass its \"Verify Humanity\" check, then copy the captcha_custom cookie (browser storage, cookies, forum.exploit.in). It only works from the IP you passed the check on and for about a day. Used only for this check, never through a proxy; nothing is sent to the address."
+        },
         "TEAMS_TOKEN": {
           "type": "password",
           "label": "Microsoft Teams token (optional)",
