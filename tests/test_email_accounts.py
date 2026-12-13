@@ -186,6 +186,9 @@ def test_each_site_reads_its_answers(check_id):
 
 @pytest.mark.parametrize("check_id", sorted(RECORDED))
 def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
+    async def no_pause(seconds):
+        return None
+    monkeypatch.setattr(email_accounts, "_pause", no_pause)
     async def token(name, step, values, http):
         return "TOKEN"      # the token steps: tested with the two-step sites below
     monkeypatch.setattr(email_accounts, "_token", token)
@@ -457,6 +460,61 @@ def test_a_keycloak_realm_is_asked_through_its_registration_form():
     assert _run(check, "nobody@gmail.com", keycloak(["Password confirmation doesn't match."])).status == NOT_REGISTERED
     # a realm whose CAPTCHA hides the other errors can't tell
     assert _run(check, "nobody@gmail.com", keycloak(["Invalid Recaptcha"])).status == ERROR
+
+
+def test_an_invision_forum_is_asked_through_its_registration_form():
+    check = email_accounts.data_check({"id": "ips", "name": "IPS", "site": "x.test", "ips": "https://x.test/forum/"})
+    page = '<form><input type="hidden" name="csrfKey" value="abc123"></form>'
+
+    def ips(rows):
+        def answer(method, url, body, form):
+            if method == "GET":
+                return _response(200, page)
+            return _response(200, "".join(f"<li class='ipsFieldRow ipsClearfix ipsFieldRow_error ' id=\"form_{r}\">" for r in rows))
+        return FakeClient(answer)
+
+    taken = ips(["username", "email_address", "password"])
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    sent = taken.asked[1]
+    assert sent["url"] == "https://x.test/forum/register/" and sent["form"]["csrfKey"] == "abc123"
+    assert sent["form"]["username"] == "" and sent["form"]["email_address"] == "test@gmail.com"
+    assert _run(check, "nobody@gmail.com", ips(["username", "password"])).status == NOT_REGISTERED
+    # a page without the refused form (a bot check, a closed registration) can't tell
+    assert _run(check, "nobody@gmail.com", ips([])).status == ERROR
+
+
+def test_a_xenforo_forum_reads_its_form_once_and_waits_out_its_timer(monkeypatch):
+    waited = []
+
+    async def pause(seconds):
+        waited.append(seconds)
+    monkeypatch.setattr(email_accounts, "_pause", pause)
+    check = email_accounts.data_check({"id": "xf", "name": "XF", "site": "x.test", "xenforo": "https://x.test"})
+    user, mail, password = "1" * 40, "2" * 40, "3" * 40
+    # the field names XenForo makes for each load of the form, a honeypot "email" among them
+    page = (f'<input type="hidden" name="_xfToken" value="17,ab" /><input type="hidden" name="reg_key" value="K1" />'
+            f'<input type="text" class="input" name="username" />'
+            f'<input type="text" data-validation-url="/misc/validate-username" name="{user}" />'
+            f'<input type="email" class="input" name="email" /><input type="email" class="input" name="{mail}" />'
+            f'<input type="password" class="input" name="{password}" />')
+
+    def xenforo(errors):
+        def answer(method, url, body, form):
+            return _response(200, page) if method == "GET" else _response(200, {"status": "error", "errors": errors})
+        return FakeClient(answer)
+
+    taken = xenforo({"username": "Please enter a valid name.", "email": "Email addresses must be unique."})
+    assert _run(check, "test@gmail.com", taken).status == REGISTERED
+    assert len(taken.asked) == 2 and waited == [email_accounts.XENFORO_WAIT]
+    sent = taken.asked[1]
+    assert sent["url"] == "https://x.test/register/register"
+    assert sent["form"][mail] == "test@gmail.com" and sent["form"][user] == "" and sent["form"]["email"] == ""
+    assert sent["form"]["_xfToken"] == "17,ab" and sent["form"]["reg_key"] == "K1" and password in sent["form"]
+    assert check.timeout > email_accounts.CHECK_TIMEOUT
+    assert _run(check, "nobody@gmail.com", xenforo({"username": "Please enter a valid name."})).status == NOT_REGISTERED
+    # a CAPTCHA on registration comes first: XenForo says only that, so it can't tell
+    captcha = _run(check, "nobody@gmail.com", xenforo(["Please complete the CAPTCHA verification."]))
+    assert captcha.status == ERROR and "CAPTCHA" in captcha.reason
 
 
 def test_a_check_has_its_own_time_limit():

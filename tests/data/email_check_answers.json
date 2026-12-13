@@ -9062,5 +9062,34 @@
     ]
    }
   ]
+ },
+ "rstforums": {
+  "registered": [
+   200,
+   "ipsFieldRow_error ' id=\"form_email_address\""
+  ],
+  "not_registered": [
+   200,
+   "ipsFieldRow_error ' id=\"form_username\""
+  ]
+ },
+ "blackbones": {
+  "registered": [
+   200,
+   {
+    "errors": {
+     "username": "Please enter a valid name.",
+     "email": "Email addresses must be unique. The specified email address is already in use."
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errors": {
+     "username": "Please enter a valid name."
+    }
+   }
+  ]
  }
 }

@@ -42,7 +42,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 from urllib.parse import quote, unquote, urlsplit
 
 import pyaes      # Telethon's own dependency, so always installed
@@ -211,23 +211,31 @@ def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
                                              if in_url and m.group(1) in ENCODED_IN_URL else values[m.group(1)])
                                   if m.group(1) in values else m.group(0), value)
     if isinstance(value, dict):
-        return {k: _fill(v, values) for k, v in value.items()}
+        # keys too: a form whose field names the page hands out (XenForo's)
+        return {_fill(k, values): _fill(v, values) for k, v in value.items()}
     if isinstance(value, list):
         return [_fill(v, values) for v in value]
     return value
 
 
-async def _token(name: str, step: dict[str, Any], values: dict[str, str], http: BrowserClient) -> str:
+async def _token(name: str, step: dict[str, Any], values: dict[str, str],
+                 http: BrowserClient) -> Union[str, dict[str, str]]:
     """One value a site's page hands out (a CSRF token in a cookie or in the page, an API
-    key in its script) that the question must carry."""
+    key in its script) that the question must carry; with ``patterns``, several from the one page
+    (values a page makes anew each time it loads, so they must come from the same load)."""
     # body (or a json: that is an object): the JSON the step sends; json: "a.b", the field the token is in
     path = step.get("json") if isinstance(step.get("json"), str) else None
     body = step.get("body", step.get("json") if path is None else None)
     response = await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                   headers=_fill(step.get("headers"), values), json=_fill(body, values),
                                   data=_fill(step.get("form"), values))
-    found = None
-    if step.get("cookie"):
+    found: Any = None
+    if step.get("patterns"):
+        matches = {key: re.search(pattern, response.text) for key, pattern in step["patterns"].items()}
+        found = {key: m.group(1) for key, m in matches.items() if m} if all(matches.values()) else None
+        if found:
+            return found
+    elif step.get("cookie"):
         found = http.cookie(step["cookie"])
         found = unquote(found) if found else found     # XSRF-TOKEN cookies are URL-encoded
     elif step.get("pattern"):
@@ -444,8 +452,56 @@ def _keycloak(spec: dict[str, Any], realm: Any) -> dict[str, Any]:
             "cannot_create": "the two passwords never match, so Keycloak turns the form down every time"}
 
 
+# XenForo turns down a registration sent sooner than this after its form was loaded (its registration timer)
+XENFORO_WAIT = 11.0
+
+
+def _ips(spec: dict[str, Any], forum: str) -> dict[str, Any]:
+    """``ips: <forum URL>``: an Invision Community forum's registration form, sent with no username. It
+    checks every field at once and marks each wrong one, the email's row when the address is taken (in
+    any language, a CAPTCHA on the form or not); without a username it can't make an account."""
+    page = forum.rstrip("/") + "/register/"
+    return {"method": "signup",
+            "tokens": {"csrf": {"url": page, "pattern": r'name="csrfKey" value="([0-9a-f]+)"'}},
+            "request": {"method": "POST", "url": page, "headers": {"Referer": page},
+                        "form": {"form_submitted": "1", "csrfKey": "{csrf}", "username": "", "email_address": "{email}",
+                                 "password": "a", "password_confirm": "b"}},
+            "registered": {"contains": "ipsFieldRow_error ' id=\"form_email_address\""},
+            "not_registered": {"contains": "ipsFieldRow_error ' id=\"form_username\""},
+            "cannot_create": "no username, which Invision always asks for, so the form is turned down every time"}
+
+
+def _xenforo(spec: dict[str, Any], forum: str) -> dict[str, Any]:
+    """``xenforo: <forum URL>``: a XenForo forum's registration form, sent with no username after its timer.
+    Its JSON answer lists each field's error by name, ``email`` when the address is taken; without a
+    username it can't make an account. XenForo checks a CAPTCHA before anything else, so only forums
+    without one on registration can tell. The form's field names change with each load: read together."""
+    forum = forum.rstrip("/")
+    page = forum + "/register/"
+    field = lambda marks: r'<input(?=[^>]*' + marks + r')[^>]*name="([0-9a-f]{40})"'  # noqa: E731
+    return {"method": "signup",
+            "tokens": {"form": {"url": page, "patterns": {
+                "xf_token": r'name="_xfToken" value="([^"]+)"', "reg_key": r'name="reg_key" value="([^"]+)"',
+                "user_field": field("validate-username"), "email_field": field('type="email"'),
+                "password_field": field('type="password"')}}},
+            "wait": XENFORO_WAIT, "timeout": CHECK_TIMEOUT + XENFORO_WAIT,
+            "request": {"method": "POST", "url": forum + "/register/register",
+                        "headers": {"X-Requested-With": "XMLHttpRequest", "Referer": page},
+                        "form": {"_xfToken": "{xf_token}", "reg_key": "{reg_key}", "username": "", "email": "",
+                                 "{user_field}": "", "{email_field}": "{email}", "{password_field}": "a",
+                                 "accept": "1", "_xfResponseType": "json", "_xfWithData": "1"}},
+            "registered": {"json": "errors.email", "exists": True},
+            "not_registered": {"json": "errors.username", "exists": True},
+            "reason": "errors[0]",
+            "cannot_create": "no username, which XenForo always asks for, so the form is turned down every time"}
+
+
 PROVIDERS = {"firebase": _firebase, "clerk": _clerk, "cognito": _cognito, "vtex": _vtex, "okta": _okta,
-             "keycloak": _keycloak}
+             "keycloak": _keycloak, "ips": _ips, "xenforo": _xenforo}
+
+
+async def _pause(seconds: float) -> None:
+    await asyncio.sleep(seconds)
 
 
 def expand(spec: dict[str, Any]) -> dict[str, Any]:
@@ -521,7 +577,14 @@ def data_check(spec: dict[str, Any]) -> Check:
             await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                headers=_fill(step.get("headers"), values))
         for name, step in tokens.items():
-            values[name] = await _token(spec["name"], step, values, http)
+            found = await _token(spec["name"], step, values, http)
+            if isinstance(found, dict):
+                values.update(found)
+            else:
+                values[name] = found
+        if spec.get("wait"):
+            # a form that turns down an answer sent sooner than a person could fill it in (XenForo's)
+            await _pause(float(spec["wait"]))
         response, data = await question(values, http)
         if _matches(spec.get("registered"), response, data) and spec.get("control") == "same_domain":
             # a site that turns a whole domain down answers "taken" for every address there:
@@ -558,7 +621,7 @@ def data_check(spec: dict[str, Any]) -> Check:
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
-                 direct=bool(spec.get("direct")), spec=spec)
+                 direct=bool(spec.get("direct")), spec=spec, timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
 
 
 # ---------------------------------------------------------------------------
@@ -2423,7 +2486,8 @@ async def record(ids: list[str]) -> dict[str, Any]:
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
 ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
         "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
-        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form"}
+        "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form",
+        "ips": "Invision registration form", "xenforo": "XenForo registration form"}
 
 
 def _cell(text: Any) -> str:
@@ -2484,7 +2548,7 @@ def docs() -> str:
         "## By category",
     ]
     for category in sorted(rows):
-        title = {"osint": "OSINT and security"}.get(category, category.capitalize())
+        title = {"osint": "OSINT and security", "underground": "Hacking and fraud forums"}.get(category, category.capitalize())
         out += ["", f"### {title} ({len(rows[category])})", "",
                 "| Site | ID | Asks | Returns | Note |", "|---|---|---|---|---|", *rows[category]]
     return "\n".join(out) + "\n"

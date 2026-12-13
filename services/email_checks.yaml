@@ -13,7 +13,10 @@
 #                                          then {name} in the request (one client: same cookies, one IP);
 #                                          method, headers, body (JSON sent) and form as in a request;
 #                                          unescape: true reads \x2D-style escapes of a page's script
-#                                          string
+#                                          string; patterns: {name: regex, ...} reads several from the one
+#                                          page (values made anew each time it loads), each then {name}
+#   wait: seconds                          before the question, for a form that turns down an answer sent
+#                                          sooner than a person could fill it in
 #   request:
 #     method: GET | POST
 #     url: ...                             {email} the address (URL-encoded here; {lower} in lower case), {md5},
@@ -56,6 +59,12 @@
 #                                          {realm, client, redirect}): every error is listed at once, "Email
 #                                          already exists" among them; the two passwords never match. A realm
 #                                          whose CAPTCHA hides the other errors can't tell
+#     ips: <forum URL>                     an Invision forum's registration form with no username: each wrong
+#                                          field's row is marked, the email's when it's taken (any language,
+#                                          CAPTCHA or not)
+#     xenforo: <forum URL>                 a XenForo forum's registration form with no username, after its
+#                                          timer: errors by field name, `email` when it's taken. XenForo checks
+#                                          a CAPTCHA first, so only forums without one on registration
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
 #   cannot_create: why                     required for a request to a register, sign-up, create or
@@ -5447,3 +5456,17 @@ checks:
       - {json: "errors[0].code", equals: form_identifier_not_found}
       - {status: 403, json: "errors[0].code", equals: not_allowed_access}
     known: [test@example.com]
+  # Hacking and fraud forums: the forum engine's own registration form, sent with no username so it's always
+  # turned down; the errors it lists name a taken address
+  - id: rstforums
+    name: RST Forums
+    site: rstforums.com
+    category: underground
+    ips: https://rstforums.com/forum
+    known: [test@gmail.com]
+  - id: blackbones
+    name: BlackBones
+    site: blackbones.cc
+    category: underground
+    xenforo: https://blackbones.cc
+    known: [test@gmail.com]
