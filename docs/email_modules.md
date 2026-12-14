@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 589 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 591 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -203,10 +203,11 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (22)
+### Health (23)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Argus](https://argusfitness.com) | `argus` | Sign-in step | Has a password; then name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes) |  |
 | [Arketa](https://arketa.co) | `arketa` | Firebase sign-in | Signs in with |  |
 | [CareConnect](https://care-connect.pl) | `careconnect` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
@@ -653,7 +654,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (72)
+### Work (73)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -673,6 +674,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [ChatGPT Writer](https://chatgptwriter.ai) | `chatgptwriter` | Firebase sign-in | Signs in with |  |
 | [ClickUp](https://clickup.com) | `clickup` | Sign-in step | Workspace, Company domain, Single sign-on required | An address with an account gets a "recaptcha" field the others don't, and its company workspaces with single sign-on |
 | [Compose AI](https://compose.ai) | `composeai` | Firebase sign-in | Signs in with |  |
+| [Computrabajo](https://computrabajo.com) | `computrabajo` | Sign-in step | Name, Picture |  |
 | [CoreConverge](https://coreconverge.com.au) | `coreconverge` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [CustomsAI](https://speedshift.co.uk) | `customsai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Documind](https://documind.chat) | `documind` | Firebase sign-in | Signs in with |  |

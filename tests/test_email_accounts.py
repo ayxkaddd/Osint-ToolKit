@@ -293,6 +293,36 @@ def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypat
     assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
 
 
+def test_argus_profile_provisions_a_session_and_reads_the_name(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "ARGUS_AUTO", tmp_path / "argus-auto.json")  # no saved session
+
+    def answer(method, url, asked, form):
+        if url.endswith("/v2/token"):
+            return _response(200, {"access_token": "TOK", "user_id": "42", "new_user": True})
+        if "/v2/users?s=" in url:
+            return _response(200, {"data": [{"isArgusUser": True, "name": "John", "id": "392198"}]})
+        if url.endswith("/v2/users/392198"):
+            return _response(200, {"name": "John Doe", "first_name": "John", "gender": "male",
+                                   "created": 1322017724619, "picture": "http://x/pic.jpg", "id": "392198"})
+        return _response(404, {})
+
+    client = FakeClient(answer)
+    details, url = asyncio.run(email_accounts.argus_profile("jdoe@gmail.com", client))
+    assert details == {"Name": "John Doe", "Gender": "Male", "Joined": "2011-11-23",
+                       "Picture": "http://x/pic.jpg", "Argus ID": "392198"}
+    assert url is None
+    assert (tmp_path / "argus-auto.json").read_text(encoding="utf-8") == '"TOK"'   # the session is kept
+    # no account for the address: nothing added
+    empty = FakeClient(lambda m, u, a, f: _response(200, {"access_token": "TOK"} if u.endswith("/v2/token")
+                                                   else {"data": []}))
+    assert asyncio.run(email_accounts.argus_profile("nobody@gmail.com", empty)) == ({}, None)
+    # the background self-test never provisions or searches
+    email_accounts.SELF_TESTING.set(True)
+    quiet = FakeClient(lambda *a: _response(500, {}))
+    assert asyncio.run(email_accounts.argus_profile("jdoe@gmail.com", quiet)) == ({}, None)
+    email_accounts.SELF_TESTING.set(False)
+
+
 def test_atlassian_an_account_that_also_signs_in_with_google():
     social = (200, {"identities": {"google": True, "microsoft": False, "apple": False, "slack": False, "password": True},
                     "action": "social_login"})

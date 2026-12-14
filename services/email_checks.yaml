@@ -950,6 +950,40 @@ checks:
     not_registered: {json: inUse, equals: false}
     details: {Candidate ID: idPostulante}
     known: [test@gmail.com]
+  - id: computrabajo
+    name: Computrabajo
+    site: computrabajo.com
+    category: work
+    method: signin
+    # The candidates' sign-in (one account for every country's site): its first step, the
+    # address only, answers with the account's name and photo before the password page;
+    # an unknown address is sent to the sign-up step. It needs the sign-in page's returnUrl.
+    tokens:
+      back: {url: "https://candidato.co.computrabajo.com/acceso/", pattern: 'name="ReturnUrl" value="([^"]+)"', unescape: true}
+    request:
+      url: https://secure.computrabajo.com/Account/GetUserRegistered
+      query: {email: "{email}", returnUrl: "{back}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://secure.computrabajo.com/Account/Login"}
+    registered: {json: Name, exists: true}
+    not_registered: {json: Url, contains: /Account/step1}
+    reason: Error
+    details: {Name: Name, Picture: Photo}
+    known: [test@gmail.com]
+  - id: argus
+    name: Argus
+    site: argusfitness.com
+    category: health
+    method: signin
+    # Azumio's fitness app (Argus, Calorie Mama, Instant Heart Rate...): its sign-in's
+    # account check, no session. hasPassword tells an email/password account from a social one.
+    request:
+      url: https://api.argusfitness.com/v1/utils
+      query: {emailExists: "{email}"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    details: {Has a password: hasPassword}
+    enrich: argus
+    known: [test@gmail.com]
   - id: gather
     name: Gather
     site: gather.town

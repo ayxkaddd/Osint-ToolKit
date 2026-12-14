@@ -21,7 +21,7 @@ License, copyright Kaif) and holehe (https://github.com/megadose/holehe), each t
 written again in this format; the ones there that reset a password, send a reminder, try a
 login or send a sign-up form that could succeed are not used.
 
-Run from the command line: python -m services.email_accounts check EMAIL
+Run from the command line: python -m services.email_accounts check EMAIL [CHECK-ID...]
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
                            python -m services.email_accounts docs (writes docs/email_modules.md)
@@ -986,10 +986,95 @@ async def fiton_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any]
     return details, None
 
 
+# Argus (Azumio's fitness apps). The /v1/utils emailExists check (in the YAML) is a clean
+# anonymous yes/no; the name lives behind the signed-in friend search, so this enricher runs
+# that with a throwaway session the toolkit makes once and reuses (as the Duolingo one does).
+ARGUS_BASE = "https://api.argusfitness.com"
+ARGUS_UA = "Argus/5.36 (Android)"
+ARGUS_CLIENT = "com.azumio.android.argus"
+ARGUS_AUTO = Path("assets/argus-auto.json")                 # a session the toolkit made for itself
+ARGUS_GENDERS = {"male": "Male", "female": "Female"}
+
+
+def _argus_headers(token: Optional[str] = None) -> dict[str, str]:
+    headers = {"User-Agent": ARGUS_UA, "X-Client-ID": ARGUS_CLIENT}
+    if token:
+        headers["Authorization"] = f"OAuth {token}"
+    return headers
+
+
+async def _argus_provision(http: BrowserClient) -> str:
+    """Create a throwaway Azumio account the toolkit owns and return its token. The sign-up answers
+    with a usable token at once (no email to verify), so the address is a reserved example.com one
+    that reaches nobody. Automating account creation is against Azumio's terms; this exists only
+    because the operator asked for the name on their own single-user tool (as the Duolingo one does)."""
+    name = "u" + "".join(random.choices(string.ascii_lowercase + string.digits, k=11))
+    created = await http.request("POST", f"{ARGUS_BASE}/v2/token", headers=_argus_headers(),
+                                 data={"grant_type": "password", "email": f"{name}@example.com",
+                                       "password": "Ar" + "".join(random.choices(string.ascii_letters + string.digits, k=14)),
+                                       "createAccount": "true"})
+    try:
+        token = json.loads(created.content).get("access_token")
+    except ValueError:
+        token = None
+    if created.status_code >= 400 or not token:
+        raise CheckError("Couldn't create an Azumio session (sign-up refused)")
+    try:
+        ARGUS_AUTO.parent.mkdir(parents=True, exist_ok=True)
+        ARGUS_AUTO.write_text(json.dumps(str(token)), encoding="utf-8")
+    except OSError:
+        pass
+    return str(token)
+
+
+def _argus_saved() -> Optional[str]:
+    try:
+        token = json.loads(ARGUS_AUTO.read_text(encoding="utf-8"))
+        return token if isinstance(token, str) and token else None
+    except (OSError, ValueError):
+        return None
+
+
+async def argus_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    if SELF_TESTING.get():
+        return {}, None
+    token = _argus_saved()
+    search_url = f"{ARGUS_BASE}/v2/users?s=" + quote(email, safe="@")
+    matches: list[Any] = []
+    for _ in range(2):
+        if not token:
+            token = await _argus_provision(http)
+        found = await http.request("GET", search_url, headers=_argus_headers(token))
+        if found.status_code == 401:       # the saved session expired: make a new one and retry
+            token = None
+            continue
+        try:
+            matches = (json.loads(found.content) or {}).get("data") or []
+        except ValueError:
+            matches = []
+        break
+    if not matches or not isinstance(matches[0], dict) or not matches[0].get("id"):
+        return {}, None
+    full = await http.request("GET", f"{ARGUS_BASE}/v2/users/{matches[0]['id']}",
+                              headers=_argus_headers(token))
+    try:
+        user = json.loads(full.content) if full.status_code == 200 else {}
+    except ValueError:
+        user = {}
+    name = (user.get("name") or user.get("first_name") or "").strip()
+    details = {"Name": name or None, "Gender": ARGUS_GENDERS.get(str(user.get("gender") or "")),
+               "Joined": _as_date(user.get("created")), "Picture": user.get("picture"),
+               "Argus ID": user.get("id") or matches[0].get("id")}
+    if isinstance(details["Picture"], str) and STOCK_PICTURE.search(details["Picture"]):
+        details["Picture"] = None
+    return details, None
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
     "fiton_profile": fiton_profile,
+    "argus": argus_profile,
 }
 # what each adds, and what it needs (docs/email_modules.md)
 ENRICH_DOCS = {
@@ -998,6 +1083,7 @@ ENRICH_DOCS = {
                "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
     "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
     "fiton_profile": ("username, picture, city, birthday, gender and FitOn ID", "`FITON_TOKEN` for the profile"),
+    "argus": ("name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes)", ""),
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
@@ -2645,7 +2731,7 @@ def docs() -> str:
 
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
-        async for event in search(args[1]):
+        async for event in search(args[1], args[2:] or None):
             if event["event_type"] == "site_result":
                 d = event["data"]
                 print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")
