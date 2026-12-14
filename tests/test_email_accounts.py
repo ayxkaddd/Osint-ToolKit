@@ -154,7 +154,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -1845,3 +1845,73 @@ def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
     monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
     answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == ERROR and "solver" in (answer.reason or "")
+
+
+class _FakeCookies:
+    def __init__(self, token):
+        self._token = token
+
+    def get(self, name, default=None):
+        return self._token if name == "visitor_signup_gql_token" else default
+
+
+class _FakeResp:
+    def __init__(self, body):
+        self.content = body.encode("utf-8")
+        self.text = body
+        self.status_code = 200
+
+
+class _FakeSession:
+    """Stands in for curl_cffi's AsyncSession: GET sets a visitor token, POST answers the query."""
+    def __init__(self, availability, token="tok", page="<html>signup</html>"):
+        self.cookies = _FakeCookies(token)
+        self._availability = availability
+        self._page = page
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def get(self, *a, **k):
+        return _FakeResp(self._page)
+
+    async def post(self, *a, **k):
+        return _FakeResp('{"data":{"email":{"availability":"%s"}}}' % self._availability)
+
+
+def test_upwork_signup_availability(monkeypatch):
+    cs = email_accounts.cloudflare_solver
+    # skipped until the Cloudflare solver is set up
+    monkeypatch.setattr(cs, "configured", lambda: False)
+    skipped = _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None))
+    assert skipped.status == SKIPPED and "Cloudflare solver" in (skipped.reason or "")
+
+    monkeypatch.setattr(cs, "configured", lambda: True)
+
+    class _Clear:
+        user_agent, cookie, proxy = "UA", "cf_clearance=x", None
+
+    async def clearance(page_url):
+        return _Clear()
+
+    monkeypatch.setattr(cs, "clearance", clearance)
+    monkeypatch.setattr(cs, "drop", lambda page_url: None)
+
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
+    assert _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    # an unexpected availability is "couldn't tell", never "not registered"
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    # no visitor token (challenge/clearance aged out) is an error, never "not registered"
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+
+
+def test_upwork_answer_mapping():
+    assert email_accounts._upwork_answer("NOT_AVAILABLE").status == REGISTERED
+    assert email_accounts._upwork_answer("AVAILABLE").status == NOT_REGISTERED

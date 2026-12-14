@@ -194,6 +194,20 @@ async def fetch(page_url: str, method: str, url: str, *, headers: Optional[dict]
     return response
 
 
+async def clearance(page_url: str) -> _Clearance:
+    """A solved Cloudflare clearance for ``page_url`` (its ``cookie``, ``user_agent`` and the
+    ``proxy`` it is bound to), cached and re-solved when stale. For a check that must drive
+    several requests of its own on one session (sends them through ``proxy`` with ``cookie``)."""
+    if not configured():
+        raise SolverError("the Cloudflare solver isn't set up")
+    return await _clearance(page_url)
+
+
+def drop(page_url: str) -> None:
+    """Forget a cached clearance (e.g. after the edge refused it), so the next call re-solves."""
+    _sessions.pop(page_url, None)
+
+
 async def aclose() -> None:
     """Nothing persistent to close (each solve is its own short-lived process)."""
     _sessions.clear()

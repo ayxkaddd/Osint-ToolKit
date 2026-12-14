@@ -47,6 +47,8 @@ from urllib.parse import quote, unquote, urlsplit
 
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import RequestException
 
 from services import akamai_solver, cloudflare_solver, email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
@@ -2297,6 +2299,64 @@ async def google(email: str, http: BrowserClient) -> Answer:
     return Answer(NOT_REGISTERED)
 
 
+# Upwork's sign-up page checks whether an address is already taken with its own GraphQL
+# `{ email(email){ availability } }` (the call the form makes as you type) - login-less, no
+# reCAPTCHA (that's only on the final submit). The site sits behind Cloudflare, so it goes
+# through the Cloudflare solver: one session on the solved clearance fetches the sign-up page
+# for a `visitor_signup_gql_token`, then posts the query with it as the bearer.
+UPWORK_SIGNUP = "https://www.upwork.com/nx/signup/"
+UPWORK_GQL = "https://www.upwork.com/api/graphql/v1"
+
+
+def _upwork_answer(availability: Any) -> Answer:
+    if availability == "NOT_AVAILABLE":          # the address is taken: an account exists
+        return Answer(REGISTERED, url="https://www.upwork.com/")
+    if availability == "AVAILABLE":
+        return Answer(NOT_REGISTERED)
+    raise CheckError(f"Upwork gave an unexpected availability: {str(availability)[:40]}")
+
+
+async def upwork(email: str, http: BrowserClient) -> Answer:
+    """Whether an address has an Upwork account, from Upwork's sign-up email-availability
+    check. Through the Cloudflare solver (Upwork is Cloudflare-fronted): `availability`
+    NOT_AVAILABLE means the address is registered, AVAILABLE means it is free."""
+    if not cloudflare_solver.configured():
+        return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
+    query = '{ email(email: %s) { availability } }' % json.dumps(email)
+    for attempt in (1, 2):
+        cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
+        base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}
+        try:
+            async with AsyncSession(impersonate="chrome") as session:
+                await session.get(UPWORK_SIGNUP, headers=base, proxy=cl.proxy, timeout=25)
+                token = None
+                try:
+                    token = session.cookies.get("visitor_signup_gql_token")
+                except Exception:  # noqa: BLE001 - a missing cookie is handled below
+                    token = None
+                if not token:
+                    cloudflare_solver.drop(UPWORK_SIGNUP)      # clearance aged out or was challenged
+                    if attempt == 1:
+                        continue
+                    raise CheckError("Upwork's sign-up page couldn't be reached (no visitor token)")
+                headers = {**base, "Authorization": f"bearer {token}", "Content-Type": "application/json",
+                           "Accept": "application/json", "X-Requested-With": "XMLHttpRequest",
+                           "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP}
+                answer = await session.post(UPWORK_GQL, headers=headers, json={"query": query},
+                                            proxy=cl.proxy, timeout=25)
+        except RequestException as e:
+            raise CheckError(f"Upwork couldn't be reached: {str(e)[:120]}") from e
+        try:
+            availability = json.loads(answer.content)["data"]["email"]["availability"]
+        except (ValueError, KeyError, TypeError):
+            if "just a moment" in answer.text[:1500].lower() and attempt == 1:
+                cloudflare_solver.drop(UPWORK_SIGNUP)
+                continue
+            raise _unexpected(answer, "Upwork") from None
+        return _upwork_answer(availability)
+    raise CheckError("Upwork couldn't be reached")
+
+
 CODE_CHECKS = [
     # sweeps every country's site (accounts are per-country); its sign-in names the account, no session
     Check("computrabajo", "Computrabajo", "computrabajo.com", "work", "signin", computrabajo,
@@ -2381,6 +2441,13 @@ CODE_CHECKS = [
           returns="Registered or not, Gaia ID",
           needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
+    # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
+    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, self_test=False,
+          known=["test@gmail.com"],
+          returns="Registered or not",
+          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it",
+          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through "
+               "the Cloudflare solver; says whether an address has an Upwork account"),
 ]
 
 
