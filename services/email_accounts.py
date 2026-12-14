@@ -48,7 +48,7 @@ from urllib.parse import quote, unquote, urlsplit
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
 
-from services import akamai_solver, email_breaches, mailbox_service
+from services import akamai_solver, cloudflare_solver, email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -555,6 +555,11 @@ def data_check(spec: dict[str, Any]) -> Check:
     # solver warms on that page, instead of the proxy-pool client (utils.browser_client).
     akamai = spec.get("akamai")
     akamai_page = (akamai.get("page_url") if isinstance(akamai, dict) else akamai) if akamai else None
+    # cloudflare: <page_url> (or {page_url}): solve Cloudflare's challenge on that page and send
+    # the request with the clearance, instead of the proxy-pool client (utils.browser_client).
+    cloudflare = spec.get("cloudflare")
+    cf_page = (cloudflare.get("page_url") if isinstance(cloudflare, dict) else cloudflare) if cloudflare else None
+    gated = akamai_page or cf_page
 
     async def question(values: dict[str, str], http: BrowserClient) -> tuple[Any, Any]:
         url = _fill(request["url"], values, in_url=True)
@@ -569,6 +574,14 @@ def data_check(spec: dict[str, Any]) -> Check:
                     headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
                     form_body=_fill(request.get("form"), values))
             except akamai_solver.SolverError as e:
+                raise CheckError(str(e)) from e
+        elif cf_page:
+            try:
+                response = await cloudflare_solver.fetch(
+                    _fill(cf_page, values, in_url=True), request.get("method", "GET"), url,
+                    headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
+                    form_body=_fill(request.get("form"), values))
+            except cloudflare_solver.SolverError as e:
                 raise CheckError(str(e)) from e
         else:
             response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
@@ -586,12 +599,14 @@ def data_check(spec: dict[str, Any]) -> Check:
         values = _values(email)
         if akamai_page and not akamai_solver.configured():
             return Answer(SKIPPED, "The Akamai solver isn't set up (set AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME)")
+        if cf_page and not cloudflare_solver.configured():
+            return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
         _wait_out(provider)
-        for step in before if not akamai_page else []:
+        for step in before if not gated else []:
             # what the site's own script asks first, so its cookies go with the question
             await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                headers=_fill(step.get("headers"), values))
-        for name, step in (tokens.items() if not akamai_page else []):
+        for name, step in (tokens.items() if not gated else []):
             found = await _token(spec["name"], step, values, http)
             if isinstance(found, dict):
                 values.update(found)
@@ -2505,9 +2520,10 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    solver = akamai_solver.configured()
+    akamai_ok, cf_ok = akamai_solver.configured(), cloudflare_solver.configured()
     checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
-              and (solver or not (c.spec and c.spec.get("akamai")))]
+              and (akamai_ok or not (c.spec and c.spec.get("akamai")))
+              and (cf_ok or not (c.spec and c.spec.get("cloudflare")))]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}

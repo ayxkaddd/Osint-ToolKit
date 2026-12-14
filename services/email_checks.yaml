@@ -73,6 +73,13 @@
 #                                          would email the owner (Bunny's did: no password was sent)
 #   known: [address]                       registered there, for the self-test: generic
 #                                          throwaway addresses only, never a real person's
+#   akamai: <page_url>                     send the request through an Akamai session the solver warms on
+#                                          that page (services/akamai_solver.py), for Akamai-gated endpoints
+#   cloudflare: <page_url>                 solve Cloudflare's "Just a moment" interstitial on that page
+#                                          (services/cloudflare_solver.py, needs CLOUDFLARE_SOLVER_BIN) and send
+#                                          the request with the clearance; clears only the interstitial, not a
+#                                          reCAPTCHA/Turnstile layered on top. Both: request/rules/details as
+#                                          usual, before/tokens skipped; the check is skipped until set up
 #
 # Sites that need code (Gravatar, GitHub, PGP keys, Microsoft, Google) are in
 # services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py with
