@@ -1584,21 +1584,6 @@
    }
   ]
  },
- "computrabajo": {
-  "registered": [
-   200,
-   {
-    "Name": "x",
-    "Url": "/connect/authorize/callback?client_id=redarbor"
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "Url": "/Account/step1?r=%2fconnect%2fauthorize"
-   }
-  ]
- },
  "condens": {
   "registered": [
    200,

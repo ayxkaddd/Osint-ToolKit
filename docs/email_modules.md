@@ -674,7 +674,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [ChatGPT Writer](https://chatgptwriter.ai) | `chatgptwriter` | Firebase sign-in | Signs in with |  |
 | [ClickUp](https://clickup.com) | `clickup` | Sign-in step | Workspace, Company domain, Single sign-on required | An address with an account gets a "recaptcha" field the others don't, and its company workspaces with single sign-on |
 | [Compose AI](https://compose.ai) | `composeai` | Firebase sign-in | Signs in with |  |
-| [Computrabajo](https://computrabajo.com) | `computrabajo` | Sign-in step | Name, Picture |  |
+| [Computrabajo](https://computrabajo.com) | `computrabajo` | Code (sign-in step) | Name, picture, the country whose site holds the account | The LatAm job site's candidate sign-in names the account behind an address (name and photo), with no session; every country's site is checked |
 | [CoreConverge](https://coreconverge.com.au) | `coreconverge` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [CustomsAI](https://speedshift.co.uk) | `customsai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Documind](https://documind.chat) | `documind` | Firebase sign-in | Signs in with |  |

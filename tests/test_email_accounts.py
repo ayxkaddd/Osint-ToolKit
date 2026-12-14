@@ -154,7 +154,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -291,6 +291,41 @@ def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypat
     # with no token it stays quiet too
     monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
     assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
+
+
+def test_computrabajo_sweeps_countries_and_names_the_account(monkeypatch):
+    # The code opens its own BrowserClient per country; give each client its own state so the
+    # /acceso/ host it saw drives its lookup answer (no sharing between the concurrent clients).
+    PAGE = '<input name="ReturnUrl" value="/connect/authorize?x=1&amp;y=2" />'
+
+    def factory(hit_country):
+        def make_client(*a, **k):
+            st = {}
+            def answer(method, url, asked, form):
+                if "/acceso/" in url:
+                    st["cc"] = url.split("candidato.")[1].split(".")[0]
+                    return _response(200, PAGE)
+                if st.get("cc") == hit_country:
+                    return _response(200, {"Name": "Erik Echegoyen", "Photo": "", "Url": "/connect/authorize"})
+                return _response(200, {"Name": None, "Url": "/Account/step1?r=x"})
+            return FakeClient(answer)
+        return make_client
+
+    # the account lives only on the Mexico portal
+    monkeypatch.setattr(email_accounts, "BrowserClient", factory("mx"))
+    ans = asyncio.run(email_accounts.computrabajo("helcone@hotmail.com", FakeClient(lambda *a: None)))
+    assert ans.status == REGISTERED and ans.details["Name"] == "Erik Echegoyen" and ans.details["Country"] == "MX"
+
+    # nobody anywhere -> not registered
+    monkeypatch.setattr(email_accounts, "BrowserClient", factory("zz"))
+    assert asyncio.run(email_accounts.computrabajo("nobody@gmail.com", FakeClient(lambda *a: None))).status == NOT_REGISTERED
+
+    # no portal hands out a returnUrl -> couldn't tell, never "not registered"
+    def broken(*a, **k):
+        return FakeClient(lambda *b: _response(200, "<html>no form</html>"))
+    monkeypatch.setattr(email_accounts, "BrowserClient", broken)
+    with pytest.raises(email_accounts.CheckError):      # _ask turns this into a "couldn't tell"
+        asyncio.run(email_accounts.computrabajo("x@gmail.com", FakeClient(lambda *a: None)))
 
 
 def test_argus_profile_provisions_a_session_and_reads_the_name(monkeypatch, tmp_path):

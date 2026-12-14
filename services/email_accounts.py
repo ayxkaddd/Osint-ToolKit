@@ -1070,6 +1070,66 @@ async def argus_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any]
     return details, None
 
 
+# Computrabajo's candidate sign-in (secure.computrabajo.com) answers with the account's name and
+# photo before the password page, with no session. But each country's site is a separate account
+# database, so the check sweeps the country portals (most-used first, in batches, stopping at the
+# first that knows the address); the page's returnUrl is bound to its portal, so each country needs
+# its own page load, on its own client (cookies mustn't mix between portals).
+COMPUTRABAJO_COUNTRIES = ("mx", "co", "pe", "cl", "ar", "ve", "ec", "gt", "bo",
+                          "do", "cr", "pa", "uy", "py", "hn", "ni", "sv", "pr")
+
+
+async def _computrabajo_country(email: str, cc: str) -> tuple[str, dict[str, Any]]:
+    """('registered', profile) / ('not_registered', {}) / ('error', {}) for one country portal."""
+    async with BrowserClient(timeout=15) as http:
+        page = await http.request("GET", f"https://candidato.{cc}.computrabajo.com/acceso/")
+        match = re.search(r'name="ReturnUrl" value="([^"]+)"', page.text)
+        if not match:
+            return "error", {}
+        return_url = html.unescape(match.group(1))
+        url = ("https://secure.computrabajo.com/Account/GetUserRegistered?email="
+               + quote(email, safe="@") + "&returnUrl=" + quote(return_url, safe=""))
+        answer = await http.request("GET", url, headers={"X-Requested-With": "XMLHttpRequest"})
+    try:
+        data = json.loads(answer.content)
+        if isinstance(data, str):      # the body is a JSON-encoded string on some portals
+            data = json.loads(data)
+    except ValueError:
+        return "error", {}
+    if not isinstance(data, dict):
+        return "error", {}
+    name = data.get("Name")
+    if isinstance(name, str) and name.strip():
+        return "registered", data
+    if "/Account/step1" in str(data.get("Url") or "") or "Name" in data:
+        return "not_registered", {}       # the portal answered, address not known there
+    return "error", {}
+
+
+async def computrabajo(email: str, http: BrowserClient) -> Answer:
+    saw_answer = False
+    for start in range(0, len(COMPUTRABAJO_COUNTRIES), 6):
+        batch = COMPUTRABAJO_COUNTRIES[start:start + 6]
+        results = await asyncio.gather(*(_computrabajo_country(email, cc) for cc in batch),
+                                       return_exceptions=True)
+        for cc, result in zip(batch, results, strict=True):
+            if isinstance(result, BaseException):
+                continue
+            status, data = result
+            if status == "registered":
+                picture = data.get("Photo") or None
+                if isinstance(picture, str) and STOCK_PICTURE.search(picture):
+                    picture = None
+                details = {"Name": data.get("Name"), "Picture": picture,
+                           "Country": cc.upper()}
+                return Answer(REGISTERED, details={k: v for k, v in details.items() if v})
+            if status == "not_registered":
+                saw_answer = True
+    if saw_answer:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Computrabajo didn't answer (all country sign-in pages failed)")
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
@@ -2223,6 +2283,12 @@ async def google(email: str, http: BrowserClient) -> Answer:
 
 
 CODE_CHECKS = [
+    # sweeps every country's site (accounts are per-country); its sign-in names the account, no session
+    Check("computrabajo", "Computrabajo", "computrabajo.com", "work", "signin", computrabajo,
+          known=["test@gmail.com"], timeout=60.0,
+          returns="Name, picture, the country whose site holds the account",
+          note="The LatAm job site's candidate sign-in names the account behind an address (name and "
+               "photo), with no session; every country's site is checked"),
     Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
           returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
                   "owner verified, join date",
