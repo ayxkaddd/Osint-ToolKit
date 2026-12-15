@@ -4678,12 +4678,6 @@ checks:
     site: trader.dev
     category: finance
     clerk: clerk.trader.dev
-  - id: novu
-    name: Novu
-    site: novu.co
-    category: tech
-    clerk: clerk.dashboard.novu.co
-    known: [test@gmail.com]
   - id: 21st
     name: 21St
     site: 21st.dev
