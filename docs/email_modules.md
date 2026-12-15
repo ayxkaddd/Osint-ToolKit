@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 592 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 593 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -655,7 +655,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (74)
+### Work (75)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -683,6 +683,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [EchoWave](https://echowave.io) | `echowave` | Firebase sign-in | Signs in with |  |
 | [Figma](https://figma.com) | `figma` | Sign-in step | Registered or not |  |
 | [Fiverr](https://fiverr.com) | `fiverr` | Sign-up form | Registered or not |  |
+| [Flock](https://flock.com) | `flock` | Sign-in step | Account ID, Teams |  |
 | [Freelancer](https://freelancer.com) | `freelancer` | Sign-up form | Registered or not |  |
 | [Gather](https://gather.town) | `gather` | Firebase sign-in | Signs in with |  |
 | [Google Calendar (public)](https://calendar.google.com) | `google_calendar` | Sign-in step | Calendar, About, Time zone, An event, link to the account | Only a calendar its owner made public; "not registered" here means no public calendar, not no Google account |

@@ -2879,6 +2879,20 @@
    "\":\"NOT_FOUND\""
   ]
  },
+ "flock": {
+  "registered": [
+   200,
+   {
+    "id": "x"
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "message": "email_doesn't_exist"
+   }
+  ]
+ },
  "flux1": {
   "registered": [
    200,

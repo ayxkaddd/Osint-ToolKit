@@ -367,6 +367,22 @@ checks:
       Signs in with: 'lookup.modes.allowed_modes'
     known: [test@gmail.com]
 
+  - id: flock
+    name: Flock
+    site: flock.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://proxy.handler.talk.to/go.to/fzeus/v5.0/getAccountMetaData
+      json: {email: "{email}"}
+      headers: {Origin: "https://auth.flock.com", Referer: "https://auth.flock.com/login2/"}
+    registered: {status: 200, json: id, exists: true}
+    not_registered: {status: 404, json: message, equals: "email_doesn't_exist"}
+    details:
+      Account ID: 'id'
+      Teams: 'teamCount'
+
   - id: insightly
     name: Insightly
     site: insightly.com
