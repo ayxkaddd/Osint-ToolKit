@@ -21,7 +21,7 @@ License, copyright Kaif) and holehe (https://github.com/megadose/holehe), each t
 written again in this format; the ones there that reset a password, send a reminder, try a
 login or send a sign-up form that could succeed are not used.
 
-Run from the command line: python -m services.email_accounts check EMAIL
+Run from the command line: python -m services.email_accounts check EMAIL [CHECK-ID...]
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
                            python -m services.email_accounts docs (writes docs/email_modules.md)
@@ -47,8 +47,10 @@ from urllib.parse import quote, unquote, urlsplit
 
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import RequestException
 
-from services import akamai_solver, email_breaches, mailbox_service
+from services import akamai_solver, cloudflare_solver, email_breaches, mailbox_service
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -555,6 +557,11 @@ def data_check(spec: dict[str, Any]) -> Check:
     # solver warms on that page, instead of the proxy-pool client (utils.browser_client).
     akamai = spec.get("akamai")
     akamai_page = (akamai.get("page_url") if isinstance(akamai, dict) else akamai) if akamai else None
+    # cloudflare: <page_url> (or {page_url}): solve Cloudflare's challenge on that page and send
+    # the request with the clearance, instead of the proxy-pool client (utils.browser_client).
+    cloudflare = spec.get("cloudflare")
+    cf_page = (cloudflare.get("page_url") if isinstance(cloudflare, dict) else cloudflare) if cloudflare else None
+    gated = akamai_page or cf_page
 
     async def question(values: dict[str, str], http: BrowserClient) -> tuple[Any, Any]:
         url = _fill(request["url"], values, in_url=True)
@@ -569,6 +576,14 @@ def data_check(spec: dict[str, Any]) -> Check:
                     headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
                     form_body=_fill(request.get("form"), values))
             except akamai_solver.SolverError as e:
+                raise CheckError(str(e)) from e
+        elif cf_page:
+            try:
+                response = await cloudflare_solver.fetch(
+                    _fill(cf_page, values, in_url=True), request.get("method", "GET"), url,
+                    headers=_fill(request.get("headers"), values), json_body=_fill(request.get("json"), values),
+                    form_body=_fill(request.get("form"), values))
+            except cloudflare_solver.SolverError as e:
                 raise CheckError(str(e)) from e
         else:
             response = await http.request(request.get("method", "GET"), url, json=_fill(request.get("json"), values),
@@ -586,12 +601,14 @@ def data_check(spec: dict[str, Any]) -> Check:
         values = _values(email)
         if akamai_page and not akamai_solver.configured():
             return Answer(SKIPPED, "The Akamai solver isn't set up (set AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME)")
+        if cf_page and not cloudflare_solver.configured():
+            return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
         _wait_out(provider)
-        for step in before if not akamai_page else []:
+        for step in before if not gated else []:
             # what the site's own script asks first, so its cookies go with the question
             await http.request(step.get("method", "GET"), _fill(step["url"], values, in_url=True),
                                headers=_fill(step.get("headers"), values))
-        for name, step in (tokens.items() if not akamai_page else []):
+        for name, step in (tokens.items() if not gated else []):
             found = await _token(spec["name"], step, values, http)
             if isinstance(found, dict):
                 values.update(found)
@@ -986,10 +1003,155 @@ async def fiton_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any]
     return details, None
 
 
+# Argus (Azumio's fitness apps). The /v1/utils emailExists check (in the YAML) is a clean
+# anonymous yes/no; the name lives behind the signed-in friend search, so this enricher runs
+# that with a throwaway session the toolkit makes once and reuses (as the Duolingo one does).
+ARGUS_BASE = "https://api.argusfitness.com"
+ARGUS_UA = "Argus/5.36 (Android)"
+ARGUS_CLIENT = "com.azumio.android.argus"
+ARGUS_AUTO = Path("assets/argus-auto.json")                 # a session the toolkit made for itself
+ARGUS_GENDERS = {"male": "Male", "female": "Female"}
+
+
+def _argus_headers(token: Optional[str] = None) -> dict[str, str]:
+    headers = {"User-Agent": ARGUS_UA, "X-Client-ID": ARGUS_CLIENT}
+    if token:
+        headers["Authorization"] = f"OAuth {token}"
+    return headers
+
+
+async def _argus_provision(http: BrowserClient) -> str:
+    """Create a throwaway Azumio account the toolkit owns and return its token. The sign-up answers
+    with a usable token at once (no email to verify), so the address is a reserved example.com one
+    that reaches nobody. Automating account creation is against Azumio's terms; this exists only
+    because the operator asked for the name on their own single-user tool (as the Duolingo one does)."""
+    name = "u" + "".join(random.choices(string.ascii_lowercase + string.digits, k=11))
+    created = await http.request("POST", f"{ARGUS_BASE}/v2/token", headers=_argus_headers(),
+                                 data={"grant_type": "password", "email": f"{name}@example.com",
+                                       "password": "Ar" + "".join(random.choices(string.ascii_letters + string.digits, k=14)),
+                                       "createAccount": "true"})
+    try:
+        token = json.loads(created.content).get("access_token")
+    except ValueError:
+        token = None
+    if created.status_code >= 400 or not token:
+        raise CheckError("Couldn't create an Azumio session (sign-up refused)")
+    try:
+        ARGUS_AUTO.parent.mkdir(parents=True, exist_ok=True)
+        ARGUS_AUTO.write_text(json.dumps(str(token)), encoding="utf-8")
+    except OSError:
+        pass
+    return str(token)
+
+
+def _argus_saved() -> Optional[str]:
+    try:
+        token = json.loads(ARGUS_AUTO.read_text(encoding="utf-8"))
+        return token if isinstance(token, str) and token else None
+    except (OSError, ValueError):
+        return None
+
+
+async def argus_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    if SELF_TESTING.get():
+        return {}, None
+    token = _argus_saved()
+    search_url = f"{ARGUS_BASE}/v2/users?s=" + quote(email, safe="@")
+    matches: list[Any] = []
+    for _ in range(2):
+        if not token:
+            token = await _argus_provision(http)
+        found = await http.request("GET", search_url, headers=_argus_headers(token))
+        if found.status_code == 401:       # the saved session expired: make a new one and retry
+            token = None
+            continue
+        try:
+            matches = (json.loads(found.content) or {}).get("data") or []
+        except ValueError:
+            matches = []
+        break
+    if not matches or not isinstance(matches[0], dict) or not matches[0].get("id"):
+        return {}, None
+    full = await http.request("GET", f"{ARGUS_BASE}/v2/users/{matches[0]['id']}",
+                              headers=_argus_headers(token))
+    try:
+        user = json.loads(full.content) if full.status_code == 200 else {}
+    except ValueError:
+        user = {}
+    name = (user.get("name") or user.get("first_name") or "").strip()
+    details = {"Name": name or None, "Gender": ARGUS_GENDERS.get(str(user.get("gender") or "")),
+               "Joined": _as_date(user.get("created")), "Picture": user.get("picture"),
+               "Argus ID": user.get("id") or matches[0].get("id")}
+    if isinstance(details["Picture"], str) and STOCK_PICTURE.search(details["Picture"]):
+        details["Picture"] = None
+    return details, None
+
+
+# Computrabajo's candidate sign-in (secure.computrabajo.com) answers with the account's name and
+# photo before the password page, with no session. But each country's site is a separate account
+# database, so the check sweeps the country portals (most-used first, in batches, stopping at the
+# first that knows the address); the page's returnUrl is bound to its portal, so each country needs
+# its own page load, on its own client (cookies mustn't mix between portals).
+COMPUTRABAJO_COUNTRIES = ("mx", "co", "pe", "cl", "ar", "ve", "ec", "gt", "bo",
+                          "do", "cr", "pa", "uy", "py", "hn", "ni", "sv", "pr")
+
+
+async def _computrabajo_country(email: str, cc: str) -> tuple[str, dict[str, Any]]:
+    """('registered', profile) / ('not_registered', {}) / ('error', {}) for one country portal."""
+    async with BrowserClient(timeout=15) as http:
+        page = await http.request("GET", f"https://candidato.{cc}.computrabajo.com/acceso/")
+        match = re.search(r'name="ReturnUrl" value="([^"]+)"', page.text)
+        if not match:
+            return "error", {}
+        return_url = html.unescape(match.group(1))
+        url = ("https://secure.computrabajo.com/Account/GetUserRegistered?email="
+               + quote(email, safe="@") + "&returnUrl=" + quote(return_url, safe=""))
+        answer = await http.request("GET", url, headers={"X-Requested-With": "XMLHttpRequest"})
+    try:
+        data = json.loads(answer.content)
+        if isinstance(data, str):      # the body is a JSON-encoded string on some portals
+            data = json.loads(data)
+    except ValueError:
+        return "error", {}
+    if not isinstance(data, dict):
+        return "error", {}
+    name = data.get("Name")
+    if isinstance(name, str) and name.strip():
+        return "registered", data
+    if "/Account/step1" in str(data.get("Url") or "") or "Name" in data:
+        return "not_registered", {}       # the portal answered, address not known there
+    return "error", {}
+
+
+async def computrabajo(email: str, http: BrowserClient) -> Answer:
+    saw_answer = False
+    for start in range(0, len(COMPUTRABAJO_COUNTRIES), 6):
+        batch = COMPUTRABAJO_COUNTRIES[start:start + 6]
+        results = await asyncio.gather(*(_computrabajo_country(email, cc) for cc in batch),
+                                       return_exceptions=True)
+        for cc, result in zip(batch, results, strict=True):
+            if isinstance(result, BaseException):
+                continue
+            status, data = result
+            if status == "registered":
+                picture = data.get("Photo") or None
+                if isinstance(picture, str) and STOCK_PICTURE.search(picture):
+                    picture = None
+                details = {"Name": data.get("Name"), "Picture": picture,
+                           "Country": cc.upper()}
+                return Answer(REGISTERED, details={k: v for k, v in details.items() if v})
+            if status == "not_registered":
+                saw_answer = True
+    if saw_answer:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Computrabajo didn't answer (all country sign-in pages failed)")
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
     "fiton_profile": fiton_profile,
+    "argus": argus_profile,
 }
 # what each adds, and what it needs (docs/email_modules.md)
 ENRICH_DOCS = {
@@ -998,6 +1160,7 @@ ENRICH_DOCS = {
                "links (website, Facebook, X, Instagram, Pinterest, Tumblr)", ""),
     "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
     "fiton_profile": ("username, picture, city, birthday, gender and FitOn ID", "`FITON_TOKEN` for the profile"),
+    "argus": ("name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes)", ""),
 }
 
 async def gravatar(email: str, http: BrowserClient) -> Answer:
@@ -2136,7 +2299,71 @@ async def google(email: str, http: BrowserClient) -> Answer:
     return Answer(NOT_REGISTERED)
 
 
+# Upwork's sign-up page checks whether an address is already taken with its own GraphQL
+# `{ email(email){ availability } }` (the call the form makes as you type) - login-less, no
+# reCAPTCHA (that's only on the final submit). The site sits behind Cloudflare, so it goes
+# through the Cloudflare solver: one session on the solved clearance fetches the sign-up page
+# for a `visitor_signup_gql_token`, then posts the query with it as the bearer.
+UPWORK_SIGNUP = "https://www.upwork.com/nx/signup/"
+UPWORK_GQL = "https://www.upwork.com/api/graphql/v1"
+
+
+def _upwork_answer(availability: Any) -> Answer:
+    if availability == "NOT_AVAILABLE":          # the address is taken: an account exists
+        return Answer(REGISTERED, url="https://www.upwork.com/")
+    if availability == "AVAILABLE":
+        return Answer(NOT_REGISTERED)
+    raise CheckError(f"Upwork gave an unexpected availability: {str(availability)[:40]}")
+
+
+async def upwork(email: str, http: BrowserClient) -> Answer:
+    """Whether an address has an Upwork account, from Upwork's sign-up email-availability
+    check. Through the Cloudflare solver (Upwork is Cloudflare-fronted): `availability`
+    NOT_AVAILABLE means the address is registered, AVAILABLE means it is free."""
+    if not cloudflare_solver.configured():
+        return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
+    query = '{ email(email: ' + json.dumps(email) + ') { availability } }'
+    for attempt in (1, 2):
+        cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
+        base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}
+        try:
+            async with AsyncSession(impersonate="chrome") as session:
+                await session.get(UPWORK_SIGNUP, headers=base, proxy=cl.proxy, timeout=25)
+                token = None
+                try:
+                    token = session.cookies.get("visitor_signup_gql_token")
+                except Exception:  # noqa: BLE001 - a missing cookie is handled below
+                    token = None
+                if not token:
+                    cloudflare_solver.drop(UPWORK_SIGNUP)      # clearance aged out or was challenged
+                    if attempt == 1:
+                        continue
+                    raise CheckError("Upwork's sign-up page couldn't be reached (no visitor token)")
+                headers = {**base, "Authorization": f"bearer {token}", "Content-Type": "application/json",
+                           "Accept": "application/json", "X-Requested-With": "XMLHttpRequest",
+                           "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP}
+                answer = await session.post(UPWORK_GQL, headers=headers, json={"query": query},
+                                            proxy=cl.proxy, timeout=25)
+        except RequestException as e:
+            raise CheckError(f"Upwork couldn't be reached: {str(e)[:120]}") from e
+        try:
+            availability = json.loads(answer.content)["data"]["email"]["availability"]
+        except (ValueError, KeyError, TypeError):
+            if "just a moment" in answer.text[:1500].lower() and attempt == 1:
+                cloudflare_solver.drop(UPWORK_SIGNUP)
+                continue
+            raise _unexpected(answer, "Upwork") from None
+        return _upwork_answer(availability)
+    raise CheckError("Upwork couldn't be reached")
+
+
 CODE_CHECKS = [
+    # sweeps every country's site (accounts are per-country); its sign-in names the account, no session
+    Check("computrabajo", "Computrabajo", "computrabajo.com", "work", "signin", computrabajo,
+          known=["test@gmail.com"], timeout=60.0,
+          returns="Name, picture, the country whose site holds the account",
+          note="The LatAm job site's candidate sign-in names the account behind an address (name and "
+               "photo), with no session; every country's site is checked"),
     Check("gravatar", "Gravatar", "gravatar.com", "social", "signin", gravatar, known=["test@test.com"],
           returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
                   "owner verified, join date",
@@ -2214,6 +2441,13 @@ CODE_CHECKS = [
           returns="Registered or not, Gaia ID",
           needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
+    # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
+    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, self_test=False,
+          known=["test@gmail.com"],
+          returns="Registered or not",
+          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it",
+          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through "
+               "the Cloudflare solver; says whether an address has an Upwork account"),
 ]
 
 
@@ -2353,9 +2587,10 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    solver = akamai_solver.configured()
+    akamai_ok, cf_ok = akamai_solver.configured(), cloudflare_solver.configured()
     checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
-              and (solver or not (c.spec and c.spec.get("akamai")))]
+              and (akamai_ok or not (c.spec and c.spec.get("akamai")))
+              and (cf_ok or not (c.spec and c.spec.get("cloudflare")))]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}
@@ -2645,7 +2880,7 @@ def docs() -> str:
 
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
-        async for event in search(args[1]):
+        async for event in search(args[1], args[2:] or None):
             if event["event_type"] == "site_result":
                 d = event["data"]
                 print(f"{d['name']:22} {d['status']:15} {d.get('reason') or ''} {d.get('details') or ''}")

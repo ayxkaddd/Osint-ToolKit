@@ -154,7 +154,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -164,14 +164,14 @@ def test_the_check_list_is_quiet_and_complete():
         assert check.method in ("signup", "signin") and check.site and check.name
         # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
         # and has no throwaway account registered there
-        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
             "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact") for k in check.known)
@@ -291,6 +291,71 @@ def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypat
     # with no token it stays quiet too
     monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
     assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
+
+
+def test_computrabajo_sweeps_countries_and_names_the_account(monkeypatch):
+    # The code opens its own BrowserClient per country; give each client its own state so the
+    # /acceso/ host it saw drives its lookup answer (no sharing between the concurrent clients).
+    PAGE = '<input name="ReturnUrl" value="/connect/authorize?x=1&amp;y=2" />'
+
+    def factory(hit_country):
+        def make_client(*a, **k):
+            st = {}
+            def answer(method, url, asked, form):
+                if "/acceso/" in url:
+                    st["cc"] = url.split("candidato.")[1].split(".")[0]
+                    return _response(200, PAGE)
+                if st.get("cc") == hit_country:
+                    return _response(200, {"Name": "Erik Echegoyen", "Photo": "", "Url": "/connect/authorize"})
+                return _response(200, {"Name": None, "Url": "/Account/step1?r=x"})
+            return FakeClient(answer)
+        return make_client
+
+    # the account lives only on the Mexico portal
+    monkeypatch.setattr(email_accounts, "BrowserClient", factory("mx"))
+    ans = asyncio.run(email_accounts.computrabajo("helcone@hotmail.com", FakeClient(lambda *a: None)))
+    assert ans.status == REGISTERED and ans.details["Name"] == "Erik Echegoyen" and ans.details["Country"] == "MX"
+
+    # nobody anywhere -> not registered
+    monkeypatch.setattr(email_accounts, "BrowserClient", factory("zz"))
+    assert asyncio.run(email_accounts.computrabajo("nobody@gmail.com", FakeClient(lambda *a: None))).status == NOT_REGISTERED
+
+    # no portal hands out a returnUrl -> couldn't tell, never "not registered"
+    def broken(*a, **k):
+        return FakeClient(lambda *b: _response(200, "<html>no form</html>"))
+    monkeypatch.setattr(email_accounts, "BrowserClient", broken)
+    with pytest.raises(email_accounts.CheckError):      # _ask turns this into a "couldn't tell"
+        asyncio.run(email_accounts.computrabajo("x@gmail.com", FakeClient(lambda *a: None)))
+
+
+def test_argus_profile_provisions_a_session_and_reads_the_name(monkeypatch, tmp_path):
+    monkeypatch.setattr(email_accounts, "ARGUS_AUTO", tmp_path / "argus-auto.json")  # no saved session
+
+    def answer(method, url, asked, form):
+        if url.endswith("/v2/token"):
+            return _response(200, {"access_token": "TOK", "user_id": "42", "new_user": True})
+        if "/v2/users?s=" in url:
+            return _response(200, {"data": [{"isArgusUser": True, "name": "John", "id": "392198"}]})
+        if url.endswith("/v2/users/392198"):
+            return _response(200, {"name": "John Doe", "first_name": "John", "gender": "male",
+                                   "created": 1322017724619, "picture": "http://x/pic.jpg", "id": "392198"})
+        return _response(404, {})
+
+    client = FakeClient(answer)
+    details, url = asyncio.run(email_accounts.argus_profile("jdoe@gmail.com", client))
+    assert details == {"Name": "John Doe", "Gender": "Male", "Joined": "2011-11-23",
+                       "Picture": "http://x/pic.jpg", "Argus ID": "392198"}
+    assert url is None
+    assert (tmp_path / "argus-auto.json").read_text(encoding="utf-8") == '"TOK"'   # the session is kept
+    # no account for the address: nothing added
+    empty = FakeClient(lambda m, u, a, f: _response(200, {"access_token": "TOK"} if u.endswith("/v2/token")
+                                                   else {"data": []}))
+    assert asyncio.run(email_accounts.argus_profile("nobody@gmail.com", empty)) == ({}, None)
+    # the background self-test never provisions or searches
+    email_accounts.SELF_TESTING.set(True)
+    quiet = FakeClient(lambda *a: _response(500, {}))
+    assert asyncio.run(email_accounts.argus_profile("jdoe@gmail.com", quiet)) == ({}, None)
+    email_accounts.SELF_TESTING.set(False)
 
 
 def test_atlassian_an_account_that_also_signs_in_with_google():
@@ -1780,3 +1845,73 @@ def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
     monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
     answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == ERROR and "solver" in (answer.reason or "")
+
+
+class _FakeCookies:
+    def __init__(self, token):
+        self._token = token
+
+    def get(self, name, default=None):
+        return self._token if name == "visitor_signup_gql_token" else default
+
+
+class _FakeResp:
+    def __init__(self, body):
+        self.content = body.encode("utf-8")
+        self.text = body
+        self.status_code = 200
+
+
+class _FakeSession:
+    """Stands in for curl_cffi's AsyncSession: GET sets a visitor token, POST answers the query."""
+    def __init__(self, availability, token="tok", page="<html>signup</html>"):
+        self.cookies = _FakeCookies(token)
+        self._availability = availability
+        self._page = page
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def get(self, *a, **k):
+        return _FakeResp(self._page)
+
+    async def post(self, *a, **k):
+        return _FakeResp(json.dumps({"data": {"email": {"availability": self._availability}}}))
+
+
+def test_upwork_signup_availability(monkeypatch):
+    cs = email_accounts.cloudflare_solver
+    # skipped until the Cloudflare solver is set up
+    monkeypatch.setattr(cs, "configured", lambda: False)
+    skipped = _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None))
+    assert skipped.status == SKIPPED and "Cloudflare solver" in (skipped.reason or "")
+
+    monkeypatch.setattr(cs, "configured", lambda: True)
+
+    class _Clear:
+        user_agent, cookie, proxy = "UA", "cf_clearance=x", None
+
+    async def clearance(page_url):
+        return _Clear()
+
+    monkeypatch.setattr(cs, "clearance", clearance)
+    monkeypatch.setattr(cs, "drop", lambda page_url: None)
+
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
+    assert _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    # an unexpected availability is "couldn't tell", never "not registered"
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    # no visitor token (challenge/clearance aged out) is an error, never "not registered"
+    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
+    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+
+
+def test_upwork_answer_mapping():
+    assert email_accounts._upwork_answer("NOT_AVAILABLE").status == REGISTERED
+    assert email_accounts._upwork_answer("AVAILABLE").status == NOT_REGISTERED

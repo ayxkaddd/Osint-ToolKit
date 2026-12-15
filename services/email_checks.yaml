@@ -73,6 +73,13 @@
 #                                          would email the owner (Bunny's did: no password was sent)
 #   known: [address]                       registered there, for the self-test: generic
 #                                          throwaway addresses only, never a real person's
+#   akamai: <page_url>                     send the request through an Akamai session the solver warms on
+#                                          that page (services/akamai_solver.py), for Akamai-gated endpoints
+#   cloudflare: <page_url>                 solve Cloudflare's "Just a moment" interstitial on that page
+#                                          (services/cloudflare_solver.py, needs CLOUDFLARE_SOLVER_BIN) and send
+#                                          the request with the clearance; clears only the interstitial, not a
+#                                          reCAPTCHA/Turnstile layered on top. Both: request/rules/details as
+#                                          usual, before/tokens skipped; the check is skipped until set up
 #
 # Sites that need code (Gravatar, GitHub, PGP keys, Microsoft, Google) are in
 # services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py with
@@ -359,6 +366,22 @@ checks:
       Admin: 'lookup.admin'
       Signs in with: 'lookup.modes.allowed_modes'
     known: [test@gmail.com]
+
+  - id: flock
+    name: Flock
+    site: flock.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://proxy.handler.talk.to/go.to/fzeus/v5.0/getAccountMetaData
+      json: {email: "{email}"}
+      headers: {Origin: "https://auth.flock.com", Referer: "https://auth.flock.com/login2/"}
+    registered: {status: 200, json: id, exists: true}
+    not_registered: {status: 404, json: message, equals: "email_doesn't_exist"}
+    details:
+      Account ID: 'id'
+      Teams: 'teamCount'
 
   - id: insightly
     name: Insightly
@@ -949,6 +972,21 @@ checks:
     registered: {json: inUse, equals: true}
     not_registered: {json: inUse, equals: false}
     details: {Candidate ID: idPostulante}
+    known: [test@gmail.com]
+  - id: argus
+    name: Argus
+    site: argusfitness.com
+    category: health
+    method: signin
+    # Azumio's fitness app (Argus, Calorie Mama, Instant Heart Rate...): its sign-in's
+    # account check, no session. hasPassword tells an email/password account from a social one.
+    request:
+      url: https://api.argusfitness.com/v1/utils
+      query: {emailExists: "{email}"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+    details: {Has a password: hasPassword}
+    enrich: argus
     known: [test@gmail.com]
   - id: gather
     name: Gather
@@ -2575,6 +2613,25 @@ checks:
     not_registered: {contains: "<title>Sign up - Airtable</title>"}
     known: [test@gmail.com]
 
+  - id: easycomment
+    name: EasyComment
+    site: easycomment.ai
+    category: tech
+    method: signin
+    cannot_create: 'A one-character password, which the login refuses; no email is sent on a failed sign-in'
+    # The login tells a known account (wrong password, code 100099) from an unknown one
+    # (code 100055, "No eligible account found for this email"); the one-character password
+    # never signs in, so nothing reaches the owner
+    request:
+      method: POST
+      url: https://easycomment.ai/api/comment/v1/auth/login
+      json: {email: "{email}", password: "1", remember_me: false, return_url: "/"}
+      headers: {Origin: "https://easycomment.ai", Referer: "https://easycomment.ai/"}
+    registered: {json: code, equals: 100099}
+    not_registered: {json: code, equals: 100055}
+    reason: message
+    # no throwaway account registered here: confirmed once against a real EasyComment account
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette
@@ -4084,21 +4141,10 @@ checks:
     registered: {json: "result.errors[*].data.issue", equals: param-is-duplicate}
     not_registered: {json: result.errors, empty: true}
     known: [test@gmail.com]
-  - id: mega
-    name: MEGA
-    site: mega.io
-    category: tech
-    method: signin
-    note: An account made before 2018 also shows as not registered
-    # the sign-in's first call (us0): an account has a salt; MEGA answers version 1 without one both
-    # for an address without an account and for an account made before 2018
-    request:
-      method: POST
-      url: "https://g.api.mega.co.nz/cs?id=1"
-      json: [{a: us0, user: "{email}"}]
-    registered: {json: "[0].s", exists: true}
-    not_registered: {json: "[0].v", equals: 1}
-    known: [test@gmail.com]
+  # MEGA removed: its only login-less call (us0) can't enumerate. For a non-existent address MEGA
+  # returns a deterministic bogus salt (v2 + s) or a bare v1, bucketed by a hash of the e-mail, so
+  # both answers occur for registered and unregistered alike (anti-enumeration by design, so a real
+  # salt can't be told from a fake one). The check read "v2 + s" as registered -> false positives.
   # no known address: no throwaway address has an account there (checked with real ones once, December 2026)
   - id: nebula
     name: Nebula
@@ -4632,12 +4678,6 @@ checks:
     site: trader.dev
     category: finance
     clerk: clerk.trader.dev
-  - id: novu
-    name: Novu
-    site: novu.co
-    category: tech
-    clerk: clerk.dashboard.novu.co
-    known: [test@gmail.com]
   - id: 21st
     name: 21St
     site: 21st.dev

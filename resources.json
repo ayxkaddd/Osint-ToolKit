@@ -151,6 +151,11 @@
           "label": "Akamai solver: proxy (optional)",
           "help": "A single http:// or socks5:// proxy the solver's session and sandbox both go through, for sites that also geo-block. Leave empty to connect directly. The toolkit's own proxy pool isn't used for the solver (it needs one stable address per warmed session)."
         },
+        "CLOUDFLARE_SOLVER_BIN": {
+          "type": "text",
+          "label": "Cloudflare solver: cf-solve binary (optional)",
+          "help": "Unlocks sites that answer only from behind Cloudflare's \"Just a moment...\" challenge, which plain and Chrome-fingerprint clients can't pass (the 403 interstitial). Path to the `cf-solve` binary from cloudflare-challenge-solver (https://github.com/proofofbots/cloudflare-challenge-solver, MIT): clone it and run `cargo build --release`, then point this at target/release/cf-solve. It solves the challenge in a V8 sandbox (no browser) and hands back the cf_clearance cookie; the toolkit solves through one proxy-pool proxy and sends the check through that same proxy. Off (those checks are skipped) until this is set. A solve is a few seconds and an arms race the edge can break."
+        },
         "FITON_TOKEN": {
           "type": "password",
           "label": "FitOn session (optional)",

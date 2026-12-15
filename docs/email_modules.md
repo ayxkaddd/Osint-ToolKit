@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 589 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 592 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -18,6 +18,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it
+- **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it
 
 ## By category
 
@@ -203,10 +204,11 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (22)
+### Health (23)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Argus](https://argusfitness.com) | `argus` | Sign-in step | Has a password; then name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes) |  |
 | [Arketa](https://arketa.co) | `arketa` | Firebase sign-in | Signs in with |  |
 | [CareConnect](https://care-connect.pl) | `careconnect` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
@@ -503,7 +505,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (120)
+### Tech (119)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -538,6 +540,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Driftnet](https://driftnet.io) | `driftnet` | Firebase sign-in | Signs in with |  |
 | [Driverdb](https://driverdb.com) | `driverdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dropbox](https://dropbox.com) | `dropbox` | Sign-in step | Account's own address, Recovery address of an account, Passkey; then name, picture and Dropbox ID | With your Dropbox session, the name on the account and its Dropbox ID; needs `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name |
+| [EasyComment](https://easycomment.ai) | `easycomment` | Sign-in step | Registered or not |  |
 | [Encore](https://encore.dev) | `encore` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Epop](https://epop.ai) | `epop` | Firebase sign-in | Signs in with |  |
 | [Firefox account](https://mozilla.org) | `firefox` | Sign-in step | Registered or not |  |
@@ -572,7 +575,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Lumisource](https://lumisource.io) | `lumisource` | Firebase sign-in | Signs in with |  |
 | [Maizor](https://maizor.org) | `maizor` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [MakeUseOf](https://makeuseof.com) | `makeuseof` | Sign-up form | Registered or not |  |
-| [MEGA](https://mega.io) | `mega` | Sign-in step | Registered or not | An account made before 2018 also shows as not registered |
 | [Microsoft](https://microsoft.com) | `microsoft` | Code (sign-in step) | How it signs in (password, passwordless, phone, security key, federated with Google/GitHub/...), masked phones and other addresses | Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, and its other addresses and phones, masked, as its sign-in page shows them |
 | [Mirelo](https://mirelo.ai) | `mirelo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Multimango](https://multimango.com) | `multimango` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -581,7 +583,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Mylinks](https://mylinks.ai) | `mylinks` | Firebase sign-in | Signs in with |  |
 | [Neocities](https://neocities.org) | `neocities` | Sign-up form | Registered or not |  |
 | [Nibble-app](https://nibble-app.com) | `nibbleapp` | Firebase sign-in | Signs in with |  |
-| [Novu](https://novu.co) | `novu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [npm](https://npmjs.com) | `npm` | Code (sign-in step) | Username, name, packages and their count, repository, other accounts, sign-in details | The npm account that publishes packages under the address: username, name, packages |
 | [NumberPanel](https://numberpanel.tech) | `numberpanel` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Oncyber](https://oncyber.io) | `oncyber` | Firebase sign-in | Signs in with |  |
@@ -653,7 +654,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (72)
+### Work (75)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -673,6 +674,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [ChatGPT Writer](https://chatgptwriter.ai) | `chatgptwriter` | Firebase sign-in | Signs in with |  |
 | [ClickUp](https://clickup.com) | `clickup` | Sign-in step | Workspace, Company domain, Single sign-on required | An address with an account gets a "recaptcha" field the others don't, and its company workspaces with single sign-on |
 | [Compose AI](https://compose.ai) | `composeai` | Firebase sign-in | Signs in with |  |
+| [Computrabajo](https://computrabajo.com) | `computrabajo` | Code (sign-in step) | Name, picture, the country whose site holds the account | The LatAm job site's candidate sign-in names the account behind an address (name and photo), with no session; every country's site is checked |
 | [CoreConverge](https://coreconverge.com.au) | `coreconverge` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [CustomsAI](https://speedshift.co.uk) | `customsai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Documind](https://documind.chat) | `documind` | Firebase sign-in | Signs in with |  |
@@ -680,6 +682,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [EchoWave](https://echowave.io) | `echowave` | Firebase sign-in | Signs in with |  |
 | [Figma](https://figma.com) | `figma` | Sign-in step | Registered or not |  |
 | [Fiverr](https://fiverr.com) | `fiverr` | Sign-up form | Registered or not |  |
+| [Flock](https://flock.com) | `flock` | Sign-in step | Account ID, Teams |  |
 | [Freelancer](https://freelancer.com) | `freelancer` | Sign-up form | Registered or not |  |
 | [Gather](https://gather.town) | `gather` | Firebase sign-in | Signs in with |  |
 | [Google Calendar (public)](https://calendar.google.com) | `google_calendar` | Sign-in step | Calendar, About, Time zone, An event, link to the account | Only a calendar its owner made public; "not registered" here means no public calendar, not no Google account |
@@ -722,6 +725,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Trutee](https://trutee.app) | `trutee` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Tuaagenda](https://tuaagenda.app) | `tuaagenda` | Firebase sign-in | Signs in with |  |
 | [Typeform](https://typeform.com) | `typeform` | Sign-in step | Name, Verified, SSO |  |
+| [Upwork](https://upwork.com) | `upwork` | Code (sign-up form) | Registered or not | Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through the Cloudflare solver; says whether an address has an Upwork account; needs The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it |
 | [Wix](https://wix.com) | `wix` | Sign-in step | Name, Picture, Verified email, Single sign-on |  |
 | [Xreacher](https://xreacher.com) | `xreacher` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Your Haven Design](https://yourhavendesign.com) | `yourhavendesign` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
