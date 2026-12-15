@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 592 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 593 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -505,7 +505,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (119)
+### Tech (120)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -540,6 +540,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Driftnet](https://driftnet.io) | `driftnet` | Firebase sign-in | Signs in with |  |
 | [Driverdb](https://driverdb.com) | `driverdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dropbox](https://dropbox.com) | `dropbox` | Sign-in step | Account's own address, Recovery address of an account, Passkey; then name, picture and Dropbox ID | With your Dropbox session, the name on the account and its Dropbox ID; needs `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name |
+| [EasyComment](https://easycomment.ai) | `easycomment` | Sign-in step | Registered or not |  |
 | [Encore](https://encore.dev) | `encore` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Epop](https://epop.ai) | `epop` | Firebase sign-in | Signs in with |  |
 | [Firefox account](https://mozilla.org) | `firefox` | Sign-in step | Registered or not |  |

@@ -2286,6 +2286,20 @@
    }
   ]
  },
+ "easycomment": {
+  "registered": [
+   200,
+   {
+    "code": 100099
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "code": 100055
+   }
+  ]
+ },
  "echowave": {
   "registered": [
    200,

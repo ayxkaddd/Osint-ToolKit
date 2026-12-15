@@ -2613,6 +2613,25 @@ checks:
     not_registered: {contains: "<title>Sign up - Airtable</title>"}
     known: [test@gmail.com]
 
+  - id: easycomment
+    name: EasyComment
+    site: easycomment.ai
+    category: tech
+    method: signin
+    cannot_create: 'A one-character password, which the login refuses; no email is sent on a failed sign-in'
+    # The login tells a known account (wrong password, code 100099) from an unknown one
+    # (code 100055, "No eligible account found for this email"); the one-character password
+    # never signs in, so nothing reaches the owner
+    request:
+      method: POST
+      url: https://easycomment.ai/api/comment/v1/auth/login
+      json: {email: "{email}", password: "1", remember_me: false, return_url: "/"}
+      headers: {Origin: "https://easycomment.ai", Referer: "https://easycomment.ai/"}
+    registered: {json: code, equals: 100099}
+    not_registered: {json: code, equals: 100055}
+    reason: message
+    # no throwaway account registered here: confirmed once against a real EasyComment account
+
   # --- ported from user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
   # each tried live and rewritten in this format
   - id: faproulette
