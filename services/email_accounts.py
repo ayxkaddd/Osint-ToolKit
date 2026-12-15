@@ -2322,7 +2322,7 @@ async def upwork(email: str, http: BrowserClient) -> Answer:
     NOT_AVAILABLE means the address is registered, AVAILABLE means it is free."""
     if not cloudflare_solver.configured():
         return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
-    query = '{ email(email: %s) { availability } }' % json.dumps(email)
+    query = '{ email(email: ' + json.dumps(email) + ') { availability } }'
     for attempt in (1, 2):
         cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
         base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}

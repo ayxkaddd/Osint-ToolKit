@@ -1879,7 +1879,7 @@ class _FakeSession:
         return _FakeResp(self._page)
 
     async def post(self, *a, **k):
-        return _FakeResp('{"data":{"email":{"availability":"%s"}}}' % self._availability)
+        return _FakeResp(json.dumps({"data": {"email": {"availability": self._availability}}}))
 
 
 def test_upwork_signup_availability(monkeypatch):
