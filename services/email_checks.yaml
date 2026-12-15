@@ -4122,21 +4122,10 @@ checks:
     registered: {json: "result.errors[*].data.issue", equals: param-is-duplicate}
     not_registered: {json: result.errors, empty: true}
     known: [test@gmail.com]
-  - id: mega
-    name: MEGA
-    site: mega.io
-    category: tech
-    method: signin
-    note: An account made before 2018 also shows as not registered
-    # the sign-in's first call (us0): an account has a salt; MEGA answers version 1 without one both
-    # for an address without an account and for an account made before 2018
-    request:
-      method: POST
-      url: "https://g.api.mega.co.nz/cs?id=1"
-      json: [{a: us0, user: "{email}"}]
-    registered: {json: "[0].s", exists: true}
-    not_registered: {json: "[0].v", equals: 1}
-    known: [test@gmail.com]
+  # MEGA removed: its only login-less call (us0) can't enumerate. For a non-existent address MEGA
+  # returns a deterministic bogus salt (v2 + s) or a bare v1, bucketed by a hash of the e-mail, so
+  # both answers occur for registered and unregistered alike (anti-enumeration by design, so a real
+  # salt can't be told from a fake one). The check read "v2 + s" as registered -> false positives.
   # no known address: no throwaway address has an account there (checked with real ones once, December 2026)
   - id: nebula
     name: Nebula

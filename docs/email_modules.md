@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 593 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 592 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -505,7 +505,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (120)
+### Tech (119)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -574,7 +574,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Lumisource](https://lumisource.io) | `lumisource` | Firebase sign-in | Signs in with |  |
 | [Maizor](https://maizor.org) | `maizor` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [MakeUseOf](https://makeuseof.com) | `makeuseof` | Sign-up form | Registered or not |  |
-| [MEGA](https://mega.io) | `mega` | Sign-in step | Registered or not | An account made before 2018 also shows as not registered |
 | [Microsoft](https://microsoft.com) | `microsoft` | Code (sign-in step) | How it signs in (password, passwordless, phone, security key, federated with Google/GitHub/...), masked phones and other addresses | Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, and its other addresses and phones, masked, as its sign-in page shows them |
 | [Mirelo](https://mirelo.ai) | `mirelo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Multimango](https://multimango.com) | `multimango` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

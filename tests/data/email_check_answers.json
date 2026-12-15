@@ -4611,25 +4611,6 @@
    }
   ]
  },
- "mega": {
-  "registered": [
-   200,
-   [
-    {
-     "s": "x",
-     "v": 2
-    }
-   ]
-  ],
-  "not_registered": [
-   200,
-   [
-    {
-     "v": 1
-    }
-   ]
-  ]
- },
  "memorybank": {
   "registered": [
    200,
