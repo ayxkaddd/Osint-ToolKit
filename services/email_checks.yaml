@@ -1507,6 +1507,11 @@ checks:
     category: dating
     firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
+  - id: wps
+    name: WPS
+    site: wps.com
+    category: work
+    firebase: {key: AIzaSyDokOCPwvKt8jQ8a9MOJEbFlTHgn-JGVyI, page: 'https://wps.com/'}
   # Found by the overnight domain/APK scan (December 2026), each confirmed with a throwaway address
   - id: magic
     name: Magic
@@ -1620,12 +1625,6 @@ checks:
     category: tech
     firebase: {key: AIzaSyCIkYxnqa1RS102ufSY0R-rcdrJiqCiH30, page: 'https://topai.tools/'}
   # Confirmed open projects from the fast scan (each registered a throwaway address)
-  - id: set
-    name: Set
-    site: set.live
-    category: other
-    firebase: {key: AIzaSyA85SXfL34USxOT-6zq-ccUbXbH2CsQo8U, page: 'https://set.live/'}
-    known: [test@test.com]
   - id: myvolumio
     name: Myvolumio
     site: myvolumio.org
@@ -2191,21 +2190,6 @@ checks:
     site: multimango.com
     category: tech
     clerk: clerk.multimango.com
-  - id: myonlineradio
-    name: Myonlineradio
-    site: myonlineradio.hu
-    category: music
-    firebase: {key: AIzaSyD_zijFwC9pJdNyzBsYbySmLsIXDVh-RyQ, page: 'https://myonlineradio.hu/'}
-  - id: myradioonline
-    name: Myradioonline
-    site: myradioonline.pl
-    category: music
-    firebase: {key: AIzaSyDeOiUcitaO5Fj6LYsbEgfKiV_nQHBy7Yw, page: 'https://myradioonline.pl/'}
-  - id: myradioonline2
-    name: Myradioonline
-    site: myradioonline.ro
-    category: music
-    firebase: {key: AIzaSyCvKOjyanFcRdc2JmchRI6Cfj8niGukErc, page: 'https://myradioonline.ro/'}
   - id: nin
     name: Nin
     site: nin.rs
@@ -4464,12 +4448,6 @@ checks:
     category: learning
     firebase: {key: AIzaSyAEJcoGF-5ueF3bvaujcJm2PUV7RHKQwTw, page: 'https://boostcamp.app/'}
     known: [test@gmail.com]
-  - id: hinata
-    name: Hinata
-    site: hinata.me
-    category: tech
-    firebase: {key: AIzaSyDV-p9HCeqzhoXVa68kNMl5WKNdVUAaUdQ, page: 'https://hinata.me/'}
-    known: [test@test.com]
   - id: crowdparty
     name: Crowdparty
     site: crowdparty.app
@@ -4530,12 +4508,6 @@ checks:
     category: travel
     firebase: {key: AIzaSyDrlQBFWVD8rq17GTpV1utDMUV4--DScvg, page: 'https://stippl.io/'}
     known: [test@gmail.com]
-  - id: to_teach
-    name: To Teach
-    site: to-teach.ai
-    category: learning
-    firebase: {key: AIzaSyCeDb02Uzoit0-W0fbibboF0g9HUpvds3M, page: 'https://to-teach.ai/'}
-    known: [test@test.com]
   - id: chatfast
     name: Chatfast
     site: chatfast.io
@@ -5243,12 +5215,6 @@ checks:
     site: thebulletin.io
     category: tech
     firebase: {key: AIzaSyBWATlEnaoTsn00kYWTfIlO8r99ZHP-APs, page: 'https://thebulletin.io/'}
-    known: [test@gmail.com]
-  - id: coworker
-    name: Coworker
-    site: coworker.ai
-    category: tech
-    firebase: {key: AIzaSyAe_7YyQYO64mG7_BwA4FTX3iaMShr_ZGs, page: 'https://coworker.ai/'}
     known: [test@gmail.com]
   - id: atcsports
     name: Atcsports

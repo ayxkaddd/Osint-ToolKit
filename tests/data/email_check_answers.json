@@ -1738,20 +1738,6 @@
    }
   ]
  },
- "coworker": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "crazygames": {
   "registered": [
    200,
@@ -3684,20 +3670,6 @@
    }
   ]
  },
- "hinata": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "hoplay": {
   "registered": [
    200,
@@ -5060,20 +5032,6 @@
    }
   ]
  },
- "myonlineradio": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "mypersonality": {
   "registered": [
    200,
@@ -5089,34 +5047,6 @@
   ]
  },
  "mypips": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
- "myradioonline": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
- "myradioonline2": {
   "registered": [
    200,
    {
@@ -6918,20 +6848,6 @@
    }
   ]
  },
- "set": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "sfstandard": {
   "registered": [
    200,
@@ -8208,20 +8124,6 @@
    }
   ]
  },
- "to_teach": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "tocoronaex": {
   "registered": [
    200,
@@ -9142,6 +9044,20 @@
    {
     "status": false,
     "errorCode": 5513
+   }
+  ]
+ },
+ "wps": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
    }
   ]
  }

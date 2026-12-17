@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 592 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 586 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -17,7 +17,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
-- **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it
+- **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
 - **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it
 
 ## By category
@@ -232,7 +232,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Topdoctors](https://topdoctors.com.co) | `topdoctors` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Vagaro](https://vagaro.com) | `vagaro` | Code (sign-up form) | Name, phone, city, picture, user ID | The Vagaro account behind an address (salons, spas, fitness bookings): its booking page's customer lookup returns the name, cell, city and photo, no session |
 
-### Learning (35)
+### Learning (34)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -269,10 +269,9 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Speak](https://speak.com) | `speak` | Firebase sign-in | Signs in with |  |
 | [TED](https://ted.com) | `ted` | Sign-in step | Password, Google, Facebook, Apple |  |
 | [Tennessee SGO](https://tnsgo.org) | `tnsgo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [To Teach](https://to-teach.ai) | `to_teach` | Firebase sign-in | Signs in with |  |
 | [Treehouse](https://teamtreehouse.com) | `treehouse` | Sign-up form | Registered or not |  |
 
-### Music (11)
+### Music (8)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -280,9 +279,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [DI.FM](https://di.fm) | `difm` | Firebase sign-in | Signs in with |  |
 | [JioSaavn](https://jiosaavn.com) | `jiosaavn` | Sign-up form | Registered or not |  |
 | [Mixcloud](https://mixcloud.com) | `mixcloud` | Sign-up form | Registered or not |  |
-| [Myonlineradio](https://myonlineradio.hu) | `myonlineradio` | Firebase sign-in | Signs in with |  |
-| [Myradioonline](https://myradioonline.pl) | `myradioonline` | Firebase sign-in | Signs in with |  |
-| [Myradioonline](https://myradioonline.ro) | `myradioonline2` | Firebase sign-in | Signs in with |  |
 | [Pandora](https://pandora.com) | `pandora` | Code (sign-up form) | Registered or not | Asked through Pandora's app API: its website lets only browsers in |
 | [Radios](https://radios.com.br) | `radios` | Firebase sign-in | Signs in with |  |
 | [Smule](https://smule.com) | `smule` | Sign-up form | Registered or not |  |
@@ -326,7 +322,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (73)
+### Other (72)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -371,7 +367,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Redquill](https://redquill.net) | `redquill` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Satyaterrabhinneka](https://satyaterrabhinneka.ac.id) | `satyaterrabhinneka` | Firebase sign-in | Signs in with |  |
 | [SecondLine](https://autobizline.com) | `secondline` | Sign-in step | Registered or not |  |
-| [Set](https://set.live) | `set` | Firebase sign-in | Signs in with |  |
 | [Sfstandard](https://sfstandard.com) | `sfstandard` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Somon](https://somon.tj) | `somon` | Firebase sign-in | Signs in with |  |
 | [Sondakika](https://sondakika.com) | `sondakika` | Firebase sign-in | Signs in with |  |
@@ -505,7 +500,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (119)
+### Tech (117)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -531,7 +526,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Compressor.io](https://compressor.io) | `compressorio` | Firebase sign-in | Signs in with |  |
 | [Condens](https://condens.io) | `condens` | Firebase sign-in | Signs in with |  |
 | [Copilotkit](https://copilotkit.ai) | `copilotkit` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Coworker](https://coworker.ai) | `coworker` | Firebase sign-in | Signs in with |  |
 | [Days-ai](https://days-ai.com) | `daysai` | Firebase sign-in | Signs in with |  |
 | [DECTRIS D.LAB](https://dectris.cloud) | `dectris` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Deepshi](https://deepshi.ai) | `deepshi` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -558,7 +552,6 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Goonlinetools](https://goonlinetools.com) | `goonlinetools` | Firebase sign-in | Signs in with |  |
 | [GridStatus](https://gridstatus.io) | `gridstatus` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [HackerRank](https://hackerrank.com) | `hackerrank` | Sign-up form | Registered or not |  |
-| [Hinata](https://hinata.me) | `hinata` | Firebase sign-in | Signs in with |  |
 | [Hotpot.ai](https://hotpot.ai) | `hotpot` | Firebase sign-in | Signs in with |  |
 | [How-To Geek](https://howtogeek.com) | `howtogeek` | Sign-up form | Registered or not |  |
 | [Humanx](https://humanx.co) | `humanx` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -654,7 +647,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (75)
+### Work (76)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -698,7 +691,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Kandideeri.ee](https://kandideeri.ee) | `kandideeri` | Sign-up form | Registered or not |  |
 | [Kommodo](https://kommodo.ai) | `kommodo` | Firebase sign-in | Signs in with |  |
 | [Loom](https://loom.com) | `loom` | Sign-in step | Signs in with |  |
-| [Microsoft Teams](https://teams.microsoft.com) | `teams` | Code (sign-in step) | Name, organisation, sign-in name, account type, tenant ID, object ID, disabled, availability, activity, device, out-of-office note | With your Teams token: the name, organisation and availability behind a work or personal address (Teams' search for people outside your organisation); needs `TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it |
+| [Microsoft Teams](https://teams.microsoft.com) | `teams` | Code (sign-in step) | Name, organisation, sign-in name, account type, tenant ID, object ID, disabled, availability, activity, device, out-of-office note | With your Teams token: the name, organisation and availability behind a work or personal address (Teams' search for people outside your organisation); needs `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it |
 | [monday.com](https://monday.com) | `monday` | Sign-in step | Workspaces |  |
 | [Moz](https://moz.com) | `moz` | Sign-up form | Registered or not |  |
 | [Mural](https://mural.co) | `mural` | Sign-in step | Account status, Company access |  |
@@ -727,6 +720,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Typeform](https://typeform.com) | `typeform` | Sign-in step | Name, Verified, SSO |  |
 | [Upwork](https://upwork.com) | `upwork` | Code (sign-up form) | Registered or not | Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through the Cloudflare solver; says whether an address has an Upwork account; needs The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it |
 | [Wix](https://wix.com) | `wix` | Sign-in step | Name, Picture, Verified email, Single sign-on |  |
+| [WPS](https://wps.com) | `wps` | Firebase sign-in | Signs in with |  |
 | [Xreacher](https://xreacher.com) | `xreacher` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Your Haven Design](https://yourhavendesign.com) | `yourhavendesign` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Zapier](https://zapier.com) | `zapier` | Sign-in step | Single sign-on |  |

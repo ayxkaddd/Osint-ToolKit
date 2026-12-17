@@ -1440,11 +1440,25 @@ async def mapmywalk(email: str, http: BrowserClient) -> Answer:
 TEAMS_SEARCH = "https://teams.microsoft.com/api/mt/{region}/beta/users/{email}/externalsearchv3?includeTFLUsers=true"
 TEAMS_PRESENCE = "https://presence.teams.microsoft.com/v1/presence/getpresence/"
 TEAMS_REGIONS = ("emea", "amer", "apac")
+TEAMS_LIVE_SEARCH = "https://teams.live.com/api/mt/beta/users/searchUsers"
+
+
+def _teams_token(value: Optional[str]) -> str:
+    """The Teams token, also as teams.live.com's authtoken cookie holds it
+    (``Bearer%3D<token>%26Origin%3D...``)."""
+    raw = unquote(str(value or "").strip().strip("\"'"))
+    cookie = re.match(r"bearer=([^&\s]+)", raw, flags=re.I)
+    return _bearer(cookie.group(1) if cookie else raw)
 
 
 def _bearer(value: Optional[str]) -> str:
     """A token as pasted: with or without "Bearer ", with spaces or quotes around it."""
-    return re.sub(r"^bearer\s+", "", str(value or "").strip().strip("\"'"), flags=re.I).strip()
+    token = re.sub(r"^bearer\s+", "", str(value or "").strip().strip("\"'"), flags=re.I).strip()
+    # DevTools shortens a long header value with "…": that copy is not the token
+    if not token.isascii():
+        raise CheckError("The token in Settings was copied cut short (it has \"…\" in it): "
+                         "copy the whole value again, e.g. with Copy as cURL")
+    return token
 
 
 async def teams(email: str, http: BrowserClient) -> Answer:
@@ -1452,14 +1466,23 @@ async def teams(email: str, http: BrowserClient) -> Answer:
     organisation, as its "new chat" box asks: the name, organisation and account behind a work or
     personal address, then whether they are available (and an out-of-office note). A directory
     lookup: nothing reaches the person, no chat is started."""
-    token = _bearer(get_setting("TEAMS_TOKEN"))
+    token = _teams_token(get_setting("TEAMS_TOKEN"))
     if not token:
         return Answer(SKIPPED, "Needs your Teams token (Settings, Email accounts)")
-    region = str(get_setting("TEAMS_REGION") or "emea").strip().lower()
-    region = region if region in TEAMS_REGIONS else "emea"
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
-               "Origin": "https://teams.microsoft.com", "Referer": "https://teams.microsoft.com/"}
-    response = await http.get(TEAMS_SEARCH.format(region=region, email=quote(email, safe="@")), headers=headers)
+    skype = _bearer(get_setting("TEAMS_SKYPE_TOKEN"))
+    if skype:
+        # a personal account (teams.live.com): its search wants the Skype token as well
+        origin = "https://teams.live.com"
+        headers = {"Authorization": f"Bearer {token}", "x-skypetoken": skype, "Accept": "application/json",
+                   "ms-ic3-product": "tfl", "ms-ic3-additional-product": "Sfl", "Origin": origin, "Referer": origin + "/"}
+        response = await http.request("POST", TEAMS_LIVE_SEARCH, json={"emails": [email], "phones": []},
+                                      headers=headers)
+    else:
+        region = str(get_setting("TEAMS_REGION") or "emea").strip().lower()
+        region = region if region in TEAMS_REGIONS else "emea"
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
+                   "Origin": "https://teams.microsoft.com", "Referer": "https://teams.microsoft.com/"}
+        response = await http.get(TEAMS_SEARCH.format(region=region, email=quote(email, safe="@")), headers=headers)
     if response.status_code == 401:
         raise CheckError("Your Teams token has expired (they last about a day): copy a new one "
                          "into TEAMS_TOKEN in Settings")
@@ -1473,6 +1496,13 @@ async def teams(email: str, http: BrowserClient) -> Answer:
         users = json.loads(response.text)
     except ValueError:
         raise _unexpected(response, "Teams") from None
+    if skype and isinstance(users, dict):
+        found = next(iter(users.values()), None) if len(users) == 1 else users.get(email)
+        found = found if isinstance(found, dict) else {}
+        if found.get("status") not in ("Success", "NotFound"):
+            raise CheckError(f"Teams couldn't search ({found.get('status') or 'no answer'}): copy a new "
+                             "TEAMS_SKYPE_TOKEN (x-skypetoken, it lasts 8 hours) into Settings")
+        users = found.get("userProfiles")
     users = [u for u in (users if isinstance(users, list) else []) if isinstance(u, dict)]
     if not users:
         return Answer(NOT_REGISTERED)
@@ -2419,7 +2449,7 @@ CODE_CHECKS = [
           self_test=False,
           returns="Name, organisation, sign-in name, account type, tenant ID, object ID, disabled, "
                   "availability, activity, device, out-of-office note",
-          needs="`TEAMS_TOKEN` (and `TEAMS_REGION`); not asked without it",
+          needs="`TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,

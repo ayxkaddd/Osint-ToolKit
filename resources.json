@@ -164,7 +164,12 @@
         "TEAMS_TOKEN": {
           "type": "password",
           "label": "Microsoft Teams token (optional)",
-          "help": "For the name, organisation and availability behind an address. Sign in at teams.microsoft.com (work or personal account), open your browser's network tab, start typing an outside address in a new chat, and copy the Authorization header (after \"Bearer \") of the request whose address has /api/mt/. It lasts about a day. Used only for this check, never through a proxy; the person isn't notified."
+          "help": "For the name, organisation and availability behind an address. Sign in at teams.microsoft.com (work or personal account), open your browser's network tab, start typing an outside address in a new chat, and copy the Authorization header (after \"Bearer \") of the request whose address has /api/mt/. On a personal account (teams.live.com) the authtoken cookie works as it is, together with the Skype token below. It lasts about a day. Used only for this check, never through a proxy; the person isn't notified."
+        },
+        "TEAMS_SKYPE_TOKEN": {
+          "type": "password",
+          "label": "Teams Skype token (personal account)",
+          "help": "Only for a personal account (teams.live.com), whose search needs it along with the token above: copy the x-skypetoken header of any request to teams.live.com. It lasts 8 hours. Leave empty for a work account."
         },
         "TEAMS_REGION": {
           "type": "select",
