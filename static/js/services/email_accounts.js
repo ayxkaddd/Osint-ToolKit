@@ -1,7 +1,23 @@
 // Email accounts (/email-accounts): the sites an email address is registered on, as each site
 // answers (GET /api/email-accounts/stream, SSE). The view is result_renderers.js
-// renderEmailAccounts, as in the investigation.
-window.currentService = 'email_accounts';
+// renderEmailAccounts, as in the investigation. Phone accounts (/phone-accounts) is the same page
+// for a phone number: its template gives the settings below in #accountsPage.
+const accountsPage = {
+    service: 'email_accounts',
+    api: '/api/email-accounts',
+    param: 'email',
+    page: '/email-accounts',
+    type: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? 'email' : null),
+    invalid: "Couldn't check: give an email address, such as jdoe@example.com",
+};
+const accountsPageData = pageData('accountsPage');
+if (accountsPageData) {
+    Object.assign(accountsPage, accountsPageData);
+    // a number written with its country code
+    if (accountsPage.param === 'phone')
+        accountsPage.type = (value) => (/^(\+|00)[\d\s().-]{6,}$/.test(value) ? 'phone' : null);
+}
+window.currentService = accountsPage.service;
 
 const emailAccountsEls = {
     form: document.getElementById('emailAccountsForm'),
@@ -15,7 +31,7 @@ const emailAccountsEls = {
 
 // The check on screen: every answer so far by site (a re-check replaces one), and the stream
 const emailAccounts = {
-    email: '',
+    subject: '', // the address (or number) asked
     results: new Map(),
     leftOut: [],
     breaches: null,
@@ -28,7 +44,7 @@ const emailAccounts = {
 
 // The live answers in the saved result's shape, so one view shows both
 function emailAccountsData() {
-    const data = { email: emailAccounts.email, accounts: [], checks: {}, stats: emailAccounts.stats };
+    const data = { [accountsPage.param]: emailAccounts.subject, accounts: [], checks: {}, stats: emailAccounts.stats };
     if (emailAccounts.leftOut.length) data.left_out = emailAccounts.leftOut;
     if (emailAccounts.breaches) data.breaches = emailAccounts.breaches;
     emailAccounts.results.forEach((result) => {
@@ -63,11 +79,11 @@ function queueEmailAccounts() {
 
 // checks: only these again (a re-check), keeping the other answers on screen
 function runEmailAccounts(checks = null) {
-    const email = checks ? emailAccounts.email : emailAccountsEls.input.value.trim();
-    if (!email || emailAccounts.running) return;
+    const subject = checks ? emailAccounts.subject : emailAccountsEls.input.value.trim();
+    if (!subject || emailAccounts.running) return;
     emailAccounts.source?.close();
     if (!checks) {
-        emailAccounts.email = email;
+        emailAccounts.subject = subject;
         emailAccounts.results = new Map();
         emailAccounts.leftOut = [];
         emailAccounts.breaches = null;
@@ -75,7 +91,9 @@ function runEmailAccounts(checks = null) {
         emailAccounts.stats = {};
     }
     const only = (checks || []).map((id) => `&checks=${encodeURIComponent(id)}`).join('');
-    const source = new EventSource(`/api/email-accounts/stream?email=${encodeURIComponent(email)}${only}`);
+    const source = new EventSource(
+        `${accountsPage.api}/stream?${accountsPage.param}=${encodeURIComponent(subject)}${only}`
+    );
     emailAccounts.source = source;
     emailAccounts.running = true;
     emailAccountsEls.submit.disabled = true;
@@ -126,7 +144,7 @@ function runEmailAccounts(checks = null) {
         } else if (event.event_type === 'error') finish(data.message || 'The check failed');
     };
     // a bad address is answered with 422 before the stream starts
-    source.onerror = () => finish("Couldn't check: give an email address, such as jdoe@example.com");
+    source.onerror = () => finish(accountsPage.invalid);
 }
 
 function emailAccountsRetry() {
@@ -164,7 +182,7 @@ function showEmailChecks(checks) {
 
 async function loadEmailChecks() {
     try {
-        const response = await fetch('/api/email-accounts/checks');
+        const response = await fetch(`${accountsPage.api}/checks`);
         if (response.ok) showEmailChecks((await response.json()).checks || []);
     } catch (error) {
         // the list is extra: the page works without it
@@ -176,7 +194,7 @@ emailAccountsEls.selfTest.addEventListener('click', async () => {
     button.disabled = true;
     button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>Testing';
     try {
-        const response = await fetch('/api/email-accounts/selftest', { method: 'POST' });
+        const response = await fetch(`${accountsPage.api}/selftest`, { method: 'POST' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         showEmailChecks((await response.json()).checks || []);
     } catch (error) {
@@ -193,7 +211,7 @@ window.loadResultIntoView = (data) => {
     emailAccounts.source?.close();
     emailAccounts.source = null;
     emailAccounts.running = false;
-    emailAccounts.email = data.email || '';
+    emailAccounts.subject = data[accountsPage.param] || '';
     emailAccounts.stats = data.stats || {};
     emailAccounts.leftOut = data.left_out || [];
     emailAccounts.breaches = data.breaches || null;
@@ -202,7 +220,7 @@ window.loadResultIntoView = (data) => {
     Object.entries(data.checks || {}).forEach(([status, entries]) =>
         (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }))
     );
-    emailAccountsEls.input.value = emailAccounts.email;
+    emailAccountsEls.input.value = emailAccounts.subject;
     showEmailAccounts();
 };
 
@@ -215,7 +233,7 @@ emailAccountsEls.form.addEventListener('submit', (event) => {
 const recheckEarlierEmailAccounts = watchEarlierLookups({
     input: emailAccountsEls.input,
     note: document.getElementById('earlierLookup'),
-    type: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? 'email' : null),
-    counts: (lookup) => lookup.service === 'email_accounts',
-    page: '/email-accounts',
+    type: accountsPage.type,
+    counts: (lookup) => lookup.service === accountsPage.service,
+    page: accountsPage.page,
 });

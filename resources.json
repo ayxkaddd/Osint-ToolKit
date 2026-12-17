@@ -356,6 +356,19 @@
       }
     },
     {
+      "name": "Phone accounts",
+      "description": "The sites a phone number is registered on, asked the way each site's sign-in page asks: no SMS or call reaches the owner",
+      "endpoint": "/phone-accounts",
+      "icon": "mobile-screen-button",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "Phone",
+        "Accounts",
+        "OSINT"
+      ]
+    },
+    {
       "name": "Face Search",
       "description": "VK profiles with a similar face",
       "endpoint": "/face-search",

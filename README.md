@@ -40,6 +40,7 @@ Run a lookup, click anything it finds to look that up too, and watch the case bu
 | Shared NS lookup | Other domains on the same name servers, grouped by likely owner | Free |
 | IP lookup | Location, network, abuse reports, open services | Free (keys add more) |
 | Phone number info | Country, carrier and line type, offline | Free |
+| Phone accounts | Which sites a phone number is registered on (Microsoft, Zoho; more to come), asked the way each site's own sign-in page asks when a number is typed: no SMS, call or code reaches the owner ([every site and what it returns](docs/phone_modules.md)) | Free |
 | Infostealer exposure (Hudson Rock) | Infections that leaked logins for an email or username | Free |
 | Face search | VK profiles with a similar face | Free |
 | Google account (GHunt) | The Google account behind an email | Free, needs GHunt |
@@ -109,10 +110,11 @@ Open http://localhost:8000. A setup wizard creates your login and lets you pick 
 - [Setup](docs/setup.md): install options, reverse proxy, GHunt, GitFive, Telegram, proxies, paid keys
 - [Username search and email providers](docs/username-search.md): how sites are tested so hits are real
 - [Email modules](docs/email_modules.md): every Email accounts site, how it is asked and what it returns
+- [Phone modules](docs/phone_modules.md): every Phone accounts site, how it is asked and what it returns
 - [Plugins](plugins/README.md): no-code and Python plugins
 - [Command-line client](cli/README.md): the same cases from a terminal
 - [Security](docs/security.md) · [Development](docs/development.md)
 
 ## License
 
-MIT. Username search uses the site lists of [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0) and [Maigret](https://github.com/soxoj/maigret) (MIT); most email provider checks are adapted from [mailcat](https://github.com/sharsil/mailcat) (Apache 2.0); many Email accounts checks are adapted from [user-scanner](https://github.com/kaifcodec/user-scanner) (MIT) and [holehe](https://github.com/megadose/holehe) (GPL-3.0); its breach list comes from the free public APIs of [XposedOrNot](https://xposedornot.com) and [LeakCheck](https://leakcheck.io); Share link reimplements the methods collected by [ShareTrace](https://github.com/soxoj/sharetrace) (GPL-3.0, started by loaded; no code copied), among them [xeuledoc](https://github.com/Malfrats/xeuledoc)'s Google Drive owner lookup, the commit `.patch` trick documented by [avonture.be](https://www.avonture.be/blog/github-retrieve-email/) and the Notion editor lookup found by SpongeBhav.
+MIT. Username search uses the site lists of [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) (CC BY-SA 4.0) and [Maigret](https://github.com/soxoj/maigret) (MIT); most email provider checks are adapted from [mailcat](https://github.com/sharsil/mailcat) (Apache 2.0); many Email accounts checks are adapted from [user-scanner](https://github.com/kaifcodec/user-scanner) (MIT) and [holehe](https://github.com/megadose/holehe) (GPL-3.0); its breach list comes from the free public APIs of [XposedOrNot](https://xposedornot.com) and [LeakCheck](https://leakcheck.io); the first Phone accounts checks come from [watson](https://github.com/morvein/watson) by morvein, ported with the author's permission; Share link reimplements the methods collected by [ShareTrace](https://github.com/soxoj/sharetrace) (GPL-3.0, started by loaded; no code copied), among them [xeuledoc](https://github.com/Malfrats/xeuledoc)'s Google Drive owner lookup, the commit `.patch` trick documented by [avonture.be](https://www.avonture.be/blog/github-retrieve-email/) and the Notion editor lookup found by SpongeBhav.

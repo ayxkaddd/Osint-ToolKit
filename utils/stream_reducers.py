@@ -101,17 +101,18 @@ def reduce_email_finder(events: list[Any]) -> dict[str, Any]:
     return out
 
 
-def reduce_email_accounts(events: list[Any]) -> dict[str, Any]:
+def reduce_email_accounts(events: list[Any], subject: str = "email") -> dict[str, Any]:
     """Email accounts (services/email_accounts.py): the sites the address is registered on,
-    with what each said; the others by answer (the ones that couldn't tell with why)."""
-    out: dict[str, Any] = {"email": None, "accounts": [], "checks": {}}
+    with what each said; the others by answer (the ones that couldn't tell with why).
+    ``subject``: what was asked (phone for Phone accounts)."""
+    out: dict[str, Any] = {subject: None, "accounts": [], "checks": {}}
     stats: dict[str, Any] = {"completed": False}
     for event in events:
         if not isinstance(event, dict):
             continue
         kind, data = event.get("event_type"), event.get("data") or {}
         if kind == "started":
-            out["email"] = data.get("email")
+            out[subject] = data.get(subject)
             stats["sites"] = len(data.get("checks") or [])
             if data.get("left_out"):
                 out["left_out"] = data["left_out"]
@@ -129,6 +130,11 @@ def reduce_email_accounts(events: list[Any]) -> dict[str, Any]:
     stats["registered"] = len(out["accounts"])
     out["stats"] = stats
     return out
+
+
+def reduce_phone_accounts(events: list[Any]) -> dict[str, Any]:
+    """Phone accounts (services/phone_accounts.py): as Email accounts, for a number."""
+    return reduce_email_accounts(events, subject="phone")
 
 
 def reduce_username_search(events: list[Any]) -> dict[str, Any]:

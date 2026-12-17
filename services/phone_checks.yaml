@@ -1,0 +1,51 @@
+# Phone accounts (services/phone_accounts.py): the sites a phone number is registered on.
+#
+# The same format as services/email_checks.yaml (see its header for tokens, before, request,
+# registered / not_registered conditions, unclear, reason, details, profile, the providers), with
+# the number in place of the address:
+#
+#   {e164} +380501234567    {digits} 380501234567    {cc} 380    {nsn} 501234567
+#   {national} 0501234567 (the country's own way, with its trunk 0)
+#   {intl} +380 50 123 4567    {region} UA    {md5} / {sha256} of {e164}    {ms} the time in ms
+#   {random} a made-up name; {e164} and {intl} are URL-encoded in a URL
+#   countries: [UA, KZ]     only numbers from these countries are asked; others are skipped,
+#                           never "not registered"
+#   known: [+1 NXX 555-01xx] a number registered there, for the self-test: only a fictional or a
+#                           public business number, never a person's (not the operator's either)
+#
+# Phone sign-ins are SMS-first, so the rules are stricter than for addresses. Never a call that
+# sends an SMS, a voice or flash call, a messenger code or a push (send_code, otp, verify/start,
+# "log in with a code", magic links), a password reset or recovery, or a sign-up that could go
+# through. Only the identifier step a page makes when a number is typed and Continue is pressed,
+# once its script shows that the call only looks the number up, and its whole answer has nothing
+# that says a code went out (sms_sent, resend_after, code_length, retry_in, verification_id).
+# Firebase phone sign-in always sends a code: never used.
+
+checks:
+  # The sign-in page's identifier step (Zoho's own lookup when a number is typed; the code or
+  # password page that follows is a separate call). Found through watson (morvein) and
+  # user-scanner (Kaif, MIT). The number goes as <cc>-<national number>.
+  - id: zoho
+    name: Zoho
+    site: zoho.com
+    category: work
+    method: signin
+    tokens:
+      csrf: {url: "https://accounts.zoho.com/signin", cookie: iamcsr}
+    request:
+      method: POST
+      url: https://accounts.zoho.com/signin/v2/lookup/{cc}-{nsn}
+      form: {mode: primary, cli_time: "{ms}", servicename: AaaServer, serviceurl: "https://accounts.zoho.com/u/h"}
+      headers: {X-ZCSRF-TOKEN: "iamcsrcoo={csrf}", Origin: "https://accounts.zoho.com", Referer: "https://accounts.zoho.com/signin"}
+    registered:
+      - {json: lookup.loginid, exists: true}
+      # U400: in another data centre (EU, IN...); U409: marked as spam
+      - {json: "errors[0].code", in: [U400, U409]}
+    not_registered: {json: "errors[0].code", equals: U401}
+    reason: message
+    details:
+      User ID: lookup.identifier
+      Organisation: lookup.org_name
+      Signs in with: lookup.modes.allowed_modes
+      Data centre: data.redirect_uri
+    known: ["+12025550123"]
