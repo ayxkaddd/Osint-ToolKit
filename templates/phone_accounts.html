@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Phone accounts - OSINT Toolkit{% endblock %}
+
+{% block content %}
+<div class="page max-w-5xl">
+    <h1 class="page-title">Phone accounts</h1>
+    <p class="page-lead">The sites a phone number is registered on, asked the way each site's own sign-in page asks when a number is typed: never a code, call, reset or sign-up, so nothing reaches the owner.</p>
+
+    <form id="emailAccountsForm" class="flex gap-3" autocomplete="off">
+        <input id="emailAccountsInput" type="search" name="osint-search-target" autocomplete="off" placeholder="+380501234567" class="field flex-1">
+        <button type="submit" id="emailAccountsSubmit" class="btn-primary"><i class="fas fa-mobile-screen-button"></i><span>Check</span></button>
+    </form>
+    <p class="text-xs text-gray-500 mt-2">With its country code (+ or 00). For the carrier and line type, see <a href="/phone" class="text-purple-300 hover:underline">Phone lookup</a>.</p>
+    <p id="earlierLookup" class="hidden text-xs text-amber-300/90 mt-2"></p>
+
+    <div id="emailAccountsResult" class="mt-6"></div>
+
+    <details id="emailAccountsChecks" class="mt-8 text-sm text-gray-400">
+        <summary class="cursor-pointer w-fit hover:text-gray-200">The sites checked and their self-test</summary>
+        <div class="mt-3 space-y-3">
+            <p class="text-xs text-gray-500">Each check is tested now and then with a made-up number (the US 555-01xx range kept for fiction) and, where there is one, a known one. A check that says a made-up number is registered is left out until it passes again.</p>
+            <button type="button" id="emailAccountsSelfTest" class="btn-secondary !py-1 !px-3 text-xs"><i class="fas fa-vial mr-1.5"></i>Test the checks now</button>
+            <div id="emailAccountsCheckList"></div>
+        </div>
+    </details>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="accountsPage">{{ {"service": "phone_accounts", "api": "/api/phone-accounts", "param": "phone", "page": "/phone-accounts", "invalid": "Couldn't check: give the number with its country code, such as +380501234567"} | tojson }}</script>
+<script defer src="{{ static_url('js/services/email_accounts.js') }}"></script>
+{% endblock %}

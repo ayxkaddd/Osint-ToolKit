@@ -203,8 +203,9 @@ def _values(email: str) -> dict[str, str]:
             "random": "".join(random.choices(string.ascii_lowercase, k=10))}
 
 
-# Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL)
-ENCODED_IN_URL = {"email", "lower", "md5", "sha256", "random"}
+# Values put into a URL encoded; a token is put in as the page gave it (it can be a whole URL).
+# e164 and intl are a phone number's (services/phone_accounts.py), with + and spaces
+ENCODED_IN_URL = {"email", "lower", "md5", "sha256", "random", "e164", "intl"}
 
 
 def _fill(value: Any, values: dict[str, str], in_url: bool = False) -> Any:
@@ -547,7 +548,9 @@ def _wait_out(provider: Optional[str]) -> None:
                          f"try again in {max(1, round(left / 60))} min")
 
 
-def data_check(spec: dict[str, Any]) -> Check:
+def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] = _values) -> Check:
+    """A check from its YAML entry; ``values_of``: what its request can use for the value asked
+    (an address's here, a phone number's in services/phone_accounts.py)."""
     spec = expand(spec)
     request = spec["request"]
     tokens = spec.get("tokens") or {}
@@ -598,7 +601,7 @@ def data_check(spec: dict[str, Any]) -> Check:
         return response, data
 
     async def run(email: str, http: BrowserClient) -> Answer:
-        values = _values(email)
+        values = values_of(email)
         if akamai_page and not akamai_solver.configured():
             return Answer(SKIPPED, "The Akamai solver isn't set up (set AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME)")
         if cf_page and not cloudflare_solver.configured():
@@ -2067,14 +2070,17 @@ MS_FEDERATED = {"HasGitHubFed": "GitHub", "HasGoogleFed": "Google", "HasLinkedIn
 MS_PROOF_EMAIL, MS_PROOF_PHONE = {1, 2}, {3}       # Email, AltEmail; SMS (the page's own numbers)
 
 
-async def _ms_credentials(http: BrowserClient, email: str, codes: bool) -> dict:
+async def ms_credential_type(http: BrowserClient, username: str, codes: bool = False, phone: bool = False) -> dict:
+    """login.live.com's whole answer for a username; ``phone``: the username is a phone number
+    (+ and digits), which the page asks with checkPhones on."""
     page = (await http.get(MS_LOGIN_PAGE)).text
     url = re.search(r'urlGetCredentialType":"([^"]+)"', page)
     token = re.search(r'name=\\"PPFT\\"[^>]*value=\\"([^"\\]+)', page)
     uaid = re.search(r"uaid=([0-9a-f]{32})", url.group(1)) if url else None
     if not (url and token and uaid):
         raise CheckError("Microsoft's sign-in page changed: the check needs updating")
-    body = {**MS_SILENT, "username": email, "uaid": uaid.group(1), "flowToken": token.group(1)}
+    body = {**MS_SILENT, "checkPhones": phone, "username": username, "uaid": uaid.group(1),
+            "flowToken": token.group(1)}
     if codes:
         body.update(otclogindisallowed=False, noPaOtcDisallowed=False)
     r = await http.request("POST", json.loads(f'"{url.group(1)}"'), json=body,
@@ -2083,8 +2089,19 @@ async def _ms_credentials(http: BrowserClient, email: str, codes: bool) -> dict:
     d = json.loads(r.text) if r.status_code == 200 and r.text.lstrip().startswith("{") else None
     if not isinstance(d, dict):
         raise _unexpected(r, "Microsoft")
-    credentials = d.get("Credentials")
+    return d
+
+
+async def _ms_credentials(http: BrowserClient, email: str, codes: bool) -> dict:
+    credentials = (await ms_credential_type(http, email, codes)).get("Credentials")
     return credentials if isinstance(credentials, dict) else {}
+
+
+def ms_sign_in_ways(credentials: dict) -> list[str]:
+    """How an account signs in, from the silent answer's Credentials."""
+    ways = [name for flag, name in (("HasPassword", "password"), ("HasRemoteNGC", "authenticator app"),
+                                    ("HasFido", "passkey")) if credentials.get(flag)]
+    return ways + [name for flag, name in MS_FEDERATED.items() if credentials.get(flag)]
 
 
 async def microsoft_details(email: str, http: BrowserClient) -> dict:
@@ -2098,9 +2115,7 @@ async def microsoft_details(email: str, http: BrowserClient) -> dict:
     silent = await _ms_credentials(http, email, codes=False)
     if not silent:
         return {}
-    ways = [name for flag, name in (("HasPassword", "password"), ("HasRemoteNGC", "authenticator app"),
-                                    ("HasFido", "passkey")) if silent.get(flag)]
-    ways += [name for flag, name in MS_FEDERATED.items() if silent.get(flag)]
+    ways = ms_sign_in_ways(silent)
     details: dict[str, Any] = {"Signs in with": ways}
     if silent.get("IsPasswordDisabled") or not silent.get("HasPassword"):
         details["Passwordless"] = True

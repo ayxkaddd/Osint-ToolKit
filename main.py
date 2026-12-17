@@ -41,6 +41,7 @@ from routes import (
     website_routes,
     email_finder_routes,
     email_accounts_routes,
+    phone_accounts_routes,
     whois_routes,
     telegram_routes,
     funstat_routes,
@@ -114,6 +115,8 @@ async def lifespan(app: FastAPI):
     # Email accounts' checks, tested the same way (services/email_accounts.py)
     from services import email_accounts
     email_checks_task = asyncio.create_task(email_accounts.run_forever())
+    from services import phone_accounts
+    phone_checks_task = asyncio.create_task(phone_accounts.run_forever())
     # Share links found in saved results are read on this loop (services/share_link_auto.py)
     from services import share_link_auto
     share_link_auto.bind(asyncio.get_running_loop())
@@ -121,6 +124,7 @@ async def lifespan(app: FastAPI):
     proxy_task.cancel()
     sites_task.cancel()
     email_checks_task.cancel()
+    phone_checks_task.cancel()
     from routes.funstat_routes import telethon_service
     await telethon_service.stop()
     single_process.release()
@@ -363,6 +367,7 @@ class OsintFramework:
             (website_routes.payment_router, "Payment links"),
             (email_finder_routes.router, "Email finder"),
             (email_accounts_routes.router, "Email accounts"),
+            (phone_accounts_routes.router, "Phone accounts"),
             (lookup_routes.router, "Lookup & jobs"),
             (updates_routes.router, "Updates"),
             (pages_routes.router, "Pages"),

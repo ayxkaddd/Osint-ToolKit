@@ -1,0 +1,203 @@
+"""Phone accounts: the sites a phone number is registered on. No network: each check gets the
+answers its site gave when it was added (December 2026), from a fake client."""
+import asyncio
+import json
+
+from services import phone_accounts
+from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SAYS_YES, SKIPPED, Answer, Check, Health
+from services.investigations.cards import build_cards
+from tests.test_email_accounts import MS_PAGE, FakeClient, _response
+from utils.stream_reducers import reduce_phone_accounts
+
+
+def _check(check_id):
+    [check] = phone_accounts.find_checks([check_id])
+    return check
+
+
+def _run(check, number, client):
+    return asyncio.run(phone_accounts._ask(check, number, client))
+
+
+def test_a_number_needs_its_country_code():
+    assert phone_accounts.valid_phone("+380 50 123 4567") == "+380501234567"
+    assert phone_accounts.valid_phone("00 44 20 7946 0000") == "+442079460000"
+    assert phone_accounts.valid_phone("+1 (202) 555-0123") == "+12025550123"
+    # no country code: the region is never guessed
+    for value in ("0501234567", "2025550123", "+12", "+1 202 555 0123 4567 8901", "jdoe@mail.test", ""):
+        assert phone_accounts.valid_phone(value) is None
+
+
+def test_a_check_can_take_the_number_in_each_shape():
+    ua = phone_accounts.number_values("+380501234567")
+    assert {k: ua[k] for k in ("e164", "digits", "cc", "nsn", "national", "intl", "region")} == {
+        "e164": "+380501234567", "digits": "380501234567", "cc": "380", "nsn": "501234567",
+        "national": "0501234567", "intl": "+380 50 123 4567", "region": "UA"}
+    us = phone_accounts.number_values("+12025550123")
+    assert (us["cc"], us["nsn"], us["national"], us["region"]) == ("1", "2025550123", "2025550123", "US")
+    de = phone_accounts.number_values("+4915112345678")
+    assert (de["national"], de["region"]) == ("015112345678", "DE")
+    gb = phone_accounts.number_values("+447911123456")
+    assert (gb["national"], gb["nsn"]) == ("07911123456", "7911123456")
+    assert len(ua["sha256"]) == 64 and ua["ms"].isdigit()
+
+
+def test_a_made_up_number_is_in_the_range_kept_for_fiction():
+    for _ in range(20):
+        number = phone_accounts.made_up_number()
+        assert phone_accounts.valid_phone(number) == number
+        assert number.startswith("+1") and number[5:10] == "55501"
+
+
+def test_the_check_list_is_quiet():
+    checks = phone_accounts.all_checks()
+    assert {c.id for c in checks} >= {"zoho", "microsoft"}
+    # nothing that sends a code, calls, resets or recovers
+    loud = ("otp", "send", "sms", "verif", "code", "reset", "recover", "forgot", "passwordless", "signup/submit")
+    for check in checks:
+        if check.spec:
+            steps = [check.spec["request"]["url"], *[t["url"] for t in (check.spec.get("tokens") or {}).values()]]
+            assert not [u for u in steps if any(word in u.lower() for word in loud)], check.id
+        # a known number is only a fictional one (US 555-01xx) or a public business line
+        assert all(n.startswith("+1") and n[5:8] == "555" for n in check.known), check.id
+
+
+def _zoho(answer):
+    def route(method, url, body, form):
+        if method == "POST":
+            return _response(200, answer)
+        return _response(200, "<html></html>")
+    return FakeClient(route, cookies={"iamcsr": "CSRF1"})
+
+
+def test_zoho_asks_its_sign_in_lookup_with_the_number():
+    found = {"lookup": {"identifier": "4300001", "show_setpassword": False, "loginid": "380-501234567",
+                        "modes": {"allowed_modes": ["password"]}}, "status_code": 201, "code": "U200",
+             "resource_name": "lookup", "message": "User exists"}
+    client = _zoho(found)
+    answer = _run(_check("zoho"), "+380501234567", client)
+    asked = client.asked[-1]
+    assert asked["url"] == "https://accounts.zoho.com/signin/v2/lookup/380-501234567"
+    assert asked["headers"]["X-ZCSRF-TOKEN"] == "iamcsrcoo=CSRF1" and asked["form"]["mode"] == "primary"
+    assert answer.status == REGISTERED and answer.details == {"User ID": "4300001", "Signs in with": ["password"]}
+
+    elsewhere = {"status_code": 400, "errors": [{"code": "U400", "message": "User exists in another DC"}],
+                 "data": {"redirect_uri": "https://accounts.zoho.eu"}}
+    other = _run(_check("zoho"), "+4915112345678", _zoho(elsewhere))
+    assert other.status == REGISTERED and other.details["Data centre"] == "https://accounts.zoho.eu"
+
+    nobody = {"status_code": 400, "resource_name": "lookup", "message": "User does not exists",
+              "errors": [{"code": "U401", "message": "User does not exists"}]}
+    assert _run(_check("zoho"), "+13125550142", _zoho(nobody)).status == NOT_REGISTERED
+    invalid = {"status_code": 404, "message": "Invalid Mobile Number", "errors": [{"code": "IN113"}]}
+    said = _run(_check("zoho"), "+447700900123", _zoho(invalid))
+    assert said.status == ERROR and "Invalid Mobile Number" in said.reason
+
+
+def test_a_check_for_some_countries_skips_the_others_without_asking():
+    spec = {"id": "ua_only", "name": "UA site", "site": "ua.test", "countries": ["ua"],
+            "request": {"method": "POST", "url": "https://ua.test/check", "json": {"phone": "{national}"}},
+            "registered": {"json": "exists", "equals": True}, "not_registered": {"json": "exists", "equals": False}}
+    check = phone_accounts.phone_check(spec)
+    client = FakeClient(lambda *a: _response(200, {"exists": True}))
+    skipped = _run(check, "+12025550123", client)
+    assert skipped.status == SKIPPED and "UA" in skipped.reason and not client.asked
+    assert _run(check, "+380501234567", client).status == REGISTERED
+    assert client.asked[0]["json"] == {"phone": "0501234567"}
+
+
+def _microsoft(answer):
+    def route(method, url, body, form):
+        if method == "POST":
+            route.body = body
+            return _response(200, answer)
+        return _response(200, MS_PAGE)
+    return FakeClient(route), route
+
+
+def test_microsoft_asks_silently_with_the_number():
+    found = {"Username": "+380501234567", "Display": "j*****@outlook.com", "IfExistsResult": 0,
+             "Credentials": {"HasPassword": True, "HasGoogleFed": True}}
+    client, route = _microsoft(found)
+    answer = _run(_check("microsoft"), "+380501234567", client)
+    body = route.body
+    assert body["username"] == "+380501234567" and body["checkPhones"] is True
+    # no code, no Authenticator push, no passkey prompt
+    assert body["otclogindisallowed"] is True and body["isRemoteNGCSupported"] is False
+    assert body["isFidoSupported"] is False and body["forceotclogin"] is False
+    assert len([a for a in client.asked if a["method"] == "POST"]) == 1        # only the silent answer
+    assert answer.status == REGISTERED
+    assert answer.details == {"Email": "j*****@outlook.com", "Signs in with": ["password", "Google"]}
+
+    echoed = {"Display": "+380501234567", "IfExistsResult": 0, "Credentials": {"HasPassword": False,
+                                                                              "IsPasswordDisabled": True}}
+    assert _run(_check("microsoft"), "+380501234567", _microsoft(echoed)[0]).details == {"Passwordless": True}
+    nobody = {"Display": "+13125550142", "IfExistsResult": 1}
+    assert _run(_check("microsoft"), "+13125550142", _microsoft(nobody)[0]).status == NOT_REGISTERED
+    for odd in ({"ErrorHR": "8004113F"}, {"IfExistsResult": 0, "ThrottleStatus": 1}, {"IfExistsResult": 4}):
+        assert _run(_check("microsoft"), "+447700900123", _microsoft(odd)[0]).status == ERROR
+
+
+def _fake_checks(monkeypatch, tmp_path):
+    async def yes(number, http):
+        return Answer(REGISTERED, details={"Name": "Jane Doe", "Username": "jdoe"})
+
+    async def no(number, http):
+        return Answer(NOT_REGISTERED)
+
+    async def liar(number, http):
+        return Answer(REGISTERED)
+
+    checks = [Check("a", "Site A", "site-a.test", "social", "signin", yes),
+              Check("b", "Site B", "site-b.test", "work", "signin", no),
+              Check("d", "Site D", "site-d.test", "work", "signin", liar)]
+    monkeypatch.setattr(phone_accounts, "all_checks", lambda: checks)
+    health = Health(tmp_path / "health.json")
+    health.entries = {"d": {"status": SAYS_YES, "detail": "A made-up number came back as registered", "at": 9e9}}
+    monkeypatch.setattr(phone_accounts, "health", health)
+
+
+def test_a_search_streams_each_answer_and_is_saved_as_accounts(monkeypatch, tmp_path):
+    _fake_checks(monkeypatch, tmp_path)
+
+    async def events():
+        return [e async for e in phone_accounts.search("+380501234567")]
+    got = asyncio.run(events())
+    assert got[0]["event_type"] == "started" and got[0]["data"]["checks"] == ["a", "b"]
+    assert [d["id"] for d in got[0]["data"]["left_out"]] == ["d"]
+    assert got[-1]["event_type"] == "completed" and got[-1]["data"][REGISTERED] == 1
+    saved = reduce_phone_accounts(got)
+    assert saved["phone"] == "+380501234567" and [a["id"] for a in saved["accounts"]] == ["a"]
+    assert saved["checks"]["not_registered"][0]["id"] == "b" and "email" not in saved
+
+    record = {"result_id": "r1", "service_name": "phone_accounts", "method_name": "check_phone",
+              "parameters": {"phone": "+380501234567"}, "result": saved, "timestamp": "2026-12-17T10:00:00",
+              "children": []}
+    [card] = [c for c in build_cards(record) if c["kind"] == "account"]
+    assert card["key"] == "account:sitea:jdoe" and card["subtitle"] == "Jane Doe"
+
+
+def test_the_route_checks_a_number_and_saves_it(monkeypatch, tmp_path, client, investigation):
+    _fake_checks(monkeypatch, tmp_path)
+    assert client.get("/api/phone-accounts/stream", params={"phone": "0501234567"}).status_code == 422
+    response = client.get("/api/phone-accounts/stream", params={"phone": "+380 50 123 4567",
+                                                               "investigation_id": investigation})
+    assert response.status_code == 200 and "site_result" in response.text
+    result_id = response.headers["X-Investigation-Result-ID"]
+    saved = client.get(f"/api/investigations/{investigation}/results/{result_id}").json()["result"]
+    assert saved["service_name"] == "phone_accounts" and saved["result"]["phone"] == "+380501234567"
+    checks = client.get("/api/phone-accounts/checks").json()["checks"]
+    assert {c["id"]: c["health"] for c in checks}["d"] == SAYS_YES
+    page = client.get("/phone-accounts")
+    assert page.status_code == 200 and json.dumps("/api/phone-accounts") in page.text
+
+
+def test_the_phone_modules_doc_lists_every_check():
+    """docs/phone_modules.md is made from the checks: after adding or changing one, run
+    python -m services.phone_accounts docs"""
+    made = phone_accounts.docs()
+    assert phone_accounts.DOCS_FILE.read_text(encoding="utf-8") == made, \
+        "docs/phone_modules.md is out of step: run python -m services.phone_accounts docs"
+    for check in phone_accounts.all_checks():
+        assert f"`{check.id}`" in made
+    assert all(c.returns for c in phone_accounts.CODE_CHECKS)

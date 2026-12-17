@@ -24,6 +24,7 @@ const MODULES = {
     oathnet: { name: 'OathNet', icon: 'database', page: '/oathnet' },
     email_finder: { name: 'Email finder', icon: 'envelope-open-text', page: '/email-finder' },
     email_accounts: { name: 'Email accounts', icon: 'at', page: '/email-accounts' },
+    phone_accounts: { name: 'Phone accounts', icon: 'mobile-screen-button', page: '/phone-accounts' },
     phone: { name: 'Phone analysis', icon: 'phone', page: '/phone' },
     manual: { name: 'Added manually', icon: 'upload', page: null },
 };
@@ -168,6 +169,7 @@ const RENDERERS = {
     website: renderWebsiteContacts,
     email_finder: renderEmailFinder,
     email_accounts: renderEmailAccounts,
+    phone_accounts: renderEmailAccounts,
     payment_link: renderPaymentLink,
     share_link: renderShareLink,
     sharetrace: renderShareLink,
@@ -1172,7 +1174,8 @@ window.mailboxIcon = mailboxIcon;
 
 // ----------------- Email accounts -----------------
 // The sites an email address is registered on (services/email_accounts.py), also the page's
-// own view (static/js/services/email_accounts.js). opts.running: answers still coming;
+// own view (static/js/services/email_accounts.js); a phone number's too (data.phone,
+// services/phone_accounts.py). opts.running: answers still coming;
 // opts.retry: a button to ask again the sites that couldn't tell.
 
 function emailAccountValue(label, value) {
@@ -1385,7 +1388,7 @@ function renderEmailAccounts(data, opts = {}) {
     return `<div class="space-y-5">
         <div class="space-y-2">
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-                <span class="font-mono text-white">${data.email ? pivotText('email', data.email) : ''}</span>
+                <span class="font-mono text-white">${data.email ? pivotText('email', data.email) : data.phone ? pivotText('phone', data.phone) : ''}</span>
                 ${count(data.accounts.length, 'registered', data.accounts.length ? 'text-emerald-400' : 'text-white')}
                 ${count(failed.length, "couldn't tell", failed.length ? 'text-amber-300' : 'text-white')}
                 ${count(missing.length, 'not registered', 'text-white')}

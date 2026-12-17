@@ -48,6 +48,10 @@ def cavalier_page(request: Request):
 def email_accounts_page(request: Request):
     return templates.TemplateResponse(request=request, name="email_accounts.html")
 
+@router.get('/phone-accounts')
+def phone_accounts_page(request: Request):
+    return templates.TemplateResponse(request=request, name="phone_accounts.html")
+
 @router.get('/oathnet')
 def oathnet_page(request: Request):
     return templates.TemplateResponse(request=request, name="oathnet.html")
