@@ -92,8 +92,6 @@ DEFAULT_PICTURE = re.compile(r"default[_-]?(avatar|profile|user|photo|image|pic)
 
 # Requests run in threads; the cache's order changes on every read
 _GRAPH_LOCK = threading.Lock()
-# (investigation id, noise) -> (the graph model it was made from, version of graph.json, summary)
-_SUMMARY_CACHE: dict[tuple[str, bool], tuple[Any, Any, dict[str, Any]]] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -210,6 +208,10 @@ class GraphState(_Strict):
         return {node: (round(x), round(y)) for node, (x, y) in value.items()}
 
 
+class GraphConflict(Exception):
+    """The editor is based on an older saved view."""
+
+
 def _noise_domain(host: str) -> bool:
     return host in NOISE_DOMAINS or any(host.endswith("." + d) for d in NOISE_DOMAINS)
 
@@ -270,9 +272,11 @@ class GraphMixin:
         state = _read_json(self._graph_file(investigation_id), {})
         return state if isinstance(state, dict) else {}
 
-    def save_graph_state(self, investigation_id: UUID, state: GraphState) -> dict[str, Any]:
-        saved = {**state.model_dump(mode="json", exclude_none=True), "updated_at": datetime.now().isoformat()}
+    def save_graph_state(self, investigation_id: UUID, state: GraphState, expected: Optional[str] = None) -> dict[str, Any]:
         with _STORE_LOCK:
+            if expected is not None and (self.get_graph_state(investigation_id).get("updated_at") or "new") != expected:
+                raise GraphConflict
+            saved = {**state.model_dump(mode="json", exclude_none=True), "updated_at": datetime.now().isoformat()}
             _write_json_atomic(self._graph_file(investigation_id), saved, compact=True)
         return saved
 
@@ -746,6 +750,7 @@ class GraphMixin:
         named = bool(card.get("subtitle")) and not str(card["subtitle"]).startswith("@")
         return bool(card.get("picture")) or ("password" in card["flags"]) or len(card["lookups"]) > 1 \
             or any(len(model["entities"][k]["cards"]) > 1 for k in card["exposed"]) \
+            or any(k.startswith("name:") for k in card["exposed"]) \
             or (named and len(card["facts"]) >= 3)
 
     def _folded_children(self, model: dict[str, Any], owner: str, shown: set,
@@ -1012,11 +1017,14 @@ class GraphMixin:
                         add({**self._tree_edge(model, node, fact), "cross": True})
         return list(edges.values())
 
-    def get_graph(self, investigation_id: UUID, noise: bool = False,
+    def get_graph(self, investigation_id: UUID, noise: Optional[bool] = None,
                   budget: int = GRAPH_NODE_BUDGET) -> dict[str, Any]:
         """The first view: what was looked up, the cards (accounts, breaches...) under it and
         what each exposed, the rest folded into groups. Past ``budget`` nodes the deepest
         branches stay closed."""
+        saved = self.get_graph_state(investigation_id)
+        if noise is None:
+            noise = bool((saved.get("filters") or {}).get("noise"))
         model = self._graph_model(investigation_id, noise)
         view = self._graph_view(model, budget)
         drawn, groups = view["drawn"], view["groups"]
@@ -1036,7 +1044,7 @@ class GraphMixin:
         edges += [{**_edge(g["owner"], gid, "found"), "label": g["label"]} for gid, g in groups.items()
                   if g["owner"] in drawn]
         return {"nodes": list(nodes.values()), "edges": edges,
-                "state": self._moved_links(model, self.get_graph_state(investigation_id)),
+                "state": self._moved_links(model, saved),
                 "stats": self._graph_stats(model, nodes)}
 
     @staticmethod
@@ -1202,7 +1210,7 @@ class GraphMixin:
         return {"id": node_id, "steps": self._reveal_steps(model, node_id)}
 
     def search_graph(self, investigation_id: UUID, query: str, noise: bool = False, limit: int = 30,
-                     budget: int = GRAPH_NODE_BUDGET) -> dict[str, Any]:
+                     budget: int = GRAPH_NODE_BUDGET, offset: int = 0) -> dict[str, Any]:
         """Identifiers and cards with ``query`` in them (a value, a card's title or facts),
         wherever they are folded, with what to open to reach each (``steps``)."""
         model = self._graph_model(investigation_id, noise)
@@ -1222,7 +1230,7 @@ class GraphMixin:
                 found.append((1, self._sibling_order(model, card_id), card_id))
         found.sort()
         matches = []
-        for _, _, node in found[:limit]:
+        for _, _, node in found[offset:offset + limit]:
             match = self._short(model, node)
             match["steps"] = [] if node in drawn else self._reveal_steps(model, node)
             matches.append(match)
@@ -1233,22 +1241,18 @@ class GraphMixin:
     def graph_summary(self, investigation_id: UUID, noise: bool = False) -> dict[str, Any]:
         """Everything the cards and identifiers say, counted: names, photos, places, contacts,
         accounts per category, breaches (and how many leaked a password), the dates.
-        Made again only when the graph model or the saved view (leads settled by hand) changed."""
+        The cache belongs to the model so eviction releases both. Only lead decisions
+        affect the summary, not viewport or layout edits."""
         model = self._graph_model(investigation_id, noise)
-        try:
-            stat = self._graph_file(investigation_id).stat()
-            state_version = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
-        except FileNotFoundError:
-            state_version = None
-        key = (str(UUID(str(investigation_id))), noise)
-        cached = _SUMMARY_CACHE.get(key)
-        if cached and cached[0] is model and cached[1] == state_version:
-            return cached[2]
-        summary = self._build_summary(investigation_id, model)
-        _SUMMARY_CACHE[key] = (model, state_version, summary)
+        marks = self.get_graph_state(investigation_id).get("leads") or {}
+        cached = model.get("summary_cache")
+        if cached and cached[0] == marks:
+            return cached[1]
+        summary = self._build_summary(investigation_id, model, marks)
+        model["summary_cache"] = (marks, summary)
         return summary
 
-    def _build_summary(self, investigation_id: UUID, model: dict[str, Any]) -> dict[str, Any]:
+    def _build_summary(self, investigation_id: UUID, model: dict[str, Any], marks: dict) -> dict[str, Any]:
         entities, cards = model["entities"], model["cards"]
 
         def ranked(entity_type: str, limit: int = 12) -> list[dict[str, Any]]:
@@ -1289,7 +1293,7 @@ class GraphMixin:
         for card in cards.values():
             kinds[card["kind"]] = kinds.get(card["kind"], 0) + 1
         return {
-            "leads": self._lead_summary(investigation_id, model),
+            "leads": self._lead_summary(investigation_id, model, marks),
             "names": ranked("name"), "emails": ranked("email"), "phones": ranked("phone"),
             "usernames": ranked("username") + ranked("telegram_username", 6), "domains": ranked("domain", 8),
             "photos": photos[:12],
@@ -1305,11 +1309,10 @@ class GraphMixin:
                        "kinds": kinds},
         }
 
-    def _lead_summary(self, investigation_id: UUID, model: dict[str, Any]) -> dict[str, Any]:
+    def _lead_summary(self, investigation_id: UUID, model: dict[str, Any], marks: dict) -> dict[str, Any]:
         """The leads still to look up, the best first (with why and where a lookup is attached),
         and how many are open, done and dead ends; leads the analyst settled by hand count as
         they said."""
-        marks = self.get_graph_state(investigation_id).get("leads") or {}
         counts = {"open": 0, "done": 0, "dead_end": 0}
         for key, lead in model["leads"].items():
             counts[marks.get(f"e:{key}") or lead] += 1

@@ -915,6 +915,52 @@ def gitfive_confirmed(result: dict[str, Any]) -> dict[str, Any]:
             if isinstance(registered, dict) else registered}
 
 
+# A bare "name" is ambiguous except at a specific profile location. Keep these
+# aligned with the record paths in investigations/cards.py. Neither an account
+# provider's name nor a nested project's name describes the profile holder.
+# Face search is left out: its results are other people who look alike.
+_ACCOUNT_DETAILS = r"accounts\[\d+\]\.details"
+_MAILBOX_DETAILS = r"mailboxes\[\d+\]\.details"
+_PROFILE_PATHS = {
+    "email_accounts": _ACCOUNT_DETAILS,
+    "phone_accounts": _ACCOUNT_DETAILS,
+    "username": rf"results\[\d+\]\.profile_data|{_MAILBOX_DETAILS}",
+    "email_finder": rf"yandex|{_MAILBOX_DETAILS}",
+    "ghunt": r"PROFILE_CONTAINER\.maps\.profile|users\[\d+\]",
+    "gitfive": r"",
+    "oathnet": r"extras\.ghunt",
+    "share_link": r"(?:results\[\d+\]\.?)?(?:others\[\d+\])?",
+    "sharetrace": r"(?:results\[\d+\]\.)?data",
+}
+_PROFILE_PATHS = {service: re.compile(pattern) for service, pattern in _PROFILE_PATHS.items()}
+
+
+def _is_profile(service: str, path: str, row: dict) -> bool:
+    if service == "oi":
+        return bool(re.fullmatch(r"modules\[\d+\]", path) and not row.get("breach")
+                    and row.get("registered") is not False)
+    if service in ("payment_link", "website"):
+        return row.get("kind") == "person" and bool(row.get("provider"))
+    pattern = _PROFILE_PATHS.get(service)
+    return bool(pattern and pattern.fullmatch(path) and not row.get("error"))
+
+
+def _profile_hint(label: str) -> Optional[str]:
+    """Only explicit labels. Do not infer identity from a title, bio or arbitrary text."""
+    key = _label(label)
+    if key in {"name", "other names", "names on commits", "fullnames", "profile name"}:
+        return "name"
+    if key in {"user name", "username", "screen name", "handle"}:
+        return "username"
+    if key in {"profile url", "profile link", "website"}:
+        return "url"
+    if key in {"first name", "given name", "last name", "family name", "surname"}:
+        return _label_hint(label)
+    if key.replace(" ", "_") in NAME_KEYS:
+        return "name"
+    return None
+
+
 def extract_entities(result: Any, service: str = "", no_country_code: Optional[list[str]] = None,
                      written: Optional[dict[str, list[str]]] = None,
                      everywhere: Optional[list[tuple[str, str]]] = None) -> list[tuple[Entity, str]]:
@@ -939,7 +985,8 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
             return path.startswith("mailboxes[") and entity.type == "domain"    # the mail provider's
     if service == "ns" and isinstance(result, list):
         result = {"domains": result}     # the domains on both name servers
-    if isinstance(result, dict) and result.get("kind") == "plugin_result":
+    plugin_result = isinstance(result, dict) and result.get("kind") == "plugin_result"
+    if plugin_result:
         # card pictures and icons are never leads
         result = {**result, "items": [{k: v for k, v in item.items() if k not in ("image", "icon")}
                                       for item in result.get("items") or [] if isinstance(item, dict)]}
@@ -1011,8 +1058,19 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
         if first and last:
             add_name(f"{first.strip()} {last.strip()}", path)
 
-    def field_hint(parent: dict, k: str) -> Optional[str]:
+    def field_hint(parent: dict, k: str, profile: bool, path: str) -> Optional[str]:
         low = k.lower()
+        if profile:
+            explicit = _profile_hint(k)
+            if explicit:
+                return explicit
+        if low == "name":
+            if service in ("email_accounts", "phone_accounts", "oi"):
+                return None
+            if service == "website" and (path == "site" or re.fullmatch(r"accounts\[\d+\]", path)):
+                return None
+            if service in ("website", "payment_link") and parent.get("kind") == "business":
+                return None
         if low in FIRST_NAME_KEYS:
             return "first_name"
         if low in LAST_NAME_KEYS:
@@ -1022,12 +1080,53 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
             hint = "name"
         return hint
 
+    def labelled_profile(fields: list, path: str):
+        """OI stores label/value objects and plugins use pairs. Keep the actual value path."""
+        parts = {}
+        for i, item in enumerate(fields[:500]):
+            if isinstance(item, dict):
+                label, raw, sub = item.get("label"), item.get("value"), f"{path}[{i}].value"
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                label, raw = item
+                sub = f"{path}[{i}][1]"
+            else:
+                continue
+            hint = _profile_hint(label) if isinstance(label, str) else None
+            if not hint:
+                continue
+            if hint in ("first_name", "last_name"):
+                if isinstance(raw, str):
+                    parts.setdefault(hint, raw)
+                continue
+            if isinstance(raw, list):
+                for j, v in enumerate(raw[:500]):
+                    add_hinted(hint, v, f"{sub}[{j}]")
+            else:
+                add_hinted(hint, raw, sub)
+        if "first_name" in parts and "last_name" in parts:
+            add_name(f"{parts['first_name']} {parts['last_name']}", path)
+
     # Typed values with their parent dict (for service hints)
     def visit(value: Any, path: str, depth: int):
         if depth > 10 or len(out) >= MAX_ENTITIES_PER_RESULT:
             return
         if isinstance(value, dict):
             hints = {}
+            profile = _is_profile(service, path, value)
+            if isinstance(value.get("fields"), list) and (
+                (service == "oi" and profile) or
+                (plugin_result and value.get("kind") in ("person", "account") and re.fullmatch(r"items\[\d+\]", path))
+            ):
+                labelled_profile(value["fields"], f"{path}.fields")
+            if service == "website" and re.fullmatch(r"accounts\[\d+\]", path) and isinstance(value.get("profile"), dict):
+                # Old saved website results have cached identifiers that may omit the name.
+                # Only read name fields here. The full profile contains site-wide links.
+                data = value["profile"]
+                labels = {key: _profile_hint(str(key)) for key in data}
+                for key, hint in labels.items():
+                    if hint == "name":
+                        add_name(data[key], f"{path}.profile.{key}")
+                person_name(data, f"{path}.profile", labels)
             for k, v in value.items():
                 k = str(k)
                 if SKIP_KEY_RE.search(k) or k in SERVICE_SKIP_KEYS.get(service, ()):
@@ -1048,7 +1147,7 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
                     visit(_table_rows(v, value.get("name")), sub, depth + 1)
                     continue
                 add(make_entity("email", k), sub)  # emails used as dict keys (GitFive)
-                hint = hints[k] = field_hint(value, k)
+                hint = hints[k] = field_hint(value, k, profile, path)
                 if hint in ("first_name", "last_name"):
                     continue
                 if hint and not isinstance(v, (dict, list)):

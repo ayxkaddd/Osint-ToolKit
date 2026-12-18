@@ -280,6 +280,8 @@ export const framing = {
     // Exports
     // -----------------------------------------------------------------------
     exportMenu(button) {
+        // with noise and false positives when the filter shows them
+        const noise = this.state.data.filters?.noise ? '&noise=1' : '';
         const base = `/api/investigations/${encodeURIComponent(this.investigationId)}/graph/export`;
         window.openContextMenu(
             button,
@@ -287,8 +289,12 @@ export const framing = {
                 { label: 'Picture (PNG)', icon: 'fa-image', onClick: () => this.exportPng() },
                 { label: 'Drawing (SVG)', icon: 'fa-bezier-curve', onClick: () => this.exportSvg() },
                 { divider: true },
-                { label: 'Whole graph (JSON)', icon: 'fa-file-code', href: `${base}?format=json` },
-                { label: 'Whole graph for Gephi (GEXF)', icon: 'fa-project-diagram', href: `${base}?format=gexf` },
+                { label: 'Whole graph (JSON)', icon: 'fa-file-code', href: `${base}?format=json${noise}` },
+                {
+                    label: 'Whole graph for Gephi (GEXF)',
+                    icon: 'fa-project-diagram',
+                    href: `${base}?format=gexf${noise}`,
+                },
             ],
             'Export'
         );

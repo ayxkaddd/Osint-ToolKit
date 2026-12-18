@@ -28,6 +28,15 @@ export class SavedView {
         this.timer = null;
         this.quiet = 0; // > 0 while the saved view is being put back: nothing to save
         this.failed = false;
+        this.dirty = false; // changed since the last save the server took
+        // updated_at of the saved view this tab is based on: the server refuses a save over a
+        // newer one (another tab saved since, 409 = conflict)
+        this.revision = 'new';
+        this.conflict = false;
+        // saving doesn't work: ask before the page is left
+        window.addEventListener('beforeunload', (event) => {
+            if (this.failed && this.dirty) event.preventDefault();
+        });
         // leaving the page doesn't lose the last change
         const leave = () => this.timer && this.flush({ keepalive: true });
         window.addEventListener('pagehide', leave);
@@ -36,6 +45,7 @@ export class SavedView {
 
     load(saved) {
         const data = { ...emptyState(), ...(saved || {}) };
+        this.revision = data.updated_at || 'new';
         delete data.updated_at;
         // positions from an older layout mean nothing in this one (what is open, hidden,
         // added and linked stays)
@@ -48,12 +58,15 @@ export class SavedView {
             data.version = LAYOUT_VERSION;
         }
         this.data = data;
+        this.failed = this.dirty = this.conflict = false;
     }
 
     // change((state) => ...) then save
     change(edit) {
         edit(this.data);
         if (this.quiet) return;
+        this.dirty = true;
+        if (this.conflict) return;
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
     }
@@ -67,24 +80,58 @@ export class SavedView {
         }
     }
 
+    // Saves now; true once the server has the view. One save at a time, in order: a change
+    // made while one is on its way is sent after it.
     async flush({ keepalive = false } = {}) {
         clearTimeout(this.timer);
         this.timer = null;
+        if (this.conflict) return false;
+        if (this.saving) return this.saving;
+        if (!this.dirty) return true;
+        this.saving = this.drain(keepalive);
         try {
-            const response = await fetch(this.url, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this.data),
-                keepalive,
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            this.failed = false;
-        } catch (error) {
-            // one message, not one per change
-            if (!this.failed)
-                window.showTemporaryNotification?.(`The graph view was not saved (${error.message})`, 'error');
-            this.failed = true;
+            return await this.saving;
+        } finally {
+            this.saving = null;
         }
+    }
+
+    async drain(keepalive) {
+        while (this.dirty) {
+            this.dirty = false;
+            try {
+                const response = await fetch(this.url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-Graph-Revision': this.revision },
+                    body: JSON.stringify(this.data),
+                    keepalive,
+                });
+                if (!response.ok) {
+                    this.conflict = response.status === 409;
+                    throw new Error('HTTP ' + response.status);
+                }
+                this.revision = (await response.json()).updated_at;
+                this.retries = 0;
+                this.failed = false;
+            } catch (error) {
+                // one message, not one per change
+                if (this.conflict)
+                    window.showTemporaryNotification?.(
+                        'The graph view was changed in another tab, so changes here are not saved. Reload the graph to get that view.',
+                        'error'
+                    );
+                else if (!this.failed)
+                    window.showTemporaryNotification?.(`The graph view was not saved (${error.message})`, 'error');
+                this.dirty = this.failed = true;
+                clearTimeout(this.timer);
+                // tried again a few times, then with the next change
+                this.retries = (this.retries || 0) + 1;
+                if (!this.conflict && this.retries <= 3)
+                    this.timer = setTimeout(() => this.flush(), 1000 * 2 ** this.retries);
+                return false;
+            }
+        }
+        return true;
     }
 
     has(list, id) {

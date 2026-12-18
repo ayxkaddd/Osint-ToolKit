@@ -78,7 +78,9 @@ export class GraphView {
 
     api(path, params = {}) {
         // noise and false positives only when the filter asks for them (find.js)
-        if (path.startsWith('graph') && this.state?.data.filters?.noise) params = { ...params, noise: 1 };
+        // (the first view: the server reads it from the saved view)
+        if (path !== 'graph' && path.startsWith('graph') && this.state?.data.filters?.noise)
+            params = { ...params, noise: 1 };
         const query = new URLSearchParams(params).toString();
         return fetch(`/api/investigations/${this.investigationId}/${path}${query ? `?${query}` : ''}`).then((r) => {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -143,7 +145,7 @@ export class GraphView {
             <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-gray-950/90 border border-gray-800 rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
             <div class="graph-stats absolute bottom-3 left-3 text-[11px] text-gray-500 bg-black/60 rounded px-2 py-1 pointer-events-none"></div>
             <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 shadow-lg shadow-black/40"></div>
-            <div class="graph-message hidden absolute inset-0 flex items-center justify-center text-sm text-gray-400"></div>
+            <div class="graph-message hidden absolute inset-0 flex items-center justify-center gap-3 text-sm text-gray-400 pointer-events-none"></div>
             <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm" aria-label="What we know"></aside>
             <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-gray-900 border border-gray-800 rounded-lg p-0.5 shadow-lg shadow-black/40" role="toolbar" aria-label="The selected node"></div>
             <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-gray-900 border-l border-gray-800 shadow-lg shadow-black/40 z-30 flex flex-col" aria-label="Selected node"></aside>`;
@@ -194,7 +196,9 @@ export class GraphView {
         this.minimap.addEventListener('pointerup', () => (dragging = false));
         this.root.querySelector('.graph-toolbar').addEventListener('click', (e) => {
             const button = e.target.closest('[data-graph]');
-            if (button) this[button.dataset.graph](button);
+            // nothing while the saved view is put back; before a graph is drawn only Reload
+            if (!button || this.restoring || (!this.cy && button.dataset.graph !== 'reload')) return;
+            this[button.dataset.graph](button);
         });
         this.panel.addEventListener('click', (e) => {
             if (e.target.closest('[data-panel-close]')) this.closePanel();
@@ -227,17 +231,32 @@ export class GraphView {
     // Data
     // -----------------------------------------------------------------------
     async load() {
+        if (this.restoring) return;
+        // the last change is saved first, or it would be lost (after a conflict: the other
+        // tab's view is loaded)
+        const discard = this.state.conflict;
+        if (!discard && !(await this.state.flush())) return;
+        const before = this.state.revision;
+        const request = (this.loading = (this.loading || 0) + 1);
         this.show('Loading the graph…');
         let graph;
         try {
             graph = await this.api('graph');
-            // the saved view wants noise shown: ask again with it
-            if (graph.state?.filters?.noise && !this.state.data.filters?.noise) {
-                this.state.load(graph.state);
-                graph = await this.api('graph');
-            }
         } catch (error) {
+            if (request !== this.loading) return;
             this.show(`The graph could not be loaded (${error.message}).`);
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn-secondary pointer-events-auto';
+            retry.textContent = 'Try again';
+            retry.addEventListener('click', () => this.reload());
+            this.message.append(retry);
+            return;
+        }
+        // a newer load, or the view changed while this one was on its way
+        if (request !== this.loading) return;
+        if (!discard && (this.state.dirty || this.state.saving || this.state.revision !== before)) {
+            this.show('');
             return;
         }
         if (!this.cy) this.createCanvas();
@@ -254,8 +273,15 @@ export class GraphView {
         if (this.summaryWanted) this.showSummary(true);
         this.cy.add(this.elements(graph.nodes, graph.edges));
         this.statsData = graph.stats;
-        // the view as the analyst left it (edit.js)
-        await this.state.whileRestoring(() => this.restoreView());
+        // the view as the analyst left it (edit.js); nothing to click or press until it is back
+        this.restoring = true;
+        this.root.inert = true;
+        try {
+            await this.state.whileRestoring(() => this.restoreView());
+        } finally {
+            this.root.inert = false;
+            this.restoring = false;
+        }
         // a view saved for an older layout: kept in the new form from now on
         if (this.state.outdated) {
             this.state.outdated = false;
@@ -556,18 +582,27 @@ export class GraphView {
         // a node the analyst moved stays where they put it
         cy.on('dragfree', 'node', (e) => this.dragEnd(e.target));
         let viewportTimer;
+        // where the view is, into the saved view (also at once before a reload or leaving)
+        this.captureViewport = () => {
+            clearTimeout(viewportTimer);
+            if (!this.moved) return;
+            const pan = cy.pan();
+            const now = { zoom: +cy.zoom().toFixed(4), x: Math.round(pan.x), y: Math.round(pan.y) };
+            const before = this.state.data.viewport;
+            if (before && before.zoom === now.zoom && before.x === now.x && before.y === now.y) return;
+            this.state.change((s) => {
+                s.viewport = now;
+            });
+        };
         cy.on('viewport', () => {
             clearTimeout(viewportTimer);
-            viewportTimer = setTimeout(() => {
-                if (!this.moved) return;
-                const pan = cy.pan();
-                const now = { zoom: +cy.zoom().toFixed(4), x: Math.round(pan.x), y: Math.round(pan.y) };
-                const before = this.state.data.viewport;
-                if (before && before.zoom === now.zoom && before.x === now.x && before.y === now.y) return;
-                this.state.change((s) => {
-                    s.viewport = now;
-                });
-            }, 400);
+            if (!this.restoring) viewportTimer = setTimeout(this.captureViewport, 400);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && !this.restoring && this.moved) {
+                this.captureViewport();
+                this.state.flush({ keepalive: true });
+            }
         });
         // until the analyst pans or zooms, a new size fits the graph again
         cy.on('dragpan scrollzoom pinchzoom', () => (this.moved = true));
@@ -685,6 +720,7 @@ export class GraphView {
     }
 
     reload() {
+        this.captureViewport?.();
         this.load();
     }
 
@@ -1028,7 +1064,8 @@ export class GraphView {
 
     // record: remember it in the saved view and in undo; quiet: no animation or layout
     // (several at once while the saved view is put back)
-    async open(node, { record = false, quiet = false } = {}) {
+    // prefetched: the page of graph/expand, already asked for (restoreView)
+    async open(node, { record = false, quiet = false, prefetched = null } = {}) {
         const id = node.id();
         let added;
         if (this.stash.has(id)) {
@@ -1049,7 +1086,7 @@ export class GraphView {
             if (['lookup', 'identifier', 'card', 'fact'].includes(node.data('kind')) && !node.data('hidden')) return;
             node.data('busy', true);
             try {
-                const page = await this.api('graph/expand', { node: id });
+                const page = prefetched || (await this.api('graph/expand', { node: id }));
                 added = this.cy.add(this.elements(page.nodes, page.edges));
             } catch (error) {
                 window.showTemporaryNotification?.(`Could not open it: ${error.message}`, 'error');
@@ -1071,12 +1108,12 @@ export class GraphView {
         await this.grow(added.nodes(), node, null, { anchor: id });
     }
 
-    async loadMore(more, { record = false, quiet = false } = {}) {
+    async loadMore(more, { record = false, quiet = false, prefetched = null } = {}) {
         if (more.data('busy')) return;
         more.data('busy', true);
         let page;
         try {
-            page = await this.api('graph/expand', { node: more.id() });
+            page = prefetched || (await this.api('graph/expand', { node: more.id() }));
         } catch (error) {
             more.data('busy', false);
             window.showTemporaryNotification?.(`Could not load more: ${error.message}`, 'error');
@@ -1429,6 +1466,7 @@ export class GraphView {
             }
         if (this.panelNode !== id) return;
         this.panel.innerHTML = this.panelFrame(details.node, this.panelBody(details));
+        this.panel.querySelector('[data-panel-retry]')?.addEventListener('click', () => this.openPanel(node));
     }
 
     panelFrame(d, body) {
@@ -1488,7 +1526,9 @@ export class GraphView {
     }
 
     panelBody(details) {
-        if (details.error) return `<p class="text-red-400">Could not load the details (${esc(details.error)}).</p>`;
+        if (details.error)
+            return `<p class="text-red-400">Could not load the details (${esc(details.error)}).</p>
+                <button type="button" class="btn-secondary" data-panel-retry>Try again</button>`;
         const d = details.node;
         const section = (heading, inner) =>
             inner

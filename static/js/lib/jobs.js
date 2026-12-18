@@ -8,7 +8,8 @@ let jobPollTimer = null;
 
 let jobStatusSeen = null; // job id -> status (null until the first fetch)
 
-export async function startJob(moduleId, type, value, parentResultId = null) {
+// quiet: no notice or tray refresh of its own (several started together say it once)
+export async function startJob(moduleId, type, value, parentResultId = null, { quiet = false } = {}) {
     try {
         const response = await fetch('/api/jobs', {
             method: 'POST',
@@ -17,8 +18,10 @@ export async function startJob(moduleId, type, value, parentResultId = null) {
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
-        showTemporaryNotification(`Started ${data.job.module_name} on ${value}`, 'info');
-        refreshJobs();
+        if (!quiet) {
+            showTemporaryNotification(`Started ${data.job.module_name} on ${value}`, 'info');
+            refreshJobs();
+        }
         document.dispatchEvent(new CustomEvent('jobs:started', { detail: data.job }));
         return data.job;
     } catch (error) {

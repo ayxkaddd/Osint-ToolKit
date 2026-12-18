@@ -68,19 +68,60 @@ export const editing = {
             const node = this.cy.getElementById(id);
             if (node.length && node.data('open')) await this.fold(node, { quiet: true });
         }
-        // opened: in waves, as what they are inside of opens
-        let pending = [...s.expanded];
-        for (let wave = 0; wave < 10 && pending.length; wave++) {
+        // opened: in waves, as what they are inside of opens; the pages of a wave are asked
+        // for four at a time
+        let pending = [...new Set(s.expanded)];
+        const count = pending.length;
+        let failed = 0;
+        // what open() asks the server for (a stashed node comes back from the stash)
+        const asks = (node) =>
+            !this.stash.has(node.id()) &&
+            (node.data('kind') === 'more' ||
+                !['lookup', 'identifier', 'card', 'fact'].includes(node.data('kind')) ||
+                node.data('hidden'));
+        while (pending.length) {
+            const ready = [];
             const later = [];
             for (const id of pending) {
                 const node = this.cy.getElementById(id);
                 if (!node.length) later.push(id);
-                else if (node.data('kind') === 'more') await this.loadMore(node, { quiet: true });
-                else if (!(node.data('open') && node.outgoers('node').length)) await this.open(node, { quiet: true });
+                else if (node.data('kind') === 'more' || !(node.data('open') && node.outgoers('node').length))
+                    ready.push(node);
             }
-            if (later.length === pending.length) break;
+            if (!ready.length) break;
+            for (let i = 0; i < ready.length; i += 4) {
+                if (count > 8)
+                    this.show(`Restoring the graph · ${count - later.length - ready.length + i} of ${count}`);
+                const batch = ready.slice(i, i + 4);
+                const pages = await Promise.all(
+                    batch.map((node) =>
+                        asks(node) ? this.api('graph/expand', { node: node.id() }).catch(() => false) : null
+                    )
+                );
+                this.cy.startBatch();
+                try {
+                    for (const [j, node] of batch.entries()) {
+                        if (node.removed()) continue;
+                        if (pages[j] === false) {
+                            failed++;
+                            continue;
+                        }
+                        const options = { quiet: true, prefetched: pages[j] };
+                        if (node.data('kind') === 'more') await this.loadMore(node, options);
+                        else await this.open(node, options);
+                    }
+                } finally {
+                    this.cy.endBatch();
+                }
+            }
             pending = later;
         }
+        this.show('');
+        if (failed)
+            window.showTemporaryNotification?.(
+                `${failed} of the opened branches could not be opened again. Reload the graph to try again.`,
+                'error'
+            );
         this.applyVisibility();
     },
 
@@ -455,7 +496,14 @@ export const editing = {
     // The graph's keys, wherever the focus is while the graph is on screen: not while typing,
     // or while a dialog or a menu is open (they have their own keys)
     keysLive(e) {
-        if (!this.cy || !this.root.isConnected || this.root.closest('.hidden') || !this.root.offsetParent) return false;
+        if (
+            this.restoring ||
+            !this.cy ||
+            !this.root.isConnected ||
+            this.root.closest('.hidden') ||
+            !this.root.offsetParent
+        )
+            return false;
         const target = e.target instanceof Element ? e.target : null;
         if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return false;
         return !document.querySelector(

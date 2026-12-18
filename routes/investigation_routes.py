@@ -14,7 +14,7 @@ from services.entities import browser_regions, extract_entities, phone_suggestio
 from services.investigations.constants import TRASH_DAYS
 from services.investigations.notes import NoteConflict
 from services.investigations.transfer import CaseImportError
-from services.investigations.graph import GraphState
+from services.investigations.graph import GraphConflict, GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
     investigation_service,
@@ -346,7 +346,7 @@ def get_result_changes(investigation_id: UUID, result_id: str) -> JSONResponse:
 
 
 @router.get("/{investigation_id}/graph")
-def get_investigation_graph(investigation_id: UUID, noise: bool = False) -> JSONResponse:
+def get_investigation_graph(investigation_id: UUID, noise: Optional[bool] = None) -> JSONResponse:
     """The graph's first view: identifiers, the cards (accounts, breaches...) between them, big
     sets folded into groups (opened with /graph/expand). ``noise``: boilerplate and false positives too."""
     _require_investigation(investigation_id)
@@ -374,16 +374,20 @@ async def put_graph_state(investigation_id: UUID, request: Request) -> JSONRespo
         state = GraphState.model_validate_json(body)
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_input=False, include_context=False)) from e
-    saved = await run_in_threadpool(investigation_service.save_graph_state, investigation_id, state)
+    try:
+        saved = await run_in_threadpool(investigation_service.save_graph_state, investigation_id, state,
+                                        request.headers.get("x-graph-revision"))
+    except GraphConflict as exc:
+        raise HTTPException(status_code=409, detail="A newer graph view was saved in another tab") from exc
     return JSONResponse(content={"status": "success", "updated_at": saved["updated_at"]})
 
 
 @router.get("/{investigation_id}/graph/search")
 def search_graph(investigation_id: UUID, q: str = Query(..., min_length=1, max_length=200),
-                 noise: bool = False) -> JSONResponse:
+                 noise: bool = False, offset: int = Query(0, ge=0)) -> JSONResponse:
     """Identifiers matching ``q``, with what to open to reach the ones that are folded."""
     _require_investigation(investigation_id)
-    return JSONResponse(content=investigation_service.search_graph(investigation_id, q, noise=noise))
+    return JSONResponse(content=investigation_service.search_graph(investigation_id, q, noise=noise, offset=offset))
 
 
 @router.get("/{investigation_id}/graph/export")
