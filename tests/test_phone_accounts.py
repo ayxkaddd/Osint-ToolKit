@@ -2,6 +2,7 @@
 answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
 import json
+from urllib.parse import urlsplit
 
 from services import phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SAYS_YES, SKIPPED, Answer, Check, Health
@@ -57,7 +58,9 @@ def test_the_check_list_is_quiet():
     for check in checks:
         if check.spec:
             steps = [check.spec["request"]["url"], *[t["url"] for t in (check.spec.get("tokens") or {}).values()]]
-            assert not [u for u in steps if any(word in u.lower() for word in loud)], check.id
+            # what is asked (the path and query), not who (TrayVerify's host has "verif" in it)
+            asked = [urlsplit(u).path + "?" + urlsplit(u).query for u in steps]
+            assert not [u for u in asked if any(word in u.lower() for word in loud)], check.id
         # a known number is only a fictional one (US 555-01xx) or a public business line
         assert all(n.startswith("+1") and n[5:8] == "555" for n in check.known), check.id
 
@@ -136,6 +139,30 @@ def test_microsoft_asks_silently_with_the_number():
     assert _run(_check("microsoft"), "+13125550142", _microsoft(nobody)[0]).status == NOT_REGISTERED
     for odd in ({"ErrorHR": "8004113F"}, {"IfExistsResult": 0, "ThrottleStatus": 1}, {"IfExistsResult": 4}):
         assert _run(_check("microsoft"), "+447700900123", _microsoft(odd)[0]).status == ERROR
+
+
+def test_a_clerk_site_is_asked_for_the_number_and_names_the_masked_address():
+    def route(method, url, body, form):
+        if method == "POST":
+            return _response(200, {"response": {"status": "needs_first_factor", "supported_first_factors": [
+                {"strategy": "phone_code", "safe_identifier": "+380501234567"},
+                {"strategy": "email_code", "safe_identifier": "j***@g****.com"}]}})
+        return _response(200, {"response": {}})
+    client = FakeClient(route)
+    answer = _run(_check("evolve"), "+380501234567", client)
+    [post] = [a for a in client.asked if a["method"] == "POST"]
+    assert post["url"].startswith("https://clerk.evolve.com/v1/client/sign_ins") and post["form"] == {
+        "identifier": "+380501234567"}
+    # the client first (Clerk's per-IP budget), and nothing that prepares a code
+    assert "/v1/client?" in client.asked[0]["url"] and not any("prepare" in a["url"] for a in client.asked)
+    assert answer.status == REGISTERED
+    assert answer.details == {"Email (masked)": "j***@g****.com", "Signs in with": ["phone code", "email code"]}
+    nobody = FakeClient(lambda m, *a: _response(422, {"errors": [{"code": "form_identifier_not_found"}]})
+                        if m == "POST" else _response(200, {}))
+    assert _run(_check("evolve"), "+13125550142", nobody).status == NOT_REGISTERED
+    invalid = FakeClient(lambda m, *a: _response(422, {"errors": [{"code": "form_param_format_invalid"}]})
+                         if m == "POST" else _response(200, {}))
+    assert _run(_check("evolve"), "+15555555555", invalid).status == ERROR
 
 
 def _fake_checks(monkeypatch, tmp_path):

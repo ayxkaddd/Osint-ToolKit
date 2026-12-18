@@ -49,3 +49,41 @@ checks:
       Signs in with: lookup.modes.allowed_modes
       Data centre: data.redirect_uri
     known: ["+12025550123"]
+
+  # Clerk: POST /v1/client/sign_ins with the number as the identifier, on the instances whose
+  # /v1/environment lets a phone number sign in (attributes.phone_number.used_for_first_factor).
+  # Creating the sign-in only names the user and how they can sign in; a code goes out only on a
+  # separate prepare_first_factor call, never made. A user found by number shows the address it
+  # can send a code to, masked. Scanned 2026-12-18 over the email checks' Clerk sites and the
+  # hunt's keys: a made-up number is form_identifier_not_found on each; registered
+  # (needs_first_factor) seen on Evolve. No known numbers: no fictional one is registered.
+  - {id: cagnup, name: CagnUp, site: cagnotte.app, category: finance, clerk: {host: clerk.core.cagnotte.app, origin: "https://core.cagnotte.app"}}
+  - {id: doctonica, name: Doctonica, site: doctonica.com, category: health, clerk: {host: clerk.doctonica.com, origin: "https://clinic.doctonica.com"}}
+  - {id: doctronic, name: Doctronic, site: doctronic.ai, category: health, clerk: clerk.www.doctronic.ai}
+  - {id: evolve, name: Evolve, site: evolve.com, category: travel, clerk: clerk.evolve.com}
+  - {id: getstanley, name: Stanley, site: getstanley.ai, category: tech, clerk: clerk.getstanley.ai}
+  - {id: jackandjill, name: Jack & Jill, site: jackandjill.ai, category: work, clerk: {host: clerk.jackandjill.ai, origin: "https://app.jackandjill.ai"}}
+  - {id: myshrg, name: Southern Heritage Realty Group, site: myshrg.com, category: other, clerk: clerk.myshrg.com}
+  - {id: onebank, name: onebank, site: onebank.com.au, category: finance, clerk: clerk.onebank.com.au}
+  - {id: parsel, name: Parsel, site: parsel.app, category: tech, clerk: clerk.parsel.app}
+  - {id: playcast, name: Playcast, site: playcast.io, category: entertainment, clerk: clerk.playcast.io}
+  - {id: sobrietyhub, name: SobrietyHub, site: sobrietyhub.app, category: health, clerk: clerk.sobrietyhub.app}
+  - {id: tnsgo, name: Tennessee SGO, site: tnsgo.org, category: learning, clerk: clerk.tnsgo.org}
+  - {id: trutee, name: Trutee, site: trutee.app, category: work, clerk: clerk.trutee.app}
+  - {id: zonos, name: Zonos, site: zonos.com, category: other, clerk: clerk.zonos.com}
+  # more Clerk sites with phone sign-in, from urlscan.io's clerk.* hosts (2026-12-18), the same test
+  - {id: echoscore, name: EchoScore, site: echoscore.app, category: other, clerk: clerk.echoscore.app}
+  - {id: etabets, name: ETA Bets, site: etabets.com, category: gaming, clerk: clerk.etabets.com}
+  - {id: fredapp, name: Fred, site: fredapp.com, category: social, clerk: {host: clerk.beta.fredapp.com, origin: "https://beta.fredapp.com"}}
+  - {id: ftainsurance, name: FTA Insurance, site: ftainsurance.com.au, category: finance, clerk: {host: clerk.go.ftainsurance.com.au, origin: "https://go.ftainsurance.com.au"}}
+  - {id: gatekeepers, name: Gatekeepers, site: gatekeepers.app, category: other, clerk: clerk.gatekeepers.app}
+  - {id: driverlyfe, name: Driver Lyfe, site: lyfe.delivery, category: work, clerk: clerk.lyfe.delivery}
+  - {id: maishahealth, name: Maisha Health, site: maishahealth.dev, category: health, clerk: clerk.maishahealth.dev}
+  - {id: mindie, name: Mindie, site: mindie.com, category: work, clerk: clerk.mindie.com}
+  - {id: stateofeverything, name: State of Everything, site: stateofeverything.uk, category: social, clerk: clerk.stateofeverything.uk}
+  - {id: sunnycode, name: Garage (Sunnycode), site: sunnycode.io, category: sport, clerk: clerk.sunnycode.io}
+  - {id: trayverify, name: TrayVerify, site: tray-verify.com, category: work, clerk: clerk.tray-verify.com}
+  - {id: udoitdelivery, name: U-Do-It Gutter Delivery, site: udoitdelivery.com, category: shopping, clerk: clerk.udoitdelivery.com}
+  - {id: urgentweatheralerts, name: UrgentWeatherAlerts, site: urgentweatheralerts.org, category: news, clerk: clerk.urgentweatheralerts.org}
+  - {id: usemuse, name: Muse, site: usemuse.app, category: shopping, clerk: clerk.usemuse.app}
+  - {id: willowstories, name: Willow Stories, site: willow-stories.com, category: social, clerk: clerk.willow-stories.com}

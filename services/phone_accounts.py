@@ -93,7 +93,9 @@ def number_values(e164: str) -> dict[str, str]:
             "intl": phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
             "region": phonenumbers.region_code_for_number(number) or "",
             "md5": hashlib.md5(e164.encode()).hexdigest(), "sha256": hashlib.sha256(e164.encode()).hexdigest(),
-            "ms": str(int(time.time() * 1000)), "random": "".join(random.choices(string.ascii_lowercase, k=10))}
+            "ms": str(int(time.time() * 1000)), "random": "".join(random.choices(string.ascii_lowercase, k=10)),
+            # the providers' templates (clerk:, cognito:) are written for an address: the number in its place
+            "email": e164}
 
 
 def made_up_number() -> str:
@@ -102,6 +104,13 @@ def made_up_number() -> str:
 
 def phone_check(spec: dict[str, Any]) -> Check:
     """A YAML check, asked with the number's values; with ``countries``, only numbers from there."""
+    spec = email_accounts.expand(spec)
+    if spec.get("provider") == "clerk":
+        # a user Clerk finds by number names the address it can send a code to, masked (the
+        # phone factor is the number asked)
+        details = {k: v for k, v in spec["details"].items() if k != "Phone (masked)"}
+        spec["details"] = {"Email (masked)": "response.supported_first_factors[strategy=email_code].safe_identifier",
+                           **details}
     check = email_accounts.data_check(spec, number_values)
     countries = sorted({str(c).upper() for c in spec.get("countries") or []})
     if countries:
