@@ -33,6 +33,8 @@ export class SavedView {
         // newer one (another tab saved since, 409 = conflict)
         this.revision = 'new';
         this.conflict = false;
+        // told 'saved', 'unsaved', 'saving', 'failed' or 'conflict' (the toolbar shows it)
+        this.onStatus = () => {};
         // saving doesn't work: ask before the page is left
         window.addEventListener('beforeunload', (event) => {
             if (this.failed && this.dirty) event.preventDefault();
@@ -59,6 +61,7 @@ export class SavedView {
         }
         this.data = data;
         this.failed = this.dirty = this.conflict = false;
+        this.onStatus('saved');
     }
 
     // change((state) => ...) then save
@@ -67,6 +70,7 @@ export class SavedView {
         if (this.quiet) return;
         this.dirty = true;
         if (this.conflict) return;
+        if (!this.saving && !this.failed) this.onStatus('unsaved');
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
     }
@@ -99,6 +103,7 @@ export class SavedView {
     async drain(keepalive) {
         while (this.dirty) {
             this.dirty = false;
+            this.onStatus('saving');
             try {
                 const response = await fetch(this.url, {
                     method: 'PUT',
@@ -123,6 +128,7 @@ export class SavedView {
                 else if (!this.failed)
                     window.showTemporaryNotification?.(`The graph view was not saved (${error.message})`, 'error');
                 this.dirty = this.failed = true;
+                this.onStatus(this.conflict ? 'conflict' : 'failed');
                 clearTimeout(this.timer);
                 // tried again a few times, then with the next change
                 this.retries = (this.retries || 0) + 1;
@@ -131,6 +137,7 @@ export class SavedView {
                 return false;
             }
         }
+        this.onStatus('saved');
         return true;
     }
 

@@ -399,3 +399,13 @@ select:focus-visible {
         content-visibility: visible;
     }
 }
+
+/* Graph toolbar: the zoom and "Saved" keep their width as their text changes */
+.graph-zoom {
+    min-width: 2.75rem;
+    text-align: center;
+}
+.graph-save-status {
+    min-width: 7rem;
+    justify-content: flex-start !important;
+}

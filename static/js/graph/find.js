@@ -35,6 +35,7 @@ const KEYS = [
     ['P', 'Path between two selected nodes in the visible graph'],
     ['H', 'Hide the selected nodes'],
     ['Delete', 'Take the selected nodes off the graph'],
+    ['M  or  Ctrl+Shift+K', 'More: add, link, tidy, hidden nodes, the nodes on screen'],
     ['N', 'Add a node'],
     ['L', 'Link two nodes'],
     ['Ctrl, pressed while dragging', 'Place the node freely (no snapping)'],

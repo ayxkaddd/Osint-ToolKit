@@ -16,6 +16,40 @@ function newId(prefix) {
 }
 
 const isIdentifierType = (type) => type in (window.ENTITY_LABELS || {});
+// an identifier type, and the value has its shape (a masked j***@mail.com or +4*****74 doesn't)
+const fitsType = (type, value) => isIdentifierType(type) && !!window.pivotTypeFor(type, value);
+
+// A record's field as a node of its own: the identifier the field name or the value says
+// (masked ones too: drawn as that type, not looked up or added to the case), else a place,
+// an organisation, a date, or a note
+const SECRET_FIELD = /pass(word|wd|code)?|credential|secret|token|api.?key|cookie|session|hash|salt|\bpin\b|otp|cvv/i;
+const MASKED_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MASKED_PHONE = /^\+?[\d*•x×#.\s()-]{6,}$/i;
+function fieldType(label, value) {
+    const name = String(label).toLowerCase();
+    let type = window.pivotKeyType(label);
+    if (type === 'email' && !value.includes('@')) type = null; // "Email verified: yes"
+    if (type === 'phone' && !(MASKED_PHONE.test(value) && /\d/.test(value))) type = null;
+    if (type && /\s/.test(value) && !['name', 'phone'].includes(type)) type = null;
+    if (!type && MASKED_EMAIL.test(value)) type = 'email';
+    else if (!type && value.startsWith('+') && MASKED_PHONE.test(value) && /\d/.test(value)) type = 'phone';
+    else if (
+        !type &&
+        /^(names?|other names|names on commits|full ?name|real ?name)$/.test(name) &&
+        window.pivotTypeFor('name', value)
+    )
+        type = 'name';
+    else if (!type && /^https?:\/\/\S+$/i.test(value)) type = 'url';
+    if (type) return type;
+    if (/city|country|location|address|region|state|hometown|place|lives|based/.test(name)) return 'location';
+    if (/company|organi[sz]ation|employer|works? at|school|university|college|team/.test(name)) return 'organisation';
+    if (
+        /created|joined|registered|since|last seen|last active|birth|date|updated|breached/.test(name) &&
+        /\d/.test(value)
+    )
+        return 'event';
+    return 'note';
+}
 
 // What a node id says about the node, for nodes that aren't drawn (folded or hidden)
 function describeId(id, manualNodes) {
@@ -247,11 +281,12 @@ export const editing = {
     updateToolbar() {
         const s = this.state.data;
         const count = s.hidden.length + s.removed.length;
-        const counter = this.root.querySelector('[data-tray-count]');
-        counter.textContent = count ? String(count) : '';
-        this.root.querySelector('[data-tray-button]').title = count
-            ? `Hidden and removed nodes (${count})`
-            : 'Hidden and removed nodes (none)';
+        // the count is in the "more" menu (moreMenu, chrome.js)
+        const more = this.root.querySelector('[data-graph="moreMenu"]');
+        more.title = count
+            ? `More: add, link, tidy, ${count} hidden or removed… (M)`
+            : 'More: add, link, tidy, hidden nodes… (M)';
+        more.setAttribute('aria-label', more.title);
         this.root.querySelector('[data-graph="undo"]').disabled = !this.history.done.length;
         this.root.querySelector('[data-graph="redo"]').disabled = !this.history.undone.length;
         const web = this.layoutName() === 'web';
@@ -434,7 +469,7 @@ export const editing = {
                 icon: 'fa-pencil-alt',
                 onClick: () => this.nodeDialog({ editing: node.id() }),
             });
-            if (isIdentifierType(node.data('type')))
+            if (this.canAddToCase(node.id()))
                 items.push({
                     label: 'Add to the investigation…',
                     icon: 'fa-plus-circle',
@@ -515,6 +550,13 @@ export const editing = {
         if (!this.keysLive(e)) return;
         const mod = e.ctrlKey || e.metaKey;
         const key = e.key.toLowerCase();
+        // the toolbar's other actions (Firefox keeps Ctrl+Shift+K for its console: M there)
+        if ((key === 'm' && !mod && !e.altKey) || (mod && e.shiftKey && key === 'k')) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.moreMenu(this.root.querySelector('[data-graph="moreMenu"]'));
+            return;
+        }
         const selected = this.cy?.$('node:selected') || [];
         let handled = true;
         // Space: held and dragged it moves the graph, pressed it opens or folds (onKeyUp)
@@ -773,6 +815,143 @@ export const editing = {
             });
     },
 
+    // -----------------------------------------------------------------------
+    // A record's fields as nodes (the panel's "Add fields to the graph")
+    // -----------------------------------------------------------------------
+    // The record's facts that can be added: each with the type it would get, and why not
+    // when it can't (already added from here, or already on the graph as an identifier)
+    fieldChoices(card, details = {}) {
+        const { manual_nodes, manual_edges } = this.state.data;
+        const byId = new Map(manual_nodes.map((n) => [n.id, n]));
+        const norm = (value) => String(value).trim().toLowerCase();
+        const added = new Set(
+            manual_edges
+                .filter((e) => e.source === card.id && byId.has(e.target))
+                .map((e) => `${norm(e.label)}\n${norm(byId.get(e.target).note || byId.get(e.target).label)}`)
+        );
+        const drawn = new Set(
+            [...(details.exposed || []), ...(details.identifiers || [])].flatMap((x) =>
+                [x.value, x.display].filter(Boolean).map(norm)
+            )
+        );
+        const seen = new Set();
+        const choices = [];
+        for (const [field, raw] of card.facts || []) {
+            const label = String(field ?? '').trim();
+            const value = String(raw ?? '').trim();
+            const key = `${norm(label)}\n${norm(value)}`;
+            if (!label || !value || value.length > 5000 || SECRET_FIELD.test(label) || seen.has(key)) continue;
+            seen.add(key);
+            const type = fieldType(label, value);
+            choices.push({
+                label,
+                value,
+                type,
+                masked: isIdentifierType(type) && !fitsType(type, value),
+                why: added.has(key) ? 'Already added' : drawn.has(norm(value)) ? 'On the graph' : '',
+            });
+        }
+        return choices;
+    },
+
+    // one of the analyst's nodes that is a whole identifier (not masked)
+    canAddToCase(id) {
+        const node = this.state.data.manual_nodes.find((n) => n.id === id);
+        return !!node && fitsType(node.type, node.label);
+    },
+
+    addFieldsDialog(card, details) {
+        const choices = this.fieldChoices(card, details);
+        const options = (chosen) =>
+            `<optgroup label="Identifier">${Object.entries(window.ENTITY_LABELS || {})
+                .map(([v, l]) => `<option value="${attr(v)}" ${v === chosen ? 'selected' : ''}>${esc(l)}</option>`)
+                .join('')}</optgroup><optgroup label="Your own">${Object.entries(MANUAL_TYPES)
+                .filter(([v]) => v !== 'image')
+                .map(
+                    ([v, t]) => `<option value="${attr(v)}" ${v === chosen ? 'selected' : ''}>${esc(t.label)}</option>`
+                )
+                .join('')}</optgroup>`;
+        const rows = choices
+            .map(
+                (c, i) => `
+            <div class="flex items-start gap-3 py-2 border-b border-gray-800 last:border-0">
+                <input type="checkbox" name="pick" value="${i}" class="pick-box mt-1" aria-label="Add ${attr(c.label)}" ${c.why ? 'disabled' : ''}>
+                <div class="min-w-0 flex-1 ${c.why ? 'opacity-50' : ''}">
+                    <div class="text-xs text-gray-500">${esc(c.label)}${c.why ? ` · ${esc(c.why)}` : ''}${c.masked ? ' <span class="tag">masked</span>' : ''}</div>
+                    <div class="text-sm text-gray-200 break-all">${esc(c.value)}</div>
+                </div>
+                <select name="type${i}" aria-label="Add it as" class="field field-sm w-36 shrink-0" ${c.why ? 'disabled' : ''}>${options(c.type)}</select>
+            </div>`
+            )
+            .join('');
+        const form = this.dialog(
+            'Add fields to the graph',
+            `<p class="text-sm text-gray-400">Each one becomes a node linked to this record, as the type next to it. The saved result doesn't change.</p>
+            <div class="max-h-[55vh] overflow-y-auto custom-scrollbar pr-1">${rows}</div>`,
+            (f) =>
+                this.addFieldNodes(
+                    card.id,
+                    [...f.querySelectorAll('[name="pick"]:checked')].map((box) => ({
+                        ...choices[box.value],
+                        type: f.elements[`type${box.value}`].value,
+                    }))
+                ),
+            { submit: 'Add' }
+        );
+        const submit = form.querySelector('[type="submit"]');
+        const count = () => {
+            const n = form.querySelectorAll('[name="pick"]:checked').length;
+            submit.disabled = !n;
+            submit.textContent = n ? `Add ${n}` : 'Add';
+        };
+        // choosing a type ticks the field
+        form.addEventListener('change', (e) => {
+            const select = e.target.closest('select');
+            if (select) select.parentElement.querySelector('[name="pick"]').checked = true;
+            count();
+        });
+        count();
+    },
+
+    // One node per field, linked from the record by the field's name; one step of undo
+    addFieldNodes(source, fields) {
+        const s = this.state.data;
+        if (!fields.length) throw new Error('Tick the fields to add');
+        if (!this.cy.getElementById(source).length) throw new Error('The record is no longer on the graph');
+        if (s.manual_nodes.length + fields.length > 1000 || s.manual_edges.length + fields.length > 2000)
+            throw new Error('A graph holds up to 1,000 nodes and 2,000 links of your own');
+        const nodes = fields.map(({ type, value }) => ({
+            id: newId('m:'),
+            type,
+            label: value.length <= 200 ? value : [...value].slice(0, 199).join('') + '…',
+            note: value.length > 200 ? value : '',
+        }));
+        const edges = fields.map(({ label }, i) => ({
+            id: newId('l:'),
+            source,
+            target: nodes[i].id,
+            label: label.slice(0, 200),
+        }));
+        const apply = () => {
+            this.state.change((state) => {
+                state.manual_nodes.push(...nodes);
+                state.manual_edges.push(...edges);
+            });
+            this.cy.batch(() => {
+                this.cy.add(nodes.map((n) => ({ group: 'nodes', data: this.nodeData({ ...n, kind: 'manual' }) })));
+                this.attachManualEdges();
+            });
+            this.updateStats();
+            return this.relayout({ anchor: source, grown: new Set(nodes.map((n) => n.id)) });
+        };
+        const undo = () => {
+            for (const node of nodes) this.deleteManualNode(node.id, { record: false });
+            return this.relayout({ anchor: source });
+        };
+        this.history.push({ undo, redo: apply });
+        return apply();
+    },
+
     deleteManualNode(id, { record = true } = {}) {
         const s = this.state.data;
         const node = s.manual_nodes.find((n) => n.id === id);
@@ -827,7 +1006,8 @@ export const editing = {
     // -----------------------------------------------------------------------
     // Dialogs: a node (new or the analyst's own), a link's label
     // -----------------------------------------------------------------------
-    dialog(title, body, onSubmit) {
+    // submit: the button's label; onSubmit null: no button (Close only)
+    dialog(title, body, onSubmit, { submit = 'Save' } = {}) {
         document.getElementById('graphDialog')?.remove();
         const before = document.activeElement;
         const overlay = document.createElement('div');
@@ -844,8 +1024,8 @@ export const editing = {
                 ${body}
                 <p data-dialog-error class="hidden text-sm text-red-400"></p>
                 <div class="flex justify-end gap-3 pt-3 border-t border-gray-800">
-                    <button type="button" data-dialog-close class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg">Cancel</button>
-                    <button type="submit" class="px-5 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-medium rounded-lg">Save</button>
+                    <button type="button" data-dialog-close class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg">${onSubmit ? 'Cancel' : 'Close'}</button>
+                    ${onSubmit ? `<button type="submit" class="px-5 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-medium rounded-lg">${esc(submit)}</button>` : ''}
                 </div>
             </form>`;
         const close = () => {
@@ -864,6 +1044,7 @@ export const editing = {
         });
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!onSubmit) return;
             const error = form.querySelector('[data-dialog-error]');
             const submit = form.querySelector('[type="submit"]');
             submit.disabled = true;
