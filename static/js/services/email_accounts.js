@@ -221,11 +221,55 @@ window.loadResultIntoView = (data) => {
         (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }))
     );
     emailAccountsEls.input.value = emailAccounts.subject;
+    clearPhoneAccountSuggestions();
     showEmailAccounts();
 };
 
+const phoneAccountsSuggestions = document.getElementById('phoneAccountsSuggestions');
+let phoneAccountsSuggestionRequest;
+
+function clearPhoneAccountSuggestions() {
+    phoneAccountsSuggestionRequest?.abort();
+    if (phoneAccountsSuggestions) phoneAccountsSuggestions.replaceChildren();
+}
+
+if (phoneAccountsSuggestions) {
+    emailAccountsEls.input.addEventListener('input', clearPhoneAccountSuggestions);
+    phoneAccountsSuggestions.addEventListener('click', (event) => {
+        const choice = event.target.closest('[data-lookup-suggest]');
+        if (!choice) return;
+        emailAccountsEls.input.value = choice.dataset.lookupSuggest;
+        emailAccountsEls.input.dispatchEvent(new Event('input', { bubbles: true }));
+        emailAccountsEls.input.focus();
+    });
+}
+
+async function suggestPhoneAccountNumbers(number) {
+    const request = new AbortController();
+    phoneAccountsSuggestionRequest = request;
+    let suggestions = [];
+    try {
+        const response = await fetch(`/api/lookup/detect?q=${encodeURIComponent(number)}`, { signal: request.signal });
+        if (response.ok) suggestions = (await response.json()).suggestions || [];
+    } catch (error) {
+        // The country-code hint is still available if suggestions could not be loaded.
+    } finally {
+        if (phoneAccountsSuggestionRequest === request) phoneAccountsSuggestionRequest = null;
+    }
+    if (request.signal.aborted || emailAccountsEls.input.value.trim() !== number) return;
+    if (suggestions.length) phoneAccountsSuggestions.innerHTML = phoneSuggestionsHtml(suggestions);
+    else showTemporaryNotification(accountsPage.invalid, 'error');
+}
+
 emailAccountsEls.form.addEventListener('submit', (event) => {
     event.preventDefault();
+    const subject = emailAccountsEls.input.value.trim();
+    if (!subject || emailAccounts.running) return;
+    clearPhoneAccountSuggestions();
+    if (phoneAccountsSuggestions && !/^(\+|00)/.test(subject)) {
+        suggestPhoneAccountNumbers(subject);
+        return;
+    }
     runEmailAccounts();
 });
 
