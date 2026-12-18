@@ -161,6 +161,60 @@ async def aliexpress(e164: str, http: BrowserClient) -> Answer:
     return await email_accounts.aliexpress(e164, http)
 
 
+def _seen(status: Any) -> Optional[str]:
+    """A Telegram user's last seen, as their privacy lets others see it."""
+    name = type(status).__name__ if status is not None else ""
+    if name == "UserStatusOnline":
+        return "online"
+    if name == "UserStatusOffline" and getattr(status, "was_online", None):
+        return status.was_online.strftime("%Y-%m-%d %H:%M UTC")
+    return {"UserStatusRecently": "recently", "UserStatusLastWeek": "within a week",
+            "UserStatusLastMonth": "within a month"}.get(name)
+
+
+async def telegram(e164: str, http: BrowserClient) -> Answer:
+    """With the operator's Telegram session (the one Funstat and VK history use), the account a number
+    belongs to, by contacts.resolvePhone: what a t.me/+<number> link resolves to. Nothing is added to
+    the operator's contacts and nothing reaches the person. Telegram answers only for accounts whose
+    "who can find me by my number" allows everybody, so no answer is "couldn't tell", never "not
+    registered"."""
+    from utils import telegram_client
+    if not telegram_client.is_configured():
+        return Answer(SKIPPED, "Needs Telegram: set TG_API_ID and TG_API_HASH in Settings and log in")
+    try:
+        client = await telegram_client.ensure_connected()
+    except telegram_client.TelegramNotAuthorized:
+        return Answer(SKIPPED, "Telegram isn't logged in (open the Telegram login page)")
+    from telethon import errors
+    from telethon.tl.functions.contacts import ResolvePhoneRequest
+    try:
+        resolved = await client(ResolvePhoneRequest(phone=e164.lstrip("+")))
+    except errors.PhoneNotOccupiedError:
+        raise CheckError("No Telegram account found: none on this number, or its owner lets only "
+                         "contacts find them by number") from None
+    except errors.FloodWaitError as e:
+        raise CheckError(f"Telegram is limiting number lookups: try again in {max(1, e.seconds // 60)} min") from None
+    except errors.RPCError as e:
+        raise CheckError(f"Telegram didn't answer ({e.__class__.__name__})") from None
+    user = next((u for u in resolved.users or [] if getattr(u, "id", None) == getattr(resolved.peer, "user_id", None)),
+                (resolved.users or [None])[0])
+    if user is None:
+        raise CheckError("Telegram answered without an account")
+    usernames = [u.username for u in getattr(user, "usernames", None) or [] if getattr(u, "username", None)]
+    username = user.username or (usernames[0] if usernames else None)
+    details = {
+        "Name": " ".join(p for p in (user.first_name, user.last_name) if p) or None,
+        "Username": username, "Other usernames": [u for u in usernames if u != username] or None,
+        "User ID": str(user.id), "Last seen": _seen(user.status),
+        "Profile photo": True if getattr(user, "photo", None) else None,
+        "Premium": True if getattr(user, "premium", False) else None,
+        "Verified": True if getattr(user, "verified", False) else None,
+        "Bot": True if getattr(user, "bot", False) else None,
+        "Marked as scam": True if getattr(user, "scam", False) or getattr(user, "fake", False) else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url=f"https://t.me/{username}" if username else None)
+
+
 async def teams(e164: str, http: BrowserClient) -> Answer:
     """With the operator's personal Teams session (TEAMS_TOKEN + TEAMS_SKYPE_TOKEN, teams.live.com),
     Teams' "new chat" people search by number: the name and account behind it. A directory lookup:
@@ -202,6 +256,11 @@ async def teams(e164: str, http: BrowserClient) -> Answer:
 
 
 CODE_CHECKS = [
+    Check("telegram", "Telegram", "telegram.org", "communication", "signin", telegram, direct=True, self_test=False,
+          returns="Name, username, user ID, last seen, premium, verified",
+          needs="The Telegram session (TG_API_ID, TG_API_HASH and the Telegram login)",
+          note="contacts.resolvePhone with the operator's session (a t.me/+number link); only accounts that "
+               "let everybody find them by number answer, so no answer is couldn't tell"),
     Check("teams", "Microsoft Teams", "teams.live.com", "work", "signin", teams, direct=True, self_test=False,
           returns="Name, sign-in address, account kind",
           needs="TEAMS_TOKEN and TEAMS_SKYPE_TOKEN (a personal Teams session)",

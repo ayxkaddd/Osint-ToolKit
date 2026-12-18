@@ -3,10 +3,11 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 131 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 132 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Telegram](https://telegram.org) | `telegram` | Code (sign-in step) | Name, username, user ID, last seen, premium, verified | contacts.resolvePhone with the operator's session (a t.me/+number link); only accounts that let everybody find them by number answer, so no answer is couldn't tell |
 | [BabeChat (Eleven)](https://babechat.ai) | `babechat` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [HMU](https://hmu.co) | `hmu` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Lovie](https://lovie.co) | `lovie` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

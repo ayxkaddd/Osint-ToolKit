@@ -186,6 +186,40 @@ def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
     assert _run(_check("teams"), "+13125550142", nobody).status == SKIPPED
 
 
+def test_telegram_resolves_the_number_without_touching_contacts(monkeypatch):
+    from telethon import errors
+    from telethon.tl.functions.contacts import ResolvePhoneRequest
+    from telethon.tl.types import PeerUser, User, UserStatusRecently, Username
+
+    from utils import telegram_client
+
+    asked = []
+
+    class Client:
+        async def __call__(self, request):
+            asked.append(request)
+            if request.phone == "13125550142":
+                raise errors.PhoneNotOccupiedError(request)
+            user = User(id=42, first_name="Jane", last_name="Doe", username=None, premium=True,
+                        status=UserStatusRecently(), usernames=[Username("jdoe", active=True), Username("jane", active=True)])
+            return type("Resolved", (), {"peer": PeerUser(42), "users": [user], "chats": []})()
+
+    async def connected(require_authorized=True):
+        return Client()
+    monkeypatch.setattr(telegram_client, "is_configured", lambda: True)
+    monkeypatch.setattr(telegram_client, "ensure_connected", connected)
+    answer = _run(_check("telegram"), "+380501234567", None)
+    assert [type(r) for r in asked] == [ResolvePhoneRequest] and asked[0].phone == "380501234567"
+    assert answer.status == REGISTERED and answer.url == "https://t.me/jdoe"
+    assert answer.details == {"Name": "Jane Doe", "Username": "jdoe", "Other usernames": ["jane"], "User ID": "42",
+                              "Last seen": "recently", "Premium": True}
+    # no answer: nobody there, or hidden by the owner's privacy
+    hidden = _run(_check("telegram"), "+13125550142", None)
+    assert hidden.status == ERROR and "privacy" not in hidden.reason and "contacts" in hidden.reason
+    monkeypatch.setattr(telegram_client, "is_configured", lambda: False)
+    assert _run(_check("telegram"), "+380501234567", None).status == SKIPPED
+
+
 # The data checks' answers, recorded live and pruned to what each check's rules read
 RECORDED = json.loads((Path(__file__).parent / "data" / "phone_check_answers.json").read_text(encoding="utf-8"))
 
