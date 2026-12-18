@@ -87,3 +87,56 @@ checks:
   - {id: urgentweatheralerts, name: UrgentWeatherAlerts, site: urgentweatheralerts.org, category: news, clerk: clerk.urgentweatheralerts.org}
   - {id: usemuse, name: Muse, site: usemuse.app, category: shopping, clerk: clerk.usemuse.app}
   - {id: willowstories, name: Willow Stories, site: willow-stories.com, category: social, clerk: clerk.willow-stories.com}
+
+  # Email accounts checks that take a number too: each asked with a made-up number (not
+  # registered) and with numbers testers use (registered), 2026-12-18
+  # Flipkart's login status before it offers a code or a password (generating the code is a
+  # separate call): VERIFIED / NOT_VERIFIED / BLOCKED, NOT_FOUND, GUEST (a guest checkout).
+  - id: flipkart
+    name: Flipkart
+    site: flipkart.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://2.rome.api.flipkart.com/api/6/user/signup/status
+      json: {loginId: ["{e164}"], supportAllStates: true}
+      headers:
+        X-User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 FKUA/website/42/website/Desktop
+        Origin: https://www.flipkart.com
+        Referer: https://www.flipkart.com/
+    registered:
+      - {contains: '":"NOT_VERIFIED"'}
+      - {contains: '":"VERIFIED"'}
+      - {contains: '":"BLOCKED"'}
+    not_registered: {contains: '":"NOT_FOUND"'}
+    unclear:
+      - {contains: '":"GUEST"', say: Flipkart knows this number only from a guest checkout, not an account}
+  # JioSaavn's app API: a phone sign-in's account is kept under the number in E.164, which
+  # isRegisteredEmail finds (the same call as the email check's)
+  - id: jiosaavn
+    name: JioSaavn
+    site: jiosaavn.com
+    category: music
+    method: signup
+    request:
+      method: POST
+      url: https://www.saavn.com/api.php
+      form: {__call: user.isRegisteredEmail, _format: json, ctx: android, api_version: "4", app_version: 10.7.1, email: "{e164}"}
+    registered: {json: status, equals: true}
+    not_registered: {json: status, equals: false}
+  # Femometer's app asks which server holds an account before signing in: by address or by
+  # country code and number
+  - id: femometer
+    name: Femometer
+    site: femometer.com
+    category: health
+    method: signin
+    request:
+      method: GET
+      url: https://api.femometer.com/v1/user_location
+      query: {country_code: "{cc}", phone_no: "{nsn}", email: "", app_flag: "1", language: "2", localTimezone: UTC,
+              app_version: 5.43.5(4260), platform_type: "1", isGooglePlay: "true"}
+    registered: {json: userId, gt: 0}
+    not_registered: {json: userId, equals: 0}
+    details: {User ID: userId, Server: url}

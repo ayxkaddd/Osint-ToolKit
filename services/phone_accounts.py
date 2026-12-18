@@ -154,7 +154,17 @@ async def microsoft(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def aliexpress(e164: str, http: BrowserClient) -> Answer:
+    """AliExpress's login "next step" (email_accounts.aliexpress) with the number as the passport:
+    log in (an account) or register (none). The code it sends an account is a separate call."""
+    return await email_accounts.aliexpress(e164, http)
+
+
 CODE_CHECKS = [
+    Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
+          returns="Registered or not",
+          note="AliExpress's login next step with the number (LOGIN or REGISTER); the code it sends is a "
+               "separate call, never made"),
     Check("microsoft", "Microsoft", "microsoft.com", "email", "signin", microsoft, steps=True,
           returns="The sign-in address when Microsoft shows it (masked or not), how the account signs in",
           note="A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's "

@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 31 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 35 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -15,14 +15,18 @@ The Phone accounts module (`/phone-accounts`) asks 31 sites whether a phone numb
 | [ETA Bets](https://etabets.com) | `etabets` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Doctonica](https://doctonica.com) | `doctonica` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Doctronic](https://doctronic.ai) | `doctronic` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Femometer](https://femometer.com) | `femometer` | Sign-in step | User ID, Server |  |
 | [Maisha Health](https://maishahealth.dev) | `maishahealth` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [SobrietyHub](https://sobrietyhub.app) | `sobrietyhub` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Tennessee SGO](https://tnsgo.org) | `tnsgo` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [JioSaavn](https://jiosaavn.com) | `jiosaavn` | Sign-up form | Registered or not |  |
 | [UrgentWeatherAlerts](https://urgentweatheralerts.org) | `urgentweatheralerts` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [EchoScore](https://echoscore.app) | `echoscore` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Gatekeepers](https://gatekeepers.app) | `gatekeepers` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Southern Heritage Realty Group](https://myshrg.com) | `myshrg` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [AliExpress](https://aliexpress.com) | `aliexpress` | Code (sign-in step) | Registered or not | AliExpress's login next step with the number (LOGIN or REGISTER); the code it sends is a separate call, never made |
+| [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
 | [Muse](https://usemuse.app) | `usemuse` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [U-Do-It Gutter Delivery](https://udoitdelivery.com) | `udoitdelivery` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Fred](https://fredapp.com) | `fredapp` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

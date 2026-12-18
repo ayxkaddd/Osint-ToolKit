@@ -2,6 +2,7 @@
 answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from services import phone_accounts
@@ -163,6 +164,22 @@ def test_a_clerk_site_is_asked_for_the_number_and_names_the_masked_address():
     invalid = FakeClient(lambda m, *a: _response(422, {"errors": [{"code": "form_param_format_invalid"}]})
                          if m == "POST" else _response(200, {}))
     assert _run(_check("evolve"), "+15555555555", invalid).status == ERROR
+
+
+# The data checks' answers, recorded live and pruned to what each check's rules read
+RECORDED = json.loads((Path(__file__).parent / "data" / "phone_check_answers.json").read_text(encoding="utf-8"))
+
+
+def test_each_data_check_reads_the_answers_its_site_gave():
+    for check in phone_accounts.all_checks():
+        if not check.spec or check.spec.get("tokens"):
+            continue
+        recorded = RECORDED["_clerk" if check.spec.get("provider") == "clerk" else check.id]
+        for expected, (status, body) in ((REGISTERED, recorded["registered"]),
+                                         (NOT_REGISTERED, recorded["not_registered"])):
+            client = FakeClient(lambda m, url, *a, s=status, b=body: _response(s, b) if url.startswith(
+                check.spec["request"]["url"].split("{")[0]) else _response(200, {}))
+            assert _run(check, "+380501234567", client).status == expected, (check.id, expected)
 
 
 def _fake_checks(monkeypatch, tmp_path):
