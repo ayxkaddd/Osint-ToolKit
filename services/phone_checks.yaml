@@ -88,6 +88,41 @@ checks:
   - {id: usemuse, name: Muse, site: usemuse.app, category: shopping, clerk: clerk.usemuse.app}
   - {id: willowstories, name: Willow Stories, site: willow-stories.com, category: social, clerk: clerk.willow-stories.com}
 
+  # more from the same urlscan.io sweep, its next pages (2026-12-18)
+  - {id: gimmedelivery, name: "Gimme Delivery", site: gimmedelivery.com, category: shopping, clerk: {host: clerk.app.gimmedelivery.com, origin: "https://app.gimmedelivery.com"}}
+  - {id: archival, name: "Archival", site: archival.dev, category: other, clerk: clerk.archival.dev}
+  - {id: authentichain, name: "Authentichain", site: authentichain.io, category: other, clerk: clerk.authentichain.io}
+  - {id: ballysports, name: "Bally Sports Live", site: ballysports.com, category: sport, clerk: clerk.ballysports.com}
+  - {id: builtbyfoundry, name: "Foundry", site: builtbyfoundry.io, category: other, clerk: clerk.builtbyfoundry.io}
+  - {id: d1performancetraining, name: "D1 Performance", site: d1performancetraining.com, category: other, clerk: clerk.d1performancetraining.com}
+  - {id: dboy, name: "Dboy", site: dboy.ai, category: other, clerk: clerk.dboy.ai}
+  - {id: fildelivery, name: "FIL Delivery", site: fildelivery.com, category: shopping, clerk: clerk.fildelivery.com}
+  - {id: graphitelab, name: "The Graphite Lab", site: graphitelab.ai, category: other, clerk: clerk.graphitelab.ai}
+  - {id: hairlinematters, name: "Hairline Matters", site: hairlinematters.com, category: other, clerk: clerk.hairlinematters.com}
+  - {id: hellonavi, name: "NAVi", site: hello-navi.com, category: other, clerk: clerk.hello-navi.com}
+  - {id: indyroofandrestoration, name: "Indy Roof Unified", site: indyroofandrestoration.com, category: other, clerk: clerk.indyroofandrestoration.com}
+  - {id: leadhive, name: "LeadHive", site: leadhive.se, category: other, clerk: clerk.leadhive.se}
+  - {id: licensedtoglow, name: "Licensed To Glow", site: licensedtoglow.com, category: other, clerk: clerk.licensedtoglow.com}
+  - {id: luciafieldwork, name: "Lucia Fieldwork", site: luciafieldwork.ai, category: other, clerk: clerk.luciafieldwork.ai}
+  - {id: luvl, name: "Luvl", site: luvl.app, category: dating, clerk: clerk.luvl.app}
+  - {id: maceinnovations, name: "Fabric (Mace Innovations)", site: maceinnovations.com, category: other, clerk: clerk.maceinnovations.com}
+  - {id: magicstory, name: "Magic Story", site: magicstory.com, category: other, clerk: clerk.magicstory.com}
+  - {id: meddado, name: "Meddado", site: meddado.net, category: other, clerk: clerk.meddado.net}
+  - {id: omobl, name: "Omobl", site: omobl.com, category: other, clerk: clerk.omobl.com}
+  - {id: altapestcontrol, name: "Alta Pest Control (staff hub)", site: altapestcontrol.com, category: work, clerk: {host: clerk.ops.altapestcontrol.com, origin: "https://ops.altapestcontrol.com"}}
+  - {id: takiregnskappartner, name: "Taki Regnskap (partners)", site: takiregnskap.no, category: other, clerk: {host: clerk.partner.takiregnskap.no, origin: "https://partner.takiregnskap.no"}}
+  - {id: postscore, name: "PostScore", site: postscore.me, category: other, clerk: clerk.postscore.me}
+  - {id: prontocharge, name: "Pronto Charge", site: prontocharge.it, category: other, clerk: clerk.prontocharge.it}
+  - {id: rememberlabs, name: "Remember Labs", site: rememberlabs.com, category: other, clerk: clerk.rememberlabs.com}
+  - {id: shopsafe, name: "ShopSafe Alert", site: shopsafe.io, category: shopping, clerk: clerk.shopsafe.io}
+  - {id: softseguros, name: "Softseguros", site: softseguros.com, category: finance, clerk: clerk.softseguros.com}
+  - {id: staffnb, name: "StaffNB", site: staffnb.com, category: work, clerk: clerk.staffnb.com}
+  - {id: staytrustead, name: "Trustead", site: staytrustead.com, category: other, clerk: clerk.staytrustead.com}
+  - {id: studia, name: "Studia", site: studia.io, category: other, clerk: clerk.studia.io}
+  - {id: takiregnskap, name: "Taki Regnskap", site: takiregnskap.no, category: finance, clerk: clerk.takiregnskap.no}
+  - {id: thesmlt, name: "SMLT Food Trucks", site: thesmlt.com, category: food, clerk: clerk.thesmlt.com}
+  - {id: vettrack, name: "VetTrack", site: vettrack.uk, category: other, clerk: clerk.vettrack.uk}
+
   # Email accounts checks that take a number too: each asked with a made-up number (not
   # registered) and with numbers testers use (registered), 2026-12-18
   # Flipkart's login status before it offers a code or a password (generating the code is a

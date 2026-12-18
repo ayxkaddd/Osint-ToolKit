@@ -318,6 +318,9 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check: a made-up number, then its known ones."""
     email_accounts.SELF_TESTING.set(True)
     fake = await _ask(check, made_up_number(), http)
+    if fake.status == REGISTERED:
+        # testers sign up with 555 numbers too (Zoho has some): one more before calling it a liar
+        fake = await _ask(check, made_up_number(), http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
     known = None

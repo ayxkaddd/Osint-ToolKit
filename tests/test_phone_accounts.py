@@ -220,6 +220,21 @@ def test_telegram_resolves_the_number_without_touching_contacts(monkeypatch):
     assert _run(_check("telegram"), "+380501234567", None).status == SKIPPED
 
 
+def test_one_made_up_number_someone_registered_doesnt_make_a_check_a_liar():
+    answers = iter([Answer(REGISTERED), Answer(NOT_REGISTERED)])
+
+    async def some(number, http):
+        return next(answers)
+
+    async def always(number, http):
+        return Answer(REGISTERED)
+
+    def selftest(run):
+        return asyncio.run(phone_accounts.test_check(Check("x", "X", "x.test", "other", "signin", run), None))
+    assert selftest(some)["status"] != SAYS_YES
+    assert selftest(always)["status"] == SAYS_YES
+
+
 # The data checks' answers, recorded live and pruned to what each check's rules read
 RECORDED = json.loads((Path(__file__).parent / "data" / "phone_check_answers.json").read_text(encoding="utf-8"))
 
