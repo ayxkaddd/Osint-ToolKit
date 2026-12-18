@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 127 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 128 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -123,6 +123,7 @@ The Phone accounts module (`/phone-accounts`) asks 127 sites whether a phone num
 | [Jack & Jill](https://jackandjill.ai) | `jackandjill` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Kontempo](https://kontempo.io) | `kontempo` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Lawdie](https://lawdie.ai) | `lawdie` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Microsoft Teams](https://teams.live.com) | `teams` | Code (sign-in step) | Name, sign-in address, account kind | Teams' people search by number with the operator's personal Teams session |
 | [Mindie](https://mindie.com) | `mindie` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [MyGuardForce](https://myguardforce.com) | `myguardforce` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [NCDS 360](https://ncds360.com) | `ncds360` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

@@ -33,6 +33,7 @@ Run from the command line: python -m services.phone_accounts check +NUMBER [CHEC
 """
 import asyncio
 import hashlib
+import json
 import logging
 import random
 import re
@@ -160,7 +161,51 @@ async def aliexpress(e164: str, http: BrowserClient) -> Answer:
     return await email_accounts.aliexpress(e164, http)
 
 
+async def teams(e164: str, http: BrowserClient) -> Answer:
+    """With the operator's personal Teams session (TEAMS_TOKEN + TEAMS_SKYPE_TOKEN, teams.live.com),
+    Teams' "new chat" people search by number: the name and account behind it. A directory lookup:
+    nothing reaches the person, no chat is started. A work account's search (externalsearchv3)
+    takes addresses only."""
+    token = email_accounts._teams_token(email_accounts.get_setting("TEAMS_TOKEN"))
+    skype = email_accounts._bearer(email_accounts.get_setting("TEAMS_SKYPE_TOKEN"))
+    if not token or not skype:
+        return Answer(SKIPPED, "Needs a personal Teams session: TEAMS_TOKEN and TEAMS_SKYPE_TOKEN from "
+                               "teams.live.com (Settings, Email accounts)")
+    origin = "https://teams.live.com"
+    headers = {"Authorization": f"Bearer {token}", "x-skypetoken": skype, "Accept": "application/json",
+               "ms-ic3-product": "tfl", "ms-ic3-additional-product": "Sfl", "Origin": origin, "Referer": origin + "/"}
+    response = await http.request("POST", email_accounts.TEAMS_LIVE_SEARCH, json={"emails": [], "phones": [e164]},
+                                  headers=headers)
+    if response.status_code == 401:
+        raise CheckError("Your Teams token has expired (they last about a day): copy a new one into "
+                         "TEAMS_TOKEN in Settings")
+    if response.status_code != 200:
+        raise email_accounts._unexpected(response, "Teams")
+    try:
+        users = json.loads(response.text)
+    except ValueError:
+        raise email_accounts._unexpected(response, "Teams") from None
+    found = (next(iter(users.values()), None) if len(users) == 1 else users.get(e164)) if isinstance(users, dict) else None
+    found = found if isinstance(found, dict) else {}
+    if found.get("status") not in ("Success", "NotFound"):
+        raise CheckError(f"Teams couldn't search ({found.get('status') or 'no answer'}): copy a new "
+                         "TEAMS_SKYPE_TOKEN (x-skypetoken, it lasts 8 hours) into Settings")
+    profiles = [u for u in found.get("userProfiles") or [] if isinstance(u, dict)]
+    if not profiles:
+        return Answer(NOT_REGISTERED)
+    user = profiles[0]
+    name = user.get("displayName") or " ".join(str(user[k]) for k in ("givenName", "surname") if user.get(k))
+    upn = str(user.get("userPrincipalName") or user.get("email") or "")
+    details = {"Name": name or None, "Email": upn if "@" in upn else None, "Account": user.get("type"),
+               "Object ID": user.get("objectId"), "Picture": user.get("imageUri")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
 CODE_CHECKS = [
+    Check("teams", "Microsoft Teams", "teams.live.com", "work", "signin", teams, direct=True, self_test=False,
+          returns="Name, sign-in address, account kind",
+          needs="TEAMS_TOKEN and TEAMS_SKYPE_TOKEN (a personal Teams session)",
+          note="Teams' people search by number with the operator's personal Teams session"),
     Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
           returns="Registered or not",
           note="AliExpress's login next step with the number (LOGIN or REGISTER); the code it sends is a "

@@ -166,6 +166,24 @@ def test_a_clerk_site_is_asked_for_the_number_and_names_the_masked_address():
     assert _run(_check("evolve"), "+15555555555", invalid).status == ERROR
 
 
+def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
+    settings = {"TEAMS_TOKEN": "Bearer T1", "TEAMS_SKYPE_TOKEN": "S1"}
+    monkeypatch.setattr(phone_accounts.email_accounts, "get_setting", lambda key: settings.get(key))
+    found = {"+380501234567": {"status": "Success", "userProfiles": [
+        {"displayName": "Jane Doe", "email": "jane@outlook.test", "type": "Federated", "objectId": "oid-1"}]}}
+    client = FakeClient(lambda *a: _response(200, found))
+    answer = _run(_check("teams"), "+380501234567", client)
+    [asked] = client.asked
+    assert asked["json"] == {"emails": [], "phones": ["+380501234567"]}
+    assert asked["headers"]["x-skypetoken"] == "S1" and asked["headers"]["Authorization"] == "Bearer T1"
+    assert answer.status == REGISTERED and answer.details == {
+        "Name": "Jane Doe", "Email": "jane@outlook.test", "Account": "Federated", "Object ID": "oid-1"}
+    nobody = FakeClient(lambda *a: _response(200, {"+13125550142": {"status": "NotFound", "userProfiles": []}}))
+    assert _run(_check("teams"), "+13125550142", nobody).status == NOT_REGISTERED
+    settings.pop("TEAMS_SKYPE_TOKEN")
+    assert _run(_check("teams"), "+13125550142", nobody).status == SKIPPED
+
+
 # The data checks' answers, recorded live and pruned to what each check's rules read
 RECORDED = json.loads((Path(__file__).parent / "data" / "phone_check_answers.json").read_text(encoding="utf-8"))
 
