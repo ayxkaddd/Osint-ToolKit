@@ -1,19 +1,137 @@
 {
  "_note": "Answers each site gave when its check was added (December 2026), pruned to what the check's rules read: never names or profiles. _clerk is every Clerk site's (one engine). A check with tokens is tested on its own in test_phone_accounts.py.",
  "_clerk": {
-  "registered": [200, {"response": {"status": "needs_first_factor"}}],
-  "not_registered": [422, {"errors": [{"code": "form_identifier_not_found"}]}]
+  "registered": [
+   200,
+   {
+    "response": {
+     "status": "needs_first_factor"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": [
+     {
+      "code": "form_identifier_not_found"
+     }
+    ]
+   }
+  ]
  },
  "flipkart": {
-  "registered": [200, "{\"RESPONSE\":{\"message\":\"Account details\",\"userDetails\":{\"+919876543210\":\"VERIFIED\"}}}"],
-  "not_registered": [200, "{\"RESPONSE\":{\"message\":\"Account details\",\"userDetails\":{\"+12125550142\":\"NOT_FOUND\"}}}"]
+  "registered": [
+   200,
+   "{\"RESPONSE\":{\"message\":\"Account details\",\"userDetails\":{\"+919876543210\":\"VERIFIED\"}}}"
+  ],
+  "not_registered": [
+   200,
+   "{\"RESPONSE\":{\"message\":\"Account details\",\"userDetails\":{\"+12125550142\":\"NOT_FOUND\"}}}"
+  ]
  },
  "jiosaavn": {
-  "registered": [200, {"status": true}],
-  "not_registered": [200, {"status": false}]
+  "registered": [
+   200,
+   {
+    "status": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": false
+   }
+  ]
  },
  "femometer": {
-  "registered": [200, {"userLocation": 1, "url": "api.bongmi.com", "userId": 1000}],
-  "not_registered": [200, {"userLocation": 0, "url": "", "userId": 0}]
+  "registered": [
+   200,
+   {
+    "userLocation": 1,
+    "url": "api.bongmi.com",
+    "userId": 1000
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userLocation": 0,
+    "url": "",
+    "userId": 0
+   }
+  ]
+ },
+ "arbys": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "idpCustomerId": "c-1",
+      "firstName": "J",
+      "lastName": "D"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorMessage": "Customer Account does not exist",
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "buffalowildwings": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "idpCustomerId": "c-1",
+      "firstName": "J",
+      "lastName": "D"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorMessage": "Customer Account does not exist",
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "timesinternet": {
+  "registered": [
+   200,
+   {
+    "code": 200,
+    "data": {
+     "statusCode": 212,
+     "status": "VERIFIED_MOBILE"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "code": 200,
+    "data": {
+     "statusCode": 214,
+     "status": "UNREGISTERED_MOBILE"
+    }
+   }
+  ]
  }
 }

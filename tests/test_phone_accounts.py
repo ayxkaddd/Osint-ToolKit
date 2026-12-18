@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import phonenumbers
+
 from services import phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SAYS_YES, SKIPPED, Answer, Check, Health
 from services.investigations.cards import build_cards
@@ -197,7 +199,11 @@ def test_each_data_check_reads_the_answers_its_site_gave():
                                          (NOT_REGISTERED, recorded["not_registered"])):
             client = FakeClient(lambda m, url, *a, s=status, b=body: _response(s, b) if url.startswith(
                 check.spec["request"]["url"].split("{")[0]) else _response(200, {}))
-            assert _run(check, "+380501234567", client).status == expected, (check.id, expected)
+            # a number from a country the check asks
+            region = (check.spec.get("countries") or ["UA"])[0]
+            number = phonenumbers.format_number(phonenumbers.example_number_for_type(
+                region, phonenumbers.PhoneNumberType.MOBILE), phonenumbers.PhoneNumberFormat.E164)
+            assert _run(check, number, client).status == expected, (check.id, expected)
 
 
 def _fake_checks(monkeypatch, tmp_path):

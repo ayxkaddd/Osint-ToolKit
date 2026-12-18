@@ -236,3 +236,58 @@ checks:
   - {id: wellsync, name: "WellSync", site: wellsync.com, category: health, clerk: clerk.wellsync.com}
   - {id: wyldbanking, name: "WyldBanking", site: wyldbanking.com, category: finance, clerk: clerk.wyldbanking.com}
   - {id: zaply, name: "Zaply", site: zaply.us, category: other, clerk: clerk.zaply.us}
+
+  # Inspire Brands' customer lookup (the restaurants' shared sign-in API, the email checks' with
+  # type PHONE): a US or Canadian number's account with the customer's name. Arby's and Buffalo
+  # Wild Wings (2026-12-18); Sonic's and Dunkin' turn automated requests away, so they aren't asked.
+  - id: arbys
+    name: Arby's
+    site: arbys.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api.arbys.com/arb/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.arbys.com", Referer: "https://www.arbys.com/"}
+    registered: &inspire_yes {status: 200, json: "customers[0].idpCustomerId", exists: true}
+    not_registered: &inspire_no {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: &inspire_details
+      Name: ["customers[0].firstName", "customers[0].lastName"]
+      Email: customers[0].email
+      Signs in with: customers[0].references
+      Phone sign-in: customers[0].phoneLoginEnabled
+      Email verified (MFA): customers[0].mfaEmailStatus
+      Phone verified (MFA): customers[0].mfaSmsStatus
+  - id: buffalowildwings
+    name: Buffalo Wild Wings
+    site: buffalowildwings.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.buffalowildwings.com/bww/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.buffalowildwings.com", Referer: "https://www.buffalowildwings.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
+
+  # Times Internet's single sign-on (Times of India, Gaana...): the identifier step's status for an
+  # Indian mobile (the email check's call); a number from elsewhere is an invalid identifier
+  - id: timesinternet
+    name: Times of India, Gaana
+    site: indiatimes.com
+    category: news
+    method: signin
+    countries: [IN]
+    request:
+      method: POST
+      url: https://jsso.indiatimes.com/sso/crossapp/identity/web/checkUserExists
+      json: {identifier: "{e164}"}
+      headers: {sdkversion: 0.8.1, channel: toi, platform: WAP, Origin: "https://timesofindia.indiatimes.com", Referer: "https://timesofindia.indiatimes.com/"}
+    registered: {json: data.status, in: [VERIFIED_MOBILE, UNVERIFIED_MOBILE]}
+    not_registered: {json: data.status, equals: UNREGISTERED_MOBILE}
+    details: {Status: data.status}
