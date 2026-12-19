@@ -174,7 +174,8 @@ def test_the_check_list_is_quiet_and_complete():
             "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "wps")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
-                                       "admin", "hello", "info", "contact") for k in check.known)
+                                       "admin", "hello", "info", "contact", "team", "hi", "help", "sales")
+                   for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
