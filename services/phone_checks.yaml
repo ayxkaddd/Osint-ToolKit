@@ -272,6 +272,69 @@ checks:
   - {id: wellsync, name: "WellSync", site: wellsync.com, category: health, clerk: clerk.wellsync.com}
   - {id: wyldbanking, name: "WyldBanking", site: wyldbanking.com, category: finance, clerk: clerk.wyldbanking.com}
   - {id: zaply, name: "Zaply", site: zaply.us, category: other, clerk: clerk.zaply.us}
+  # More Clerk phone-sign-in instances from the completed urlscan sweep (2026-12-19); long-tail
+  - {id: racingsupport, name: "RacingSupport", site: racingsupport.com, category: sport, clerk: clerk.racingsupport.com}
+  - {id: pinpoint, name: "Pinpoint App", site: getpinpoint.io, category: other, clerk: clerk.getpinpoint.io}
+  - {id: fulfilled, name: "Fulfilled", site: fulfilled.so, category: other, clerk: clerk.fulfilled.so}
+  - {id: calcpa, name: "CalCPA", site: calcpa.org, category: learning, clerk: clerk.calcpa.org}
+  - {id: data, name: "Data Bing", site: databingsolutions.com, category: other, clerk: clerk.databingsolutions.com}
+  - {id: turn24safety, name: "Turn24Safety", site: turn2sc.com, category: other, clerk: clerk.turn2sc.com}
+  - {id: onbrd, name: "Onbrd", site: onbrd.uk, category: other, clerk: clerk.onbrd.uk}
+  - {id: qtis, name: "Qtis AI Skincare Pilot", site: qtis.ai, category: health, clerk: clerk.qtis.ai}
+  - {id: garrison, name: "Garrison Ledger", site: garrisonledger.com, category: finance, clerk: clerk.garrisonledger.com}
+  - {id: nunc, name: "Nunc", site: nunc.cloud, category: other, clerk: clerk.nunc.cloud}
+  - {id: locksheet, name: "LOCKSHEET", site: locksheet.com, category: other, clerk: clerk.locksheet.com}
+  - {id: karisma, name: "Karisma", site: karisma.club, category: other, clerk: clerk.karisma.club}
+  - {id: paxom, name: "Paxom Billing", site: billing.paxom.ai, category: finance, clerk: clerk.billing.paxom.ai}
+  - {id: wysely, name: "Wysely", site: wysely.co.za, category: other, clerk: clerk.wysely.co.za}
+  - {id: elbilen, name: "Elbilen", site: elbilen.se, category: other, clerk: clerk.elbilen.se}
+  - {id: workmate, name: "Workmate", site: workmate.com, category: other, clerk: clerk.workmate.com}
+  - {id: pellamt, name: "PellaMT Time Tracking", site: pellamt-timetracking.com, category: other, clerk: clerk.pellamt-timetracking.com}
+  - {id: aenon, name: "Aenon Card", site: aenon-card.com, category: finance, clerk: clerk.aenon-card.com}
+  - {id: equisafe, name: "Equisafe", site: equisafe.io, category: finance, clerk: clerk.equisafe.io}
+  - {id: partner, name: "Partner Gateway", site: partner-gateway.treehouse.pro, category: other, clerk: clerk.partner-gateway.treehouse.pro}
+  - {id: jaktoswim, name: "JaktoSwim", site: jaktoswim.pl, category: sport, clerk: clerk.jaktoswim.pl}
+  - {id: qolar, name: "qolar", site: qolar.app, category: other, clerk: clerk.qolar.app}
+  - {id: vexion, name: "VEXiON cards", site: vexioncards.one, category: finance, clerk: clerk.vexioncards.one}
+  - {id: arlington, name: "Arlington Gem & Mineral Club", site: agmc57.club, category: sport, clerk: clerk.agmc57.club}
+  - {id: actionlogics, name: "ActionLogics", site: actionlogics.com, category: other, clerk: clerk.actionlogics.com}
+  - {id: fastcommerce, name: "fast-commerce", site: fastcommerce.app, category: shopping, clerk: clerk.fastcommerce.app}
+  - {id: oversightos, name: "OversightOS", site: oversightos.com, category: other, clerk: clerk.oversightos.com}
+  - {id: tradehand, name: "Tradehand", site: tradehand.com, category: other, clerk: clerk.tradehand.com}
+  - {id: compliance, name: "Compliance Grid", site: compliancegrid.ai, category: other, clerk: clerk.compliancegrid.ai}
+  - {id: nudgly, name: "Nudgly", site: nudgly.io, category: other, clerk: clerk.nudgly.io}
+  - {id: cruina, name: "Cruina", site: cruina.com, category: other, clerk: clerk.cruina.com}
+  - {id: pagarva, name: "Pagarva", site: pagarva.to, category: other, clerk: clerk.pagarva.to}
+  - {id: depot, name: "Depot Center", site: depot.center, category: travel, clerk: clerk.depot.center}
+  - {id: leaselabops, name: "leaselab-ops", site: leaselab.ai, category: other, clerk: clerk.leaselab.ai}
+  - {id: cook, name: "Cook EZ", site: cookezapp.com, category: other, clerk: clerk.cookezapp.com}
+  - {id: zellerfeld, name: "Zellerfeld", site: zellerfeld.com, category: other, clerk: clerk.zellerfeld.com}
+  - {id: racqle, name: "Racqle", site: racqle.com, category: sport, clerk: clerk.racqle.com}
+  - {id: eaglebarcc, name: "eaglebarcc", site: eaglebarcc.com, category: other, clerk: clerk.eaglebarcc.com}
+  - {id: coverpanda, name: "CoverPanda", site: coverpanda.co, category: shopping, clerk: clerk.coverpanda.co}
+  - {id: dayof, name: "DayOf", site: dayofweddings.com, category: sport, clerk: clerk.dayofweddings.com}
+  - {id: orthovendor, name: "OrthoVendor", site: orthovendors.com, category: shopping, clerk: clerk.orthovendors.com}
+  - {id: liquid, name: "Liquid Gold", site: safemomma.org, category: health, clerk: clerk.safemomma.org}
+  - {id: flightline, name: "Flightline", site: flightlinehq.com, category: travel, clerk: clerk.flightlinehq.com}
+  - {id: zeal, name: "Zeal", site: byzeal.com, category: shopping, clerk: clerk.byzeal.com}
+  - {id: magicareai, name: "Magicare.AI", site: exponentialcare.ai, category: health, clerk: clerk.exponentialcare.ai}
+  - {id: zion, name: "Zion HealthShare", site: zionhealthshare.org, category: health, clerk: clerk.zionhealthshare.org}
+  - {id: peregrine, name: "Peregrine Land", site: peregrine.land, category: travel, clerk: clerk.peregrine.land}
+  - {id: talo, name: "Talo", site: withtalo.com, category: other, clerk: clerk.withtalo.com}
+  - {id: ai, name: "AI Bill of Rights", site: theaibill.org, category: other, clerk: clerk.theaibill.org}
+  - {id: legacy, name: "Legacy Martial Arts", site: meridianata.com, category: sport, clerk: clerk.meridianata.com}
+  - {id: azzidigital, name: "azzi.digital", site: azzi.digital, category: other, clerk: clerk.azzi.digital}
+  - {id: appeal, name: "Appeal Support Dashboard", site: healthaccessinnovation.org, category: health, clerk: clerk.healthaccessinnovation.org}
+  - {id: rivalsaccount, name: "RivalsAccount", site: rivalsaccount.net, category: other, clerk: clerk.rivalsaccount.net}
+  - {id: preen, name: "Preen & Clean", site: preenandclean.com, category: shopping, clerk: clerk.preenandclean.com}
+  - {id: vortexify, name: "Vortexify", site: vortexify.ai, category: other, clerk: clerk.vortexify.ai}
+  - {id: webperfex, name: "WebPerfex Dashboard", site: clients.webperfex.com, category: other, clerk: clerk.clients.webperfex.com}
+  - {id: valor, name: "Valor", site: joinvalor.com, category: other, clerk: clerk.joinvalor.com}
+  - {id: loyallabs, name: "LoyalLabs", site: loyal-labs.com, category: other, clerk: clerk.loyal-labs.com}
+  - {id: ortella, name: "Ortella", site: ortella.science, category: other, clerk: clerk.ortella.science}
+  - {id: draiv, name: "DRAIV", site: draiv.ch, category: other, clerk: clerk.draiv.ch}
+  - {id: ziplicit, name: "Ziplicit", site: ziplicit.com, category: other, clerk: clerk.ziplicit.com}
+  - {id: prets, name: "Prets", site: prets.app, category: other, clerk: clerk.prets.app}
 
   # Inspire Brands' customer lookup (the restaurants' shared sign-in API, the email checks' with
   # type PHONE): a US or Canadian number's account with the customer's name. Arby's and Buffalo
