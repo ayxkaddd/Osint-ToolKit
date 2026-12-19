@@ -13,6 +13,12 @@ const GHUNT_USER_TYPES = {
     OWNER_USER_TYPE_UNKNOWN: ['Unknown type', ''],
 };
 
+// maps.status from GHunt when Maps gave no statistics: unknown, not "nothing there"
+const MAPS_REFUSED = {
+    failed: 'Google Maps blocked this IP for now, so its activity is unknown.',
+    unavailable: 'Google Maps refused the request, so its activity is unknown.',
+};
+
 function ghuntKind(data) {
     if (!data || typeof data !== 'object') return 'unknown';
     if (data.PROFILE_CONTAINER || data.profile) return 'account';
@@ -178,7 +184,10 @@ function ghuntAccountHtml(data) {
                      )}</p>`
                    : ''
            }`
-        : `<p class="text-sm text-gray-400">${maps.stats ? 'No public reviews, ratings or photos on Google Maps.' : 'No Google Maps data.'}</p>`;
+        : `<p class="text-sm text-gray-400">${
+              MAPS_REFUSED[maps.status] ||
+              (maps.stats ? 'No public reviews, ratings or photos on Google Maps.' : 'No Google Maps data.')
+          }</p>`;
 
     const servicesBody = apps.length
         ? `<div class="flex flex-wrap gap-1.5">${apps.map((a) => ghuntBadge(a, 'bg-gray-800 text-gray-200')).join('')}</div>
