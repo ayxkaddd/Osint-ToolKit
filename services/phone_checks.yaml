@@ -335,6 +335,37 @@ checks:
   - {id: draiv, name: "DRAIV", site: draiv.ch, category: other, clerk: clerk.draiv.ch}
   - {id: ziplicit, name: "Ziplicit", site: ziplicit.com, category: other, clerk: clerk.ziplicit.com}
   - {id: prets, name: "Prets", site: prets.app, category: other, clerk: clerk.prets.app}
+  # The rest of the sweep (2026-12-19): invite-only (restricted) and waitlist instances, which answer
+  # a made-up number the same way; dev, staging and beta copies of a site already here left out
+  - {id: arcusis, name: "Arcusis Customer Portal", site: arcusis.com, category: work, clerk: clerk.arcusis.com}
+  - {id: automateworks, name: "Automate Works", site: automate-works.com, category: work, clerk: clerk.automate-works.com}
+  - {id: bespokeecon, name: "Maricopa Unified Data Dashboard", site: bespokeecon.com, category: work, clerk: clerk.bespokeecon.com}
+  - {id: blanc, name: "Blanc", site: blanc.design, category: other, clerk: clerk.blanc.design}
+  - {id: busta, name: "Busta Mail", site: busta.app, category: email, clerk: clerk.busta.app}
+  - {id: clearflow, name: "Clearflow", site: clearflow.health, category: health, clerk: clerk.clearflow.health}
+  - {id: cleavr, name: "Cleavr", site: cleavr.com, category: tech, clerk: clerk.cleavr.com}
+  - {id: commandop, name: "CommandOp", site: commandop.com, category: work, clerk: clerk.commandop.com}
+  - {id: ecair, name: "Ecair", site: ecair.eco, category: other, clerk: clerk.ecair.eco}
+  - {id: forekala, name: "Forekala", site: forekala.com, category: other, clerk: clerk.forekala.com}
+  - {id: geauxwrenchit, name: "geauxWRENCHit", site: geauxwrenchit.com, category: other, clerk: clerk.geauxwrenchit.com}
+  - {id: getperformance, name: "Edge (getperformance.ai)", site: getperformance.ai, category: other, clerk: clerk.getperformance.ai}
+  - {id: goodnook, name: "Goodnook", site: goodnook.com, category: other, clerk: clerk.goodnook.com}
+  - {id: herballedger, name: "HerbalLedger", site: herballedger.com, category: other, clerk: clerk.herballedger.com}
+  - {id: iestraining, name: "IES Training", site: intuitenterprisesuitetraining.com, category: learning, clerk: clerk.intuitenterprisesuitetraining.com}
+  - {id: jellyflare, name: "Jellyflare", site: jellyflare.app, category: other, clerk: clerk.jellyflare.app}
+  - {id: leasefacto, name: "LeaseFacto", site: leasefacto.com, category: other, clerk: clerk.leasefacto.com}
+  - {id: linc, name: "Linc", site: lincfi.com, category: finance, clerk: clerk.lincfi.com}
+  - {id: old6, name: "old-6", site: old-6.com, category: other, clerk: clerk.old-6.com}
+  - {id: ressio, name: "Ressio", site: ressio.app, category: other, clerk: clerk.ressio.app}
+  - {id: sedrus, name: "Sedrus", site: sedrus.com, category: other, clerk: clerk.sedrus.com}
+  - {id: sitedeck, name: "Sitedeck", site: sitedeck.de, category: work, clerk: clerk.sitedeck.de}
+  - {id: texmg, name: "TexMG", site: texmg.com, category: other, clerk: clerk.texmg.com}
+  - {id: trackedlifts, name: "Trackedlifts", site: trackedlifts.shop, category: sport, clerk: clerk.trackedlifts.shop}
+  - {id: triggr, name: "Triggr", site: triggr-app.com, category: other, clerk: clerk.triggr-app.com}
+  - {id: triptease, name: "Triptease", site: triptease.io, category: travel, clerk: clerk.triptease.io}
+  - {id: ventu, name: "Ventu Dashboard", site: ventupartners.com, category: finance, clerk: clerk.ventupartners.com}
+  - {id: vestris, name: "Vestris", site: vestris.ai, category: other, clerk: clerk.vestris.ai}
+  - {id: zensa, name: "Zensa Partner Portal", site: zensaskincare.com, category: shopping, clerk: clerk.zensaskincare.com}
 
   # Inspire Brands' customer lookup (the restaurants' shared sign-in API, the email checks' with
   # type PHONE): a US or Canadian number's account with the customer's name. Arby's and Buffalo
