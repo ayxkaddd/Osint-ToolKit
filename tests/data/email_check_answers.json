@@ -16812,5 +16812,309 @@
     ]
    }
   ]
+ },
+ "marti": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "branco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bagaggio": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "douxstore": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "decathlon_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "drim": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "eurorelogios": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "mercafe": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "gigatron": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "minipreco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "pcbox": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "miess": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "zanotti": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "vizcaya": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "todolivro": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lilibag": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
  }
 }

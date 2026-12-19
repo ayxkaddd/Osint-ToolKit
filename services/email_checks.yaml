@@ -1256,6 +1256,22 @@ checks:
   - {id: ofitexto, name: "Oficina de Textos", site: ofitexto.com.br, category: shopping, vtex: www.ofitexto.com.br, known: [teste@gmail.com]}
   - {id: cobasi, name: "Cobasi", site: cobasi.com.br, category: shopping, vtex: www.cobasi.com.br, known: [teste@gmail.com]}
   - {id: oldnavy_mx, name: "Old Navy México", site: oldnavy.mx, category: shopping, vtex: www.oldnavy.mx, known: [test@test.com]}
+  - {id: marti, name: "Marti", site: marti.mx, category: shopping, vtex: www.marti.mx, known: [teste@gmail.com]}
+  - {id: branco, name: "Branco", site: branco.casa, category: shopping, vtex: secure.branco.casa, known: [teste@gmail.com]}
+  - {id: bagaggio, name: "Bagaggio", site: bagaggio.com.br, category: shopping, vtex: secure.bagaggio.com.br, known: [teste@gmail.com]}
+  - {id: douxstore, name: "Doux Store", site: douxstore.com, category: shopping, vtex: secure.douxstore.com, known: [teste@gmail.com]}
+  - {id: decathlon_br, name: "Decathlon Brasil", site: decathlon.com.br, category: sport, vtex: secure.decathlon.com.br, known: [teste@teste.com]}
+  - {id: drim, name: "Drim", site: drim.es, category: shopping, vtex: secure.drim.es, known: [test@test.com]}
+  - {id: eurorelogios, name: "Euro Relógios", site: eurorelogios.com.br, category: shopping, vtex: secure.eurorelogios.com.br, known: [teste@teste.com]}
+  - {id: mercafe, name: "Mercafé", site: mercafe.com.br, category: food, vtex: secure.mercafe.com.br, known: [teste@gmail.com]}
+  - {id: gigatron, name: "Gigatron", site: gigatron.rs, category: shopping, vtex: secure.gigatron.rs, known: [test@gmail.com]}
+  - {id: minipreco, name: "Minipreço", site: minipreco.com.br, category: food, vtex: secure.minipreco.com.br, known: [teste@teste.com.br]}
+  - {id: pcbox, name: "PC Box", site: pcbox.com, category: shopping, vtex: secure.pcbox.com, known: [test@test.com]}
+  - {id: miess, name: "Miess", site: miess.com.br, category: shopping, vtex: secure.miess.com.br, known: [teste@teste.com.br]}
+  - {id: zanotti, name: "Zanotti Refrigeração", site: zanottirefrigeracao.com.br, category: shopping, vtex: secure.zanottirefrigeracao.com.br, known: [teste@teste.com]}
+  - {id: vizcaya, name: "Vizcaya", site: vizcaya.com.br, category: shopping, vtex: secure.vizcaya.com.br, known: [teste@teste.com]}
+  - {id: todolivro, name: "Todolivro", site: todolivro.com.br, category: shopping, vtex: secure.todolivro.com.br, known: [teste@teste.com.br]}
+  - {id: lilibag, name: "Lilibag", site: lilibag.com.br, category: shopping, vtex: www.lilibag.com.br, known: [teste@gmail.com]}
   # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
   # account signs in; codes and pushes are later, separate calls. An outside address is found when
   # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.
