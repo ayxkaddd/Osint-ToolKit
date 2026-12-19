@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 165 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 167 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -31,7 +31,9 @@ The Phone accounts module (`/phone-accounts`) asks 165 sites whether a phone num
 | [WyldBanking](https://wyldbanking.com) | `wyldbanking` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Arby's](https://arbys.com) | `arbys` | Sign-in step | Name, Email, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) | only numbers from US, CA |
 | [Buffalo Wild Wings](https://buffalowildwings.com) | `buffalowildwings` | Sign-in step | Name, Email, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) | only numbers from US, CA |
+| [Dunkin'](https://dunkindonuts.com) | `dunkin` | Sign-in step | Name, Email, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) | only numbers from US, CA |
 | [SMLT Food Trucks](https://thesmlt.com) | `thesmlt` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Email, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) | only numbers from US, CA |
 | [ETA Bets](https://etabets.com) | `etabets` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [NoHouse](https://nohouse.bet) | `nohouse` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [playciso.com](https://playciso.com) | `playciso` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

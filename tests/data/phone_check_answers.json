@@ -133,5 +133,55 @@
     }
    }
   ]
+ },
+ "sonic": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "idpCustomerId": "c-1",
+      "firstName": "J",
+      "lastName": "D"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorMessage": "Customer Account does not exist",
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
+ },
+ "dunkin": {
+  "registered": [
+   200,
+   {
+    "customers": [
+     {
+      "idpCustomerId": "c-1",
+      "firstName": "J",
+      "lastName": "D"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorMessage": "Customer Account does not exist",
+    "errors": [
+     {
+      "reasonCode": "CRS_ACCOUNT_NOT_FOUND"
+     }
+    ]
+   }
+  ]
  }
 }

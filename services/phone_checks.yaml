@@ -309,6 +309,35 @@ checks:
     not_registered: *inspire_no
     reason: errorMessage
     details: *inspire_details
+  # Sonic and Dunkin' answer only from US addresses (403 elsewhere)
+  - id: sonic
+    name: Sonic Drive-In
+    site: sonicdrivein.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.sonicdrivein.com/snc/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.sonicdrivein.com", Referer: "https://www.sonicdrivein.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
+  - id: dunkin
+    name: Dunkin'
+    site: dunkindonuts.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.dunkindonuts.com/dun/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.dunkindonuts.com", Referer: "https://www.dunkindonuts.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
 
   # Times Internet's single sign-on (Times of India, Gaana...): the identifier step's status for an
   # Indian mobile (the email check's call); a number from elsewhere is an invalid identifier
