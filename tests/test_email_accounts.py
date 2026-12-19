@@ -154,14 +154,14 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
     urls += [step["url"] for c in checks if c.spec for step in (c.spec.get("tokens") or {}).values()]
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
-        assert check.method in ("signup", "signin") and check.site and check.name
+        assert check.method in ("signup", "signin", "recovery_options") and check.site and check.name
         # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
         # and has no throwaway account registered there
         assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",

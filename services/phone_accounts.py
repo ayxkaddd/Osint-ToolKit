@@ -4,7 +4,8 @@ Each site is asked the way its own sign-in page ("does this account exist?") or 
 ("is this number taken?") asks when a number is typed and Continue is pressed. Phone flows are
 SMS-first, so the rules are stricter than for addresses: never a call that sends an SMS, a voice
 or flash call, a messenger code or a push (send_code, otp, verify/start, "log in with a code",
-magic links), never a password reset or recovery, never a sign-up that could go through. A check
+magic links), never a password reset or a sign-up that could go through. Samsung reads only
+recovery options, stopping before account verification or sending anything. A check
 is added only once the site's script shows what the call does, and its whole answer is read for
 signs that something went out (sms_sent, resend_after, code_length, verification_id).
 
@@ -255,7 +256,32 @@ async def teams(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def samsung(e164: str, http: BrowserClient) -> Answer:
+    # Samsung's current IAM form accepts phone IDs only from these countries, as
+    # national digits (its isValidPhoneNumber validates against KR, IN and CN).
+    # A phone attached only as a security contact is not a phone sign-in ID.
+    values = number_values(e164)
+    if values["region"] not in {"KR", "IN", "CN"}:
+        return Answer(SKIPPED, "Samsung phone sign-in IDs are supported only in South Korea, India and China")
+    number = phonenumbers.parse(e164, None)
+    if not phonenumbers.is_valid_number(number) or phonenumbers.number_type(number) not in (
+            phonenumbers.PhoneNumberType.MOBILE, phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE):
+        raise CheckError("Samsung requires a valid mobile phone sign-in ID")
+    # libphonenumber includes India's domestic dialling prefix (0) in NATIONAL;
+    # Samsung's phone ID is the ten-digit mobile number. Korea retains its 010.
+    account = values["nsn"] if values["region"] == "IN" else values["national"]
+    return await email_accounts.samsung(account, http)
+
+
 CODE_CHECKS = [
+    Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
+          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          returns="Registered or not; masked phone options when available",
+          needs="ANTICAPTCHA_API_KEY (shared with Email accounts; up to three paid CAPTCHA tasks per lookup)",
+          note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "
+               "recovery options only, no account-verification code or reset; handles one additional interactive "
+               "CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); "
+               "skipped without it and never automatically self-tested"),
     Check("telegram", "Telegram", "telegram.org", "communication", "signin", telegram, direct=True, self_test=False,
           returns="Name, username, user ID, last seen, premium, verified",
           needs="The Telegram session (TG_API_ID, TG_API_HASH and the Telegram login)",
@@ -451,7 +477,7 @@ def docs() -> str:
         "     code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Phone accounts module (`/phone-accounts`) asks {len(rows)} sites whether a phone number is "
-        "registered there, the way each site's own sign-in or sign-up page asks when a number is typed: "
+        "registered there, through sign-in, sign-up or Samsung's send-free recovery options: "
         "nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each "
         "answer is registered, not registered, couldn't tell (with why) or not asked. The number must "
         "carry its country code.",

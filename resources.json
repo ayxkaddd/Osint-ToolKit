@@ -110,6 +110,11 @@
           "label": "GitLab token (optional)",
           "help": "For the GitLab account that shows the address as its public email: its username, name, picture, bio, place, work and links. A basic personal access token with only the read_user scope (gitlab.com, Preferences, Access tokens). Without it GitLab isn't asked."
         },
+        "ANTICAPTCHA_API_KEY": {
+          "type": "password",
+          "label": "Anti-captcha API key (optional)",
+          "help": "Unlocks Samsung in both Email accounts and Phone accounts. Get your API key from https://anti-captcha.com and fund its balance. A lookup uses one paid score-based CAPTCHA task. If Samsung requests additional interactive verification, the solver completes it once and obtains a fresh score token for the retry: at most three paid tasks total, with no retry loop. Background self-tests never run this check. Only Samsung's public page URL, site key and CAPTCHA action go to the solver, never the searched email, phone or Samsung assessment reference. The lookup reads account existence and masked phone options without sending an account-verification code or reset. Phone sign-in IDs are supported only in South Korea, India and China. Without this key Samsung is skipped."
+        },
         "EMAIL_BREACHES": {
           "type": "checkbox",
           "default": "true",

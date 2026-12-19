@@ -3,13 +3,13 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 610 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 612 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
 ## Checks that use your sessions or keys
 
-Never sent through the proxy pool, and never used by the background self-test.
+Credentials are never sent through the proxy pool. These checks are never used by the background self-test.
 
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
@@ -17,6 +17,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
+- **Samsung** (`samsung`): `ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
 - **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it
 
@@ -152,12 +153,13 @@ Never sent through the proxy pool, and never used by the background self-test.
 |---|---|---|---|---|
 | [Fitness Blender](https://fitnessblender.com) | `fitnessblender` | Sign-up form | Registered or not |  |
 
-### Food (6)
+### Food (7)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Arby's](https://arbys.com) | `arbys` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 | [Buffalo Wild Wings](https://buffalowildwings.com) | `buffalowildwings` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [DoorDash](https://doordash.com) | `doordash` | Code (sign-in step) | Registered or not; masked phone's last two digits and sign-in providers when available | Only the email-first lookup in a fresh session; stops before entering a phone number, sending a code, authentication or sign-up; never automatically self-tested |
 | [Dunkin'](https://dunkindonuts.com) | `dunkin` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 | [Menupp](https://menupp.co) | `menupp` | Firebase sign-in | Signs in with |  |
 | [Myrealfood](https://myrealfood.app) | `myrealfood` | Firebase sign-in | Signs in with |  |
@@ -524,7 +526,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (117)
+### Tech (118)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -619,6 +621,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Replit](https://replit.com) | `replit` | Sign-up form | Registered or not |  |
 | [Roomsgpt](https://roomsgpt.io) | `roomsgpt` | Firebase sign-in | Signs in with |  |
 | [RubyGems](https://rubygems.org) | `rubygems` | Sign-up form | Registered or not |  |
+| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Samsung account's identifier and masked-phone options; the solver handles one additional interactive CAPTCHA when required; no account-verification code or password reset is sent; needs `ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested |
 | [SecScan](https://secscan.dev) | `secscan` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Seedance AI](https://seedance2ai.io) | `seedance2ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Showman](https://showman.app) | `showman` | Firebase sign-in | Signs in with |  |

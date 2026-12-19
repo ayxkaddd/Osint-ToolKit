@@ -1,8 +1,9 @@
 """Email accounts: the sites an email address is registered on, like holehe or blackbird.
 
 Each site is asked the way its own sign-up page ("is this email taken?") or sign-in page
-("does this account exist?") asks; never through a password reset or recovery, so
-nothing reaches the address's owner. Most checks are data (services/email_checks.yaml);
+("does this account exist?") asks. Samsung reads only recovery options, stopping before
+account verification or sending a reset; nothing reaches the address's owner.
+Most checks are data (services/email_checks.yaml);
 the few that need code are below (Gravatar, Link, Microsoft, Google).
 
 Every answer is one of: registered, not_registered, error (the site couldn't tell, and
@@ -43,14 +44,15 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import pyaes      # Telethon's own dependency, so always installed
 import yaml
 from curl_cffi.requests import AsyncSession
 from curl_cffi.requests.exceptions import RequestException
 
-from services import akamai_solver, cloudflare_solver, email_breaches, mailbox_service
+from services import (akamai_solver, anticaptcha_solver, cloudflare_solver, email_breaches,
+                      mailbox_service, samsung_accounts)
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -89,7 +91,7 @@ class Check:
     name: str
     site: str
     category: str
-    method: str                        # signup / signin
+    method: str                        # signup / signin / recovery_options (send-free)
     run: Callable[[str, BrowserClient], Awaitable[Answer]]
     known: list[str] = field(default_factory=list)
     note: str = ""
@@ -100,6 +102,7 @@ class Check:
     returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
     needs: str = ""                    # the settings it needs, in words
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
+    follow_redirects: bool = True      # False for options flows that must not advance into verification
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -2404,7 +2407,106 @@ async def upwork(email: str, http: BrowserClient) -> Answer:
     raise CheckError("Upwork couldn't be reached")
 
 
+async def samsung(account: str, http: BrowserClient) -> Answer:
+    if not anticaptcha_solver.configured():
+        return Answer(SKIPPED, "Needs the Anti-captcha API key in Settings (shared by Email and Phone accounts)")
+    result = await samsung_accounts.lookup(account, http)
+    return Answer(REGISTERED if result.registered else NOT_REGISTERED,
+                  reason=result.warning, details=result.details)
+
+
+DOORDASH_ORIGIN = "https://identity.doordash.com"
+DOORDASH_CLIENT_ID = "1666519390426295040"  # public consumer-web OAuth client
+
+
+async def doordash(email: str, http: BrowserClient) -> Answer:
+    """The fresh, email-only lookup. No phone, password, login, OTP or response callback.
+
+    The web client asks /v2/auth/guided/email for its next screen. email_phone
+    requests the full phone number before verification; email_social lists providers.
+    Sending/verifying codes is a later step, which this check never follows.
+    """
+    state = uuid.uuid4().hex
+    query = {"client_id": DOORDASH_CLIENT_ID, "redirect_uri": "https://www.doordash.com/",
+             "response_type": "code", "scope": "*", "state": state, "layout": "consumer_web"}
+    page_url = DOORDASH_ORIGIN + "/auth?" + urlencode(query)
+    page = await http.get(page_url)
+    if page.status_code != 200:
+        raise _unexpected(page, "DoorDash")
+    match = re.search(r'window\.Configuration\s*=\s*JSON\.parse\(("(?:\\.|[^"\\])*")\)', page.text)
+    try:
+        config = json.loads(json.loads(match.group(1))) if match else None
+    except (ValueError, TypeError):
+        config = None
+    expected = {"clientId": DOORDASH_CLIENT_ID, "redirectUri": query["redirect_uri"],
+                "responseType": "code", "scope": "*", "clientState": state, "layout": "consumer_web"}
+    if (not isinstance(config, dict) or any(config.get(k) != v for k, v in expected.items())
+            or config.get("errors") or not isinstance(config.get("featureMap"), dict)
+            or config["featureMap"].get("guided-login-flow") is not True):
+        raise CheckError("DoorDash's email lookup page changed or was blocked")
+    csrf = unquote(http.cookie("XSRF-TOKEN") or "")
+    if not re.fullmatch(r"[!-~]{1,2048}", csrf):
+        raise CheckError("DoorDash did not provide the lookup's session token")
+    response = await http.request(
+        "POST", DOORDASH_ORIGIN + "/v2/auth/guided/email",
+        headers={"Accept": "application/json", "Content-Type": "application/json",
+                 "Accept-Language": "en-US", "Origin": DOORDASH_ORIGIN, "Referer": page_url,
+                 "X-XSRF-TOKEN": csrf},
+        json={"client_id": DOORDASH_CLIENT_ID, "clientId": DOORDASH_CLIENT_ID,
+              "layout": "consumer_web", "redirectUri": query["redirect_uri"], "responseType": "code",
+              "scope": "*", "state": state, "username": email})
+    if response.status_code != 200:
+        raise _unexpected(response, "DoorDash")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "DoorDash") from None
+    if not isinstance(data, dict):
+        raise _unexpected(response, "DoorDash")
+    if any(data.get(k) for k in ("codeSent", "smsSent", "emailSent", "otpSent", "verificationId",
+                                 "resendAfter", "seamlessTargetUrl")):
+        raise CheckError("DoorDash returned a verification step; lookup stopped")
+    guide, user = data.get("guideType"), data.get("userInfo")
+    if guide not in ("email_signup", "email_social", "email_phone", "emailPassword", "password"):
+        raise CheckError("DoorDash returned an unfamiliar or verification step; lookup stopped")
+    if (not isinstance(user, dict) or not isinstance(user.get("email"), str)
+            or user["email"].casefold() != email.casefold()):
+        raise CheckError("DoorDash returned an unexpected account answer")
+    phone, providers = user.get("maskedPhoneNumber"), user.get("socialChannels")
+    if guide == "email_signup":
+        if phone or providers or user.get("isPhoneSignupUser"):
+            raise CheckError("DoorDash returned conflicting account answers")
+        return Answer(NOT_REGISTERED)
+    details: dict[str, Any] = {}
+    warning = None
+    if phone:
+        # Keep only a mask with exactly two visible digits, never an exposed full phone.
+        if isinstance(phone, str) and re.fullmatch(r"[+(). *xX•-]{2,62}[0-9]{2}", phone.strip()) and any(
+                c in phone for c in "*xX•"):
+            details["Phone (masked)"] = phone.strip()
+        else:
+            warning = "DoorDash confirmed the account but returned an unfamiliar phone hint"
+    labels = {"google-plus": "Google", "google": "Google", "facebook": "Facebook",
+              "apple": "Apple", "line": "LINE"}
+    if isinstance(providers, list):
+        methods = list(dict.fromkeys(labels[p] for p in providers if isinstance(p, str) and p in labels))
+        if methods:
+            details["Sign-in methods"] = methods
+    return Answer(REGISTERED, reason=warning, details=details)
+
+
 CODE_CHECKS = [
+    Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
+          steps=True, self_test=False, follow_redirects=False,
+          returns="Registered or not; masked phone's last two digits and sign-in providers when available",
+          note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
+               "sending a code, authentication or sign-up; never automatically self-tested"),
+    Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
+          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          returns="Registered or not; masked phone options when available",
+          needs="`ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested",
+          note="Samsung account's identifier and masked-phone options; the solver handles one additional "
+               "interactive CAPTCHA when required; no account-verification code or password reset is sent"),
     # sweeps every country's site (accounts are per-country); its sign-in names the account, no session
     Check("computrabajo", "Computrabajo", "computrabajo.com", "work", "signin", computrabajo,
           known=["test@gmail.com"], timeout=60.0,
@@ -2590,7 +2692,8 @@ def made_up_address() -> str:
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
     if check.steps and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
-        async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct) as own:
+        async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
+                                 follow_redirects=check.follow_redirects) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 
@@ -2855,7 +2958,8 @@ async def record(ids: list[str]) -> dict[str, Any]:
 
 
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "email_modules.md"
-ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "firebase": "Firebase sign-in",
+ASKS = {"signup": "Sign-up form", "signin": "Sign-in step", "recovery_options": "Recovery options (send-free)",
+        "firebase": "Firebase sign-in",
         "clerk": "Clerk sign-in", "cognito": "AWS Cognito sign-in", "vtex": "VTEX checkout",
         "okta": "Okta sign-in (identify)", "keycloak": "Keycloak registration form",
         "ips": "Invision registration form", "xenforo": "XenForo registration form"}
@@ -2898,7 +3002,7 @@ def docs() -> str:
         "     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Email accounts module (`/email-accounts`) asks {len(checks)} sites whether an address is registered "
-        "there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner "
+        "there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner "
         "(no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, "
         "not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the "
         "address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).",
@@ -2912,7 +3016,7 @@ def docs() -> str:
         "",
         "## Checks that use your sessions or keys",
         "",
-        "Never sent through the proxy pool, and never used by the background self-test.",
+        "Credentials are never sent through the proxy pool. These checks are never used by the background self-test.",
         "",
         *sessions,
         "",

@@ -208,7 +208,7 @@ The Phone accounts module (`/phone-accounts`) asks 233 sites whether a phone num
 | [Racqle](https://racqle.com) | `racqle` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Sleeper](https://sleeper.com) | `sleeper` | Sign-in step | Name, Display name, User ID, Email (masked), Phone (masked), Has password, Has email, Has phone, Passkeys |  |
 | [Parsel](https://parsel.app) | `parsel` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
-| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Phone sign-in IDs in South Korea, India and China only, not security-only numbers; send-free recovery options, no verification or reset; needs the shared Anti-captcha API key in Settings (paid); skipped without it and never automatically self-tested |
+| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Phone sign-in IDs in South Korea, India and China only, not security-only numbers; recovery options only, no account-verification code or reset; handles one additional interactive CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); skipped without it and never automatically self-tested |
 | [Stanley](https://getstanley.ai) | `getstanley` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Verisoul](https://verisoul.ai) | `verisoul` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Depot Center](https://depot.center) | `depot` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
