@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 613 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 715 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -153,16 +153,25 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Fitness Blender](https://fitnessblender.com) | `fitnessblender` | Sign-up form | Registered or not |  |
 
-### Food (7)
+### Food (16)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Arby's](https://arbys.com) | `arbys` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [Avinka](https://avinkadelivery.com) | `avinka` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Bauducco](https://bauducco.com.br) | `bauducco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Bretas](https://bretas.com.br) | `bretas` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Buffalo Wild Wings](https://buffalowildwings.com) | `buffalowildwings` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [Decanter](https://decanter.com.br) | `decanter` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [DoorDash](https://doordash.com) | `doordash` | Code (sign-in step) | Registered or not; masked phone's last two digits and sign-in providers when available | Only the email-first lookup in a fresh session; stops before entering a phone number, sending a code, authentication or sign-up; never automatically self-tested |
 | [Dunkin'](https://dunkindonuts.com) | `dunkin` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
+| [GBarbosa](https://gbarbosa.com.br) | `gbarbosa` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [La Colonia](https://lacolonia.com) | `lacolonia` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Makro Perú](https://plazavea.com.pe) | `makro_pe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Menupp](https://menupp.co) | `menupp` | Firebase sign-in | Signs in with |  |
+| [Metro (Perú)](https://metro.pe) | `metro_pe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Myrealfood](https://myrealfood.app) | `myrealfood` | Firebase sign-in | Signs in with |  |
+| [Plaza Vea](https://plazavea.com.pe) | `plazavea` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 
 ### Gaming (37)
@@ -207,7 +216,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (23)
+### Health (30)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -216,26 +225,33 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [CareConnect](https://care-connect.pl) | `careconnect` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
 | [Doctonica](https://doctonica.com) | `doctonica` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Drogal](https://drogal.com.br) | `drogal` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Farmácia Indiana](https://farmaciaindiana.com.br) | `farmaciaindiana` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Femometer](https://femometer.com) | `femometer` | Sign-in step | User id, Server |  |
 | [Finch](https://finchcare.com) | `finch` | Firebase sign-in | Signs in with |  |
 | [FitOn](https://fitonapp.com) | `fiton` | Sign-in step | Registered or not; then username, picture, city, birthday, gender and FitOn ID | needs `FITON_TOKEN` for the profile |
 | [FitOn Health (Peerfit)](https://fitonhealth.com) | `fitonhealth` | Sign-in step | Employer sponsor ID |  |
 | [Form AI](https://tryformai.app) | `formai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Hand & Stone](https://handandstone.com) | `handandstone` | Sign-in step | Zenoti password, Suspended |  |
+| [Interdental](https://lojainterdental.com.br) | `interdental` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [iYoni](https://iyoni.pl) | `iyoni` | Firebase sign-in | Signs in with |  |
+| [Libresse Brasil](https://libresse.com.br) | `libresse_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [MapMyWalk](https://mapmywalk.com) | `mapmywalk` | Code (sign-in step) | Registered or not; with the session: username, name, picture, place, join date, last active | Under Armour's MapMy apps; with your MapMy session, the account's profile; needs Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile |
+| [Medicinal na Web](https://medicinalnaweb.com.br) | `medicinalnaweb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Medisearch](https://medisearch.io) | `medisearch` | Firebase sign-in | Signs in with |  |
 | [Period Tracker](https://period-tracker.com) | `periodtracker` | Sign-up form | Registered or not |  |
+| [Preço Popular](https://precopopular.com.br) | `precopopular` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Rocketgoal](https://rocketgoal.io) | `rocketgoal` | Firebase sign-in | Signs in with |  |
 | [Sleep Cycle](https://sleepcycle.com) | `sleepcycle` | Sign-in step | Registered or not |  |
 | [SmileGeni 3D](https://smilegeni.com.au) | `smilegeni` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SobrietyHub](https://sobrietyhub.app) | `sobrietyhub` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [TENA Brasil](https://tena.com.br) | `tena_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Top Doctors ES](https://topdoctors.es) | `topdoctorses` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Top Doctors UK](https://topdoctors.co.uk) | `topdoctorsuk` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Topdoctors](https://topdoctors.com.co) | `topdoctors` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Vagaro](https://vagaro.com) | `vagaro` | Code (sign-up form) | Name, phone, city, picture, user ID | The Vagaro account behind an address (salons, spas, fitness bookings): its booking page's customer lookup returns the name, cell, city and photo, no session |
 
-### Learning (34)
+### Learning (35)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -262,6 +278,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [EduBeacon](https://edubeacon.co.in) | `edubeacon` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [edX](https://edx.org) | `edx` | Sign-up form | Registered or not |  |
 | [GradGPT](https://gradgpt.com) | `gradgpt` | Firebase sign-in | Signs in with |  |
+| [Instituto Universal Brasileiro](https://institutouniversal.com.br) | `institutouniversal` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Knowledgeboat](https://knowledgeboat.com) | `knowledgeboat` | Firebase sign-in | Signs in with |  |
 | [MasterClass](https://masterclass.com) | `masterclass` | Sign-in step | Facebook sign-in, Setup unfinished |  |
 | [ORCID](https://orcid.org) | `orcid` | Sign-in step | ORCID iD, Name, Other names, Works at, Other emails, link to the account | A researcher's ORCID record that lists the address publicly |
@@ -402,42 +419,73 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zerohedge](https://zerohedge.com) | `zerohedge` | Firebase sign-in | Signs in with |  |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (63)
+### Shopping (148)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Agaval](https://agaval.com) | `agaval` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [AliExpress](https://aliexpress.com) | `aliexpress` | Code (sign-in step) | Registered or not | Whether the address has an AliExpress account (its login's next-step call) |
 | [Alza.at](https://alza.at) | `alza_at` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.cz](https://alza.cz) | `alza_cz` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.de](https://alza.de) | `alza_de` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.hu](https://alza.hu) | `alza_hu` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.sk](https://alza.sk) | `alza_sk` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
+| [Alô Bebê](https://alobebe.com.br) | `alobebe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Amazon](https://amazon.com) | `amazon` | Sign-in step | Registered or not |  |
 | [Americanas](https://americanas.com.br) | `americanas` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Amo Beleza](https://amobeleza.com.br) | `amobeleza` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Andrea](https://andrea.com) | `andrea_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Artcurial](https://artcurial.com) | `artcurial` | Firebase sign-in | Signs in with |  |
+| [Audiomusica](https://audiomusica.com) | `audiomusica` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Auteco](https://auteco.com.co) | `auteco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Authen](https://authen.com.br) | `authen` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Azuki](https://azuki.co) | `azuki` | Firebase sign-in | Signs in with |  |
+| [Barão Distribuidor](https://baraodistribuidor.com.br) | `baraodistribuidor` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Bemol](https://bemol.com.br) | `bemol` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [BMW Motorrad Colombia](https://bmw-motorrad.co) | `bmw_motorrad_co` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Brastemp](https://brastemp.com.br) | `brastemp` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Bruno Ferrini](https://brunoferrini.com.pe) | `brunoferrini` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [C&A Brasil](https://cea.com.br) | `cea` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Calvin Klein Brasil](https://calvinklein.com.br) | `calvinklein_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Calzados Batistella](https://calzadosbatistella.com.ar) | `batistella` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Cartier México](https://cartier.mx) | `cartier_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Casa Ferretera](https://casaferretera.com) | `casaferretera` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Chevignon](https://chevignon.com.co) | `chevignon` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Chilli Beans](https://chillibeans.com.br) | `chillibeans` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Claro Perú (tienda)](https://claro.com.pe) | `claro_pe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Cobasi](https://cobasi.com.br) | `cobasi` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Constance](https://constance.com.br) | `constance` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Consul](https://consul.com.br) | `consul` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Coolbox](https://coolbox.pe) | `coolbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Crocs Brasil](https://crocs.com.br) | `crocs_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Diesel Brasil](https://br.diesel.com) | `diesel_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Drogaria São Paulo](https://drogariasaopaulo.com.br) | `drogariasaopaulo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Dunnes Stores](https://dunnesstores.com) | `dunnesstores` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Döhler](https://dohler.com.br) | `dohler` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [El Balcón](https://elbalcon.com) | `elbalcon` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [El Mundo del Juguete](https://elmundodeljuguete.com.ar) | `elmundodeljuguete` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Electrolux Brasil](https://electrolux.com.br) | `electrolux_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Elektra](https://elektra.mx) | `elektra` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Elmwood Studio](https://elmwoodstudio.lk) | `elmwoodstudio` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Estuardo Sánchez](https://estuardosanchez.com) | `estuardosanchez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Etsy](https://etsy.com) | `etsy` | Sign-in step | Username, Name, First name, Last name, Display name, Gender, Location, Bio, Joined, Picture, Last update, Seller, Followers |  |
 | [FARM Rio](https://farmrio.com.br) | `farmrio` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Farmácias São João](https://saojoaofarmacias.com.br) | `saojoao` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Fashionphile](https://fashionphile.com) | `fashionphile` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Fast Shop](https://fastshop.com.br) | `fastshop` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
 | [Footloose](https://footloose.pe) | `footloose` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Forli](https://forli.com.pe) | `forli` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Frávega](https://fravega.com) | `fravega` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [GA.MA Italy](https://gamaitaly.com.br) | `gamaitaly` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [GoWish](https://gowish.com) | `gowish` | Sign-up form | Registered or not |  |
+| [Hardcore Footwear](https://hardcorefootwear.com.br) | `hardcorefootwear` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hering](https://hering.com.br) | `hering` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Hinode](https://hinode.com.br) | `hinode` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hotpoint Italia](https://hotpoint.it) | `hotpoint_it` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hotpoint UK](https://hotpoint.co.uk) | `hotpoint_uk` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Inkafarma](https://inkafarma.pe) | `inkafarma` | Firebase sign-in | Signs in with |  |
+| [Iviteb](https://iviteb.com) | `iviteb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [JobDealz](https://jobdealz.de) | `jobdealz` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Juleriaque](https://juleriaque.com.ar) | `juleriaque` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Koupon](https://koupon.ai) | `koupon` | Firebase sign-in | Signs in with |  |
@@ -445,29 +493,83 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Kärcher Brasil](https://karcher.com.br) | `karcher_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Lafourche](https://lafourche.fr) | `lafourche` | Firebase sign-in | Signs in with |  |
 | [Le Lis](https://lelis.com.br) | `lelis` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Leather Labs](https://leatherlabs.com) | `leatherlabs` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [LEGO Brasil](https://lego.com.br) | `lego_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Levi's Brasil](https://levi.com.br) | `levi_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Liga Retrô](https://ligaretro.com.br) | `ligaretro` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Link (Stripe)](https://link.com) | `stripe_link` | Code (sign-in step) | Account ID, masked phone and its country, default payment and its type and brand, saved payment methods, masked saved cards and shipping addresses, sign-in methods, Link balance, partner accounts | Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in |
+| [Liz](https://liz.com.br) | `liz` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Loja Santo Antônio](https://lojasantoantonio.com.br) | `lojasantoantonio` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Lojas MM](https://lojasmm.com) | `lojasmm` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Lojas Torra](https://lojastorra.com.br) | `lojastorra` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [M.Service](https://mservice.com.br) | `mservice` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Malwee](https://malwee.com.br) | `malwee` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Marin Brasil](https://marinbrasil.com.br) | `marinbrasil` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Martins Fontes Paulista](https://martinsfontespaulista.com.br) | `martinsfontes` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Mary Kay Brasil](https://marykay.com.br) | `marykay_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Mash](https://mash.com.br) | `mash` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Mobo](https://mobo.com.mx) | `mobo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Moda](https://moda.app) | `moda` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Morana](https://morana.com.br) | `morana` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Motorola Brasil](https://motorola.com.br) | `motorola_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Motorola India](https://motorola.in) | `motorola_in` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Multilaser](https://multilaser.com.br) | `multilaser` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Neeche](https://neeche.com.br) | `neeche` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Newsport](https://newsport.com.ar) | `newsport` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Oechsle](https://oechsle.pe) | `oechsle` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [OFFCORSS](https://offcorss.com) | `offcorss` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Oficina de Textos](https://ofitexto.com.br) | `ofitexto` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Old Navy México](https://oldnavy.mx) | `oldnavy_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Olympikus](https://olympikus.com.br) | `olympikus` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [OnCity](https://oncity.com) | `oncity` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [OneASICS](https://asics.com) | `asics` | Sign-in step | Registered or not |  |
 | [Oster Chile](https://oster.cl) | `oster_cl` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Pense Dentro da Caixa](https://pensedentrodacaixa.com.br) | `pensedentrodacaixa` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Perfumerías Rouge](https://perfumeriasrouge.com) | `perfumeriasrouge` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Pet Dog in Box](https://petdoginbox.com.br) | `petdoginbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Petite Jolie](https://petitejolie.com.br) | `petitejolie` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Philco](https://philco.com.br) | `philco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Polar Brasil](https://polar.com) | `polar_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Polishop](https://polishop.com.br) | `polishop` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Positivo Tecnologia](https://meupositivo.com.br) | `positivo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [PromptBase](https://promptbase.com) | `promptbase` | Firebase sign-in | Signs in with |  |
+| [Rasco](https://rasco.com.br) | `rasco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Reserva](https://usereserva.com) | `reserva` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Ri Happy](https://rihappy.com.br) | `rihappy` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Santa Lolla](https://santalolla.com.br) | `santalolla` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [ShopClub](https://shopclub.com.br) | `shopclub` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Shopping dos Cosméticos](https://shoppingdoscosmeticos.com.br) | `shoppingdoscosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Skelt](https://skelt.com.br) | `skelt` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Spicy](https://spicy.com.br) | `spicy` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Sporting](https://sporting.com.ar) | `sporting_ar` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Telhanorte](https://telhanorte.com.br) | `telhanorte` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [TENA México](https://tena.com.mx) | `tena_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [TheBar Brasil](https://br.thebar.com) | `thebar_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Thomson Reuters Argentina (tienda)](https://thomsonreuters.com.ar) | `thomsonreuters_ar` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Threadless](https://threadless.com) | `threadless` | Sign-up form | Registered or not |  |
+| [Tienda River (River Plate)](https://tiendariver.com) | `tiendariver` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Tindie](https://tindie.com) | `tindie` | Sign-up form | Registered or not |  |
+| [Todo Moda](https://todomoda.com) | `todomoda_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Track&Field](https://tf.com.br) | `trackfield` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Tudo que eu amo](https://tudoqueeuamo.com.br) | `tudoqueeuamo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Tugó](https://tugo.co) | `tugo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Umbro Brasil](https://umbro.com.br) | `umbro_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Under Armour Brasil](https://underarmour.com.br) | `underarmour_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Unicentro](https://unicentro.com.py) | `unicentro_py` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Usaflex](https://usaflex.com.br) | `usaflex` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Vans México](https://vans.mx) | `vans_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Varanda](https://varanda.com.br) | `varanda` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Viasono](https://viasono.com.ar) | `viasono` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Vivara](https://vivara.com.br) | `vivara` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Vélez](https://velez.com.co) | `velez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Walita](https://walita.com.br) | `walita` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Walmart Costa Rica](https://walmart.co.cr) | `walmart_cr` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Walmart Guatemala](https://walmart.com.gt) | `walmart_gt` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [WebContinental](https://webcontinental.com.br) | `webcontinental` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Wella Brasil](https://wella.com.br) | `wella_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Whering](https://whering.co.uk) | `whering` | Firebase sign-in | Signs in with |  |
 | [Whirlpool France](https://whirlpool.fr) | `whirlpool_fr` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
 ### Social (31)

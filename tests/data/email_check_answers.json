@@ -9536,5 +9536,1943 @@
    200,
    "\"true\""
   ]
+ },
+ "marykay_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "positivo": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "mash": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "alobebe": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "interdental": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "dohler": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "dunnesstores": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "audiomusica": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "avinka": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "hinode": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "liz": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "gamaitaly": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "malwee": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "leatherlabs": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "pensedentrodacaixa": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "philco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "mservice": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "skelt": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "petitejolie": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tena_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "underarmour_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "vivara": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tiendariver": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "varanda": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "chillibeans": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "wella_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "iviteb": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "auteco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bemol": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "calvinklein_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "authen": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "fastshop": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "consul": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "constance": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cartier_mx": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "institutouniversal": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "baraodistribuidor": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lego_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "metro_pe": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lojastorra": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "motorola_in": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "precopopular": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "santalolla": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "olympikus": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "shopclub": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "umbro_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "oncity": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "walmart_gt": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "walmart_cr": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "andrea_mx": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "medicinalnaweb": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "agaval": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "brastemp": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "epocacosmeticos": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "drogal": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "elmundodeljuguete": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "libresse_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "marinbrasil": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "makro_pe": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "motorola_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "morana": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "rasco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "shoppingdoscosmeticos": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tugo": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "casaferretera": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "batistella": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bretas": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "elbalcon": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "estuardosanchez": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lojasantoantonio": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "forli": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lojasmm": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "oechsle": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tudoqueeuamo": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bauducco": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "viasono": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "amobeleza": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "chevignon": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "ligaretro": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "decanter": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "plazavea": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "neeche": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "newsport": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "spicy": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "webcontinental": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "walita": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "vans_mx": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "crocs_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "farmaciaindiana": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "gbarbosa": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "hardcorefootwear": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "martinsfontes": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "lacolonia": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "mobo": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "sporting_ar": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "telhanorte": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "petdoginbox": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "usaflex": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "todomoda_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "ofitexto": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cobasi": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "oldnavy_mx": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
  }
 }

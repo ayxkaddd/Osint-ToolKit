@@ -1152,6 +1152,110 @@ checks:
     category: shopping
     vtex: www.whirlpool.fr
     known: [test@test.com]
+  # More VTEX stores (2026-12-19): stores urlscan.io saw loading VTEX's assets, each with a throwaway
+  # buyer on file (a made-up address there has no profile)
+  - {id: marykay_br, name: "Mary Kay Brasil", site: marykay.com.br, category: shopping, vtex: loja.marykay.com.br, known: [teste@teste.com]}
+  - {id: positivo, name: "Positivo Tecnologia", site: meupositivo.com.br, category: shopping, vtex: loja.meupositivo.com.br, known: [teste@teste.com]}
+  - {id: mash, name: "Mash", site: mash.com.br, category: shopping, vtex: secure.mash.com.br, known: [teste@gmail.com]}
+  - {id: alobebe, name: "Alô Bebê", site: alobebe.com.br, category: shopping, vtex: www.alobebe.com.br, known: [teste@gmail.com]}
+  - {id: interdental, name: "Interdental", site: lojainterdental.com.br, category: health, vtex: secure.lojainterdental.com.br, known: [teste@teste.com]}
+  - {id: dohler, name: "Döhler", site: dohler.com.br, category: shopping, vtex: www.dohler.com.br, known: [teste@teste.com]}
+  - {id: dunnesstores, name: "Dunnes Stores", site: dunnesstores.com, category: shopping, vtex: www.dunnesstores.com, known: [teste@teste.com]}
+  - {id: audiomusica, name: "Audiomusica", site: audiomusica.com, category: shopping, vtex: www.audiomusica.com, known: [test@gmail.com]}
+  - {id: avinka, name: "Avinka", site: avinkadelivery.com, category: food, vtex: www.avinkadelivery.com, known: [test@gmail.com]}
+  - {id: hinode, name: "Hinode", site: hinode.com.br, category: shopping, vtex: www.hinode.com.br, known: [teste@gmail.com]}
+  - {id: liz, name: "Liz", site: liz.com.br, category: shopping, vtex: www.liz.com.br, known: [teste@gmail.com]}
+  - {id: gamaitaly, name: "GA.MA Italy", site: gamaitaly.com.br, category: shopping, vtex: www.gamaitaly.com.br, known: [teste@teste.com]}
+  - {id: malwee, name: "Malwee", site: malwee.com.br, category: shopping, vtex: www.malwee.com.br, known: [teste@gmail.com]}
+  - {id: leatherlabs, name: "Leather Labs", site: leatherlabs.com, category: shopping, vtex: www.leatherlabs.com, known: [teste@teste.com.br]}
+  - {id: pensedentrodacaixa, name: "Pense Dentro da Caixa", site: pensedentrodacaixa.com.br, category: shopping, vtex: www.pensedentrodacaixa.com.br, known: [teste@gmail.com]}
+  - {id: philco, name: "Philco", site: philco.com.br, category: shopping, vtex: www.philco.com.br, known: [teste@gmail.com]}
+  - {id: mservice, name: "M.Service", site: mservice.com.br, category: shopping, vtex: www.mservice.com.br, known: [teste@teste.com.br]}
+  - {id: skelt, name: "Skelt", site: skelt.com.br, category: shopping, vtex: www.skelt.com.br, known: [teste@teste.com]}
+  - {id: petitejolie, name: "Petite Jolie", site: petitejolie.com.br, category: shopping, vtex: www.petitejolie.com.br, known: [teste@gmail.com]}
+  - {id: tena_br, name: "TENA Brasil", site: tena.com.br, category: health, vtex: www.tena.com.br, known: [teste@gmail.com]}
+  - {id: underarmour_br, name: "Under Armour Brasil", site: underarmour.com.br, category: shopping, vtex: www.underarmour.com.br, known: [teste@teste.com]}
+  - {id: vivara, name: "Vivara", site: vivara.com.br, category: shopping, vtex: www.vivara.com.br, known: [teste@gmail.com]}
+  - {id: tiendariver, name: "Tienda River (River Plate)", site: tiendariver.com, category: shopping, vtex: www.tiendariver.com, known: [test@gmail.com]}
+  - {id: varanda, name: "Varanda", site: varanda.com.br, category: shopping, vtex: www.varanda.com.br, known: [teste@gmail.com]}
+  - {id: chillibeans, name: "Chilli Beans", site: chillibeans.com.br, category: shopping, vtex: loja.chillibeans.com.br, known: [teste@gmail.com]}
+  - {id: wella_br, name: "Wella Brasil", site: wella.com.br, category: shopping, vtex: loja.wella.com.br, known: [test@test.com]}
+  - {id: iviteb, name: "Iviteb", site: iviteb.com, category: shopping, vtex: secure.shop.iviteb.com, known: [test@test.com]}
+  - {id: auteco, name: "Auteco", site: auteco.com.co, category: shopping, vtex: www.auteco.com.co, known: [teste@gmail.com]}
+  - {id: bemol, name: "Bemol", site: bemol.com.br, category: shopping, vtex: www.bemol.com.br, known: [teste@gmail.com]}
+  - {id: calvinklein_br, name: "Calvin Klein Brasil", site: calvinklein.com.br, category: shopping, vtex: www.calvinklein.com.br, known: [teste@gmail.com]}
+  - {id: authen, name: "Authen", site: authen.com.br, category: shopping, vtex: www.authen.com.br, known: [teste@teste.com]}
+  - {id: fastshop, name: "Fast Shop", site: fastshop.com.br, category: shopping, vtex: site.fastshop.com.br, known: [teste@teste.com.br]}
+  - {id: consul, name: "Consul", site: consul.com.br, category: shopping, vtex: www.consul.com.br, known: [teste@gmail.com]}
+  - {id: constance, name: "Constance", site: constance.com.br, category: shopping, vtex: www.constance.com.br, known: [teste@teste.com]}
+  - {id: cartier_mx, name: "Cartier México", site: cartier.mx, category: shopping, vtex: www.cartier.mx, known: [test@test.com]}
+  - {id: institutouniversal, name: "Instituto Universal Brasileiro", site: institutouniversal.com.br, category: learning, vtex: www.institutouniversal.com.br, known: [teste@gmail.com]}
+  - {id: baraodistribuidor, name: "Barão Distribuidor", site: baraodistribuidor.com.br, category: shopping, vtex: www.baraodistribuidor.com.br, known: [teste@teste.com.br]}
+  - {id: lego_br, name: "LEGO Brasil", site: lego.com.br, category: shopping, vtex: www.lego.com.br, known: [teste@gmail.com]}
+  - {id: metro_pe, name: "Metro (Perú)", site: metro.pe, category: food, vtex: www.metro.pe, known: [teste@gmail.com]}
+  - {id: lojastorra, name: "Lojas Torra", site: lojastorra.com.br, category: shopping, vtex: www.lojastorra.com.br, known: [teste@teste.com]}
+  - {id: motorola_in, name: "Motorola India", site: motorola.in, category: shopping, vtex: www.motorola.in, known: [teste@gmail.com]}
+  - {id: precopopular, name: "Preço Popular", site: precopopular.com.br, category: health, vtex: www.precopopular.com.br, known: [teste@gmail.com]}
+  - {id: santalolla, name: "Santa Lolla", site: santalolla.com.br, category: shopping, vtex: www.santalolla.com.br, known: [teste@gmail.com]}
+  - {id: olympikus, name: "Olympikus", site: olympikus.com.br, category: shopping, vtex: www.olympikus.com.br, known: [teste@teste.com]}
+  - {id: shopclub, name: "ShopClub", site: shopclub.com.br, category: shopping, vtex: www.shopclub.com.br, known: [teste@gmail.com]}
+  - {id: umbro_br, name: "Umbro Brasil", site: umbro.com.br, category: shopping, vtex: www.umbro.com.br, known: [teste@gmail.com]}
+  - {id: oncity, name: "OnCity", site: oncity.com, category: shopping, vtex: www.oncity.com, known: [test@gmail.com]}
+  - {id: walmart_gt, name: "Walmart Guatemala", site: walmart.com.gt, category: shopping, vtex: www.walmart.com.gt, known: [test@test.com]}
+  - {id: walmart_cr, name: "Walmart Costa Rica", site: walmart.co.cr, category: shopping, vtex: www.walmart.co.cr, known: [test@test.com]}
+  - {id: andrea_mx, name: "Andrea", site: andrea.com, category: shopping, vtex: mx.andrea.com, known: [test@test.com]}
+  - {id: medicinalnaweb, name: "Medicinal na Web", site: medicinalnaweb.com.br, category: health, vtex: secure.medicinalnaweb.com.br, known: [teste@teste.com]}
+  - {id: agaval, name: "Agaval", site: agaval.com, category: shopping, vtex: www.agaval.com, known: [test@test.com]}
+  - {id: brastemp, name: "Brastemp", site: brastemp.com.br, category: shopping, vtex: www.brastemp.com.br, known: [teste@gmail.com]}
+  - {id: epocacosmeticos, name: "Época Cosméticos", site: epocacosmeticos.com.br, category: shopping, vtex: www.epocacosmeticos.com.br, known: [teste@gmail.com]}
+  - {id: drogal, name: "Drogal", site: drogal.com.br, category: health, vtex: www.drogal.com.br, known: [teste@teste.com]}
+  - {id: elmundodeljuguete, name: "El Mundo del Juguete", site: elmundodeljuguete.com.ar, category: shopping, vtex: www.elmundodeljuguete.com.ar, known: [test@test.com]}
+  - {id: libresse_br, name: "Libresse Brasil", site: libresse.com.br, category: health, vtex: www.libresse.com.br, known: [teste@teste.com]}
+  - {id: marinbrasil, name: "Marin Brasil", site: marinbrasil.com.br, category: shopping, vtex: www.marinbrasil.com.br, known: [teste@teste.com]}
+  - {id: makro_pe, name: "Makro Perú", site: plazavea.com.pe, category: food, vtex: www.makro.plazavea.com.pe, known: [test@test.com]}
+  - {id: motorola_br, name: "Motorola Brasil", site: motorola.com.br, category: shopping, vtex: www.motorola.com.br, known: [teste@gmail.com]}
+  - {id: morana, name: "Morana", site: morana.com.br, category: shopping, vtex: www.morana.com.br, known: [teste@gmail.com]}
+  - {id: rasco, name: "Rasco", site: rasco.com.br, category: shopping, vtex: www.rasco.com.br, known: [teste@gmail.com]}
+  - {id: shoppingdoscosmeticos, name: "Shopping dos Cosméticos", site: shoppingdoscosmeticos.com.br, category: shopping, vtex: www.shoppingdoscosmeticos.com.br, known: [teste@teste.com]}
+  - {id: tugo, name: "Tugó", site: tugo.co, category: shopping, vtex: www.tugo.co, known: [test@test.com]}
+  - {id: casaferretera, name: "Casa Ferretera", site: casaferretera.com, category: shopping, vtex: www.casaferretera.com, known: [test@test.com]}
+  - {id: batistella, name: "Calzados Batistella", site: calzadosbatistella.com.ar, category: shopping, vtex: www.calzadosbatistella.com.ar, known: [test@gmail.com]}
+  - {id: bretas, name: "Bretas", site: bretas.com.br, category: food, vtex: www.bretas.com.br, known: [teste@teste.com.br]}
+  - {id: elbalcon, name: "El Balcón", site: elbalcon.com, category: shopping, vtex: www.elbalcon.com, known: [test@test.com]}
+  - {id: estuardosanchez, name: "Estuardo Sánchez", site: estuardosanchez.com, category: shopping, vtex: www.estuardosanchez.com, known: [test@test.com]}
+  - {id: lojasantoantonio, name: "Loja Santo Antônio", site: lojasantoantonio.com.br, category: shopping, vtex: www.lojasantoantonio.com.br, known: [teste@teste.com]}
+  - {id: forli, name: "Forli", site: forli.com.pe, category: shopping, vtex: www.forli.com.pe, known: [test@gmail.com]}
+  - {id: lojasmm, name: "Lojas MM", site: lojasmm.com, category: shopping, vtex: www.lojasmm.com, known: [teste@teste.com]}
+  - {id: oechsle, name: "Oechsle", site: oechsle.pe, category: shopping, vtex: www.oechsle.pe, known: [teste@teste.com]}
+  - {id: tudoqueeuamo, name: "Tudo que eu amo", site: tudoqueeuamo.com.br, category: shopping, vtex: www.tudoqueeuamo.com.br, known: [teste@gmail.com]}
+  - {id: bauducco, name: "Bauducco", site: bauducco.com.br, category: food, vtex: secure.bauducco.com.br, known: [teste@gmail.com]}
+  - {id: viasono, name: "Viasono", site: viasono.com.ar, category: shopping, vtex: www.viasono.com.ar, known: [test@gmail.com]}
+  - {id: amobeleza, name: "Amo Beleza", site: amobeleza.com.br, category: shopping, vtex: www.amobeleza.com.br, known: [teste@gmail.com]}
+  - {id: chevignon, name: "Chevignon", site: chevignon.com.co, category: shopping, vtex: www.chevignon.com.co, known: [teste@teste.com]}
+  - {id: ligaretro, name: "Liga Retrô", site: ligaretro.com.br, category: shopping, vtex: secure.ligaretro.com.br, known: [teste@teste.com.br]}
+  - {id: decanter, name: "Decanter", site: decanter.com.br, category: food, vtex: www.decanter.com.br, known: [teste@gmail.com]}
+  - {id: plazavea, name: "Plaza Vea", site: plazavea.com.pe, category: food, vtex: www.plazavea.com.pe, known: [test@test.com]}
+  - {id: neeche, name: "Neeche", site: neeche.com.br, category: shopping, vtex: www.neeche.com.br, known: [teste@gmail.com]}
+  - {id: newsport, name: "Newsport", site: newsport.com.ar, category: shopping, vtex: www.newsport.com.ar, known: [test@test.com]}
+  - {id: spicy, name: "Spicy", site: spicy.com.br, category: shopping, vtex: www.spicy.com.br, known: [teste@gmail.com]}
+  - {id: webcontinental, name: "WebContinental", site: webcontinental.com.br, category: shopping, vtex: www.webcontinental.com.br, known: [teste@gmail.com]}
+  - {id: walita, name: "Walita", site: walita.com.br, category: shopping, vtex: www.walita.com.br, known: [teste@gmail.com]}
+  - {id: vans_mx, name: "Vans México", site: vans.mx, category: shopping, vtex: www.vans.mx, known: [test@test.com]}
+  - {id: crocs_br, name: "Crocs Brasil", site: crocs.com.br, category: shopping, vtex: www.crocs.com.br, known: [teste@gmail.com]}
+  - {id: farmaciaindiana, name: "Farmácia Indiana", site: farmaciaindiana.com.br, category: health, vtex: www.farmaciaindiana.com.br, known: [teste@teste.com]}
+  - {id: gbarbosa, name: "GBarbosa", site: gbarbosa.com.br, category: food, vtex: www.gbarbosa.com.br, known: [teste@teste.com]}
+  - {id: hardcorefootwear, name: "Hardcore Footwear", site: hardcorefootwear.com.br, category: shopping, vtex: www.hardcorefootwear.com.br, known: [teste@teste.com]}
+  - {id: martinsfontes, name: "Martins Fontes Paulista", site: martinsfontespaulista.com.br, category: shopping, vtex: www.martinsfontespaulista.com.br, known: [teste@gmail.com]}
+  - {id: lacolonia, name: "La Colonia", site: lacolonia.com, category: food, vtex: www.lacolonia.com, known: [test@test.com]}
+  - {id: mobo, name: "Mobo", site: mobo.com.mx, category: shopping, vtex: www.mobo.com.mx, known: [test@test.com]}
+  - {id: sporting_ar, name: "Sporting", site: sporting.com.ar, category: shopping, vtex: www.sporting.com.ar, known: [teste@teste.com]}
+  - {id: telhanorte, name: "Telhanorte", site: telhanorte.com.br, category: shopping, vtex: www.telhanorte.com.br, known: [teste@gmail.com]}
+  - {id: petdoginbox, name: "Pet Dog in Box", site: petdoginbox.com.br, category: shopping, vtex: www.petdoginbox.com.br, known: [teste@teste.com.br]}
+  - {id: usaflex, name: "Usaflex", site: usaflex.com.br, category: shopping, vtex: www.usaflex.com.br, known: [teste@gmail.com]}
+  - {id: todomoda_br, name: "Todo Moda", site: todomoda.com, category: shopping, vtex: br.todomoda.com, known: [teste@gmail.com]}
+  - {id: ofitexto, name: "Oficina de Textos", site: ofitexto.com.br, category: shopping, vtex: www.ofitexto.com.br, known: [teste@gmail.com]}
+  - {id: cobasi, name: "Cobasi", site: cobasi.com.br, category: shopping, vtex: www.cobasi.com.br, known: [teste@gmail.com]}
+  - {id: oldnavy_mx, name: "Old Navy México", site: oldnavy.mx, category: shopping, vtex: www.oldnavy.mx, known: [test@test.com]}
   # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
   # account signs in; codes and pushes are later, separate calls. An outside address is found when
   # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.
