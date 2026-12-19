@@ -154,7 +154,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -1228,6 +1228,32 @@ def test_public_profiles_link_to_the_account_and_say_who():
 
 def _with_settings(monkeypatch, **settings):
     monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+
+
+def test_voxer_finds_the_profile_behind_an_address_with_the_operators_session(monkeypatch):
+    _with_settings(monkeypatch)
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, "")))
+    assert answer.status == SKIPPED and "Voxer session" in answer.reason
+    _with_settings(monkeypatch, VOXER_COOKIES="Cookie: rv=abc", VOXER_ROUTER="https://nv-12.voxer.com/")
+    found = {"rows": [{"user_id": "u1", "first": "John", "last": "Doe", "username": "jdoe",
+                       "avatar_url": "https://cdn.voxer.com/p/u1.jpg", "is_team": 0}]}
+    client = FakeClient(lambda *a: _response(200, found))
+    hit = _run(_check("voxer"), "j.doe@mail.test", client)
+    assert client.asked[0]["url"].startswith("https://nv-12.voxer.com/4/cs/progressive_search?now=")
+    assert client.asked[0]["headers"]["Cookie"] == "rv=abc"
+    assert hit.status == REGISTERED and hit.details == {"Name": "John Doe", "Username": "jdoe",
+                                                        "Picture": "https://cdn.voxer.com/p/u1.jpg", "User ID": "u1"}
+    # a team, the stock picture, an empty search
+    teams_only = {"rows": [{"user_id": "t1", "name": "Ops", "is_team": 1}]}
+    assert _run(_check("voxer"), "x@mail.test", FakeClient(lambda *a: _response(200, teams_only))).status == NOT_REGISTERED
+    stock = {"rows": [{"user_id": "u2", "name": "Ann", "avatar_url": "/assets/img/person.png"}]}
+    assert "Picture" not in _run(_check("voxer"), "a@mail.test", FakeClient(lambda *a: _response(200, stock))).details
+    assert _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(200, {"rows": []}))).status == NOT_REGISTERED
+    expired = _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(403, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
+    # a router that isn't Voxer's is not used
+    _with_settings(monkeypatch, VOXER_COOKIES="rv=abc", VOXER_ROUTER="evil.example.com")
+    assert _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(200, found))).status == SKIPPED
 
 
 def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):

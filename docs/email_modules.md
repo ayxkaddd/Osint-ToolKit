@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1183 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1184 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -11,6 +11,7 @@ The Email accounts module (`/email-accounts`) asks 1183 sites whether an address
 
 Credentials are never sent through the proxy pool. These checks are never used by the background self-test.
 
+- **Voxer** (`voxer`): `VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session); not asked without them
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
@@ -34,7 +35,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [XVideos](https://xvideos.com) | `xvideos` | Sign-up form | Registered or not |  |
 | [Xxxtik](https://xxxtik.com) | `xxxtik` | Firebase sign-in | Signs in with |  |
 
-### Communication (15)
+### Communication (16)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -52,6 +53,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [TextPlus](https://textplus.com) | `textplus` | Firebase sign-in | Signs in with |  |
 | [Texty](https://texty.com) | `texty` | Firebase sign-in | Signs in with |  |
 | [TrueContact](https://truecontact.me) | `truecontact` | Firebase sign-in | Signs in with |  |
+| [Voxer](https://voxer.com) | `voxer` | Code (sign-in step) | Name, username, picture, user ID | With your Voxer session: the profile behind an address, from Voxer's people search; needs `VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session); not asked without them |
 | [WePhone](https://wephoneapp.com) | `wephone` | Firebase sign-in | Signs in with |  |
 
 ### Dating (7)

@@ -176,6 +176,16 @@
           "label": "Teams Skype token (personal account)",
           "help": "Only for a personal account (teams.live.com), whose search needs it along with the token above: copy the x-skypetoken header of any request to teams.live.com. It lasts 8 hours. Leave empty for a work account."
         },
+        "VOXER_COOKIES": {
+          "type": "password",
+          "label": "Voxer session cookie (optional)",
+          "help": "For the Voxer profile (name, username, picture) behind an address or a number, from Voxer's people search. Sign in at web.voxer.com with any account (a throwaway is best), open your browser's network tab, type something in the search box, and copy the Cookie header of the request ending in /4/cs/progressive_search. Used only for this check, never through a proxy; the person isn't notified."
+        },
+        "VOXER_ROUTER": {
+          "type": "text",
+          "label": "Voxer home server",
+          "help": "The host of that same request (the part before /4/cs/progressive_search, e.g. something.voxer.com). Needed with the cookie above."
+        },
         "TEAMS_REGION": {
           "type": "select",
           "label": "Teams region",

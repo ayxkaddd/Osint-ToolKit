@@ -3,11 +3,12 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 263 sites whether a phone number is registered there, through sign-in, sign-up or Samsung's send-free recovery options: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 264 sites whether a phone number is registered there, through sign-in, sign-up or Samsung's send-free recovery options: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Telegram](https://telegram.org) | `telegram` | Code (sign-in step) | Name, username, user ID, last seen, premium, verified | contacts.resolvePhone with the operator's session (a t.me/+number link); only accounts that let everybody find them by number answer, so no answer is couldn't tell |
+| [Voxer](https://voxer.com) | `voxer` | Code (sign-in step) | Name, username, picture, user ID | With your Voxer session: the profile behind a number, from Voxer's people search |
 | [BabeChat (Eleven)](https://babechat.ai) | `babechat` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [HMU](https://hmu.co) | `hmu` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Lovie](https://lovie.co) | `lovie` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

@@ -186,6 +186,25 @@ def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
     assert _run(_check("teams"), "+13125550142", nobody).status == SKIPPED
 
 
+def test_voxer_finds_the_profile_behind_a_number_with_the_operators_session(monkeypatch):
+    settings = {"VOXER_COOKIES": "rv=abc", "VOXER_ROUTER": "nv-12.voxer.com"}
+    monkeypatch.setattr(phone_accounts.email_accounts, "get_setting", lambda key: settings.get(key))
+    found = {"rows": [{"user_id": "u1", "first": "Jane", "last": "Doe", "username": "jane"}]}
+    sent = []
+
+    class Client(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            sent.append(content)
+            return await super().request(method, url, headers=headers, json=json, data=data)
+    answer = _run(_check("voxer"), "+380501234567", Client(lambda *a: _response(200, found)))
+    assert '"q": "+380501234567"' in sent[0]
+    assert answer.status == REGISTERED and answer.details == {"Name": "Jane Doe", "Username": "jane", "User ID": "u1"}
+    nobody = FakeClient(lambda *a: _response(200, {"rows": []}))
+    assert _run(_check("voxer"), "+13125550142", nobody).status == NOT_REGISTERED
+    settings.clear()
+    assert _run(_check("voxer"), "+13125550142", nobody).status == SKIPPED
+
+
 def test_telegram_resolves_the_number_without_touching_contacts(monkeypatch):
     from telethon import errors
     from telethon.tl.functions.contacts import ResolvePhoneRequest

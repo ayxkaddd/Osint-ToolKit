@@ -256,6 +256,11 @@ async def teams(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def voxer(e164: str, http: BrowserClient) -> Answer:
+    # Voxer's people search takes a number with its country code, as the web app sends it
+    return await email_accounts.voxer_lookup(e164, http)
+
+
 async def samsung(e164: str, http: BrowserClient) -> Answer:
     # Samsung's current IAM form accepts phone IDs only from these countries, as
     # national digits (its isValidPhoneNumber validates against KR, IN and CN).
@@ -282,6 +287,11 @@ CODE_CHECKS = [
                "recovery options only, no account-verification code or reset; handles one additional interactive "
                "CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); "
                "skipped without it and never automatically self-tested"),
+    Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
+          returns="Name, username, picture, user ID",
+          needs="`VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session, set under Email accounts); not asked "
+                "without them",
+          note="With your Voxer session: the profile behind a number, from Voxer's people search"),
     Check("telegram", "Telegram", "telegram.org", "communication", "signin", telegram, direct=True, self_test=False,
           returns="Name, username, user ID, last seen, premium, verified",
           needs="The Telegram session (TG_API_ID, TG_API_HASH and the Telegram login)",

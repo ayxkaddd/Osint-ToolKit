@@ -1535,6 +1535,64 @@ async def teams(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details=details)
 
 
+# Voxer's people search (progressive_search, the web app's "find people" box) takes a full email address
+# or a phone number and returns the matching public profile: name, username, picture. It needs a signed-in
+# session (any regular account): the web app's cookie for the account's home server, which its sign-in
+# names (VOXER_ROUTER). With the operator's own session, direct, never self-tested; a lookup only reads
+# the directory, nothing reaches the person.
+VOXER_SEARCH = "https://{router}/4/cs/progressive_search"
+VOXER_STOCK = "/assets/img/person.png"
+
+
+def _voxer_router(value: Optional[str]) -> str:
+    """The home server's host, from whatever was pasted (a URL, host:port, or a bare host)."""
+    value = (value or "").strip()
+    value = re.sub(r"^[a-z]+://", "", value).split("/")[0]
+    return value if re.fullmatch(r"[A-Za-z0-9.-]+\.voxer\.com(:\d+)?", value) else ""
+
+
+async def voxer_lookup(query: str, http: BrowserClient) -> Answer:
+    """The Voxer profile behind an address or a number (E.164), from the people search."""
+    cookies = (get_setting("VOXER_COOKIES") or "").strip()
+    if cookies.lower().startswith("cookie:"):
+        cookies = cookies[len("cookie:"):].strip()
+    router = _voxer_router(get_setting("VOXER_ROUTER"))
+    if not cookies or not router:
+        return Answer(SKIPPED, "Needs your Voxer session (VOXER_COOKIES and VOXER_ROUTER in Settings)")
+    now = time.time()
+    body = json.dumps({"message_id": uuid.uuid4().hex, "create_time": now, "model": "mozilla/5.0",
+                       "q": query.strip(), "index": "profiles", "limit": 50}) + "\r\n"
+    response = await http.request("POST", VOXER_SEARCH.format(router=router) + f"?now={now}", content=body,
+                                  headers={"Content-Type": "text/plain", "Cookie": cookies,
+                                           "Origin": "https://web.voxer.com", "Referer": "https://web.voxer.com/"})
+    if response.status_code in (401, 403):
+        raise CheckError("Your Voxer session has expired: sign in at web.voxer.com again and update "
+                         "VOXER_COOKIES in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "Voxer")
+    try:
+        rows = json.loads(response.content).get("rows")
+    except (ValueError, AttributeError):
+        raise _unexpected(response, "Voxer") from None
+    if not isinstance(rows, list):
+        raise _unexpected(response, "Voxer")
+    people = [r for r in rows if isinstance(r, dict) and r.get("user_id") and not r.get("is_team")]
+    if not people:
+        return Answer(NOT_REGISTERED)
+    person = people[0]
+    name = (person.get("name") or " ".join(str(person.get(k) or "").strip() for k in ("first", "last"))).strip()
+    picture = person.get("avatar_url")
+    if not isinstance(picture, str) or VOXER_STOCK in picture or not picture.startswith("http"):
+        picture = None
+    details = {"Name": name or None, "Username": person.get("username"), "Picture": picture,
+               "User ID": person.get("user_id")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "")})
+
+
+async def voxer(email: str, http: BrowserClient) -> Answer:
+    return await voxer_lookup(email, http)
+
+
 # Duolingo removed the find-by-email lookup (it answers empty for everyone now). What still works is
 # contact sync, the app's "find friends from your contacts": upload the address (hashed as the app
 # does), and an account that allows being found by its contacts shows up as a direct match on
@@ -2586,6 +2644,10 @@ CODE_CHECKS = [
           needs="`TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
+          returns="Name, username, picture, user ID",
+          needs="`VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session); not asked without them",
+          note="With your Voxer session: the profile behind an address, from Voxer's people search"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
