@@ -66,7 +66,7 @@ HEALTH_FILE = Path("assets/email-check-health.json")
 
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
 CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
-MAX_PARALLEL = 16
+MAX_PARALLEL = 96           # checks asked at once in a search: ~1,200 sites in about 30 s
 
 # Self-test states
 OK, SAYS_YES, MISSES, BLOCKED = "ok", "says_yes", "misses", "blocked"
@@ -2502,7 +2502,7 @@ CODE_CHECKS = [
           note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
                "sending a code, authentication or sign-up; never automatically self-tested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=150.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
           needs="`ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested",
           note="Samsung account's identifier and masked-phone options; the solver handles one additional "
@@ -2808,7 +2808,7 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     email = email.strip()
     checks = find_checks(ids)
     left_out = [c for c in checks if not health.usable(c)]
-    checks = [c for c in checks if health.usable(c)]
+    checks = sorted((c for c in checks if health.usable(c)), key=slow_first)
     breaches = not ids and email_breaches.enabled()
     started = time.monotonic()
     yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks], "breaches": breaches,
@@ -2816,7 +2816,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                                                           for c in left_out]}}
     counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
     queue: asyncio.Queue = asyncio.Queue()
-    async with BrowserClient(timeout=15) as http, BrowserClient(timeout=15, direct=True) as direct:
+    async with BrowserClient(timeout=15, max_clients=MAX_PARALLEL) as http, \
+            BrowserClient(timeout=15, direct=True, max_clients=MAX_PARALLEL) as direct:
         limit = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(check: Check):
@@ -2851,6 +2852,14 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                 task.cancel()
     yield {"event_type": "completed", "data": {**counts, "email": email,
                                                "duration": round(time.monotonic() - started, 1)}}
+
+
+def slow_first(check: Check) -> bool:
+    """The search's order: the checks that take longest (code checks, several steps, a forum's form timer,
+    a solver) start first, so they run alongside the quick ones instead of after them."""
+    spec = check.spec or {}
+    return not (not check.spec or check.steps or check.timeout > CHECK_TIMEOUT or spec.get("wait")
+                or any(spec.get(k) for k in ("xenforo", "ips", "akamai", "cloudflare")))
 
 
 def valid_email(value: str) -> Optional[str]:

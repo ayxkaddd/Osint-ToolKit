@@ -58,7 +58,7 @@ logger = logging.getLogger(__name__)
 CHECKS_FILE = Path(__file__).with_name("phone_checks.yaml")
 HEALTH_FILE = Path("assets/phone-check-health.json")
 DOCS_FILE = Path(__file__).parents[1] / "docs" / "phone_modules.md"
-MAX_PARALLEL = 8
+MAX_PARALLEL = 64
 
 # US numbers 555-0100 through 555-0199 are kept for fiction in every area code; a made-up
 # number takes one in a big area code (Ofcom's 07700 900xxx are turned down as invalid)
@@ -275,7 +275,7 @@ async def samsung(e164: str, http: BrowserClient) -> Answer:
 
 CODE_CHECKS = [
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=150.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
           needs="ANTICAPTCHA_API_KEY (shared with Email accounts; up to three paid CAPTCHA tasks per lookup)",
           note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "
@@ -419,14 +419,15 @@ async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
     checks = find_checks(ids)
     left_out = [c for c in checks if not health.usable(c)]
-    checks = [c for c in checks if health.usable(c)]
+    checks = sorted((c for c in checks if health.usable(c)), key=email_accounts.slow_first)
     started = time.monotonic()
     yield {"event_type": "started", "data": {"phone": phone, "checks": [c.id for c in checks],
                                              "left_out": [{**c.info(), "reason": (health.get(c.id) or {}).get("detail")}
                                                           for c in left_out]}}
     counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
     queue: asyncio.Queue = asyncio.Queue()
-    async with BrowserClient(timeout=15) as http, BrowserClient(timeout=15, direct=True) as direct:
+    async with BrowserClient(timeout=15, max_clients=MAX_PARALLEL) as http, \
+            BrowserClient(timeout=15, direct=True, max_clients=MAX_PARALLEL) as direct:
         limit = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(check: Check):
