@@ -869,7 +869,7 @@ checks:
     name: Éxito
     site: exito.com
     category: shopping
-    vtex: www.exito.com
+    vtex: tienda.exito.com
     known: [test@gmail.com]
   - id: americanas
     name: Americanas
@@ -1038,6 +1038,120 @@ checks:
     category: shopping
     vtex: www.drogariasaopaulo.com.br
     known: [teste@gmail.com]
+  - id: diesel_br
+    name: Diesel Brasil
+    site: br.diesel.com
+    category: shopping
+    vtex: br.diesel.com
+    known: [teste@gmail.com]
+  - id: thebar_br
+    name: TheBar Brasil
+    site: br.thebar.com
+    category: shopping
+    vtex: br.thebar.com
+    known: [teste@gmail.com]
+  - id: electrolux_br
+    name: Electrolux Brasil
+    site: electrolux.com.br
+    category: shopping
+    vtex: loja.electrolux.com.br
+    known: [test@gmail.com]
+  - id: karcher_br
+    name: Kärcher Brasil
+    site: karcher.com.br
+    category: shopping
+    vtex: loja.karcher.com.br
+    known: [teste@gmail.com]
+  - id: polar_br
+    name: Polar Brasil
+    site: polar.com
+    category: shopping
+    vtex: store-br.polar.com
+    known: [teste@gmail.com]
+  - id: levi_br
+    name: Levi's Brasil
+    site: levi.com.br
+    category: shopping
+    vtex: www.levi.com.br
+    known: [teste@teste.com]
+  - id: lelis
+    name: Le Lis
+    site: lelis.com.br
+    category: shopping
+    vtex: www.lelis.com.br
+    known: [teste@teste.com.br]
+  - id: claro_pe
+    name: Claro Perú (tienda)
+    site: claro.com.pe
+    category: shopping
+    vtex: tienda.claro.com.pe
+    known: [test@gmail.com]
+  - id: brunoferrini
+    name: Bruno Ferrini
+    site: brunoferrini.com.pe
+    category: shopping
+    vtex: www.brunoferrini.com.pe
+    known: [test@test.com]
+  - id: thomsonreuters_ar
+    name: Thomson Reuters Argentina (tienda)
+    site: thomsonreuters.com.ar
+    category: shopping
+    vtex: tienda.thomsonreuters.com.ar
+    known: [test@test.com]
+  - id: bmw_motorrad_co
+    name: BMW Motorrad Colombia
+    site: bmw-motorrad.co
+    category: shopping
+    vtex: www.bmw-motorrad.co
+    known: [test@gmail.com]
+  - id: offcorss
+    name: OFFCORSS
+    site: offcorss.com
+    category: shopping
+    vtex: www.offcorss.com
+    known: [test@gmail.com]
+  - id: oster_cl
+    name: Oster Chile
+    site: oster.cl
+    category: shopping
+    vtex: www.oster.cl
+    known: [test@test.com]
+  - id: perfumeriasrouge
+    name: Perfumerías Rouge
+    site: perfumeriasrouge.com
+    category: shopping
+    vtex: www.perfumeriasrouge.com
+    known: [test@test.com]
+  - id: tena_mx
+    name: TENA México
+    site: tena.com.mx
+    category: shopping
+    vtex: www.tena.com.mx
+    known: [test@gmail.com]
+  - id: unicentro_py
+    name: Unicentro
+    site: unicentro.com.py
+    category: shopping
+    vtex: www.unicentro.com.py
+    known: [test@gmail.com]
+  - id: hotpoint_uk
+    name: Hotpoint UK
+    site: hotpoint.co.uk
+    category: shopping
+    vtex: www.hotpoint.co.uk
+    known: [test@test.com]
+  - id: hotpoint_it
+    name: Hotpoint Italia
+    site: hotpoint.it
+    category: shopping
+    vtex: www.hotpoint.it
+    known: [test@test.com]
+  - id: whirlpool_fr
+    name: Whirlpool France
+    site: whirlpool.fr
+    category: shopping
+    vtex: www.whirlpool.fr
+    known: [test@test.com]
   - id: tubi
     name: Tubi
     site: tubi.tv
