@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 167 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 168 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -146,6 +146,7 @@ The Phone accounts module (`/phone-accounts`) asks 167 sites whether a phone num
 | [Willow Stories](https://willow-stories.com) | `willowstories` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Bally Sports Live](https://ballysports.com) | `ballysports` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Garage (Sunnycode)](https://sunnycode.io) | `sunnycode` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Sleeper](https://sleeper.com) | `sleeper` | Sign-in step | Name, Display name, User ID, Email (masked), Phone (masked), Has password, Has email, Has phone, Passkeys |  |
 | [Parsel](https://parsel.app) | `parsel` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Stanley](https://getstanley.ai) | `getstanley` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Evolve](https://evolve.com) | `evolve` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

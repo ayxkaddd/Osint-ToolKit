@@ -309,6 +309,33 @@ checks:
     not_registered: *inspire_no
     reason: errorMessage
     details: *inspire_details
+  # Sleeper's sign-in first step takes a number too (E.164); see the email check
+  - id: sleeper
+    name: Sleeper
+    site: sleeper.com
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://api.sleeper.app/graphql
+      json:
+        operationName: login_context_by_email_or_phone_or_username
+        query: "query login_context_by_email_or_phone_or_username($email_or_phone_or_username: String!) { login_context_by_email_or_phone_or_username(email_or_phone_or_username: $email_or_phone_or_username) }"
+        variables: {email_or_phone_or_username: "{e164}"}
+      headers: {Origin: "https://sleeper.com", Referer: "https://sleeper.com/"}
+    registered: {status: 200, json: data.login_context_by_email_or_phone_or_username.user_id, exists: true}
+    not_registered: {status: 200, json: "errors[0].message", contains: unable to find anyone}
+    reason: "errors[0].message"
+    details:
+      Name: data.login_context_by_email_or_phone_or_username.real_name
+      Display name: data.login_context_by_email_or_phone_or_username.display_name
+      User ID: data.login_context_by_email_or_phone_or_username.user_id
+      Email (masked): data.login_context_by_email_or_phone_or_username.masked_email
+      Phone (masked): data.login_context_by_email_or_phone_or_username.masked_phone
+      Has password: data.login_context_by_email_or_phone_or_username.has_password
+      Has email: data.login_context_by_email_or_phone_or_username.has_email
+      Has phone: data.login_context_by_email_or_phone_or_username.has_phone
+      Passkeys: data.login_context_by_email_or_phone_or_username.has_passkeys
   # Sonic and Dunkin' answer only from US addresses (403 elsewhere)
   - id: sonic
     name: Sonic Drive-In

@@ -183,5 +183,38 @@
     ]
    }
   ]
+ },
+ "sleeper": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "login_context_by_email_or_phone_or_username": {
+      "real_name": null,
+      "user_id": "1",
+      "display_name": "x",
+      "has_email": true,
+      "has_password": true,
+      "has_phone": false,
+      "has_passkeys": false,
+      "masked_email": "w***r@example.com",
+      "masked_phone": null
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "login_context_by_email_or_phone_or_username": null
+    },
+    "errors": [
+     {
+      "message": "Sorry, we were unable to find anyone using x."
+     }
+    ]
+   }
+  ]
  }
 }

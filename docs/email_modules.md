@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 605 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 609 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -399,7 +399,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Zerohedge](https://zerohedge.com) | `zerohedge` | Firebase sign-in | Signs in with |  |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (62)
+### Shopping (63)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -430,6 +430,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
 | [Footloose](https://footloose.pe) | `footloose` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Frávega](https://fravega.com) | `fravega` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [GoWish](https://gowish.com) | `gowish` | Sign-up form | Registered or not |  |
 | [Hering](https://hering.com.br) | `hering` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hotpoint Italia](https://hotpoint.it) | `hotpoint_it` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hotpoint UK](https://hotpoint.co.uk) | `hotpoint_uk` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -502,7 +503,7 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [WordPress.com](https://wordpress.com) | `wordpress` | Sign-in step | Registered or not |  |
 | [X (Twitter)](https://x.com) | `twitter` | Sign-up form | Registered or not |  |
 
-### Sport (12)
+### Sport (15)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -514,7 +515,10 @@ Never sent through the proxy pool, and never used by the background self-test.
 | [MyFitnessPal](https://myfitnesspal.com) | `myfitnesspal` | Sign-in step | Registered or not |  |
 | [NBA](https://nba.com) | `nba` | Sign-in step | Full profile |  |
 | [Onefootball](https://onefootball.com) | `onefootball` | Firebase sign-in | Signs in with |  |
+| [Padelmates](https://padelmates.se) | `padelmates` | Firebase sign-in | Signs in with |  |
+| [Peloton](https://onepeloton.com) | `peloton` | Sign-up form | Registered or not |  |
 | [Prodict](https://prodict.app) | `prodict` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Sleeper](https://sleeper.com) | `sleeper` | Sign-in step | Name, Display name, User ID, Email (masked), Phone (masked), Has password, Has email, Has phone, Passkeys |  |
 | [Sports Tracker](https://sports-tracker.com) | `sportstracker` | Sign-in step | Username, Name, Picture, Joined, Last sign-in, Blocked, link to the account |  |
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
