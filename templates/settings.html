@@ -5,18 +5,31 @@
 {% block content %}
 <div class="page">
     <h1 class="page-title">Settings</h1>
-    <p class="page-lead">API keys and tool paths per module. Stored keys are never shown - only the last characters, to tell them apart.
-        Leave a field empty to keep its current value.</p>
-
-    <div id="settingsTelegram" class="mb-6"></div>
-    <div id="settingsBalances" class="mb-6"></div>
-    <div id="settingsProxies" class="mb-6"></div>
-    <div id="settingsModules" class="space-y-4">
-        <p class="text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading…</p>
+    <p class="page-lead">Manage connections, sessions and module preferences.</p>
+    <div class="mb-6">
+        <label for="settingsSearch" class="sr-only">Search settings</label>
+        <input id="settingsSearch" type="search" class="field field-sm" placeholder="Search modules, providers or settings…" autocomplete="off">
+        <p id="settingsChanges" class="text-xs text-gray-500 mt-2" role="status" aria-live="polite">Changes are saved per section.</p>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-[11rem_minmax(0,1fr)] gap-6 items-start">
+        <nav id="settingsNav" aria-label="Settings sections" class="flex md:flex-col gap-1 overflow-x-auto md:sticky md:top-24"></nav>
+        <div class="min-w-0">
+            <div class="mb-4">
+                <h2 id="settingsSectionTitle" class="text-lg font-semibold">Connections</h2>
+                <p id="settingsSectionHelp" class="text-sm text-gray-400 mt-1"></p>
+            </div>
+            <div id="settingsTelegram" class="mb-4" hidden></div>
+            <div id="settingsBalances" class="mb-4"></div>
+            <div id="settingsProxies" class="mb-4" hidden></div>
+            <div id="settingsModules" class="space-y-4">
+                <p class="text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading…</p>
+            </div>
+            <p id="settingsEmpty" class="text-sm text-gray-400 py-6" hidden>No matching settings.</p>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script defer src="{{ static_url('js/settings_page.js') }}"></script>
+<script type="module" src="{{ static_url('js/settings_page.js') }}"></script>
 {% endblock %}

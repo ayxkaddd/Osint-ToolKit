@@ -1,266 +1,349 @@
-// Settings page (settings.html): API keys and module settings
-(function () {
-    const container = document.getElementById('settingsModules');
-    // API keys, not a login: keep browsers and password managers from filling saved credentials in
-    // ("new-password" is the value browsers honour on password fields; "off" is ignored there)
-    const NO_AUTOFILL = (type) =>
-        `autocomplete="${type === 'password' ? 'new-password' : 'off'}" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"`;
+import { SECTIONS, buildGroups, changedValues, applySaved, proxyRows } from './settings_model.js';
 
-    // Only what still blocks a module; a configured module needs no label
-    function readinessFor(endpoint, modules) {
-        return modules
-            .filter((m) => m.page === endpoint && !m.ready)
-            .map(
-                (m) =>
-                    `<span class="text-xs text-amber-300/80" title="${escapeAttr(m.problems.join('; '))}"><i class="fas fa-wrench mr-1 text-[10px]" aria-hidden="true"></i>${escapeHtml(m.problems[0] || 'Needs setup')}</span>`
-            )
-            .join(' ');
+const container = document.getElementById('settingsModules');
+const search = document.getElementById('settingsSearch');
+const nav = document.getElementById('settingsNav');
+let groups = [];
+let section = 'connections';
+let proxyBaseline = null;
+let proxyBusy = false;
+let proxyLoaded = false;
+let pending = 0;
+const NO_AUTOFILL = (type) =>
+    `autocomplete="${type === 'password' ? 'new-password' : 'off'}" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"`;
+
+function valuesFor(form) {
+    const values = Object.fromEntries(new FormData(form));
+    form.querySelectorAll('input[type="checkbox"][name]').forEach((box) => (values[box.name] = String(box.checked)));
+    return values;
+}
+
+function proxyValues() {
+    return {
+        proxies: document.getElementById('proxyList').value,
+        enabled: document.getElementById('proxyEnabled').checked,
+        fetch_public: document.getElementById('proxyFetchPublic').checked,
+    };
+}
+
+function proxyDirty() {
+    return proxyBaseline && JSON.stringify(proxyValues()) !== JSON.stringify(proxyBaseline);
+}
+
+function updateChanges() {
+    pending = 0;
+    container.querySelectorAll('form[data-settings-form]').forEach((form) => {
+        const group = groups.find((g) => g.id === form.dataset.settingsForm);
+        const dirty =
+            form.dataset.busy === 'true' || (group && Object.keys(changedValues(group, valuesFor(form))).length > 0);
+        if (dirty) pending++;
+        form.querySelector('[data-save]').disabled = !dirty || form.dataset.busy === 'true';
+        form.querySelector('[data-draft]').textContent = dirty ? 'Unsaved changes' : '';
+    });
+    if (proxyDirty()) pending++;
+    const proxySave = document.getElementById('proxySave');
+    if (proxySave) proxySave.disabled = !proxyDirty() || proxyBusy;
+    const note = document.getElementById('settingsChanges');
+    note.textContent = pending
+        ? `${pending} section${pending === 1 ? '' : 's'} with unsaved changes. Save each section when ready.`
+        : 'Changes are saved per section.';
+    note.classList.toggle('text-amber-300', pending > 0);
+}
+
+function settingField(f) {
+    const id = `setting_${f.key}`;
+    const configured = f.configured ? (f.type === 'password' ? `Key saved ${f.display || ''}` : 'Saved') : 'Not set';
+    const status = ['checkbox', 'select'].includes(f.type)
+        ? ''
+        : `<span class="text-xs ${f.configured ? 'text-emerald-300' : 'text-gray-500'}" data-field-status>${f.configured ? '<i class="fas fa-check mr-1" aria-hidden="true"></i>' : ''}${escapeHtml(configured)}</span>`;
+    const help = `<details class="mt-1 text-xs text-gray-500"><summary class="cursor-pointer hover:text-gray-300 w-fit">Details</summary>
+        <div class="mt-2 space-y-1"><code class="break-all">${escapeHtml(f.key)}</code>${f.help ? `<p class="leading-relaxed">${escapeHtml(f.help)}</p>` : ''}${f.type === 'password' ? '<p>Saved keys stay hidden. Leave blank to keep the current key.</p>' : ''}</div></details>`;
+    const label = `<label for="${escapeAttr(id)}" class="text-sm text-gray-300">${escapeHtml(f.label)}</label>`;
+    let input;
+    if (f.type === 'checkbox') {
+        input = `<div class="flex items-center gap-2"><input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="checkbox" class="accent-purple-500" ${f.display === 'true' ? 'checked' : ''}>${label}</div>`;
+    } else if (f.type === 'select') {
+        input = `<div class="mb-1">${label}</div><select id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" class="field field-sm">${(f.options || []).map(([value, name]) => `<option value="${escapeAttr(value)}" ${value === f.display ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+    } else {
+        input = `<div class="flex items-center justify-between gap-3 mb-1">${label}${status}</div>
+            <input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
+                value="${f.type === 'password' ? '' : escapeAttr(f.display || '')}" placeholder="${f.configured ? 'Enter a replacement' : 'Not set'}" class="field field-sm">`;
     }
+    return `<div data-settings-field="${escapeAttr(f.key)}">${input}${help}</div>`;
+}
 
-    // One setting: a choice (select), an on/off switch (checkbox) or a value (key, path)
-    function settingField(f) {
-        const name = `<span>${escapeHtml(f.label)} <span class="text-xs text-gray-500 font-mono">${escapeHtml(f.key)}</span></span>`;
-        const help = f.help ? `<span class="block text-xs text-gray-500 mt-1">${escapeHtml(f.help)}</span>` : '';
-        if (f.type === 'checkbox')
-            return `
-                        <label class="flex items-start gap-2 text-sm text-gray-300">
-                            <input name="${escapeAttr(f.key)}" type="checkbox" class="mt-0.5" ${f.display === 'true' ? 'checked' : ''}>
-                            <span>${name}${help}</span>
-                        </label>`;
-        if (f.type === 'select')
-            return `
-                        <label class="block">
-                            <span class="flex items-center justify-between text-sm text-gray-300 mb-1">${name}</span>
-                            <select name="${escapeAttr(f.key)}" class="field field-sm">
-                                ${(f.options || [])
-                                    .map(
-                                        ([value, label]) =>
-                                            `<option value="${escapeAttr(value)}" ${value === f.display ? 'selected' : ''}>${escapeHtml(label)}</option>`
-                                    )
-                                    .join('')}
-                            </select>
-                            ${help}
-                        </label>`;
-        return `
-                        <label class="block">
-                            <span class="flex items-center justify-between text-sm text-gray-300 mb-1">
-                                ${name}
-                                ${
-                                    f.configured
-                                        ? `<span class="text-xs text-emerald-300"><i class="fas fa-check mr-1"></i>set ${f.display ? `<span class="font-mono text-gray-400">${escapeHtml(f.display)}</span>` : ''}</span>`
-                                        : '<span class="text-xs text-gray-500">not set</span>'
-                                }
-                            </span>
-                            <input name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
-                                placeholder="${f.configured ? 'Enter a new value to replace it' : 'Not set'}"
-                                class="field field-sm">
-                            ${help}
-                        </label>`;
-    }
+function groupHtml(group) {
+    const used = group.usedBy
+        .map((m) => `<a href="${escapeAttr(m.endpoint)}" class="hover:text-purple-300">${escapeHtml(m.name)}</a>`)
+        .join(', ');
+    return `<form class="card" data-settings-form="${escapeAttr(group.id)}">
+        <div class="mb-4"><h3 class="text-base font-semibold">${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
+        <div class="space-y-4">${group.fields.map(settingField).join('')}</div>
+        <div class="flex items-center justify-between gap-3 mt-4"><span class="text-xs text-amber-300" data-draft role="status"></span><button type="submit" class="btn-primary !py-2 text-sm" data-save disabled>Save</button></div>
+    </form>`;
+}
 
-    let openedAtField = false; // the #KEY field from the address has been focused
-
-    async function load() {
-        let settingsRes, modules;
-        try {
-            const response = await fetch('/api/settings');
-            settingsRes = await response.json();
-            if (!response.ok || !Array.isArray(settingsRes.modules))
-                throw new Error(settingsRes.detail || `HTTP ${response.status}`);
-            modules = await getModules(true);
-        } catch (error) {
-            container.innerHTML = `<p class="text-red-400">Could not load settings: ${escapeHtml(error.message)}</p>`;
-            return;
-        }
-        container.innerHTML = settingsRes.modules
-            .map(
-                (group, i) => `
-            <form class="card" data-settings-form="${i}">
-                <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
-                    <a href="${escapeAttr(group.endpoint)}" class="text-lg font-semibold hover:text-purple-300">${escapeHtml(group.module)}${
-                        group.plugin
-                            ? ' <span class="ml-1 align-middle px-2 py-0.5 rounded-md text-xs font-normal bg-purple-500/15 text-purple-300"><i class="fas fa-puzzle-piece mr-1"></i>Plugin</span>'
-                            : ''
-                    }</a>
-                    <div class="flex flex-wrap gap-1.5">${readinessFor(group.endpoint, modules)}</div>
-                </div>
-                <div class="space-y-3">
-                    ${group.fields.map(settingField).join('')}
-                </div>
-                <div class="flex justify-end mt-4">
-                    <button type="submit" class="btn-primary !py-2 text-sm">Save</button>
-                </div>
-            </form>`
-            )
-            .join('');
-        // only when the page opens: reloading after a save shouldn't jump back to that field
-        if (!openedAtField) {
-            openedAtField = true;
-            focusHashField();
-        }
-    }
-
-    // /settings#SERPAPI_KEY (the "Add the ... key" links): go to that field
-    function focusHashField() {
-        let key = '';
-        try {
-            key = decodeURIComponent(location.hash.slice(1));
-        } catch (e) {
-            return; // a broken address (#%)
-        }
-        const input = key && container.querySelector(`[name="${CSS.escape(key)}"]`);
-        if (!input) return;
-        input.scrollIntoView({ block: 'center' });
-        input.focus({ preventScroll: true });
-    }
-    window.addEventListener('hashchange', focusHashField);
-
-    container.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const form = e.target;
-        const values = {};
-        new FormData(form).forEach((v, k) => {
-            if (String(v).trim()) values[k] = String(v).trim();
+function filter() {
+    const query = search.value.trim().toLowerCase();
+    let shown = 0;
+    container.querySelectorAll('[data-settings-form]').forEach((form) => {
+        const group = groups.find((g) => g.id === form.dataset.settingsForm);
+        if (!group) return;
+        const groupMatch = `${group.title} ${group.usedBy.map((m) => m.name).join(' ')} ${group.section}`
+            .toLowerCase()
+            .includes(query);
+        let fields = 0;
+        group.fields.forEach((f) => {
+            const match = !query || groupMatch || `${f.key} ${f.label} ${f.help || ''}`.toLowerCase().includes(query);
+            form.querySelector(`[data-settings-field="${CSS.escape(f.key)}"]`).hidden = !match;
+            if (match) fields++;
         });
-        // a switch that is off is sent too: blank means "keep" only for typed values
-        form.querySelectorAll('input[type="checkbox"][name]').forEach((box) => {
-            values[box.name] = box.checked ? 'true' : 'false';
-        });
-        if (!Object.keys(values).length) {
-            showTemporaryNotification('Nothing to save - all fields are empty', 'info');
-            return;
-        }
+        form.hidden = query ? !fields : group.section !== section;
+        if (!form.hidden) shown++;
+    });
+    const proxyShown = query
+        ? 'proxies proxy network residential sessions health latency'.includes(query)
+        : section === 'proxies';
+    const telegramShown = query ? 'telegram login account sessions'.includes(query) : section === 'sessions';
+    document.getElementById('settingsProxies').hidden = !proxyShown;
+    document.getElementById('settingsTelegram').hidden = !telegramShown;
+    document.getElementById('settingsBalances').hidden = Boolean(query) || section !== 'connections';
+    document.getElementById('settingsEmpty').hidden = Boolean(shown || proxyShown || telegramShown || !groups.length);
+    const current = SECTIONS.find((s) => s[0] === section);
+    document.getElementById('settingsSectionTitle').textContent = query ? 'Search results' : current[1];
+    document.getElementById('settingsSectionHelp').textContent = query
+        ? 'Matches across all settings sections.'
+        : current[2];
+    nav.querySelectorAll('button').forEach((button) => {
+        const active = !query && button.dataset.section === section;
+        button.classList.toggle('bg-gray-800', active);
+        button.classList.toggle('text-white', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    });
+}
+
+nav.innerHTML = SECTIONS.map(
+    ([id, title]) =>
+        `<button type="button" class="btn-ghost justify-start whitespace-nowrap" data-section="${id}">${title}</button>`
+).join('');
+nav.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-section]');
+    if (!button) return;
+    section = button.dataset.section;
+    search.value = '';
+    filter();
+});
+search.addEventListener('input', filter);
+container.addEventListener('input', updateChanges);
+container.addEventListener('change', updateChanges);
+window.addEventListener('beforeunload', (event) => {
+    if (!pending) return;
+    event.preventDefault();
+    event.returnValue = '';
+});
+
+function focusHashField() {
+    let key;
+    try {
+        key = decodeURIComponent(location.hash.slice(1));
+    } catch {
+        return;
+    }
+    const group = groups.find((g) => g.fields.some((f) => f.key === key));
+    if (!group) return;
+    section = group.section;
+    search.value = '';
+    filter();
+    const input = document.getElementById(`setting_${key}`);
+    input?.scrollIntoView({ block: 'center' });
+    input?.focus({ preventScroll: true });
+}
+window.addEventListener('hashchange', focusHashField);
+
+async function load() {
+    try {
+        const response = await fetch('/api/settings');
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.modules)) throw new Error(data.detail || `HTTP ${response.status}`);
+        groups = buildGroups(data.modules);
+        container.innerHTML = groups.map(groupHtml).join('');
+        filter();
+        focusHashField();
+        updateChanges();
+    } catch (error) {
+        container.innerHTML = `<p class="text-red-400">Could not load settings: ${escapeHtml(error.message)}</p>`;
+    }
+}
+
+container.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.target.closest('form[data-settings-form]');
+    if (!form || form.dataset.busy === 'true') return;
+    const group = groups.find((g) => g.id === form.dataset.settingsForm);
+    const values = changedValues(group, valuesFor(form));
+    if (!Object.keys(values).length) return;
+    form.dataset.busy = 'true';
+    form.querySelectorAll('input, select, button').forEach((input) => (input.disabled = true));
+    form.querySelector('[data-save]').textContent = 'Saving…';
+    try {
         const response = await fetch('/api/settings/update', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(values),
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            showTemporaryNotification(data.detail || 'Failed to save', 'error');
-            return;
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.updated)) throw new Error(data.detail || 'Failed to save');
+        const saved = applySaved(group, values, data.updated);
+        groups = groups.map((g) => (g.id === group.id ? saved : g));
+        // Replace only this form. Drafts, open details and focus in every other group survive.
+        form.outerHTML = groupHtml(saved);
+        filter();
+        showTemporaryNotification(`Saved ${group.title}`, 'success');
+    } catch (error) {
+        showTemporaryNotification(error.message || 'Failed to save', 'error');
+    } finally {
+        if (form.isConnected) {
+            form.dataset.busy = 'false';
+            form.querySelectorAll('input, select, button').forEach((input) => (input.disabled = false));
+            form.querySelector('[data-save]').textContent = 'Save';
         }
-        const saved = [...form.querySelectorAll('label')]
-            .filter((l) => data.updated.includes(l.querySelector('input, select')?.name))
-            .map((l) => l.querySelector('span > span')?.firstChild?.textContent.trim())
-            .filter(Boolean);
-        showTemporaryNotification(`Saved: ${(saved.length ? saved : data.updated).join(', ')}`, 'success');
-        load();
-    });
-
-    async function telegram() {
-        const box = document.getElementById('settingsTelegram');
-        try {
-            const status = await fetch('/auth/tg/status').then((r) => r.json());
-            box.innerHTML = `<div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex items-center justify-between">
-                <span><i class="fab fa-telegram text-sky-400 mr-2"></i>Telegram account (VK history, Funstat media)</span>
-                ${
-                    status.configured === false
-                        ? '<span class="text-sm text-gray-400">Needs an API ID and hash, free from <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer" class="underline hover:text-white">my.telegram.org</a> <a href="#TG_API_ID" class="ml-2 bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded">Add them</a></span>'
-                        : status.authorized
-                          ? '<span class="text-sm text-emerald-300"><i class="fas fa-check mr-1"></i>logged in</span>'
-                          : '<a href="/telegram_auth" class="text-sm bg-sky-700 hover:bg-sky-600 px-3 py-1.5 rounded">Log in</a>'
-                }
-            </div>`;
-        } catch (e) {
-            box.innerHTML = '';
-        }
+        updateChanges();
     }
+});
 
-    async function balances() {
-        const box = document.getElementById('settingsBalances');
-        try {
-            const data = await fetch('/api/modules/balances').then((r) => r.json());
-            const entries = Object.entries(data.balances || {});
-            if (!entries.length) return;
-            const names = {
-                oi: 'OSINT Industries credits',
-                web_search: 'SerpAPI',
-                funstat: 'Funstat (last seen)',
-                hlr: 'seven.io (HLR)',
-            };
-            box.innerHTML = `<div class="flex flex-wrap gap-3">${entries
-                .map(
-                    ([k, v]) =>
-                        `<div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-sm"><span class="text-gray-400">${escapeHtml(names[k] || k)}:</span> <span class="text-white">${escapeHtml(v)}</span></div>`
-                )
-                .join('')}</div>`;
-        } catch (e) {
-            /* balances are optional */
-        }
+async function telegram() {
+    const box = document.getElementById('settingsTelegram');
+    try {
+        const response = await fetch('/auth/tg/status');
+        if (!response.ok) throw new Error();
+        const status = await response.json();
+        const action =
+            status.configured === false
+                ? '<a href="#TG_API_ID" class="btn-secondary">Add credentials</a>'
+                : status.authorized
+                  ? '<span class="text-sm text-emerald-300">Logged in</span>'
+                  : '<a href="/telegram_auth" class="btn-secondary">Log in</a>';
+        box.innerHTML = `<div class="card flex items-center justify-between gap-3 flex-wrap"><div><h3 class="text-base font-semibold">Telegram account</h3><p class="text-xs text-gray-500 mt-1">VK history and Funstat media</p></div>${action}</div>`;
+    } catch {
+        box.innerHTML =
+            '<p class="text-sm text-gray-500">Telegram status is unavailable. <a href="/telegram_auth" class="text-purple-300">Manage login</a></p>';
     }
+}
 
-    async function proxies() {
-        const box = document.getElementById('settingsProxies');
-        let data;
-        try {
-            data = await fetch('/api/proxies').then((r) => r.json());
-        } catch (e) {
-            box.innerHTML = '';
-            return;
+async function balances() {
+    const box = document.getElementById('settingsBalances');
+    try {
+        const response = await fetch('/api/modules/balances');
+        if (!response.ok) return;
+        const data = await response.json();
+        const names = {
+            oi: 'OSINT Industries credits',
+            web_search: 'SerpAPI',
+            funstat: 'Funstat (last seen)',
+            hlr: 'seven.io (HLR)',
+        };
+        const entries = Object.entries(data.balances || {});
+        if (!entries.length) return;
+        box.innerHTML = `<div class="panel flex flex-wrap gap-x-5 gap-y-2 text-sm">${entries.map(([key, value]) => `<span><span class="text-gray-400">${escapeHtml(names[key] || key)}:</span> ${escapeHtml(value)}</span>`).join('')}</div>`;
+    } catch {
+        /* Optional, cached balance information. */
+    }
+}
+
+function proxyTable(data) {
+    const rows = proxyRows(data.proxies, data.entries);
+    if (!rows.length)
+        return '<p class="text-sm text-gray-500">No custom proxies. Use the bulk editor to add a list.</p>';
+    return `<div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="text-xs text-gray-500"><tr><th class="pb-2 pr-3 font-medium">Endpoint</th><th class="pb-2 pr-3 font-medium">Country</th><th class="pb-2 pr-3 font-medium">Session</th><th class="pb-2 pr-3 font-medium">Pool health</th><th class="pb-2 font-medium">Latency</th></tr></thead><tbody class="divide-y divide-gray-800">${rows.map((row) => `<tr><td class="py-2 pr-3 font-mono text-xs">${escapeHtml(row.endpoint)}</td><td class="py-2 pr-3">${escapeHtml(row.country)}</td><td class="py-2 pr-3 font-mono text-xs">${escapeHtml(row.session)}</td><td class="py-2 pr-3 ${row.healthy ? 'text-emerald-300' : 'text-gray-500'}">${row.healthy ? 'Healthy' : 'Not ready'}</td><td class="py-2 text-gray-400">${row.latency === null ? '—' : `${escapeHtml(row.latency)} ms`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+async function proxies() {
+    const box = document.getElementById('settingsProxies');
+    try {
+        const response = await fetch('/api/proxies');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Could not load proxies');
+        if (!proxyLoaded) {
+            box.innerHTML = `<form class="card" id="proxyForm">
+                <div class="flex items-center justify-between gap-3 flex-wrap mb-2"><h3 class="text-base font-semibold">Proxy pool</h3><button type="button" class="btn-secondary" id="proxyRefresh">Refresh health</button></div>
+                <p id="proxyStatus" class="text-xs text-gray-500 mb-4" role="status"></p>
+                <div class="flex flex-wrap gap-4 mb-4"><label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" id="proxyEnabled" class="accent-purple-500">Use proxies</label><label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" id="proxyFetchPublic" class="accent-purple-500">Fetch public proxies when needed</label></div>
+                <div id="proxyTable"></div>
+                <details class="mt-4"><summary class="text-sm text-gray-400 hover:text-white cursor-pointer">Bulk editor</summary><label for="proxyList" class="block text-xs text-gray-500 mt-3 mb-2">One proxy per line. This editor includes stored credentials.</label>
+                <textarea id="proxyList" rows="6" spellcheck="false" ${NO_AUTOFILL('text')} class="field field-sm font-mono" placeholder="203.0.113.5:8080&#10;socks5://198.51.100.9:1080"></textarea></details>
+                <details class="mt-3 text-xs text-gray-500"><summary class="cursor-pointer hover:text-gray-300">Routing details</summary><p class="mt-2 leading-relaxed">Scraping requests use healthy proxies from this pool. Failed connections can fall back to direct. Public proxies may be slower or blocked by sites. An empty custom list allows public proxies when enabled.</p></details>
+                <div class="flex justify-end mt-4"><button type="submit" class="btn-primary !py-2 text-sm" id="proxySave" disabled>Save</button></div></form>`;
+            proxyLoaded = true;
+            document.getElementById('proxyForm').addEventListener('input', updateChanges);
+            document.getElementById('proxyForm').addEventListener('change', updateChanges);
+            document.getElementById('proxyForm').addEventListener('submit', saveProxies);
+            document.getElementById('proxyRefresh').addEventListener('click', refreshProxies);
         }
-        const when = (t) => (t ? fmtDateTime(t * 1000) : 'never');
-        const status = data.healthy
-            ? `${data.healthy} healthy (${data.user_count} yours, ${data.public} public) · refreshed ${when(data.last_refresh)}`
-            : data.enabled
-              ? 'no healthy proxies yet — checking in the background'
-              : 'disabled';
-        box.innerHTML = `
-          <form class="card" id="proxyForm">
-            <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
-                <span class="text-lg font-semibold"><i class="fas fa-network-wired mr-2 text-purple-300"></i>Proxies</span>
-                <span class="text-xs ${data.healthy ? 'text-emerald-300' : 'text-gray-400'}">${escapeHtml(status)}</span>
-            </div>
-            <p class="text-sm text-gray-400 mb-3">Route the scraping modules (username, DNS recon, t.me, face search, Cavalier, WHOIS history) through proxies, so the sites don't see this server's address. One per line, <span class="font-mono">host:port</span> or <span class="font-mono">scheme://host:port</span> (http, https, socks4, socks5). Leave empty to use free public proxies, fetched and checked automatically. Dead proxies are skipped and the request goes direct.</p>
-            <p class="text-sm text-amber-300/80 mb-3"><i class="fas fa-triangle-exclamation mr-1"></i>Lookups take longer through proxies, and many sites block free proxies, so a username search can find fewer accounts than without them. Off by default; your own paid proxies work much better than public ones.</p>
-            <textarea id="proxyList" rows="6" spellcheck="false" ${NO_AUTOFILL('text')}
-                placeholder="203.0.113.5:8080&#10;socks5://198.51.100.9:1080"
-                class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-purple-500"></textarea>
-            <div class="flex flex-wrap items-center gap-4 mt-3">
-                <label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" id="proxyEnabled" class="accent-purple-500"> Use proxies</label>
-                <label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" id="proxyFetchPublic" class="accent-purple-500"> Fetch public proxies when my list is empty or short</label>
-            </div>
-            <div class="flex justify-end gap-2 mt-4">
-                <button type="button" id="proxyRefresh" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm font-medium"><i class="fas fa-rotate mr-1"></i>Refresh now</button>
-                <button type="submit" class="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-lg text-sm font-medium">Save</button>
-            </div>
-          </form>`;
-        document.getElementById('proxyList').value = data.proxies || '';
-        document.getElementById('proxyEnabled').checked = !!data.enabled;
-        document.getElementById('proxyFetchPublic').checked = !!data.fetch_public;
+        document.getElementById('proxyTable').innerHTML = proxyTable(data);
+        const when = data.last_refresh ? fmtDateTime(data.last_refresh * 1000) : 'not yet checked';
+        document.getElementById('proxyStatus').textContent =
+            `${data.enabled ? 'Enabled' : 'Disabled'} · ${data.healthy} healthy · Last refreshed: ${when}`;
+        // A health refresh must not overwrite edits made while validation was running.
+        if (!proxyDirty() && !proxyBusy) {
+            document.getElementById('proxyList').value = data.proxies || '';
+            document.getElementById('proxyEnabled').checked = Boolean(data.enabled);
+            document.getElementById('proxyFetchPublic').checked = Boolean(data.fetch_public);
+            proxyBaseline = proxyValues();
+        }
+        updateChanges();
+        filter();
+    } catch (error) {
+        if (!proxyLoaded) box.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(error.message)}</p>`;
+        else showTemporaryNotification('Could not refresh proxy status', 'error');
+    }
+}
 
-        document.getElementById('proxyForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const body = {
-                proxies: document.getElementById('proxyList').value,
-                enabled: document.getElementById('proxyEnabled').checked,
-                fetch_public: document.getElementById('proxyFetchPublic').checked,
-            };
-            const response = await fetch('/api/proxies', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-            });
-            const d = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                showTemporaryNotification(d.detail || 'Failed to save', 'error');
-                return;
-            }
-            showTemporaryNotification(
-                `Saved ${d.saved} prox${d.saved === 1 ? 'y' : 'ies'} — validating in the background`,
-                'success'
-            );
-            setTimeout(proxies, 1500);
+async function saveProxies(event) {
+    event.preventDefault();
+    if (proxyBusy || !proxyDirty()) return;
+    proxyBusy = true;
+    const form = document.getElementById('proxyForm');
+    const values = proxyValues();
+    form.querySelectorAll('input, textarea, button').forEach((input) => (input.disabled = true));
+    try {
+        const response = await fetch('/api/proxies', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(values),
         });
-        document.getElementById('proxyRefresh').addEventListener('click', async () => {
-            await fetch('/api/proxies/refresh', { method: 'POST' });
-            showTemporaryNotification('Refreshing the proxy pool in the background', 'info');
-            setTimeout(proxies, 2000);
-        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Failed to save proxies');
+        proxyBaseline = values;
+        showTemporaryNotification(`Saved ${data.saved} proxies; validating in the background`, 'success');
+        setTimeout(proxies, 2000);
+    } catch (error) {
+        showTemporaryNotification(error.message || 'Failed to save proxies', 'error');
+    } finally {
+        proxyBusy = false;
+        form.querySelectorAll('input, textarea, button').forEach((input) => (input.disabled = false));
+        updateChanges();
     }
+}
 
-    load();
-    telegram();
-    balances();
-    proxies();
-})();
+async function refreshProxies() {
+    const button = document.getElementById('proxyRefresh');
+    button.disabled = true;
+    try {
+        const response = await fetch('/api/proxies/refresh', { method: 'POST' });
+        if (!response.ok) throw new Error();
+        showTemporaryNotification('Checking proxy health in the background', 'info');
+        setTimeout(proxies, 2000);
+        setTimeout(proxies, 8000);
+    } catch {
+        showTemporaryNotification('Could not refresh proxy health', 'error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+filter();
+load();
+telegram();
+balances();
+proxies();

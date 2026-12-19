@@ -1,0 +1,124 @@
+"""Settings grouping and draft preservation, with synthetic values and no network."""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(not shutil.which('node'), reason='needs node')
+
+
+def node(script, file):
+    result = subprocess.run(['node', '--input-type=module', '-e', script, file.as_uri()],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+    assert result.returncode == 0, result.stderr
+
+
+def test_settings_groups_changes_masks_and_proxy_summaries():
+    node(r'''
+import assert from 'node:assert/strict';
+const {buildGroups, changedValues, applySaved, proxyRows} = await import(process.argv[1]);
+const modules = [
+ {module:'Email accounts', endpoint:'/email-accounts', fields:[
+  {key:'ANTICAPTCHA_API_KEY', label:'Solver', type:'password', display:'••••old1', configured:true},
+  {key:'EMAIL_BREACHES', type:'checkbox', display:'true'},
+  {key:'CLOUDFLARE_SOLVER_BIN', type:'text', display:'/old/path'},
+  {key:'DROPBOX_COOKIES', type:'password', display:''}]},
+ {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
+  {key:'ANTICAPTCHA_API_KEY', type:'password', display:'••••old1', configured:true}]}];
+const groups = buildGroups(modules);
+const solver = groups.find(g=>g.title==='Anti-captcha');
+assert.equal(solver.section,'connections');
+assert.equal(solver.fields.length,1);
+assert.equal(solver.usedBy.length,2);
+assert.equal(groups.find(g=>g.title==='Dropbox').section,'sessions');
+assert.equal(groups.find(g=>g.title==='Cloudflare runtime').section,'advanced');
+const preferences = groups.find(g=>g.section==='modules');
+assert.deepEqual(changedValues(preferences,{EMAIL_BREACHES:'false'}),{EMAIL_BREACHES:'false'});
+assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:''}),{});
+assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:' synthetic-key-1234 '}),{ANTICAPTCHA_API_KEY:'synthetic-key-1234'});
+const saved=applySaved(solver,{ANTICAPTCHA_API_KEY:'synthetic-key-1234'},['ANTICAPTCHA_API_KEY']);
+assert.equal(saved.fields[0].display,'••••1234');
+assert.equal(solver.fields[0].display,'••••old1');
+const rows=proxyRows('# comment\nhttp://user-country-us-session-test1-lifetime-10:secret@proxy.example:10000\nsocks5://proxy.example:1080', [{healthy:true,latency_ms:142}]);
+assert.equal(rows.length,2);
+assert.deepEqual(rows[0],{endpoint:'http://proxy.example:10000',country:'US',session:'test1',healthy:true,latency:142});
+assert.equal(rows[1].healthy,false);
+assert.ok(!JSON.stringify(rows).includes('secret'));
+assert.ok(!JSON.stringify(rows).includes('user-country'));
+''', ROOT / 'static/js/settings_model.js')
+
+
+def test_saving_one_group_keeps_another_groups_draft_and_unload_notice():
+    node(r'''
+import assert from 'node:assert/strict';
+const elements=new Map();
+const listeners={};
+class Element {
+ constructor(id=''){this.id=id;this.events={};this.value='';this.checked=false;this.disabled=false;this.dataset={};this.classList={toggle(){}};this.forms=[];this.isConnected=true;}
+ addEventListener(name,fn){this.events[name]=fn;}
+ set innerHTML(html){this.html=html;if(this.id==='settingsModules')this.forms=parseForms(html);}
+ get innerHTML(){return this.html||'';}
+ querySelectorAll(selector){return selector.startsWith('form[')?this.forms:[];}
+ setAttribute(){} removeAttribute(){} scrollIntoView(){} focus(){}
+}
+class Form extends Element {
+ constructor(id,html){super();this.dataset.settingsForm=id;this.inputs=[];this.rows={};this.save=new Element();this.draft=new Element();
+  for(const match of html.matchAll(/<input\b([^>]*)>/g)){
+   const attrs=Object.fromEntries([...match[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
+   if(!attrs.name)continue;
+   const input=new Element();input.name=attrs.name;input.value=attrs.value||'';input.type=attrs.type;this.inputs.push(input);this.rows[input.name]=new Element();
+  }
+ }
+ closest(){return this;}
+ querySelectorAll(selector){if(selector.includes('checkbox'))return [];return [...this.inputs,this.save];}
+ querySelector(selector){if(selector==='[data-save]')return this.save;if(selector==='[data-draft]')return this.draft;return this.rows[selector.match(/="([^"]+)"/)[1]];}
+ set outerHTML(html){const container=elements.get('settingsModules');const index=container.forms.indexOf(this);container.forms.splice(index,1,...parseForms(html));this.isConnected=false;}
+}
+function parseForms(html){return [...html.matchAll(/<form\b[^>]*data-settings-form="([^"]+)"[^>]*>([\s\S]*?)<\/form>/g)].map(m=>new Form(m[1],m[2]));}
+globalThis.document={getElementById(id){if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id);}};
+globalThis.window=globalThis;
+globalThis.addEventListener=(name,fn)=>listeners[name]=fn;
+globalThis.location={hash:''};
+globalThis.CSS={escape:s=>s};
+globalThis.escapeHtml=globalThis.escapeAttr=s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+globalThis.showTemporaryNotification=()=>{};
+globalThis.FormData=class {constructor(form){this.entries=form.inputs.filter(i=>!i.disabled).map(i=>[i.name,i.value]);}[Symbol.iterator](){return this.entries[Symbol.iterator]();}};
+let reads=0;const posts=[];const timers=[];
+globalThis.setTimeout=fn=>timers.push(fn);
+globalThis.fetch=async(url,options={})=>{
+ if(url==='/api/settings'){reads++;return {ok:true,json:async()=>({modules:['A','B'].map(name=>({module:name,endpoint:'/'+name,fields:[{key:name+'_KEY',label:name,type:'password',configured:false,display:''}]}))})};}
+ if(url==='/api/settings/update'){const body=JSON.parse(options.body);posts.push(body);return {ok:true,json:async()=>({updated:Object.keys(body)})};}
+ if(url==='/api/proxies')return {ok:true,json:async()=>({proxies:'http://proxy.example:1234',enabled:true,fetch_public:false,healthy:0,last_refresh:0})};
+ if(url==='/auth/tg/status')return {ok:true,json:async()=>({configured:false})};
+ return {ok:true,json:async()=>({balances:{}})};
+};
+await import(process.argv[1]);
+await new Promise(resolve=>setImmediate(resolve));
+const container=document.getElementById('settingsModules');
+assert.equal(container.forms.length,2);
+const [a,b]=container.forms;
+a.inputs[0].value='synthetic-A-12345';
+b.inputs[0].value='unfinished-B';
+container.events.input();
+assert.equal(a.save.disabled,false);
+assert.equal(b.save.disabled,false);
+await container.events.submit({preventDefault(){},target:a});
+assert.deepEqual(posts,[{A_KEY:'synthetic-A-12345'}]);
+assert.equal(reads,1,'saving must not reload all settings');
+assert.equal(container.forms[1],b,'the other form must retain its identity');
+assert.equal(b.inputs[0].value,'unfinished-B');
+assert.equal(container.forms[0].inputs[0].value,'');
+assert.ok(document.getElementById('settingsChanges').textContent.startsWith('1 section'));
+const editor=document.getElementById('proxyList');
+editor.value='http://draft.example:1234';
+document.getElementById('proxyForm').events.input();
+await document.getElementById('proxyRefresh').events.click();
+await timers[0]();
+assert.equal(editor.value,'http://draft.example:1234','health refresh must preserve proxy drafts');
+assert.ok(document.getElementById('settingsChanges').textContent.startsWith('2 sections'));
+let warned=false;
+listeners.beforeunload({preventDefault(){warned=true;}});
+assert.ok(warned,'unsaved changes in another section must still guard navigation');
+''', ROOT / 'static/js/settings_page.js')

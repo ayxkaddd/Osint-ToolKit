@@ -172,6 +172,12 @@ class ProxyPool:
             "last_refresh": self._last_refresh or None,
         }
 
+    def proxy_health(self, url: str) -> dict:
+        """Display an existing probe result without exposing credentials or making requests."""
+        proxy = self._by_url.get(url)
+        return {"healthy": proxy is not None,
+                "latency_ms": round(proxy.latency * 1000) if proxy and proxy.latency else None}
+
     # -- write side (background) --------------------------------------------
 
     def _load_user(self) -> None:
