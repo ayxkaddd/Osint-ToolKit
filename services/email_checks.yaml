@@ -5729,6 +5729,25 @@ checks:
     not_registered: {body: notfound}
     unclear:
       - {body: banned, say: HACK-FORUM bans this address or its domain from registering}
+  # MyBB checks the address as it's typed on its registration page: xmlhttp.php's email_availability
+  # with the page's my_post_key answers "true" (free) or that the address is "already in use". Of the
+  # 20 MyBB forums MailAccess lists (2026-12-19), the others turn bots away (403), switched the action
+  # off, or answer "true" to every address
+  - id: kodi_forum
+    name: Kodi forum
+    site: forum.kodi.tv
+    category: tech
+    method: signup
+    tokens:
+      key: {url: "https://forum.kodi.tv/index.php", pattern: "my_post_key\\s*=\\s*\"([0-9a-f]{32})\""}
+    request:
+      method: POST
+      url: https://forum.kodi.tv/xmlhttp.php?action=email_availability
+      form: {email: "{email}", my_post_key: "{key}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://forum.kodi.tv/member.php?action=register"}
+    registered: {contains: already in use}
+    not_registered: {body: '"true"'}
+    known: [test@hotmail.com]
 
   # --- Behind Akamai Bot Manager (needs the solver) -----------------------------------------
   # These sites answer only from a page Akamai guards: plain and Chrome-fingerprint clients get a

@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 612 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 613 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -526,7 +526,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (118)
+### Tech (119)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -586,6 +586,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Inngest](https://inngest.com) | `inngest` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Kaze](https://kaze.ai) | `kaze` | Firebase sign-in | Signs in with |  |
 | [keys.openpgp.org](https://keys.openpgp.org) | `openpgp` | Sign-in step | Registered or not | Lists a key only for an address its owner verified by email, so a key here is theirs |
+| [Kodi forum](https://forum.kodi.tv) | `kodi_forum` | Sign-up form | Registered or not |  |
 | [LastPass](https://lastpass.com) | `lastpass` | Sign-up form | Registered or not |  |
 | [Launchpad](https://launchpad.net) | `launchpad` | Sign-in step | Username, Name, Joined, Karma, Team, Time zone, link to the account | Only an account that shows its address (Launchpad hides them unless the owner chose otherwise) |
 | [LimaCharlie](https://limacharlie.io) | `limacharlie` | Firebase sign-in | Signs in with |  |

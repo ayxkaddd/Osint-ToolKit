@@ -9526,5 +9526,15 @@
     "can_register": true
    }
   ]
+ },
+ "kodi_forum": {
+  "registered": [
+   200,
+   "already in use"
+  ],
+  "not_registered": [
+   200,
+   "\"true\""
+  ]
  }
 }
