@@ -266,6 +266,7 @@ checks:
   - {id: unlock, name: "Unlock", site: unlock.kiwi, category: other, clerk: clerk.unlock.kiwi}
   - {id: usedinero, name: "Dinero", site: usedinero.com, category: finance, clerk: clerk.usedinero.com}
   - {id: valormembers, name: "Valor Hunt Club", site: valormembers.com, category: other, clerk: clerk.valormembers.com}
+  - {id: verisoul, name: "Verisoul", site: verisoul.ai, category: tech, clerk: clerk.verisoul.ai}
   - {id: privue, name: "Privue", site: privue.ai, category: other, clerk: {host: clerk.verify.privue.ai, origin: "https://verify.privue.ai"}}
   - {id: webpayee, name: "WebPayee", site: webpayee.com, category: finance, clerk: clerk.webpayee.com}
   - {id: wellsync, name: "WellSync", site: wellsync.com, category: health, clerk: clerk.wellsync.com}
