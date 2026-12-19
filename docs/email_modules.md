@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 720 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 722 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -217,7 +217,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (30)
+### Health (31)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -240,6 +240,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [MapMyWalk](https://mapmywalk.com) | `mapmywalk` | Code (sign-in step) | Registered or not; with the session: username, name, picture, place, join date, last active | Under Armour's MapMy apps; with your MapMy session, the account's profile; needs Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile |
 | [Medicinal na Web](https://medicinalnaweb.com.br) | `medicinalnaweb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Medisearch](https://medisearch.io) | `medisearch` | Firebase sign-in | Signs in with |  |
+| [Mifarma](https://mifarma.com.pe) | `mifarma` | Firebase sign-in | Signs in with |  |
 | [Period Tracker](https://period-tracker.com) | `periodtracker` | Sign-up form | Registered or not |  |
 | [Preço Popular](https://precopopular.com.br) | `precopopular` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Rocketgoal](https://rocketgoal.io) | `rocketgoal` | Firebase sign-in | Signs in with |  |
@@ -757,7 +758,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [XDA](https://xda-developers.com) | `xda` | Sign-up form | Registered or not |  |
 | [Xenovia](https://xenovia.io) | `xenovia` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Travel (11)
+### Travel (12)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -765,6 +766,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Evolve](https://evolve.com) | `evolve` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [GetYourGuide](https://getyourguide.com) | `getyourguide` | Sign-in step | Last signed in with | An account that never signed in may also show no method |
 | [HiiKER](https://hiiker.app) | `hiiker` | Firebase sign-in | Signs in with |  |
+| [LNER](https://lner.co.uk) | `lner` | Firebase sign-in | Signs in with |  |
 | [Pierreetvacances](https://pierreetvacances.com) | `pierreetvacances` | Firebase sign-in | Signs in with |  |
 | [Polarsteps](https://polarsteps.com) | `polarsteps` | Sign-up form | Registered or not |  |
 | [Simple Flying](https://simpleflying.com) | `simpleflying` | Sign-up form | Registered or not |  |

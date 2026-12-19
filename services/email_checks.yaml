@@ -5760,6 +5760,9 @@ checks:
   - {id: mmm_page, name: mmm.page, site: mmm.page, category: tech, firebase: {key: AIzaSyBeKXrsx_3bhi3Q-vz8PBIm7zRCsRox3r4, page: "https://mmm.page/"}, known: [test@mmm.page]}
   - {id: ofuse, name: OFUSE, site: ofuse.me, category: social, firebase: {key: AIzaSyBseH8Y3zK6WOouZ1T1nc1dHck_HfC1odQ, page: "https://ofuse.me/"}, known: [contact@ofuse.me]}
   - {id: shuru, name: Shuru, site: shuru.co.in, category: social, firebase: {key: AIzaSyCEceBbKlPIwAPkcX1Bicv_LeZRIG4y6P0, page: "https://shuru.co.in/"}, known: [info@shuru.co.in]}
+  # confirmed by the hunt with a throwaway (2026-12-11) but never added
+  - {id: lner, name: LNER, site: lner.co.uk, category: travel, firebase: {key: AIzaSyBqpbhh-qXoJu1sRj7GlcML9Yk1frR1iEc, page: "https://www.lner.co.uk/"}, known: [test@gmail.com]}
+  - {id: mifarma, name: Mifarma, site: mifarma.com.pe, category: health, firebase: {key: AIzaSyA7K7vbfVA-ga6F_w-tZQOIdGxS4O4AuTE, page: "https://www.mifarma.com.pe/"}, known: [test@gmail.com]}
   # Clerk instances that name a missing account (form_identifier_not_found), so they can tell; no
   # throwaway or role address is registered in any of them, so they have no self-test address
   - id: sherlockeye
