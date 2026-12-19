@@ -1272,6 +1272,10 @@ checks:
   - {id: vizcaya, name: "Vizcaya", site: vizcaya.com.br, category: shopping, vtex: secure.vizcaya.com.br, known: [teste@teste.com]}
   - {id: todolivro, name: "Todolivro", site: todolivro.com.br, category: shopping, vtex: secure.todolivro.com.br, known: [teste@teste.com.br]}
   - {id: lilibag, name: "Lilibag", site: lilibag.com.br, category: shopping, vtex: www.lilibag.com.br, known: [teste@gmail.com]}
+  # Asked on the store's VTEX account host (<account>.vtexcommercestable.com.br) when its own domain is
+  # behind a bot wall: the same checkout API, answered by VTEX directly (Carrefour's food store shares it)
+  - {id: carrefour_br, name: "Carrefour Brasil", site: carrefour.com.br, category: shopping, vtex: carrefourbr.vtexcommercestable.com.br, known: [teste@gmail.com]}
+  - {id: paguemenos, name: "Pague Menos", site: paguemenos.com.br, category: health, vtex: www.paguemenos.com.br, known: [teste@gmail.com]}
   # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
   # account signs in; codes and pushes are later, separate calls. An outside address is found when
   # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.

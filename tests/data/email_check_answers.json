@@ -20816,5 +20816,43 @@
     ]
    }
   ]
+ },
+ "carrefour_br": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "paguemenos": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
  }
 }
