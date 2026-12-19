@@ -363,7 +363,7 @@ def test_unexpected_delivery_stops_the_flow(solved, report):
 
 def test_page_change_or_failed_context_never_purchases_a_solve(solved):
     for body in ["<html>Just a moment</html>", '<script src="https://example.com/index.js"></script>']:
-        client = FakeClient(lambda *args: _response(403, body))
+        client = FakeClient(lambda *args, b=body: _response(403, b))
         assert run(client).status == ERROR and not solved
     original = client_for().answer
     client = FakeClient(lambda method, url, body, form: _response(429, {}) if url.endswith("/contexts/reset-password")

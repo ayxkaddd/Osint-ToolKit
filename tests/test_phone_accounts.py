@@ -244,10 +244,11 @@ def test_each_data_check_reads_the_answers_its_site_gave():
         if not check.spec or check.spec.get("tokens"):
             continue
         recorded = RECORDED["_clerk" if check.spec.get("provider") == "clerk" else check.id]
+        prefix = check.spec["request"]["url"].split("{")[0]
         for expected, (status, body) in ((REGISTERED, recorded["registered"]),
                                          (NOT_REGISTERED, recorded["not_registered"])):
-            client = FakeClient(lambda m, url, *a, s=status, b=body: _response(s, b) if url.startswith(
-                check.spec["request"]["url"].split("{")[0]) else _response(200, {}))
+            client = FakeClient(lambda m, url, *a, s=status, b=body, u=prefix:
+                                _response(s, b) if url.startswith(u) else _response(200, {}))
             # a number from a country the check asks
             region = (check.spec.get("countries") or ["UA"])[0]
             number = phonenumbers.format_number(phonenumbers.example_number_for_type(
