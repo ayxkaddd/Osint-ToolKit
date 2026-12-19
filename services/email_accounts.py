@@ -268,7 +268,9 @@ METHODS = {"password": "password", "emailLink": "email link", "email_link": "ema
            "backup_code": "backup code", "web3_metamask_signature": "MetaMask", "saml": "SSO (SAML)",
            "enterprise_sso": "SSO", "google.com": "Google", "apple.com": "Apple", "facebook.com": "Facebook",
            "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
-           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code"}
+           "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code",
+           "magic_x_token": "Yandex app (QR)", "magic_x_token_with_pictures": "", "sms_code": "SMS code",
+           "magic_link": "email link"}
 # a site's stand-in picture for an account without one (Adobe's /default/, Etsy's default_avatar.png)
 STOCK_PICTURE = re.compile(r"default|placeholder|blank|no[-_]?avatar|anonymous", re.I)
 

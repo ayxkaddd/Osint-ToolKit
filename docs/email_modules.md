@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 609 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 610 sites whether an address is registered there, the way each site's own sign-up or sign-in page asks: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -81,12 +81,13 @@ Never sent through the proxy pool, and never used by the background self-test.
 |---|---|---|---|---|
 | [Silid](https://silid.co) | `silid` | Firebase sign-in | Signs in with |  |
 
-### Email (2)
+### Email (3)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Proton Mail](https://proton.me) | `proton` | Sign-in step | Key fingerprint, Key created | Also an address on a custom domain hosted at Proton |
 | [Rambler ID](https://rambler.ru) | `rambler` | Sign-up form | Registered or not |  |
+| [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
 
 ### Entertainment (34)
 

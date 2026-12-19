@@ -216,5 +216,27 @@
     ]
    }
   ]
+ },
+ "yandex": {
+  "registered": [
+   200,
+   {
+    "can_authorize": true,
+    "can_register": false,
+    "auth_methods": [
+     "password",
+     "magic_x_token"
+    ],
+    "preferred_auth_method": "password",
+    "is_rfc_2fa_enabled": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "can_authorize": false,
+    "can_register": true
+   }
+  ]
  }
 }

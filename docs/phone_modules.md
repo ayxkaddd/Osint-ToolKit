@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 168 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 169 sites whether a phone number is registered there, the way each site's own sign-in or sign-up page asks when a number is typed: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ The Phone accounts module (`/phone-accounts`) asks 168 sites whether a phone num
 | [Luvl](https://luvl.app) | `luvl` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Text Me First](https://textmefirst.com) | `textmefirst` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Microsoft](https://microsoft.com) | `microsoft` | Code (sign-in step) | The sign-in address when Microsoft shows it (masked or not), how the account signs in | A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's identifier step, every prompt off |
+| [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
 | [Playcast](https://playcast.io) | `playcast` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Bord](https://bordmoney.com) | `bordmoney` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [CagnUp](https://cagnotte.app) | `cagnup` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

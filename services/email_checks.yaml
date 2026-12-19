@@ -1152,6 +1152,29 @@ checks:
     category: shopping
     vtex: www.whirlpool.fr
     known: [test@test.com]
+  # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
+  # account signs in; codes and pushes are later, separate calls. An outside address is found when
+  # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.
+  - id: yandex
+    name: Yandex ID
+    site: yandex.com
+    category: email
+    method: signin
+    tokens:
+      page:
+        url: https://passport.yandex.com/auth
+        patterns: {csrf: '__CSRF__ = "([^"]+)"', uuid: "'process_uuid':'([^']+)'", location: "'location_id':'([^']+)'",
+                   group: "'monitoring_group':'([^']+)'"}
+    request:
+      method: POST
+      url: https://passport.yandex.com/pwl-yandex/api/passport/auth/multistep_start
+      json: {login: "{email}", display_language: en, retpath: "https://id.yandex.com/"}
+      headers: {x-csrf-token: "{csrf}", process-uuid: "{uuid}", tractor-location: "{location}", tractor-non-proxy: "1",
+                c11n: "{group}", Origin: "https://passport.yandex.com", Referer: "https://passport.yandex.com/auth"}
+    registered: {status: 200, json: can_authorize, equals: true}
+    not_registered: {status: 200, all: [{json: can_authorize, equals: false}, {json: can_register, equals: true}]}
+    reason: "errors[0]"
+    details: {Signs in with: "auth_methods|methods", Preferred: preferred_auth_method, Two-factor (RFC): is_rfc_2fa_enabled}
   # Peloton: the members site's "does this account exist?" (email or username)
   - id: peloton
     name: Peloton
