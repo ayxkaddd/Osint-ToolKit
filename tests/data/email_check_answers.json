@@ -9047,20 +9047,6 @@
    }
   ]
  },
- "wps": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "diesel_br": {
   "registered": [
    200,

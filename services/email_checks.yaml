@@ -1833,11 +1833,6 @@ checks:
     category: dating
     firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
-  - id: wps
-    name: WPS
-    site: wps.com
-    category: work
-    firebase: {key: AIzaSyDokOCPwvKt8jQ8a9MOJEbFlTHgn-JGVyI, page: 'https://wps.com/'}
   # Found by the overnight domain/APK scan (December 2026), each confirmed with a throwaway address
   - id: magic
     name: Magic
