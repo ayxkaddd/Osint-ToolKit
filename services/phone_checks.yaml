@@ -404,6 +404,27 @@ checks:
     not_registered: *inspire_no
     reason: errorMessage
     details: *inspire_details
+  # Baidu's sign-up form checks a number as soon as it is typed (regphonecheck); the code is a
+  # separate button (getphonecode), never pressed. 130020 = registered, 400001 = the number is
+  # bound to another account, 0 = free. Baidu also asks the carrier whether the number is in
+  # service: 400611 is a number that isn't. Checked 2026-12-19 through the proxy pool (baidu.com
+  # doesn't resolve on every network): well-known test numbers registered, a random active
+  # 192 number free.
+  - id: baidu
+    name: Baidu
+    site: baidu.com
+    category: other
+    method: signup
+    countries: [CN]
+    request:
+      method: GET
+      url: "https://passport.baidu.com/v2/?regphonecheck&tpl=mn&apiver=v3&phone={nsn}&exchange=0&isexchangeable=1&action=reg"
+      headers: {Referer: "https://passport.baidu.com/v2/?reg"}
+    registered: {json: errInfo.no, in: ["130020", "400001"]}
+    not_registered: {json: errInfo.no, equals: "0"}
+    unclear:
+      - {json: errInfo.no, equals: "400611", say: "Baidu's carrier check says the number isn't in service"}
+    reason: errInfo.msg
   # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
   # account signs in; codes and pushes are later, separate calls. Only a number an account
   # signs in with is found; one kept only as a security phone is not.

@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone number is registered there, through sign-in, sign-up or Samsung's send-free recovery options: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 263 sites whether a phone number is registered there, through sign-in, sign-up or Samsung's send-free recovery options: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -81,6 +81,7 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [Askespresso](https://askespresso.com) | `askespresso` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Authentichain](https://authentichain.io) | `authentichain` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [azzi.digital](https://azzi.digital) | `azzidigital` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Baidu](https://baidu.com) | `baidu` | Sign-up form | Registered or not | only numbers from CN |
 | [Blanc](https://blanc.design) | `blanc` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [botBrains Platform](https://botbrains.io) | `botbrains` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [CarboNet](https://carbonet.app) | `carbonet` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
