@@ -144,7 +144,7 @@
         "AKAMAI_SOLVER_BIN": {
           "type": "text",
           "label": "Akamai solver: wred binary (optional)",
-          "help": "Unlocks sites that answer only from a page Akamai Bot Manager guards (OneASICS, and more over time), which plain and Chrome-fingerprint clients can't reach (403 \"Access Denied\"). Path to the `wred` binary from web-re-toolkit (https://github.com/proofofbots/web-re-toolkit, MIT): clone it and run `cargo build --release -p wre-clientd`, then point this at target/release/wred. It runs the site's own sensor headlessly to warm a session; nothing of Akamai's is reimplemented. Off (those checks are skipped) until this and the runtime path below are set. Slower (~2 s per site) and an arms race the site can break."
+          "help": "Unlocks sites that answer only from a page Akamai Bot Manager guards (none at the moment: OneASICS turned enumeration protection on), which plain and Chrome-fingerprint clients can't reach (403 \"Access Denied\"). Path to the `wred` binary from web-re-toolkit (https://github.com/proofofbots/web-re-toolkit, MIT): clone it and run `cargo build --release -p wre-clientd`, then point this at target/release/wred. It runs the site's own sensor headlessly to warm a session; nothing of Akamai's is reimplemented. Off (those checks are skipped) until this and the runtime path below are set. Slower (~2 s per site) and an arms race the site can break."
         },
         "AKAMAI_RUNTIME": {
           "type": "text",

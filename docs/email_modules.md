@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1186 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1183 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -34,7 +34,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [XVideos](https://xvideos.com) | `xvideos` | Sign-up form | Registered or not |  |
 | [Xxxtik](https://xxxtik.com) | `xxxtik` | Firebase sign-in | Signs in with |  |
 
-### Communication (17)
+### Communication (15)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -45,7 +45,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [FreedomPop](https://freedompop.com) | `freedompop` | Firebase sign-in | Signs in with |  |
 | [JusTalk](https://justalk.com) | `justalk` | Firebase sign-in | Signs in with |  |
 | [Movistar Colombia](https://movistar.com.co) | `movistar` | Firebase sign-in | Signs in with |  |
-| [mysms](https://mysms.com) | `mysms` | Firebase sign-in | Signs in with |  |
 | [OTO Free Call](https://openvacs.com) | `oto` | Firebase sign-in | Signs in with |  |
 | [PrivacyStar](https://privacystar.com) | `privacystar` | Firebase sign-in | Signs in with |  |
 | [Private SMS Box](https://privatesmsbox.com) | `privatesmsbox` | Firebase sign-in | Signs in with |  |
@@ -54,7 +53,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Texty](https://texty.com) | `texty` | Firebase sign-in | Signs in with |  |
 | [TrueContact](https://truecontact.me) | `truecontact` | Firebase sign-in | Signs in with |  |
 | [WePhone](https://wephoneapp.com) | `wephone` | Firebase sign-in | Signs in with |  |
-| [Whoscall](https://whoscall.com) | `whoscall` | Firebase sign-in | Signs in with |  |
 
 ### Dating (7)
 
@@ -771,7 +769,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ハコボウズ](https://hakobozu.com) | `hakobozu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (169)
+### Shopping (168)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -887,7 +885,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Old Navy México](https://oldnavy.mx) | `oldnavy_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Olympikus](https://olympikus.com.br) | `olympikus` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [OnCity](https://oncity.com) | `oncity` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
-| [OneASICS](https://asics.com) | `asics` | Sign-in step | Registered or not |  |
 | [Oster Chile](https://oster.cl) | `oster_cl` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [PC Box](https://pcbox.com) | `pcbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Pense Dentro da Caixa](https://pensedentrodacaixa.com.br) | `pensedentrodacaixa` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |

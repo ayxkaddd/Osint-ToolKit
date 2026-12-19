@@ -5074,20 +5074,6 @@
    }
   ]
  },
- "mysms": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "myvolumio": {
   "registered": [
    200,
@@ -8727,20 +8713,6 @@
   ]
  },
  "whering": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
- "whoscall": {
   "registered": [
    200,
    {

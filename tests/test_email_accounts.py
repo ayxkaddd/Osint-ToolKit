@@ -164,7 +164,7 @@ def test_the_check_list_is_quiet_and_complete():
         assert check.method in ("signup", "signin", "recovery_options") and check.site and check.name
         # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
         # and has no throwaway account registered there
-        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "wephone", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
@@ -1809,10 +1809,17 @@ def _solver_answer(status, body):
     return SolverResponse(status_code=status, content=raw.encode("utf-8"), headers={})
 
 
+# An Akamai-guarded site (no such site is in the list now: OneASICS turned enumeration protection on)
+AKAMAI_EXAMPLE = {"id": "akamai_example", "name": "Example", "site": "example.test", "category": "shopping",
+                  "method": "signin", "akamai": {"page_url": "https://id.example.test/"},
+                  "request": {"method": "GET", "url": "https://id.example.test/api/users?email={email}"},
+                  "registered": {"status": 200},
+                  "not_registered": {"status": 404, "json": "reasons[0]", "equals": "user_not_found"}}
+
+
 def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
-    # ASICS answers only from a page Akamai guards; the request goes through the warmed session,
-    # not the http client. A registered address is a 200, a made-up one a 404 user_not_found.
-    check = _check("asics")
+    # the request goes through the session the solver warmed on the site's page, not the http client
+    check = email_accounts.data_check(AKAMAI_EXAMPLE)
     calls = []
 
     async def fake_fetch(page_url, method, url, *, headers=None, json_body=None, form_body=None):
@@ -1826,13 +1833,13 @@ def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
     assert _run(check, "found@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
     assert _run(check, "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
     # it warmed the session on the site's own page and sent the request there
-    assert calls and calls[0][0] == "https://id.asics.com/"
-    assert calls[-1][2].startswith("https://id.asics.com/api/v2/public/users?email=")
+    assert calls and calls[0][0] == "https://id.example.test/"
+    assert calls[-1][2].startswith("https://id.example.test/api/users?email=")
 
 
 def test_an_akamai_site_is_skipped_without_the_solver(monkeypatch):
     monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: False)
-    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    answer = _run(email_accounts.data_check(AKAMAI_EXAMPLE), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == SKIPPED and "solver" in (answer.reason or "")
 
 
@@ -1844,7 +1851,7 @@ def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
 
     monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
     monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
-    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    answer = _run(email_accounts.data_check(AKAMAI_EXAMPLE), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == ERROR and "solver" in (answer.reason or "")
 
 
