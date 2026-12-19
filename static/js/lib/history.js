@@ -107,7 +107,7 @@ export function showSavedResultFallback(record) {
 
 // A lookup still streaming in the background (opened from the jobs tray) comes back
 // with running: true and what it has found so far; the page follows it until it's saved.
-const LIVE_REFRESH_MS = 2000;
+const LIVE_REFRESH_MS = 1000;
 
 const live = { timer: null, resultId: null, signature: null, sawRunning: false };
 

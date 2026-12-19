@@ -37,6 +37,7 @@ const emailAccounts = {
     breaches: null,
     breachesPending: false,
     running: false,
+    following: false, // a lookup still running in the background (a job), followed through its saved result
     source: null,
     stats: {},
     total: 0,
@@ -56,15 +57,23 @@ function emailAccountsData() {
 }
 
 function showEmailAccounts() {
+    // a list opened by hand stays open while answers keep coming
+    const open = new Set(
+        [...emailAccountsEls.result.querySelectorAll('details[data-keep-open][open]')].map((d) => d.dataset.keepOpen)
+    );
+    const running = emailAccounts.running || emailAccounts.following;
     replaceKeepingImages(
         emailAccountsEls.result,
         renderEmailAccounts(emailAccountsData(), {
-            retry: true,
-            running: emailAccounts.running,
+            retry: !emailAccounts.following,
+            running,
             total: emailAccounts.total,
-            breachesPending: emailAccounts.running && emailAccounts.breachesPending,
+            breachesPending: running && emailAccounts.breachesPending,
         })
     );
+    emailAccountsEls.result
+        .querySelectorAll('details[data-keep-open]')
+        .forEach((d) => open.has(d.dataset.keepOpen) && (d.open = true));
 }
 
 let emailAccountsQueued = false;
@@ -82,6 +91,7 @@ function runEmailAccounts(checks = null) {
     const subject = checks ? emailAccounts.subject : emailAccountsEls.input.value.trim();
     if (!subject || emailAccounts.running) return;
     emailAccounts.source?.close();
+    emailAccounts.following = false;
     if (!checks) {
         emailAccounts.subject = subject;
         emailAccounts.results = new Map();
@@ -206,11 +216,15 @@ emailAccountsEls.selfTest.addEventListener('click', async () => {
 });
 emailAccountsEls.checks.addEventListener('toggle', () => emailAccountsEls.checks.open && loadEmailChecks());
 
-window.loadResultIntoView = (data) => {
+// record.running: a lookup still going in the background; the page loads it again as it goes
+window.loadResultIntoView = (data, record) => {
     if (!data || typeof data !== 'object') return;
     emailAccounts.source?.close();
     emailAccounts.source = null;
     emailAccounts.running = false;
+    emailAccounts.following = Boolean(record?.running);
+    emailAccounts.total = data.stats?.sites || 0;
+    emailAccounts.breachesPending = emailAccounts.following && accountsPage.param === 'email' && !data.breaches;
     emailAccounts.subject = data[accountsPage.param] || '';
     emailAccounts.stats = data.stats || {};
     emailAccounts.leftOut = data.left_out || [];
