@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 715 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 720 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -90,7 +90,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Rambler ID](https://rambler.ru) | `rambler` | Sign-up form | Registered or not |  |
 | [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
 
-### Entertainment (34)
+### Entertainment (35)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -113,6 +113,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Muah AI](https://muah.ai) | `muah` | Firebase sign-in | Signs in with |  |
 | [MyAnimeList](https://myanimelist.net) | `myanimelist` | Sign-up form | Registered or not |  |
 | [Myhartono](https://myhartono.com) | `myhartono` | Firebase sign-in | Signs in with |  |
+| [myTV SUPER](https://mytvsuper.com) | `mytvsuper` | Firebase sign-in | Signs in with |  |
 | [Nebula](https://nebula.tv) | `nebula` | Sign-up form | Registered or not |  |
 | [Perfect AI Hairstyles](https://perfect-ai-hairstyles.app) | `perfect_ai_hairstyles` | Firebase sign-in | Signs in with |  |
 | [Playcast](https://playcast.io) | `playcast` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -304,7 +305,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Smule](https://smule.com) | `smule` | Sign-up form | Registered or not |  |
 | [Spotify](https://spotify.com) | `spotify` | Sign-up form | Registered or not |  |
 
-### News (13)
+### News (14)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -318,6 +319,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Meduza](https://meduza.io) | `meduza` | Firebase sign-in | Signs in with |  |
 | [News24](https://news24.com) | `news24` | Firebase sign-in | Signs in with |  |
 | [Nin](https://nin.rs) | `nin` | Firebase sign-in | Signs in with |  |
+| [The Quint](https://thequint.com) | `thequint` | Firebase sign-in | Signs in with |  |
 | [Theimpression](https://theimpression.com) | `theimpression` | Firebase sign-in | Signs in with |  |
 | [Times of India, Gaana](https://indiatimes.com) | `timesinternet` | Sign-in step | Status |  |
 | [Yorkshire BusinessWoman](https://yorkshirebusinesswoman.co.uk) | `yorkshirebusinesswoman` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -572,7 +574,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
-### Social (31)
+### Social (33)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -596,12 +598,14 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Mastodon (mastodon.social)](https://mastodon.social) | `mastodon` | Sign-up form | Registered or not |  |
 | [MeWe](https://mewe.com) | `mewe` | Sign-up form | Registered or not |  |
 | [Myspace](https://myspace.com) | `myspace` | Sign-up form | Registered or not |  |
+| [OFUSE](https://ofuse.me) | `ofuse` | Firebase sign-in | Signs in with |  |
 | [Patreon](https://patreon.com) | `patreon` | Sign-in step | Signs in with, Single sign-on, Phone ends in |  |
 | [Pinterest](https://pinterest.com) | `pinterest` | Sign-up form | Registered or not |  |
 | [Plurk](https://plurk.com) | `plurk` | Sign-up form | Registered or not |  |
 | [Portaly](https://portaly.cc) | `portaly` | Firebase sign-in | Signs in with |  |
 | [Quora](https://quora.com) | `quora` | Sign-up form | State |  |
 | [Sakura.fm](https://sakura.fm) | `sakurafm` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Shuru](https://shuru.co.in) | `shuru` | Firebase sign-in | Signs in with |  |
 | [Snapchat (Bitmoji)](https://snapchat.com) | `snapchat` | Sign-in step | Account type |  |
 | [Tandem](https://tandem.net) | `tandem` | Firebase sign-in | Signs in with |  |
 | [Tumblr](https://tumblr.com) | `tumblr` | Sign-up form | Registered or not |  |
@@ -628,7 +632,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
 
-### Tech (119)
+### Tech (120)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -699,6 +703,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [MakeUseOf](https://makeuseof.com) | `makeuseof` | Sign-up form | Registered or not |  |
 | [Microsoft](https://microsoft.com) | `microsoft` | Code (sign-in step) | How it signs in (password, passwordless, phone, security key, federated with Google/GitHub/...), masked phones and other addresses | Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, and its other addresses and phones, masked, as its sign-in page shows them |
 | [Mirelo](https://mirelo.ai) | `mirelo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [mmm.page](https://mmm.page) | `mmm_page` | Firebase sign-in | Signs in with |  |
 | [Multimango](https://multimango.com) | `multimango` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Myaltea](https://myaltea.dev) | `myaltea` | Firebase sign-in | Signs in with |  |
 | [MyHUB.IA](https://myhub.ia.br) | `myhub` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

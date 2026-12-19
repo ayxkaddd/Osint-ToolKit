@@ -5753,6 +5753,13 @@ checks:
     category: osint
     firebase: {key: AIzaSyCX9ru6j70PX2My1Eq6Q1zoMAhuTdXlzSw, page: 'https://app.cybrary.it/'}
     known: [test@gmail.com]
+  # Firebase projects the hunt found open but couldn't confirm with a throwaway (2026-12-19): a role
+  # address at the site's own domain is registered there, a made-up one is not
+  - {id: mytvsuper, name: myTV SUPER, site: mytvsuper.com, category: entertainment, firebase: {key: AIzaSyCIu2r8Mm901vVfoI1Je_tjfR1CPRHRgrw, page: "https://mytvsuper.com/"}, known: [test@mytvsuper.com]}
+  - {id: thequint, name: The Quint, site: thequint.com, category: news, firebase: {key: AIzaSyCbvrs0ffCdn6jKt-ZUFLTxwAn59pKgiNM, page: "https://thequint.com/"}, known: [test@thequint.com]}
+  - {id: mmm_page, name: mmm.page, site: mmm.page, category: tech, firebase: {key: AIzaSyBeKXrsx_3bhi3Q-vz8PBIm7zRCsRox3r4, page: "https://mmm.page/"}, known: [test@mmm.page]}
+  - {id: ofuse, name: OFUSE, site: ofuse.me, category: social, firebase: {key: AIzaSyBseH8Y3zK6WOouZ1T1nc1dHck_HfC1odQ, page: "https://ofuse.me/"}, known: [contact@ofuse.me]}
+  - {id: shuru, name: Shuru, site: shuru.co.in, category: social, firebase: {key: AIzaSyCEceBbKlPIwAPkcX1Bicv_LeZRIG4y6P0, page: "https://shuru.co.in/"}, known: [info@shuru.co.in]}
   # Clerk instances that name a missing account (form_identifier_not_found), so they can tell; no
   # throwaway or role address is registered in any of them, so they have no self-test address
   - id: sherlockeye
