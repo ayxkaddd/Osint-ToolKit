@@ -19,7 +19,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **Google** (`google`): The GHunt session, once allowed in Email finder
 - **Samsung** (`samsung`): `ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
-- **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it
+- **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page
 
 ## By category
 
@@ -1318,7 +1318,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Trutee](https://trutee.app) | `trutee` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Tuaagenda](https://tuaagenda.app) | `tuaagenda` | Firebase sign-in | Signs in with |  |
 | [Typeform](https://typeform.com) | `typeform` | Sign-in step | Name, Verified, SSO |  |
-| [Upwork](https://upwork.com) | `upwork` | Code (sign-up form) | Registered or not | Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through the Cloudflare solver; says whether an address has an Upwork account; needs The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it |
+| [Upwork](https://upwork.com) | `upwork` | Code (sign-up form) | Registered or not | Upwork's sign-up email-availability check (login-less, no reCAPTCHA); asked directly, and through the Cloudflare solver when Cloudflare challenges the sign-up page; needs The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page |
 | [Wix](https://wix.com) | `wix` | Sign-in step | Name, Picture, Verified email, Single sign-on |  |
 | [WPS](https://wps.com) | `wps` | Firebase sign-in | Signs in with |  |
 | [Xreacher](https://xreacher.com) | `xreacher` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

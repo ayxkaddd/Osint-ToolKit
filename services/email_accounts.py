@@ -2356,6 +2356,7 @@ async def google(email: str, http: BrowserClient) -> Answer:
 # for a `visitor_signup_gql_token`, then posts the query with it as the bearer.
 UPWORK_SIGNUP = "https://www.upwork.com/nx/signup/"
 UPWORK_GQL = "https://www.upwork.com/api/graphql/v1"
+UPWORK_PLAIN_TRIES = 3          # proxies tried without the solver before it is used
 
 
 def _upwork_answer(availability: Any) -> Answer:
@@ -2366,13 +2367,42 @@ def _upwork_answer(availability: Any) -> Answer:
     raise CheckError(f"Upwork gave an unexpected availability: {str(availability)[:40]}")
 
 
+async def _upwork_plain(query: str, http: BrowserClient) -> Optional[Answer]:
+    """The check without the solver, on the check's own sticky client: the sign-up page hands out the
+    visitor token, then the query. None when Cloudflare challenged the page instead (no token)."""
+    page = await http.get(UPWORK_SIGNUP)
+    token = http.cookie("visitor_signup_gql_token")
+    if not token or "just a moment" in page.text[:2000].lower():
+        return None
+    answer = await http.request("POST", UPWORK_GQL, json={"query": query}, headers={
+        "Authorization": f"bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest", "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP})
+    try:
+        return _upwork_answer(json.loads(answer.content)["data"]["email"]["availability"])
+    except (ValueError, KeyError, TypeError):
+        if "just a moment" in answer.text[:1500].lower():
+            return None
+        raise _unexpected(answer, "Upwork") from None
+
+
 async def upwork(email: str, http: BrowserClient) -> Answer:
     """Whether an address has an Upwork account, from Upwork's sign-up email-availability
-    check. Through the Cloudflare solver (Upwork is Cloudflare-fronted): `availability`
-    NOT_AVAILABLE means the address is registered, AVAILABLE means it is free."""
-    if not cloudflare_solver.configured():
-        return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
+    check: `availability` NOT_AVAILABLE means the address is registered, AVAILABLE means it is free.
+    Upwork is Cloudflare-fronted but usually lets a browser-like client straight in; the Cloudflare
+    solver is only used when the page comes back as a challenge."""
     query = '{ email(email: ' + json.dumps(email) + ') { availability } }'
+    plain = await _upwork_plain(query, http)
+    # Cloudflare challenges some exits and not others: try two more proxies before the solver
+    for _ in range(UPWORK_PLAIN_TRIES - 1 if plain is None and isinstance(http, BrowserClient) else 0):
+        async with BrowserClient(timeout=15, sticky=True) as other:
+            plain = await _upwork_plain(query, other)
+        if plain is not None:
+            break
+    if plain is not None:
+        return plain
+    if not cloudflare_solver.configured():
+        raise CheckError("Cloudflare challenged Upwork's sign-up page and the Cloudflare solver isn't set up "
+                         "(CLOUDFLARE_SOLVER_BIN)")
     for attempt in (1, 2):
         cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
         base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}
@@ -2591,12 +2621,12 @@ CODE_CHECKS = [
           needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
     # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
-    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, self_test=False,
-          known=["test@gmail.com"],
+    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, steps=True, self_test=False,
+          known=["test@gmail.com"], timeout=60.0,
           returns="Registered or not",
-          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it",
-          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through "
-               "the Cloudflare solver; says whether an address has an Upwork account"),
+          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page",
+          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA); asked directly, and "
+               "through the Cloudflare solver when Cloudflare challenges the sign-up page"),
 ]
 
 

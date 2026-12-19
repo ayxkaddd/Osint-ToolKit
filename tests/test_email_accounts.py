@@ -1883,13 +1883,28 @@ class _FakeSession:
         return _FakeResp(json.dumps({"data": {"email": {"availability": self._availability}}}))
 
 
+def _upwork_direct(availability):
+    def answer(method, url, body, form):
+        if method == "GET":
+            return _response(200, "<html>signup</html>")
+        return _response(200, {"data": {"email": {"availability": availability}}})
+    return FakeClient(answer, cookies={"visitor_signup_gql_token": "tok"})
+
+
 def test_upwork_signup_availability(monkeypatch):
     cs = email_accounts.cloudflare_solver
-    # skipped until the Cloudflare solver is set up
+    # asked directly first: the sign-up page's visitor token, then the query, with no solver at all
     monkeypatch.setattr(cs, "configured", lambda: False)
-    skipped = _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None))
-    assert skipped.status == SKIPPED and "Cloudflare solver" in (skipped.reason or "")
+    client = _upwork_direct("NOT_AVAILABLE")
+    assert _run(_check("upwork"), "test@gmail.com", client).status == REGISTERED
+    assert client.asked[-1]["headers"]["Authorization"] == "bearer tok"
+    assert _run(_check("upwork"), "nobody@gmail.com", _upwork_direct("AVAILABLE")).status == NOT_REGISTERED
+    # a Cloudflare challenge without the solver set up is "couldn't tell", saying why
+    challenged = FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>"))
+    blocked = _run(_check("upwork"), "nobody@gmail.com", challenged)
+    assert blocked.status == ERROR and "Cloudflare solver" in (blocked.reason or "")
 
+    # challenged with the solver set up: the cleared session asks instead
     monkeypatch.setattr(cs, "configured", lambda: True)
 
     class _Clear:
@@ -1902,15 +1917,15 @@ def test_upwork_signup_availability(monkeypatch):
     monkeypatch.setattr(cs, "drop", lambda page_url: None)
 
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
-    assert _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    assert _run(_check("upwork"), "test@gmail.com", challenged).status == REGISTERED
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == NOT_REGISTERED
     # an unexpected availability is "couldn't tell", never "not registered"
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
     # no visitor token (challenge/clearance aged out) is an error, never "not registered"
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
 
 
 def test_upwork_answer_mapping():
