@@ -154,24 +154,24 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
     urls += [step["url"] for c in checks if c.spec for step in (c.spec.get("tokens") or {}).values()]
     assert urls and not [u for u in urls if re.search(r"reset|recover|forgot|remind|restore|change-password", u, re.I)]
     for check in checks:
-        assert check.method in ("signup", "signin") and check.site and check.name
+        assert check.method in ("signup", "signin", "recovery_options") and check.site and check.name
         # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
         # and has no throwaway account registered there
-        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
-            "multimango", "myonlineradio", "myradioonline", "myradioonline2", "nin", "rephraseai",
+            "multimango", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "wps")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact") for k in check.known)
@@ -1915,3 +1915,33 @@ def test_upwork_signup_availability(monkeypatch):
 def test_upwork_answer_mapping():
     assert email_accounts._upwork_answer("NOT_AVAILABLE").status == REGISTERED
     assert email_accounts._upwork_answer("AVAILABLE").status == NOT_REGISTERED
+
+
+def test_a_token_cut_short_by_devtools_says_so_instead_of_crashing(monkeypatch):
+    _with_settings(monkeypatch, TEAMS_TOKEN="eyJ0.abc…xyz.sig")
+    answer = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(200, "[]")))
+    assert answer.status == email_accounts.ERROR and "cut short" in answer.reason
+
+
+def test_teams_personal_account_searches_teams_live_with_the_cookie_and_skype_token(monkeypatch):
+    _with_settings(monkeypatch, TEAMS_TOKEN="Bearer%3DeyJ0.a.b%26Origin%3Dhttps%3A%2F%2Fteams.live.com",
+                   TEAMS_SKYPE_TOKEN="sk1")
+    found = {"j.doe@corp.test": {"status": "Success", "userProfiles": [
+        {"tenantId": "72f9", "displayName": "John Doe", "tenantName": "Contoso", "type": "Federated",
+         "userPrincipalName": "j.doe@corp.test"}]}}
+
+    def answer(method, url, body, form):
+        if "presence" in url:
+            return _response(401, "")
+        return _response(200, found if "searchUsers" in url and body["emails"] == ["j.doe@corp.test"]
+                         else {"nobody@corp.test": {"status": "NotFound", "userProfiles": []}})
+    client = FakeClient(answer)
+    hit = _run(_check("teams"), "j.doe@corp.test", client)
+    assert client.asked[0]["url"] == email_accounts.TEAMS_LIVE_SEARCH
+    assert client.asked[0]["headers"]["Authorization"] == "Bearer eyJ0.a.b"
+    assert client.asked[0]["headers"]["x-skypetoken"] == "sk1"
+    assert hit.status == REGISTERED and hit.details["Name"] == "John Doe" and hit.details["Organisation"] == "Contoso"
+    assert _run(_check("teams"), "nobody@corp.test", FakeClient(answer)).status == NOT_REGISTERED
+    stale = FakeClient(lambda *a: _response(200, {"x@y.z": {"status": "BackendRequestFailed", "userProfiles": []}}))
+    failed = _run(_check("teams"), "x@y.z", stale)
+    assert failed.status == ERROR and "TEAMS_SKYPE_TOKEN" in failed.reason

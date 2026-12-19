@@ -50,3 +50,49 @@ def test_a_name_field_alone_is_not_a_person():
 
 def test_free_text_in_module_results_is_not_read_for_names():
     assert names({"bio": "John Smith\nworks at Acme"}, "username") == set()
+
+
+@pytest.mark.parametrize("service,result", [
+    ("email_accounts", {"accounts": [{"details": {"Name": "Jane Doe", "Picture": "icon"}}]}),
+    ("phone_accounts", {"accounts": [{"details": {"First name": "Jane", "Last name": "Doe"}}]}),
+    ("username", {"results": [{"profile_data": {"name": "Jane Doe"}}]}),
+    ("username", {"mailboxes": [{"details": {"name": "Jane Doe"}}]}),
+    ("email_finder", {"yandex": {"name": "Jane Doe"}}),
+    ("ghunt", {"PROFILE_CONTAINER": {"maps": {"profile": {"name": "Jane Doe"}}}}),
+    ("ghunt", {"users": [{"name": "Jane Doe", "role": "reader"}]}),
+    ("gitfive", {"fullnames": ["Jane Doe"]}),
+    ("website", {"accounts": [{"profile": {"name": "Jane Doe"}}]}),
+    ("payment_link", {"kind": "person", "provider": "Example", "name": "Jane Doe"}),
+    ("share_link", {"results": [{"others": [{"name": "Jane Doe"}]}]}),
+    ("sharetrace", {"data": {"name": "Jane Doe"}}),
+    ("oathnet", {"extras": {"ghunt": {"name": "Jane Doe"}}}),
+    ("oi", {"modules": [{"name": "Jane Doe"}]}),
+    ("oi", {"modules": [{"fields": [{"label": "Display name", "value": "Jane Doe"}]}]}),
+    ("plugin", {"kind": "plugin_result", "items": [{"kind": "person", "fields": [
+        ["First name", "Jane"], ["Last name", "Doe"]]}]}),
+])
+def test_name_in_profile_does_not_require_a_second_field(service, result):
+    assert names(result, service) == {"Jane Doe"}
+
+
+def test_only_profile_names_are_people():
+    assert not names({"accounts": [{"name": "Open Music", "details": {
+        "Name": "J*** Doe", "Company": "Blue River", "Other names": ["Redacted For Privacy"],
+        "Verified accounts": [{"name": "Open Music"}]}}]}, "email_accounts")
+    assert not names({"modules": [{"name": "Blue River", "breach": True, "email": "x@mail.test"},
+                                  {"name": "Blue River", "registered": False}]}, "oi")
+    assert not names({"kind": "business", "name": "Blue River", "phone": "123"}, "payment_link")
+    assert not names({"site": {"name": "Blue River", "emails": []}}, "website")
+    # face search: people who look alike, not the person searched
+    assert not names({"results": [{"name": "Jane Doe", "city": "York"}]}, "face_search")
+    assert not names({"kind": "plugin_result", "items": [{"kind": "network",
+                     "fields": [["Name", "Blue River"]]}]}, "plugin")
+
+
+def test_alternate_names_retain_each_account_path():
+    result = {"accounts": [{"details": {"Other names": ["Jane Doe", "Jane Brown"]}},
+                           {"details": {"Names on commits": ["Jane Doe"]}}]}
+    places = []
+    extract_entities(result, "email_accounts", everywhere=places)
+    assert [path for key, path in places if key == "name:Jane Doe"] == [
+        "accounts[0].details.Other names[0]", "accounts[1].details.Names on commits[0]"]

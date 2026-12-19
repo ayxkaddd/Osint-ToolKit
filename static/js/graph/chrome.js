@@ -277,9 +277,125 @@ export const framing = {
     },
 
     // -----------------------------------------------------------------------
+    // The toolbar's "more" menu (M), the list of what is on screen, and whether the view
+    // is saved
+    // -----------------------------------------------------------------------
+    moreMenu(button) {
+        const s = this.state.data;
+        const gone = s.hidden.length + s.removed.length;
+        window.openContextMenu(
+            button,
+            [
+                { label: 'Add a node (N)', icon: 'fa-plus', onClick: () => this.nodeDialog({}) },
+                { label: 'Link two nodes (L)', icon: 'fa-bezier-curve', onClick: () => this.startLink() },
+                { divider: true },
+                { label: 'Nodes on screen…', icon: 'fa-list', onClick: () => this.nodeList() },
+                {
+                    label: `Hidden and removed nodes (${gone || 'none'})`,
+                    icon: 'fa-eye-slash',
+                    onClick: () => this.toggleTray(),
+                },
+                { divider: true },
+                { label: 'Tidy up: moved nodes back in place', icon: 'fa-wand-sparkles', onClick: () => this.tidy() },
+                { label: 'Fold everything', icon: 'fa-compress', onClick: () => this.collapseAll() },
+                { label: 'Snapping', icon: 'fa-magnet', checked: this.snapEnabled(), onClick: () => this.toggleSnap() },
+                { divider: true },
+                { label: 'Reload the graph', icon: 'fa-arrows-rotate', onClick: () => this.reload() },
+                { label: 'Keys (?)', icon: 'fa-keyboard', onClick: () => this.showKeys() },
+            ],
+            'More'
+        );
+    },
+
+    // Every node drawn, to filter by name and go to
+    nodeList() {
+        const nodes = this.cy
+            .nodes()
+            .not(OFF)
+            .filter((n) => n.data('kind') !== 'more')
+            .map((n) => ({
+                id: n.id(),
+                kind:
+                    n.data('kind') === 'identifier' || n.data('kind') === 'manual'
+                        ? typeName(n.data('type'))
+                        : n.data('kind') === 'card'
+                          ? CARD_KINDS[n.data('card')]?.label || 'Record'
+                          : n.data('kind') === 'lookup'
+                            ? 'Lookup'
+                            : n.data('kind') === 'group'
+                              ? 'Group'
+                              : FACT_KINDS[n.data('fact')]?.label || 'Shared',
+                label: String(n.data('label') || n.id()).replace(/\n/g, ' · '),
+            }));
+        const form = this.dialog(
+            `Nodes on screen (${nodes.length})`,
+            `<input type="search" name="filter" class="field field-sm w-full" placeholder="Filter by name or type" aria-label="Filter the nodes">
+            <div data-node-list class="max-h-[55vh] overflow-y-auto custom-scrollbar -mx-2"></div>`,
+            null
+        );
+        const list = form.querySelector('[data-node-list]');
+        const draw = () => {
+            const q = form.elements.filter.value.trim().toLowerCase();
+            const shown = nodes.filter((n) => !q || `${n.kind} ${n.label}`.toLowerCase().includes(q)).slice(0, 500);
+            list.innerHTML = shown.length
+                ? shown
+                      .map(
+                          (
+                              n
+                          ) => `<button type="button" data-node-go="${attr(n.id)}" class="w-full flex items-baseline gap-2 px-2 py-1.5 rounded-md text-left text-sm hover:bg-gray-800">
+                        <span class="text-xs text-gray-500 w-28 shrink-0 truncate">${esc(n.kind)}</span><span class="min-w-0 text-gray-200 break-all">${esc(n.label)}</span></button>`
+                      )
+                      .join('')
+                : '<p class="px-2 py-1.5 text-sm text-gray-500">Nothing matches.</p>';
+        };
+        form.elements.filter.addEventListener('input', draw);
+        list.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-node-go]');
+            if (!go) return;
+            form.querySelector('[data-dialog-close]').click();
+            this.focusNode(go.dataset.nodeGo);
+        });
+        draw();
+    },
+
+    // The toolbar's "Saved" (state.js says when it changes); a failed save is tried again
+    // on a click, a conflict loads the view the other tab saved
+    showSaveStatus(status) {
+        const el = this.root.querySelector('[data-save-status]');
+        if (!el) return;
+        const text = {
+            saved: 'Saved',
+            unsaved: 'Unsaved',
+            saving: 'Saving…',
+            failed: 'Not saved · retry',
+            conflict: 'Changed in another tab',
+        }[status];
+        if (el.textContent !== text) el.textContent = text;
+        const problem = status === 'failed' || status === 'conflict';
+        el.classList.toggle('text-amber-300', problem);
+        el.title = problem
+            ? status === 'conflict'
+                ? 'The view was saved in another tab since this one loaded it: click to load that view'
+                : 'The view could not be saved: click to try again'
+            : 'The view (what is open, moved, hidden, added) saves itself';
+    },
+
+    async saveStatus() {
+        if (this.state.conflict) {
+            const ok = await window.appConfirm(
+                "The graph view was changed in another tab. Load that view? What you changed here since then isn't kept.",
+                { title: 'Changed in another tab', confirmLabel: 'Load it' }
+            );
+            if (ok) await this.load();
+        } else if (this.state.failed) await this.state.flush();
+    },
+
+    // -----------------------------------------------------------------------
     // Exports
     // -----------------------------------------------------------------------
     exportMenu(button) {
+        // with noise and false positives when the filter shows them
+        const noise = this.state.data.filters?.noise ? '&noise=1' : '';
         const base = `/api/investigations/${encodeURIComponent(this.investigationId)}/graph/export`;
         window.openContextMenu(
             button,
@@ -287,8 +403,12 @@ export const framing = {
                 { label: 'Picture (PNG)', icon: 'fa-image', onClick: () => this.exportPng() },
                 { label: 'Drawing (SVG)', icon: 'fa-bezier-curve', onClick: () => this.exportSvg() },
                 { divider: true },
-                { label: 'Whole graph (JSON)', icon: 'fa-file-code', href: `${base}?format=json` },
-                { label: 'Whole graph for Gephi (GEXF)', icon: 'fa-project-diagram', href: `${base}?format=gexf` },
+                { label: 'Whole graph (JSON)', icon: 'fa-file-code', href: `${base}?format=json${noise}` },
+                {
+                    label: 'Whole graph for Gephi (GEXF)',
+                    icon: 'fa-project-diagram',
+                    href: `${base}?format=gexf${noise}`,
+                },
             ],
             'Export'
         );

@@ -77,6 +77,7 @@ function phoneInfoCard(info) {
                 <div class="flex flex-wrap gap-1.5">${(info.search_formats || []).map((f) => `<button type="button" data-copy="${escapeAttr(f)}" class="font-mono text-xs px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700" title="Copy">${escapeHtml(f)}</button>`).join('')}</div>
             </div>
             <div class="mt-4 flex flex-wrap gap-2">
+                ${info.valid ? `<a href="/phone-accounts?q=${encodeURIComponent(info.e164)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-xs"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i>Phone accounts</a>` : ''}
                 ${link(info.links.whatsapp, 'WhatsApp', 'fab fa-whatsapp')}
                 ${link(info.links.telegram, 'Telegram', 'fab fa-telegram')}
                 ${/^viber:\/\/chat\?number=%2B\d+$/.test(info.links.viber || '') ? `<a href="${escapeAttr(info.links.viber)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-xs"><i class="fab fa-viber"></i>Viber</a>` : ''}

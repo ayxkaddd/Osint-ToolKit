@@ -307,3 +307,16 @@ def test_proxy_settings_save_and_load(client, monkeypatch):
     got = client.get("/api/proxies").json()
     assert "1.2.3.4:8080" in got["proxies"]
     assert got["enabled"] is True and got["fetch_public"] is False
+
+
+def test_proxy_settings_show_health_in_configured_order_without_credentials(client, monkeypatch):
+    monkeypatch.setattr(pool, "trigger_refresh", lambda: None)
+    proxy = "http://test-user:test-password@proxy.example:1234"
+    assert client.post("/api/proxies", json={
+        "proxies": proxy + "\nsocks5://other.example:1080", "enabled": True,
+        "fetch_public": False}).status_code == 200
+    _set_healthy([proxy], latency=0.125)
+    entries = client.get("/api/proxies").json()["entries"]
+    assert entries == [{"healthy": True, "latency_ms": 125},
+                       {"healthy": False, "latency_ms": None}]
+    assert "test-password" not in str(entries) and "test-user" not in str(entries)

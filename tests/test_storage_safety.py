@@ -271,3 +271,22 @@ def test_a_save_leaves_in_memory_what_the_files_say(store, monkeypatch):
     store.delete_result(inv, rid)
     with open(store._cards_file(inv), encoding="utf-8") as f:
         assert store._cards_snapshot(inv)["raw"] == json.load(f) and rid not in store._cards_snapshot(inv)["raw"]
+
+
+def test_reindex_restores_missing_profile_names_without_rerunning_lookup(store):
+    inv = store.create_investigation("Old case", "")
+    store.save_investigation_result(inv, "email_accounts", "check_email", {"email": "one@mail.test"},
+                                    {"accounts": [{"site": "alpha.test", "details": {"Name": "Jane Doe"}}]})
+    entities = store._load_entities(inv)
+    entities.pop("name:Jane Doe")
+    entities["email:one@mail.test"]["note"] = "Keep this"
+    store._save_entities(inv, entities)
+    store._save_cards(inv, {})
+    (store.results_dir / ".index_version").write_text("17", encoding="utf-8")
+    store._rebuild_indexes_if_needed()
+    entities = store._load_entities(inv)
+    assert entities["email:one@mail.test"]["note"] == "Keep this"
+    assert entities["name:Jane Doe"]["sources"][0]["path"] == "accounts[0].details.Name"
+    graph = store.get_graph(inv)
+    assert any(edge["target"] == "e:name:Jane Doe" and edge["source"].startswith("c:account:alpha:")
+               for edge in graph["edges"])

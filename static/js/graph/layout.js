@@ -511,7 +511,22 @@ export const overlaps = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b
 // Returns a Map id -> {x, y} for the fresh ones.
 export function placeNew(fresh, parentOf, settled, { web = false, hints = new Map() } = {}) {
     const at = new Map();
-    const taken = [...settled.values()].map((s) => box(s.node, s.at));
+    const taken = [],
+        cells = new Map();
+    function visit(b, fn) {
+        for (let x = Math.floor(b.x1 / COLUMN); x <= Math.floor(b.x2 / COLUMN); x++)
+            for (let y = Math.floor(b.y1 / ROW); y <= Math.floor(b.y2 / ROW); y++) if (fn(x + ',' + y)) return true;
+        return false;
+    }
+    const addBox = (b) => {
+        taken.push(b);
+        visit(b, (key) => {
+            if (!cells.has(key)) cells.set(key, []);
+            cells.get(key).push(b);
+        });
+    };
+    for (const s of settled.values()) addBox(box(s.node, s.at));
+    const occupied = (b) => visit(b, (key) => cells.get(key)?.some((t) => overlaps(t, b)));
     const where = (node) => at.get(node.id()) || settled.get(node.id())?.at || null;
     const freshIds = new Set(fresh.map((n) => n.id()));
     // parents first: a fresh child of a fresh node waits until its parent has a place
@@ -530,7 +545,7 @@ export function placeNew(fresh, parentOf, settled, { web = false, hints = new Ma
     const fits = (nodes, x, y0) =>
         nodes.every((node, i) => {
             const b = box(node, { x, y: y0 + i * ROW });
-            return !taken.some((t) => overlaps(t, b));
+            return !occupied(b);
         });
 
     let pending = [...byParent.keys()];
@@ -550,7 +565,7 @@ export function placeNew(fresh, parentOf, settled, { web = false, hints = new Ma
                 kids.forEach((node, i) => {
                     const p = { x: start.x, y: start.y + i * ROW };
                     at.set(node.id(), p);
-                    taken.push(box(node, p));
+                    addBox(box(node, p));
                 });
                 continue;
             }
@@ -565,11 +580,11 @@ export function placeNew(fresh, parentOf, settled, { web = false, hints = new Ma
                                 y: origin.y + ring * 70 * Math.sin(angle),
                             };
                             const b = box(node, q);
-                            if (!taken.some((t) => overlaps(t, b))) p = q;
+                            if (!occupied(b)) p = q;
                         }
                     p = p || { x: origin.x + 140, y: origin.y };
                     at.set(node.id(), p);
-                    taken.push(box(node, p));
+                    addBox(box(node, p));
                 });
                 continue;
             }
@@ -586,7 +601,7 @@ export function placeNew(fresh, parentOf, settled, { web = false, hints = new Ma
             kids.forEach((node, i) => {
                 const p = { x, y: y0 + i * ROW };
                 at.set(node.id(), p);
-                taken.push(box(node, p));
+                addBox(box(node, p));
             });
         }
         pending = later;

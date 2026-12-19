@@ -33,6 +33,8 @@ async def get_proxies() -> dict:
         text = ""
     status = pool.status()
     status["proxies"] = text
+    status["entries"] = [pool.proxy_health(url) for line in text.splitlines()
+                         if (url := parse_proxy(line))]
     status["sources"] = get_setting("PROXY_SOURCES") or ""
     return status
 

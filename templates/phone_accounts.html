@@ -5,13 +5,14 @@
 {% block content %}
 <div class="page max-w-5xl">
     <h1 class="page-title">Phone accounts</h1>
-    <p class="page-lead">The sites a phone number is registered on, asked the way each site's own sign-in page asks when a number is typed: never a code, call, reset or sign-up, so nothing reaches the owner.</p>
+    <p class="page-lead">The sites a phone number is registered on, through sign-in, sign-up or Samsung's recovery options. Nothing reaches the owner: no code, call or password reset is sent.</p>
 
     <form id="emailAccountsForm" class="flex gap-3" autocomplete="off">
-        <input id="emailAccountsInput" type="search" name="osint-search-target" autocomplete="off" placeholder="+380501234567" class="field flex-1">
+        <input id="emailAccountsInput" type="search" inputmode="tel" name="osint-search-target" autocomplete="off" aria-label="Phone number" aria-describedby="phoneAccountsHint" placeholder="+380501234567" class="field flex-1">
         <button type="submit" id="emailAccountsSubmit" class="btn-primary"><i class="fas fa-mobile-screen-button"></i><span>Check</span></button>
     </form>
-    <p class="text-xs text-gray-500 mt-2">With its country code (+ or 00). For the carrier and line type, see <a href="/phone" class="text-purple-300 hover:underline">Phone lookup</a>.</p>
+    <p id="phoneAccountsHint" class="text-xs text-gray-500 mt-2">With its country code (+ or 00). For the carrier and line type, see <a href="/phone" class="text-purple-300 hover:underline">Phone lookup</a>.</p>
+    <div id="phoneAccountsSuggestions" class="mt-2" aria-live="polite"></div>
     <p id="earlierLookup" class="hidden text-xs text-amber-300/90 mt-2"></p>
 
     <div id="emailAccountsResult" class="mt-6"></div>

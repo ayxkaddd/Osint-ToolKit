@@ -33,6 +33,13 @@ CRISP = (
     "https://icons.duckduckgo.com/ip3/{domain}.ico",
 )
 
+# Account hosts can have no favicon of their own. Use the brand's icon for both
+# current results and saved results, before consulting any cached missing marker.
+ICON_DOMAINS = {
+    "account.samsung.com": "samsung.com",
+    "accounts.samsung.com": "samsung.com",
+}
+
 _pending: dict = {}
 
 
@@ -173,7 +180,7 @@ async def get_icon(domain: str) -> Optional[tuple[str, str]]:
     found = domain_from_url(domain)
     if not found:
         return None
-    domain = found
+    domain = ICON_DOMAINS.get(found, found)
     path, missing = _cached(domain)
     if not path and not missing:
         task = _pending.get(domain)

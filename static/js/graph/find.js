@@ -32,9 +32,10 @@ const KEYS = [
     ['← ↑ → ↓', 'Move to a connected node; with nothing selected, move the graph'],
     ['/  or  Ctrl+F', 'Search'],
     ['F', 'Focus on the selected node (again: two steps)'],
-    ['P', 'The path between two selected nodes'],
+    ['P', 'Path between two selected nodes in the visible graph'],
     ['H', 'Hide the selected nodes'],
     ['Delete', 'Take the selected nodes off the graph'],
+    ['M  or  Ctrl+Shift+K', 'More: add, link, tidy, hidden nodes, the nodes on screen'],
     ['N', 'Add a node'],
     ['L', 'Link two nodes'],
     ['Ctrl, pressed while dragging', 'Place the node freely (no snapping)'],
@@ -71,6 +72,8 @@ export const finding = {
         const input = this.searchBox.querySelector('input');
         let timer;
         input.addEventListener('input', () => {
+            this.searchRequest = (this.searchRequest || 0) + 1;
+            this.searchBox.querySelector('[data-search-more]').replaceChildren();
             this.searchHere(input.value);
             clearTimeout(timer);
             timer = setTimeout(() => this.searchFolded(input.value), 300);
@@ -86,6 +89,8 @@ export const finding = {
             }
         });
         this.searchBox.addEventListener('click', (e) => {
+            const more = e.target.closest('[data-search-page]');
+            if (more) this.searchFolded(input.value, Number(more.dataset.searchPage));
             const reveal = e.target.closest('[data-reveal]');
             if (reveal) this.reveal(JSON.parse(reveal.dataset.reveal));
             if (e.target.closest('[data-search-close]')) this.closeSearch();
@@ -146,7 +151,8 @@ export const finding = {
     },
 
     // Matches that aren't drawn (in a folded group, under a closed lookup, hidden)
-    async searchFolded(query) {
+    async searchFolded(query, offset = 0) {
+        const request = (this.searchRequest = (this.searchRequest || 0) + 1);
         const list = this.searchBox.querySelector('[data-search-more]');
         if (query.trim().length < 2) {
             list.innerHTML = '';
@@ -154,17 +160,27 @@ export const finding = {
         }
         let found;
         try {
-            found = await this.api('graph/search', { q: query.trim() });
+            found = await this.api('graph/search', { q: query.trim(), offset });
         } catch {
+            if (request === this.searchRequest) list.textContent = 'Search unavailable. Try again.';
             return;
         }
-        if (this.searchBox.querySelector('input').value !== query) return;
+        if (request !== this.searchRequest || this.searchBox.querySelector('input').value !== query) return;
+        if (offset && offset >= found.total) return this.searchFolded(query, 0);
+        list.scrollTop = 0;
         const away = found.matches.filter((m) => {
             const node = this.cy.getElementById(m.id);
             return !node.length || node.is(OFF);
         });
-        list.innerHTML = away.length
-            ? `<div class="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wider text-gray-500">Not on screen${found.total > found.matches.length ? ` · first ${found.matches.length} of ${found.total}` : ''}</div>
+        const end = offset + found.matches.length;
+        const paged = found.total > found.matches.length;
+        const page = (label, at) =>
+            `<button type="button" data-search-page="${at}" class="text-purple-300 hover:text-white normal-case tracking-normal">${label}</button>`;
+        list.innerHTML =
+            away.length || paged
+                ? `<div class="flex items-center gap-2 px-3 pt-2 pb-1 text-[11px] uppercase tracking-wider text-gray-500"><span class="flex-1">Not on screen${paged ? ` · ${offset + 1}–${end} of ${found.total}` : ''}</span>
+            ${offset ? page('Previous', Math.max(0, offset - 30)) : ''}
+            ${end < found.total ? page('Next', end) : ''}</div>
                ${away
                    .map(
                        (
@@ -175,7 +191,7 @@ export const finding = {
                         <span class="text-[10px] text-purple-300 shrink-0">${this.cy.getElementById(m.id).length ? 'show' : 'open'}</span></button>`
                    )
                    .join('')}`
-            : '';
+                : '';
     },
 
     // Open what a node is folded in (``steps`` from the server, top first: the nodes it
@@ -537,7 +553,10 @@ export const finding = {
             directed: false,
         });
         if (!found.found) {
-            window.showTemporaryNotification?.('These two are not connected on the graph', 'info');
+            window.showTemporaryNotification?.(
+                'No connection found in the visible graph. Check filters and folded groups.',
+                'info'
+            );
             return;
         }
         this.clearPath();
@@ -547,7 +566,7 @@ export const finding = {
         });
         this.onPath = true;
         const steps = found.path.nodes().length - 1;
-        this.setMode(`Path: ${steps} step${steps === 1 ? '' : 's'} · Esc to clear`);
+        this.setMode(`Visible path: ${steps} step${steps === 1 ? '' : 's'} · Esc to clear`);
         this.stopZoom();
         this.cy.stop();
         this.moved = true;

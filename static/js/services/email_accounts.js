@@ -37,6 +37,7 @@ const emailAccounts = {
     breaches: null,
     breachesPending: false,
     running: false,
+    following: false, // a lookup still running in the background (a job), followed through its saved result
     source: null,
     stats: {},
     total: 0,
@@ -56,15 +57,23 @@ function emailAccountsData() {
 }
 
 function showEmailAccounts() {
+    // a list opened by hand stays open while answers keep coming
+    const open = new Set(
+        [...emailAccountsEls.result.querySelectorAll('details[data-keep-open][open]')].map((d) => d.dataset.keepOpen)
+    );
+    const running = emailAccounts.running || emailAccounts.following;
     replaceKeepingImages(
         emailAccountsEls.result,
         renderEmailAccounts(emailAccountsData(), {
-            retry: true,
-            running: emailAccounts.running,
+            retry: !emailAccounts.following,
+            running,
             total: emailAccounts.total,
-            breachesPending: emailAccounts.running && emailAccounts.breachesPending,
+            breachesPending: running && emailAccounts.breachesPending,
         })
     );
+    emailAccountsEls.result
+        .querySelectorAll('details[data-keep-open]')
+        .forEach((d) => open.has(d.dataset.keepOpen) && (d.open = true));
 }
 
 let emailAccountsQueued = false;
@@ -82,6 +91,7 @@ function runEmailAccounts(checks = null) {
     const subject = checks ? emailAccounts.subject : emailAccountsEls.input.value.trim();
     if (!subject || emailAccounts.running) return;
     emailAccounts.source?.close();
+    emailAccounts.following = false;
     if (!checks) {
         emailAccounts.subject = subject;
         emailAccounts.results = new Map();
@@ -206,11 +216,15 @@ emailAccountsEls.selfTest.addEventListener('click', async () => {
 });
 emailAccountsEls.checks.addEventListener('toggle', () => emailAccountsEls.checks.open && loadEmailChecks());
 
-window.loadResultIntoView = (data) => {
+// record.running: a lookup still going in the background; the page loads it again as it goes
+window.loadResultIntoView = (data, record) => {
     if (!data || typeof data !== 'object') return;
     emailAccounts.source?.close();
     emailAccounts.source = null;
     emailAccounts.running = false;
+    emailAccounts.following = Boolean(record?.running);
+    emailAccounts.total = data.stats?.sites || 0;
+    emailAccounts.breachesPending = emailAccounts.following && accountsPage.param === 'email' && !data.breaches;
     emailAccounts.subject = data[accountsPage.param] || '';
     emailAccounts.stats = data.stats || {};
     emailAccounts.leftOut = data.left_out || [];
@@ -221,11 +235,55 @@ window.loadResultIntoView = (data) => {
         (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }))
     );
     emailAccountsEls.input.value = emailAccounts.subject;
+    clearPhoneAccountSuggestions();
     showEmailAccounts();
 };
 
+const phoneAccountsSuggestions = document.getElementById('phoneAccountsSuggestions');
+let phoneAccountsSuggestionRequest;
+
+function clearPhoneAccountSuggestions() {
+    phoneAccountsSuggestionRequest?.abort();
+    if (phoneAccountsSuggestions) phoneAccountsSuggestions.replaceChildren();
+}
+
+if (phoneAccountsSuggestions) {
+    emailAccountsEls.input.addEventListener('input', clearPhoneAccountSuggestions);
+    phoneAccountsSuggestions.addEventListener('click', (event) => {
+        const choice = event.target.closest('[data-lookup-suggest]');
+        if (!choice) return;
+        emailAccountsEls.input.value = choice.dataset.lookupSuggest;
+        emailAccountsEls.input.dispatchEvent(new Event('input', { bubbles: true }));
+        emailAccountsEls.input.focus();
+    });
+}
+
+async function suggestPhoneAccountNumbers(number) {
+    const request = new AbortController();
+    phoneAccountsSuggestionRequest = request;
+    let suggestions = [];
+    try {
+        const response = await fetch(`/api/lookup/detect?q=${encodeURIComponent(number)}`, { signal: request.signal });
+        if (response.ok) suggestions = (await response.json()).suggestions || [];
+    } catch (error) {
+        // The country-code hint is still available if suggestions could not be loaded.
+    } finally {
+        if (phoneAccountsSuggestionRequest === request) phoneAccountsSuggestionRequest = null;
+    }
+    if (request.signal.aborted || emailAccountsEls.input.value.trim() !== number) return;
+    if (suggestions.length) phoneAccountsSuggestions.innerHTML = phoneSuggestionsHtml(suggestions);
+    else showTemporaryNotification(accountsPage.invalid, 'error');
+}
+
 emailAccountsEls.form.addEventListener('submit', (event) => {
     event.preventDefault();
+    const subject = emailAccountsEls.input.value.trim();
+    if (!subject || emailAccounts.running) return;
+    clearPhoneAccountSuggestions();
+    if (phoneAccountsSuggestions && !/^(\+|00)/.test(subject)) {
+        suggestPhoneAccountNumbers(subject);
+        return;
+    }
     runEmailAccounts();
 });
 

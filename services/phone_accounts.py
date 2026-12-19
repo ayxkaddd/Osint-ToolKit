@@ -4,7 +4,8 @@ Each site is asked the way its own sign-in page ("does this account exist?") or 
 ("is this number taken?") asks when a number is typed and Continue is pressed. Phone flows are
 SMS-first, so the rules are stricter than for addresses: never a call that sends an SMS, a voice
 or flash call, a messenger code or a push (send_code, otp, verify/start, "log in with a code",
-magic links), never a password reset or recovery, never a sign-up that could go through. A check
+magic links), never a password reset or a sign-up that could go through. Samsung reads only
+recovery options, stopping before account verification or sending anything. A check
 is added only once the site's script shows what the call does, and its whole answer is read for
 signs that something went out (sms_sent, resend_after, code_length, verification_id).
 
@@ -33,6 +34,7 @@ Run from the command line: python -m services.phone_accounts check +NUMBER [CHEC
 """
 import asyncio
 import hashlib
+import json
 import logging
 import random
 import re
@@ -93,7 +95,9 @@ def number_values(e164: str) -> dict[str, str]:
             "intl": phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
             "region": phonenumbers.region_code_for_number(number) or "",
             "md5": hashlib.md5(e164.encode()).hexdigest(), "sha256": hashlib.sha256(e164.encode()).hexdigest(),
-            "ms": str(int(time.time() * 1000)), "random": "".join(random.choices(string.ascii_lowercase, k=10))}
+            "ms": str(int(time.time() * 1000)), "random": "".join(random.choices(string.ascii_lowercase, k=10)),
+            # the providers' templates (clerk:, cognito:) are written for an address: the number in its place
+            "email": e164}
 
 
 def made_up_number() -> str:
@@ -102,6 +106,13 @@ def made_up_number() -> str:
 
 def phone_check(spec: dict[str, Any]) -> Check:
     """A YAML check, asked with the number's values; with ``countries``, only numbers from there."""
+    spec = email_accounts.expand(spec)
+    if spec.get("provider") == "clerk":
+        # a user Clerk finds by number names the address it can send a code to, masked (the
+        # phone factor is the number asked)
+        details = {k: v for k, v in spec["details"].items() if k != "Phone (masked)"}
+        spec["details"] = {"Email (masked)": "response.supported_first_factors[strategy=email_code].safe_identifier",
+                           **details}
     check = email_accounts.data_check(spec, number_values)
     countries = sorted({str(c).upper() for c in spec.get("countries") or []})
     if countries:
@@ -145,7 +156,145 @@ async def microsoft(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def aliexpress(e164: str, http: BrowserClient) -> Answer:
+    """AliExpress's login "next step" (email_accounts.aliexpress) with the number as the passport:
+    log in (an account) or register (none). The code it sends an account is a separate call."""
+    return await email_accounts.aliexpress(e164, http)
+
+
+def _seen(status: Any) -> Optional[str]:
+    """A Telegram user's last seen, as their privacy lets others see it."""
+    name = type(status).__name__ if status is not None else ""
+    if name == "UserStatusOnline":
+        return "online"
+    if name == "UserStatusOffline" and getattr(status, "was_online", None):
+        return status.was_online.strftime("%Y-%m-%d %H:%M UTC")
+    return {"UserStatusRecently": "recently", "UserStatusLastWeek": "within a week",
+            "UserStatusLastMonth": "within a month"}.get(name)
+
+
+async def telegram(e164: str, http: BrowserClient) -> Answer:
+    """With the operator's Telegram session (the one Funstat and VK history use), the account a number
+    belongs to, by contacts.resolvePhone: what a t.me/+<number> link resolves to. Nothing is added to
+    the operator's contacts and nothing reaches the person. Telegram answers only for accounts whose
+    "who can find me by my number" allows everybody, so no answer is "couldn't tell", never "not
+    registered"."""
+    from utils import telegram_client
+    if not telegram_client.is_configured():
+        return Answer(SKIPPED, "Needs Telegram: set TG_API_ID and TG_API_HASH in Settings and log in")
+    try:
+        client = await telegram_client.ensure_connected()
+    except telegram_client.TelegramNotAuthorized:
+        return Answer(SKIPPED, "Telegram isn't logged in (open the Telegram login page)")
+    from telethon import errors
+    from telethon.tl.functions.contacts import ResolvePhoneRequest
+    try:
+        resolved = await client(ResolvePhoneRequest(phone=e164.lstrip("+")))
+    except errors.PhoneNotOccupiedError:
+        raise CheckError("No Telegram account found: none on this number, or its owner lets only "
+                         "contacts find them by number") from None
+    except errors.FloodWaitError as e:
+        raise CheckError(f"Telegram is limiting number lookups: try again in {max(1, e.seconds // 60)} min") from None
+    except errors.RPCError as e:
+        raise CheckError(f"Telegram didn't answer ({e.__class__.__name__})") from None
+    user = next((u for u in resolved.users or [] if getattr(u, "id", None) == getattr(resolved.peer, "user_id", None)),
+                (resolved.users or [None])[0])
+    if user is None:
+        raise CheckError("Telegram answered without an account")
+    usernames = [u.username for u in getattr(user, "usernames", None) or [] if getattr(u, "username", None)]
+    username = user.username or (usernames[0] if usernames else None)
+    details = {
+        "Name": " ".join(p for p in (user.first_name, user.last_name) if p) or None,
+        "Username": username, "Other usernames": [u for u in usernames if u != username] or None,
+        "User ID": str(user.id), "Last seen": _seen(user.status),
+        "Profile photo": True if getattr(user, "photo", None) else None,
+        "Premium": True if getattr(user, "premium", False) else None,
+        "Verified": True if getattr(user, "verified", False) else None,
+        "Bot": True if getattr(user, "bot", False) else None,
+        "Marked as scam": True if getattr(user, "scam", False) or getattr(user, "fake", False) else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
+                  url=f"https://t.me/{username}" if username else None)
+
+
+async def teams(e164: str, http: BrowserClient) -> Answer:
+    """With the operator's personal Teams session (TEAMS_TOKEN + TEAMS_SKYPE_TOKEN, teams.live.com),
+    Teams' "new chat" people search by number: the name and account behind it. A directory lookup:
+    nothing reaches the person, no chat is started. A work account's search (externalsearchv3)
+    takes addresses only."""
+    token = email_accounts._teams_token(email_accounts.get_setting("TEAMS_TOKEN"))
+    skype = email_accounts._bearer(email_accounts.get_setting("TEAMS_SKYPE_TOKEN"))
+    if not token or not skype:
+        return Answer(SKIPPED, "Needs a personal Teams session: TEAMS_TOKEN and TEAMS_SKYPE_TOKEN from "
+                               "teams.live.com (Settings, Email accounts)")
+    origin = "https://teams.live.com"
+    headers = {"Authorization": f"Bearer {token}", "x-skypetoken": skype, "Accept": "application/json",
+               "ms-ic3-product": "tfl", "ms-ic3-additional-product": "Sfl", "Origin": origin, "Referer": origin + "/"}
+    response = await http.request("POST", email_accounts.TEAMS_LIVE_SEARCH, json={"emails": [], "phones": [e164]},
+                                  headers=headers)
+    if response.status_code == 401:
+        raise CheckError("Your Teams token has expired (they last about a day): copy a new one into "
+                         "TEAMS_TOKEN in Settings")
+    if response.status_code != 200:
+        raise email_accounts._unexpected(response, "Teams")
+    try:
+        users = json.loads(response.text)
+    except ValueError:
+        raise email_accounts._unexpected(response, "Teams") from None
+    found = (next(iter(users.values()), None) if len(users) == 1 else users.get(e164)) if isinstance(users, dict) else None
+    found = found if isinstance(found, dict) else {}
+    if found.get("status") not in ("Success", "NotFound"):
+        raise CheckError(f"Teams couldn't search ({found.get('status') or 'no answer'}): copy a new "
+                         "TEAMS_SKYPE_TOKEN (x-skypetoken, it lasts 8 hours) into Settings")
+    profiles = [u for u in found.get("userProfiles") or [] if isinstance(u, dict)]
+    if not profiles:
+        return Answer(NOT_REGISTERED)
+    user = profiles[0]
+    name = user.get("displayName") or " ".join(str(user[k]) for k in ("givenName", "surname") if user.get(k))
+    upn = str(user.get("userPrincipalName") or user.get("email") or "")
+    details = {"Name": name or None, "Email": upn if "@" in upn else None, "Account": user.get("type"),
+               "Object ID": user.get("objectId"), "Picture": user.get("imageUri")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def samsung(e164: str, http: BrowserClient) -> Answer:
+    # Samsung's current IAM form accepts phone IDs only from these countries, as
+    # national digits (its isValidPhoneNumber validates against KR, IN and CN).
+    # A phone attached only as a security contact is not a phone sign-in ID.
+    values = number_values(e164)
+    if values["region"] not in {"KR", "IN", "CN"}:
+        return Answer(SKIPPED, "Samsung phone sign-in IDs are supported only in South Korea, India and China")
+    number = phonenumbers.parse(e164, None)
+    if not phonenumbers.is_valid_number(number) or phonenumbers.number_type(number) not in (
+            phonenumbers.PhoneNumberType.MOBILE, phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE):
+        raise CheckError("Samsung requires a valid mobile phone sign-in ID")
+    # libphonenumber includes India's domestic dialling prefix (0) in NATIONAL;
+    # Samsung's phone ID is the ten-digit mobile number. Korea retains its 010.
+    account = values["nsn"] if values["region"] == "IN" else values["national"]
+    return await email_accounts.samsung(account, http)
+
+
 CODE_CHECKS = [
+    Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
+          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          returns="Registered or not; masked phone options when available",
+          needs="ANTICAPTCHA_API_KEY (shared with Email accounts; up to three paid CAPTCHA tasks per lookup)",
+          note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "
+               "recovery options only, no account-verification code or reset; handles one additional interactive "
+               "CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); "
+               "skipped without it and never automatically self-tested"),
+    Check("telegram", "Telegram", "telegram.org", "communication", "signin", telegram, direct=True, self_test=False,
+          returns="Name, username, user ID, last seen, premium, verified",
+          needs="The Telegram session (TG_API_ID, TG_API_HASH and the Telegram login)",
+          note="contacts.resolvePhone with the operator's session (a t.me/+number link); only accounts that "
+               "let everybody find them by number answer, so no answer is couldn't tell"),
+    Check("teams", "Microsoft Teams", "teams.live.com", "work", "signin", teams, direct=True, self_test=False,
+          returns="Name, sign-in address, account kind",
+          needs="TEAMS_TOKEN and TEAMS_SKYPE_TOKEN (a personal Teams session)",
+          note="Teams' people search by number with the operator's personal Teams session"),
+    Check("aliexpress", "AliExpress", "aliexpress.com", "shopping", "signin", aliexpress, steps=True,
+          returns="Registered or not",
+          note="AliExpress's login next step with the number (LOGIN or REGISTER); the code it sends is a "
+               "separate call, never made"),
     Check("microsoft", "Microsoft", "microsoft.com", "email", "signin", microsoft, steps=True,
           returns="The sign-in address when Microsoft shows it (masked or not), how the account signs in",
           note="A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's "
@@ -195,6 +344,9 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check: a made-up number, then its known ones."""
     email_accounts.SELF_TESTING.set(True)
     fake = await _ask(check, made_up_number(), http)
+    if fake.status == REGISTERED:
+        # testers sign up with 555 numbers too (Zoho has some): one more before calling it a liar
+        fake = await _ask(check, made_up_number(), http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
     known = None
@@ -325,7 +477,7 @@ def docs() -> str:
         "     code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Phone accounts module (`/phone-accounts`) asks {len(rows)} sites whether a phone number is "
-        "registered there, the way each site's own sign-in or sign-up page asks when a number is typed: "
+        "registered there, through sign-in, sign-up or Samsung's send-free recovery options: "
         "nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each "
         "answer is registered, not registered, couldn't tell (with why) or not asked. The number must "
         "carry its country code.",

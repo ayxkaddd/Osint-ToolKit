@@ -78,7 +78,9 @@ export class GraphView {
 
     api(path, params = {}) {
         // noise and false positives only when the filter asks for them (find.js)
-        if (path.startsWith('graph') && this.state?.data.filters?.noise) params = { ...params, noise: 1 };
+        // (the first view: the server reads it from the saved view)
+        if (path !== 'graph' && path.startsWith('graph') && this.state?.data.filters?.noise)
+            params = { ...params, noise: 1 };
         const query = new URLSearchParams(params).toString();
         return fetch(`/api/investigations/${this.investigationId}/${path}${query ? `?${query}` : ''}`).then((r) => {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -97,27 +99,21 @@ export class GraphView {
             <canvas class="graph-guides absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
             <div class="graph-toolbar absolute top-3 left-3 flex items-center gap-1 bg-gray-900 border border-gray-800 rounded-lg p-1 shadow-lg shadow-black/40">
                 <button type="button" data-graph="fit" title="Fit to screen (0)"><i class="fas fa-expand w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="zoomIn" title="Zoom in (+)"><i class="fas fa-magnifying-glass-plus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <button type="button" data-graph="zoomOut" title="Zoom out (-)"><i class="fas fa-magnifying-glass-minus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <span data-zoom class="graph-zoom text-xs text-gray-400 tabular-nums" title="Zoom">100%</span>
+                <button type="button" data-graph="zoomIn" title="Zoom in (+)"><i class="fas fa-magnifying-glass-plus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <button type="button" data-graph="toggleLayout" data-layout-button title="Web layout: shared identifiers pull branches together"><i class="fas fa-share-nodes w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
-                <button type="button" data-graph="toggleSummary" data-summary-button title="What we know (W)"><i class="fas fa-clipboard-list w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="openSearch" title="Search (/ or Ctrl+F)"><i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="toggleFilters" data-filter-button title="Filters"><i class="fas fa-sliders w-4 text-[14px] text-center" aria-hidden="true"></i><span data-filter-dot class="hidden ml-0.5 w-1.5 h-1.5 rounded-full bg-purple-400"></span></button>
+                <button type="button" data-graph="toggleSummary" data-summary-button title="What we know (W)"><i class="fas fa-clipboard-list w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Summary</span></button>
+                <button type="button" data-graph="openSearch" title="Search (/ or Ctrl+F)"><i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Search</span></button>
+                <button type="button" data-graph="toggleFilters" data-filter-button title="Filters"><i class="fas fa-sliders w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Filters</span><span data-filter-dot class="hidden w-1.5 h-1.5 rounded-full bg-purple-400"></span></button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
-                <button type="button" data-graph="toggleSnap" data-snap-button title="Snapping"><i class="fas fa-magnet w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="tidy" title="Tidy up: put the nodes you moved back in their places (Ctrl+Z puts them back)"><i class="fas fa-wand-sparkles w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="collapseAll" title="Fold everything"><i class="fas fa-compress w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <span class="w-px h-5 bg-gray-800 mx-1"></span>
-                <button type="button" data-graph="addNodeDialog" title="Add a node (N)"><i class="fas fa-plus w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="startLink" title="Link two nodes (L)"><i class="fas fa-bezier-curve w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <button type="button" data-graph="undo" title="Undo (Ctrl+Z)"><i class="fas fa-rotate-left w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <button type="button" data-graph="redo" title="Redo (Ctrl+Shift+Z)"><i class="fas fa-rotate-right w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="toggleTray" data-tray-button title="Hidden and removed nodes"><i class="fas fa-eye-slash w-4 text-[14px] text-center" aria-hidden="true"></i><span data-tray-count class="ml-1 text-[11px]"></span></button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
-                <button type="button" data-graph="exportMenu" title="Export"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="reload" title="Reload the graph"><i class="fas fa-arrows-rotate w-4 text-[14px] text-center" aria-hidden="true"></i></button>
-                <button type="button" data-graph="showKeys" title="Keys (?)"><i class="fas fa-keyboard w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="exportMenu" title="Export"><i class="fas fa-download w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Export</span></button>
+                <button type="button" data-graph="moreMenu" title="More: add, link, tidy, hidden nodes… (M)"><i class="fas fa-ellipsis w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                <button type="button" data-graph="saveStatus" data-save-status class="graph-save-status" title="The view (what is open, moved, hidden, added) saves itself">Saved</button>
                 ${
                     this.fullscreen
                         ? `<a href="/api/investigations/${esc(this.investigationId)}/view#graph" title="Back to the investigation"><i class="fas fa-compress w-4 text-[14px] text-center" aria-hidden="true"></i></a>`
@@ -143,7 +139,7 @@ export class GraphView {
             <canvas class="graph-minimap absolute bottom-3 right-3 z-10 w-48 h-32 bg-gray-950/90 border border-gray-800 rounded-lg cursor-pointer" aria-label="Minimap: click to move there"></canvas>
             <div class="graph-stats absolute bottom-3 left-3 text-[11px] text-gray-500 bg-black/60 rounded px-2 py-1 pointer-events-none"></div>
             <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 shadow-lg shadow-black/40"></div>
-            <div class="graph-message hidden absolute inset-0 flex items-center justify-center text-sm text-gray-400"></div>
+            <div class="graph-message hidden absolute inset-0 flex items-center justify-center gap-3 text-sm text-gray-400 pointer-events-none"></div>
             <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm" aria-label="What we know"></aside>
             <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-gray-900 border border-gray-800 rounded-lg p-0.5 shadow-lg shadow-black/40" role="toolbar" aria-label="The selected node"></div>
             <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-gray-900 border-l border-gray-800 shadow-lg shadow-black/40 z-30 flex flex-col" aria-label="Selected node"></aside>`;
@@ -160,9 +156,16 @@ export class GraphView {
         this.buildActions();
         this.root.querySelectorAll('.graph-toolbar button, .graph-toolbar a').forEach((el) => {
             el.className =
-                'h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
+                'h-8 min-w-8 px-1.5 inline-flex items-center justify-center gap-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
             el.setAttribute('aria-label', el.title);
         });
+        // the toolbar's "Saved": its text is what it says
+        const saveStatus = this.root.querySelector('[data-save-status]');
+        saveStatus.classList.add('graph-save-status', 'text-xs');
+        saveStatus.removeAttribute('aria-label');
+        saveStatus.setAttribute('aria-live', 'polite');
+        this.state.onStatus = (status) => this.showSaveStatus(status);
+        this.zoomText = this.root.querySelector('[data-zoom]');
         // keys work while the graph is on screen, wherever the focus is (not while typing)
         this.root.tabIndex = 0;
         window.addEventListener('keydown', (e) => this.onKey(e), true);
@@ -194,7 +197,9 @@ export class GraphView {
         this.minimap.addEventListener('pointerup', () => (dragging = false));
         this.root.querySelector('.graph-toolbar').addEventListener('click', (e) => {
             const button = e.target.closest('[data-graph]');
-            if (button) this[button.dataset.graph](button);
+            // nothing while the saved view is put back; before a graph is drawn only Reload
+            if (!button || this.restoring || (!this.cy && button.dataset.graph !== 'reload')) return;
+            this[button.dataset.graph](button);
         });
         this.panel.addEventListener('click', (e) => {
             if (e.target.closest('[data-panel-close]')) this.closePanel();
@@ -202,6 +207,8 @@ export class GraphView {
             const shown = this.panelNode && this.cy.getElementById(this.panelNode);
             if (menu && shown?.length) window.openContextMenu(menu, this.identifierItems(shown), shown.data('label'));
             if (e.target.closest('[data-panel-edit]')) this.nodeDialog({ editing: this.panelNode });
+            if (e.target.closest('[data-panel-add-fields]') && this.panelDetails?.node.id === this.panelNode)
+                this.addFieldsDialog(this.panelDetails.node, this.panelDetails);
             if (e.target.closest('[data-panel-add-to-case]'))
                 this.nodeDialog({ editing: this.panelNode, addToCase: true });
             if (e.target.closest('[data-panel-toggle]') && shown?.length) this.toggle(shown, { record: true });
@@ -227,17 +234,32 @@ export class GraphView {
     // Data
     // -----------------------------------------------------------------------
     async load() {
+        if (this.restoring) return;
+        // the last change is saved first, or it would be lost (after a conflict: the other
+        // tab's view is loaded)
+        const discard = this.state.conflict;
+        if (!discard && !(await this.state.flush())) return;
+        const before = this.state.revision;
+        const request = (this.loading = (this.loading || 0) + 1);
         this.show('Loading the graph…');
         let graph;
         try {
             graph = await this.api('graph');
-            // the saved view wants noise shown: ask again with it
-            if (graph.state?.filters?.noise && !this.state.data.filters?.noise) {
-                this.state.load(graph.state);
-                graph = await this.api('graph');
-            }
         } catch (error) {
+            if (request !== this.loading) return;
             this.show(`The graph could not be loaded (${error.message}).`);
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn-secondary pointer-events-auto';
+            retry.textContent = 'Try again';
+            retry.addEventListener('click', () => this.reload());
+            this.message.append(retry);
+            return;
+        }
+        // a newer load, or the view changed while this one was on its way
+        if (request !== this.loading) return;
+        if (!discard && (this.state.dirty || this.state.saving || this.state.revision !== before)) {
+            this.show('');
             return;
         }
         if (!this.cy) this.createCanvas();
@@ -254,8 +276,15 @@ export class GraphView {
         if (this.summaryWanted) this.showSummary(true);
         this.cy.add(this.elements(graph.nodes, graph.edges));
         this.statsData = graph.stats;
-        // the view as the analyst left it (edit.js)
-        await this.state.whileRestoring(() => this.restoreView());
+        // the view as the analyst left it (edit.js); nothing to click or press until it is back
+        this.restoring = true;
+        this.root.inert = true;
+        try {
+            await this.state.whileRestoring(() => this.restoreView());
+        } finally {
+            this.root.inert = false;
+            this.restoring = false;
+        }
         // a view saved for an older layout: kept in the new form from now on
         if (this.state.outdated) {
             this.state.outdated = false;
@@ -493,6 +522,13 @@ export class GraphView {
 
         // the app's grid is drawn under the graph with the lanes (lanes.js drawGrid)
         cy.on('viewport', () => this.hideTooltip());
+        // the zoom in the toolbar (text only when it changes: nothing restyled)
+        const zoomText = () => {
+            const shown = `${Math.round(cy.zoom() * 100)}%`;
+            if (this.zoomText.textContent !== shown) this.zoomText.textContent = shown;
+        };
+        cy.on('zoom', zoomText);
+        zoomText();
         // labels show from a size on screen (min-zoomed-font-size in style.js): zooming restyles nothing
         this.root.addEventListener('wheel', (e) => this.onWheel(e), { capture: true, passive: false });
         cy.on('viewport', () => this.drawMinimap(false));
@@ -556,18 +592,27 @@ export class GraphView {
         // a node the analyst moved stays where they put it
         cy.on('dragfree', 'node', (e) => this.dragEnd(e.target));
         let viewportTimer;
+        // where the view is, into the saved view (also at once before a reload or leaving)
+        this.captureViewport = () => {
+            clearTimeout(viewportTimer);
+            if (!this.moved) return;
+            const pan = cy.pan();
+            const now = { zoom: +cy.zoom().toFixed(4), x: Math.round(pan.x), y: Math.round(pan.y) };
+            const before = this.state.data.viewport;
+            if (before && before.zoom === now.zoom && before.x === now.x && before.y === now.y) return;
+            this.state.change((s) => {
+                s.viewport = now;
+            });
+        };
         cy.on('viewport', () => {
             clearTimeout(viewportTimer);
-            viewportTimer = setTimeout(() => {
-                if (!this.moved) return;
-                const pan = cy.pan();
-                const now = { zoom: +cy.zoom().toFixed(4), x: Math.round(pan.x), y: Math.round(pan.y) };
-                const before = this.state.data.viewport;
-                if (before && before.zoom === now.zoom && before.x === now.x && before.y === now.y) return;
-                this.state.change((s) => {
-                    s.viewport = now;
-                });
-            }, 400);
+            if (!this.restoring) viewportTimer = setTimeout(this.captureViewport, 400);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && !this.restoring && this.moved) {
+                this.captureViewport();
+                this.state.flush({ keepalive: true });
+            }
         });
         // until the analyst pans or zooms, a new size fits the graph again
         cy.on('dragpan scrollzoom pinchzoom', () => (this.moved = true));
@@ -685,6 +730,7 @@ export class GraphView {
     }
 
     reload() {
+        this.captureViewport?.();
         this.load();
     }
 
@@ -1028,7 +1074,8 @@ export class GraphView {
 
     // record: remember it in the saved view and in undo; quiet: no animation or layout
     // (several at once while the saved view is put back)
-    async open(node, { record = false, quiet = false } = {}) {
+    // prefetched: the page of graph/expand, already asked for (restoreView)
+    async open(node, { record = false, quiet = false, prefetched = null } = {}) {
         const id = node.id();
         let added;
         if (this.stash.has(id)) {
@@ -1049,7 +1096,7 @@ export class GraphView {
             if (['lookup', 'identifier', 'card', 'fact'].includes(node.data('kind')) && !node.data('hidden')) return;
             node.data('busy', true);
             try {
-                const page = await this.api('graph/expand', { node: id });
+                const page = prefetched || (await this.api('graph/expand', { node: id }));
                 added = this.cy.add(this.elements(page.nodes, page.edges));
             } catch (error) {
                 window.showTemporaryNotification?.(`Could not open it: ${error.message}`, 'error');
@@ -1071,12 +1118,12 @@ export class GraphView {
         await this.grow(added.nodes(), node, null, { anchor: id });
     }
 
-    async loadMore(more, { record = false, quiet = false } = {}) {
+    async loadMore(more, { record = false, quiet = false, prefetched = null } = {}) {
         if (more.data('busy')) return;
         more.data('busy', true);
         let page;
         try {
-            page = await this.api('graph/expand', { node: more.id() });
+            page = prefetched || (await this.api('graph/expand', { node: more.id() }));
         } catch (error) {
             more.data('busy', false);
             window.showTemporaryNotification?.(`Could not load more: ${error.message}`, 'error');
@@ -1428,7 +1475,9 @@ export class GraphView {
                 details = { node: node.data(), error: error.message };
             }
         if (this.panelNode !== id) return;
+        this.panelDetails = details;
         this.panel.innerHTML = this.panelFrame(details.node, this.panelBody(details));
+        this.panel.querySelector('[data-panel-retry]')?.addEventListener('click', () => this.openPanel(node));
     }
 
     panelFrame(d, body) {
@@ -1488,7 +1537,9 @@ export class GraphView {
     }
 
     panelBody(details) {
-        if (details.error) return `<p class="text-red-400">Could not load the details (${esc(details.error)}).</p>`;
+        if (details.error)
+            return `<p class="text-red-400">Could not load the details (${esc(details.error)}).</p>
+                <button type="button" class="btn-secondary" data-panel-retry>Try again</button>`;
         const d = details.node;
         const section = (heading, inner) =>
             inner
@@ -1586,8 +1637,11 @@ export class GraphView {
                     : '',
                 `<div class="flex flex-wrap gap-2">
                     <button type="button" data-panel-edit class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-200"><i class="fas fa-pencil-alt mr-1.5"></i>Edit</button>
-                    ${d.type in (window.ENTITY_LABELS || {}) ? '<button type="button" data-panel-add-to-case class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 rounded-lg text-xs text-white"><i class="fas fa-plus-circle mr-1.5"></i>Add to the investigation</button>' : ''}
+                    ${this.canAddToCase(d.id) ? '<button type="button" data-panel-add-to-case class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 rounded-lg text-xs text-white"><i class="fas fa-plus-circle mr-1.5"></i>Add to the investigation</button>' : ''}
                 </div>`,
+                d.type in (window.ENTITY_LABELS || {}) && !this.canAddToCase(d.id)
+                    ? `<p class="text-xs text-gray-500">Masked or partial: it can't be looked up or added to the investigation as ${esc(typeName(d.type).toLowerCase())}.</p>`
+                    : '',
                 '<p class="text-xs text-gray-500">Added by you in the graph. It is only in this graph until you add it to the investigation.</p>',
             ].join('');
         }
@@ -1731,10 +1785,15 @@ export class GraphView {
                     `<a class="block py-1 text-purple-300 hover:text-white truncate" href="/api/investigations/${encodeURIComponent(place.investigation_id)}/view#graph">${esc(place.name)}</a>`
             )
             .join('');
+        // its fields as nodes of their own (edit.js)
+        const addFields = this.fieldChoices(d, details).some((c) => !c.why)
+            ? '<button type="button" data-panel-add-fields class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-200"><i class="fas fa-plus mr-1.5" aria-hidden="true"></i>Add fields to the graph</button>'
+            : '';
         return [
             head,
             leaked,
             facts,
+            addFields,
             section('Its identifiers', own),
             section('What it holds', holds),
             section('Shares with other records', shared),

@@ -812,3 +812,76 @@ def test_the_summary_follows_new_results(client, investigation):
     after = client.get(f"/api/investigations/{investigation}/graph/summary").json()
     assert after["counts"]["identifiers"] > first["counts"]["identifiers"]
     assert "owner@sum.test" in [row["value"] for row in after["emails"]]
+
+
+def test_graph_view_saved_in_another_tab_is_not_overwritten(client, investigation):
+    url = f"/api/investigations/{investigation}/graph/state"
+    header = {"X-Graph-Revision": "new"}
+    first = client.put(url, headers=header, json={"hidden": ["e:test"]})
+    assert first.status_code == 200
+    # a second tab that loaded before the first save
+    assert client.put(url, headers=header, json={}).status_code == 409
+    assert client.get(f"/api/investigations/{investigation}/graph").json()["state"]["hidden"] == ["e:test"]
+    header["X-Graph-Revision"] = first.json()["updated_at"]
+    assert client.put(url, headers=header, json={"layout": "web"}).status_code == 200
+    assert client.put(url, headers=header, json={}).status_code == 409
+    # without the header (older pages) the view is saved as before
+    assert client.put(url, json={}).status_code == 200
+
+
+def test_graph_reads_the_saved_noise_filter(client, investigation):
+    from services.investigation_service import investigation_service
+    calls = []
+    real = investigation_service._graph_model
+    investigation_service._graph_model = lambda inv, noise: calls.append(noise) or real(inv, noise)
+    try:
+        graph = f"/api/investigations/{investigation}/graph"
+        client.get(graph)
+        assert client.put(graph + "/state", json={"filters": {"noise": True}}).status_code == 200
+        client.get(graph)
+        client.get(graph, params={"noise": "false"})
+    finally:
+        del investigation_service._graph_model
+    assert calls == [False, True, False]
+
+
+def test_graph_search_pagination(client, investigation):
+    _save(investigation, "username", "lookup_username", {"username": "page"}, _sites("page", 63))
+    url = f"/api/investigations/{investigation}/graph/search"
+    pages = [client.get(url, params={"q": "site", "offset": n}).json() for n in (0, 30, 60)]
+    ids = {row["id"] for page in pages for row in page["matches"]}
+    assert len(ids) == pages[0]["total"] == 63
+    assert client.get(url, params={"q": "site", "offset": -1}).status_code == 422
+
+
+def test_graph_summary_ignores_layout(client, investigation, monkeypatch):
+    from services.investigations.graph import GraphMixin
+    graph = f"/api/investigations/{investigation}/graph"
+    first = client.get(graph + "/summary").json()
+    assert client.put(graph + "/state", json={"positions": {"e:test": [3, 5]}}).status_code == 200
+    def unexpected(*args):
+        raise AssertionError("Layout changes must not invalidate the summary")
+    monkeypatch.setattr(GraphMixin, "_build_summary", unexpected)
+    assert client.get(graph + "/summary").json() == first
+
+
+def test_profile_name_is_a_node_under_the_correct_account(client, investigation):
+    accounts = [{"name": f"Site {i}", "site": f"site{i}.test"} for i in range(20)]
+    accounts[-1]["details"] = {"Name": "Олена Коваль"}
+    _save(investigation, "email_accounts", "check_email", {"email": "person@mail.test"}, {"accounts": accounts})
+    _, nodes, edges = _graph(client, investigation)
+    name = "e:name:Олена Коваль"
+    account = "c:account:site19:email:person@mail.test"
+    assert nodes[name]["home"] == account and (account, name) in edges
+    assert nodes[name]["type"] == "name"
+    assert not any(node.startswith("e:name:Site") for node in nodes)
+
+
+def test_same_display_name_keeps_both_accounts(client, investigation):
+    accounts = [{"site": f"{s}.test", "details": {"Name": "Jane Doe"}} for s in ("alpha", "beta")]
+    _save(investigation, "email_accounts", "check_email", {"email": "one@mail.test"}, {"accounts": accounts})
+    _, nodes, edges = _graph(client, investigation)
+    key = "e:name:Jane Doe"
+    assert key in nodes
+    assert {source for source, target in edges if target == key} == {
+        "c:account:alpha:email:one@mail.test", "c:account:beta:email:one@mail.test"}

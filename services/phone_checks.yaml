@@ -49,3 +49,454 @@ checks:
       Signs in with: lookup.modes.allowed_modes
       Data centre: data.redirect_uri
     known: ["+12025550123"]
+
+  # Clerk: POST /v1/client/sign_ins with the number as the identifier, on the instances whose
+  # /v1/environment lets a phone number sign in (attributes.phone_number.used_for_first_factor).
+  # Creating the sign-in only names the user and how they can sign in; a code goes out only on a
+  # separate prepare_first_factor call, never made. A user found by number shows the address it
+  # can send a code to, masked. Scanned 2026-12-18 over the email checks' Clerk sites and the
+  # hunt's keys: a made-up number is form_identifier_not_found on each; registered
+  # (needs_first_factor) seen on Evolve. No known numbers: no fictional one is registered.
+  - {id: cagnup, name: CagnUp, site: cagnotte.app, category: finance, clerk: {host: clerk.core.cagnotte.app, origin: "https://core.cagnotte.app"}}
+  - {id: doctonica, name: Doctonica, site: doctonica.com, category: health, clerk: {host: clerk.doctonica.com, origin: "https://clinic.doctonica.com"}}
+  - {id: doctronic, name: Doctronic, site: doctronic.ai, category: health, clerk: clerk.www.doctronic.ai}
+  - {id: evolve, name: Evolve, site: evolve.com, category: travel, clerk: clerk.evolve.com}
+  - {id: getstanley, name: Stanley, site: getstanley.ai, category: tech, clerk: clerk.getstanley.ai}
+  - {id: jackandjill, name: Jack & Jill, site: jackandjill.ai, category: work, clerk: {host: clerk.jackandjill.ai, origin: "https://app.jackandjill.ai"}}
+  - {id: myshrg, name: Southern Heritage Realty Group, site: myshrg.com, category: other, clerk: clerk.myshrg.com}
+  - {id: onebank, name: onebank, site: onebank.com.au, category: finance, clerk: clerk.onebank.com.au}
+  - {id: parsel, name: Parsel, site: parsel.app, category: tech, clerk: clerk.parsel.app}
+  - {id: playcast, name: Playcast, site: playcast.io, category: entertainment, clerk: clerk.playcast.io}
+  - {id: sobrietyhub, name: SobrietyHub, site: sobrietyhub.app, category: health, clerk: clerk.sobrietyhub.app}
+  - {id: tnsgo, name: Tennessee SGO, site: tnsgo.org, category: learning, clerk: clerk.tnsgo.org}
+  - {id: trutee, name: Trutee, site: trutee.app, category: work, clerk: clerk.trutee.app}
+  - {id: zonos, name: Zonos, site: zonos.com, category: other, clerk: clerk.zonos.com}
+  # more Clerk sites with phone sign-in, from urlscan.io's clerk.* hosts (2026-12-18), the same test
+  - {id: echoscore, name: EchoScore, site: echoscore.app, category: other, clerk: clerk.echoscore.app}
+  - {id: etabets, name: ETA Bets, site: etabets.com, category: gaming, clerk: clerk.etabets.com}
+  - {id: fredapp, name: Fred, site: fredapp.com, category: social, clerk: {host: clerk.beta.fredapp.com, origin: "https://beta.fredapp.com"}}
+  - {id: ftainsurance, name: FTA Insurance, site: ftainsurance.com.au, category: finance, clerk: {host: clerk.go.ftainsurance.com.au, origin: "https://go.ftainsurance.com.au"}}
+  - {id: gatekeepers, name: Gatekeepers, site: gatekeepers.app, category: other, clerk: clerk.gatekeepers.app}
+  - {id: driverlyfe, name: Driver Lyfe, site: lyfe.delivery, category: work, clerk: clerk.lyfe.delivery}
+  - {id: maishahealth, name: Maisha Health, site: maishahealth.dev, category: health, clerk: clerk.maishahealth.dev}
+  - {id: mindie, name: Mindie, site: mindie.com, category: work, clerk: clerk.mindie.com}
+  - {id: stateofeverything, name: State of Everything, site: stateofeverything.uk, category: social, clerk: clerk.stateofeverything.uk}
+  - {id: sunnycode, name: Garage (Sunnycode), site: sunnycode.io, category: sport, clerk: clerk.sunnycode.io}
+  - {id: trayverify, name: TrayVerify, site: tray-verify.com, category: work, clerk: clerk.tray-verify.com}
+  - {id: udoitdelivery, name: U-Do-It Gutter Delivery, site: udoitdelivery.com, category: shopping, clerk: clerk.udoitdelivery.com}
+  - {id: urgentweatheralerts, name: UrgentWeatherAlerts, site: urgentweatheralerts.org, category: news, clerk: clerk.urgentweatheralerts.org}
+  - {id: usemuse, name: Muse, site: usemuse.app, category: shopping, clerk: clerk.usemuse.app}
+  - {id: willowstories, name: Willow Stories, site: willow-stories.com, category: social, clerk: clerk.willow-stories.com}
+
+  # more from the same urlscan.io sweep, its next pages (2026-12-18)
+  - {id: gimmedelivery, name: "Gimme Delivery", site: gimmedelivery.com, category: shopping, clerk: {host: clerk.app.gimmedelivery.com, origin: "https://app.gimmedelivery.com"}}
+  - {id: archival, name: "Archival", site: archival.dev, category: other, clerk: clerk.archival.dev}
+  - {id: authentichain, name: "Authentichain", site: authentichain.io, category: other, clerk: clerk.authentichain.io}
+  - {id: ballysports, name: "Bally Sports Live", site: ballysports.com, category: sport, clerk: clerk.ballysports.com}
+  - {id: builtbyfoundry, name: "Foundry", site: builtbyfoundry.io, category: other, clerk: clerk.builtbyfoundry.io}
+  - {id: d1performancetraining, name: "D1 Performance", site: d1performancetraining.com, category: other, clerk: clerk.d1performancetraining.com}
+  - {id: dboy, name: "Dboy", site: dboy.ai, category: other, clerk: clerk.dboy.ai}
+  - {id: fildelivery, name: "FIL Delivery", site: fildelivery.com, category: shopping, clerk: clerk.fildelivery.com}
+  - {id: graphitelab, name: "The Graphite Lab", site: graphitelab.ai, category: other, clerk: clerk.graphitelab.ai}
+  - {id: hairlinematters, name: "Hairline Matters", site: hairlinematters.com, category: other, clerk: clerk.hairlinematters.com}
+  - {id: hellonavi, name: "NAVi", site: hello-navi.com, category: other, clerk: clerk.hello-navi.com}
+  - {id: indyroofandrestoration, name: "Indy Roof Unified", site: indyroofandrestoration.com, category: other, clerk: clerk.indyroofandrestoration.com}
+  - {id: leadhive, name: "LeadHive", site: leadhive.se, category: other, clerk: clerk.leadhive.se}
+  - {id: licensedtoglow, name: "Licensed To Glow", site: licensedtoglow.com, category: other, clerk: clerk.licensedtoglow.com}
+  - {id: luciafieldwork, name: "Lucia Fieldwork", site: luciafieldwork.ai, category: other, clerk: clerk.luciafieldwork.ai}
+  - {id: luvl, name: "Luvl", site: luvl.app, category: dating, clerk: clerk.luvl.app}
+  - {id: maceinnovations, name: "Fabric (Mace Innovations)", site: maceinnovations.com, category: other, clerk: clerk.maceinnovations.com}
+  - {id: magicstory, name: "Magic Story", site: magicstory.com, category: other, clerk: clerk.magicstory.com}
+  - {id: meddado, name: "Meddado", site: meddado.net, category: other, clerk: clerk.meddado.net}
+  - {id: omobl, name: "Omobl", site: omobl.com, category: other, clerk: clerk.omobl.com}
+  - {id: altapestcontrol, name: "Alta Pest Control (staff hub)", site: altapestcontrol.com, category: work, clerk: {host: clerk.ops.altapestcontrol.com, origin: "https://ops.altapestcontrol.com"}}
+  - {id: takiregnskappartner, name: "Taki Regnskap (partners)", site: takiregnskap.no, category: other, clerk: {host: clerk.partner.takiregnskap.no, origin: "https://partner.takiregnskap.no"}}
+  - {id: postscore, name: "PostScore", site: postscore.me, category: other, clerk: clerk.postscore.me}
+  - {id: prontocharge, name: "Pronto Charge", site: prontocharge.it, category: other, clerk: clerk.prontocharge.it}
+  - {id: rememberlabs, name: "Remember Labs", site: rememberlabs.com, category: other, clerk: clerk.rememberlabs.com}
+  - {id: shopsafe, name: "ShopSafe Alert", site: shopsafe.io, category: shopping, clerk: clerk.shopsafe.io}
+  - {id: softseguros, name: "Softseguros", site: softseguros.com, category: finance, clerk: clerk.softseguros.com}
+  - {id: staffnb, name: "StaffNB", site: staffnb.com, category: work, clerk: clerk.staffnb.com}
+  - {id: staytrustead, name: "Trustead", site: staytrustead.com, category: other, clerk: clerk.staytrustead.com}
+  - {id: studia, name: "Studia", site: studia.io, category: other, clerk: clerk.studia.io}
+  - {id: takiregnskap, name: "Taki Regnskap", site: takiregnskap.no, category: finance, clerk: clerk.takiregnskap.no}
+  - {id: thesmlt, name: "SMLT Food Trucks", site: thesmlt.com, category: food, clerk: clerk.thesmlt.com}
+  - {id: vettrack, name: "VetTrack", site: vettrack.uk, category: other, clerk: clerk.vettrack.uk}
+
+  # Email accounts checks that take a number too: each asked with a made-up number (not
+  # registered) and with numbers testers use (registered), 2026-12-18
+  # Flipkart's login status before it offers a code or a password (generating the code is a
+  # separate call): VERIFIED / NOT_VERIFIED / BLOCKED, NOT_FOUND, GUEST (a guest checkout).
+  - id: flipkart
+    name: Flipkart
+    site: flipkart.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://2.rome.api.flipkart.com/api/6/user/signup/status
+      json: {loginId: ["{e164}"], supportAllStates: true}
+      headers:
+        X-User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 FKUA/website/42/website/Desktop
+        Origin: https://www.flipkart.com
+        Referer: https://www.flipkart.com/
+    registered:
+      - {contains: '":"NOT_VERIFIED"'}
+      - {contains: '":"VERIFIED"'}
+      - {contains: '":"BLOCKED"'}
+    not_registered: {contains: '":"NOT_FOUND"'}
+    unclear:
+      - {contains: '":"GUEST"', say: Flipkart knows this number only from a guest checkout, not an account}
+  # JioSaavn's app API: a phone sign-in's account is kept under the number in E.164, which
+  # isRegisteredEmail finds (the same call as the email check's)
+  - id: jiosaavn
+    name: JioSaavn
+    site: jiosaavn.com
+    category: music
+    method: signup
+    request:
+      method: POST
+      url: https://www.saavn.com/api.php
+      form: {__call: user.isRegisteredEmail, _format: json, ctx: android, api_version: "4", app_version: 10.7.1, email: "{e164}"}
+    registered: {json: status, equals: true}
+    not_registered: {json: status, equals: false}
+  # Femometer's app asks which server holds an account before signing in: by address or by
+  # country code and number
+  - id: femometer
+    name: Femometer
+    site: femometer.com
+    category: health
+    method: signin
+    request:
+      method: GET
+      url: https://api.femometer.com/v1/user_location
+      query: {country_code: "{cc}", phone_no: "{nsn}", email: "", app_flag: "1", language: "2", localTimezone: UTC,
+              app_version: 5.43.5(4260), platform_type: "1", isGooglePlay: "true"}
+    registered: {json: userId, gt: 0}
+    not_registered: {json: userId, equals: 0}
+    details: {User ID: userId, Server: url}
+  # Clerk sites with phone sign-in from a wider urlscan.io sweep (pages that load a clerk.* host,
+  # by date, 2026-12-18): 2490 Clerk instances, 117 let a number sign in; these answered
+  # form_identifier_not_found for a made-up number (the ones that said yes, block bots or are
+  # satellites left out)
+  - {id: agonicai, name: "Agonic", site: agonicai.com, category: other, clerk: clerk.agonicai.com}
+  - {id: artisthut, name: "ArtistHut", site: artisthut.io, category: social, clerk: clerk.artisthut.io}
+  - {id: askespresso, name: "Askespresso", site: askespresso.com, category: other, clerk: clerk.askespresso.com}
+  - {id: autosold, name: "Auto Sold", site: autosold.app, category: shopping, clerk: clerk.autosold.app}
+  - {id: babechat, name: "BabeChat (Eleven)", site: babechat.ai, category: dating, clerk: clerk.babechat.ai}
+  - {id: bedi, name: "Bedi Delivery", site: bedi.delivery, category: shopping, clerk: clerk.bedi.delivery}
+  - {id: biov8, name: "BIOV8 Clinic Australia", site: biov8.com.au, category: health, clerk: clerk.biov8.com.au}
+  - {id: goglow, name: "GoGlow", site: goglow.co, category: other, clerk: {host: clerk.booking.goglow.co, origin: "https://booking.goglow.co"}}
+  - {id: bordmoney, name: "Bord", site: bordmoney.com, category: finance, clerk: clerk.bordmoney.com}
+  - {id: botbrains, name: "botBrains Platform", site: botbrains.io, category: other, clerk: clerk.botbrains.io}
+  - {id: cappelendamm, name: "Cappelen Damm", site: cappelendamm.no, category: learning, clerk: clerk.cappelendamm.no}
+  - {id: carbonet, name: "CarboNet", site: carbonet.app, category: other, clerk: clerk.carbonet.app}
+  - {id: chairtime, name: "Chairtime", site: chairtime.app, category: other, clerk: clerk.chairtime.app}
+  - {id: chooseams, name: "AMS Hub", site: chooseams.com, category: work, clerk: clerk.chooseams.com}
+  - {id: claveo, name: "Claveo", site: claveo.ai, category: work, clerk: clerk.claveo.ai}
+  - {id: collabkeep, name: "CollabKeep", site: collabkeep.com, category: social, clerk: clerk.collabkeep.com}
+  - {id: conew, name: "co.new", site: co.new, category: other, clerk: clerk.co.new}
+  - {id: curia360, name: "Curia", site: curia360.de, category: other, clerk: clerk.curia360.de}
+  - {id: cv95, name: "CV95", site: cv95.eu, category: learning, clerk: clerk.cv95.eu}
+  - {id: deliverymargin, name: "DeliveryMargin", site: deliverymargin.com, category: shopping, clerk: clerk.deliverymargin.com}
+  - {id: dentonbbq, name: "Denton BBQ LLC", site: dentonbbq.com, category: shopping, clerk: clerk.dentonbbq.com}
+  - {id: devent, name: "Devent", site: devent.live, category: social, clerk: clerk.devent.live}
+  - {id: duxels, name: "Duxels", site: duxels.com, category: other, clerk: clerk.duxels.com}
+  - {id: eastec, name: "Eastec", site: eastec.app, category: work, clerk: clerk.eastec.app}
+  - {id: fixanow, name: "Fixa", site: fixanow.com, category: other, clerk: clerk.fixanow.com}
+  - {id: frelloapp, name: "Frello", site: frelloapp.com, category: other, clerk: clerk.frelloapp.com}
+  - {id: gethiros, name: "Hiros", site: gethiros.com, category: work, clerk: clerk.gethiros.com}
+  - {id: getmonny, name: "Monny", site: getmonny.com, category: finance, clerk: clerk.getmonny.com}
+  - {id: givechariot, name: "Chariot", site: givechariot.com, category: finance, clerk: clerk.givechariot.com}
+  - {id: goclearflow, name: "Clear Flow", site: goclearflow.io, category: other, clerk: clerk.goclearflow.io}
+  - {id: govwell, name: "GovWell", site: govwell.com, category: work, clerk: clerk.govwell.com}
+  - {id: handstamp, name: "Handstamp", site: handstamp.com, category: other, clerk: clerk.handstamp.com}
+  - {id: hazcheckin, name: "HazCheckin", site: hazcheckin.com, category: other, clerk: clerk.hazcheckin.com}
+  - {id: healerscodeacademy, name: "The Healer's Code Academy", site: healerscodeacademy.com, category: learning, clerk: clerk.healerscodeacademy.com}
+  - {id: heckler, name: "Heckler", site: heckler.com, category: social, clerk: clerk.heckler.com}
+  - {id: heydana, name: "Dana", site: heydana.ai, category: other, clerk: clerk.heydana.ai}
+  - {id: hmu, name: "HMU", site: hmu.co, category: dating, clerk: clerk.hmu.co}
+  - {id: holler, name: "Holler", site: holler.com, category: social, clerk: clerk.holler.com}
+  - {id: ih3, name: "ih3.app", site: ih3.app, category: other, clerk: clerk.ih3.app}
+  - {id: islamicgreetingcards, name: "Islamic Greeting Cards", site: islamicgreetingcards.store, category: shopping, clerk: clerk.islamicgreetingcards.store}
+  - {id: itshowdy, name: "Howdy", site: itshowdy.com, category: other, clerk: clerk.itshowdy.com}
+  - {id: kina, name: "Kina Rewards", site: kina.co, category: finance, clerk: clerk.kina.co}
+  - {id: kontempo, name: "Kontempo", site: kontempo.io, category: work, clerk: clerk.kontempo.io}
+  - {id: lawdie, name: "Lawdie", site: lawdie.ai, category: work, clerk: clerk.lawdie.ai}
+  - {id: loanx, name: "LoanX (Velanova)", site: loanx.ai, category: finance, clerk: clerk.loanx.ai}
+  - {id: theqcompanies, name: "The Q Companies", site: theqcompanies.com, category: work, clerk: {host: clerk.login.theqcompanies.com, origin: "https://login.theqcompanies.com"}}
+  - {id: lovie, name: "Lovie", site: lovie.co, category: dating, clerk: clerk.lovie.co}
+  - {id: lumant, name: "Lumant", site: lumant.ai, category: other, clerk: clerk.lumant.ai}
+  - {id: myguardforce, name: "MyGuardForce", site: myguardforce.com, category: work, clerk: clerk.myguardforce.com}
+  - {id: mystaffsync, name: "Staff Sync", site: mystaffsync.com, category: work, clerk: clerk.mystaffsync.com}
+  - {id: ncds360, name: "NCDS 360", site: ncds360.com, category: work, clerk: clerk.ncds360.com}
+  - {id: netlaces, name: "Netlaces", site: netlaces.com, category: shopping, clerk: clerk.netlaces.com}
+  - {id: nextauto, name: "NeXT Grade", site: nextauto.ai, category: other, clerk: clerk.nextauto.ai}
+  - {id: nohouse, name: "NoHouse", site: nohouse.bet, category: gaming, clerk: clerk.nohouse.bet}
+  - {id: notenudge, name: "NoteNudge", site: notenudge.com, category: learning, clerk: clerk.notenudge.com}
+  - {id: nxtjob, name: "NxtJob.ai", site: nxtjob.ai, category: work, clerk: clerk.nxtjob.ai}
+  - {id: oware, name: "Oware", site: oware.com, category: other, clerk: clerk.oware.com}
+  - {id: partyrips, name: "Party Rips", site: partyrips.com, category: shopping, clerk: clerk.partyrips.com}
+  - {id: peanuts, name: "Peanuts", site: peanuts.nl, category: shopping, clerk: clerk.peanuts.nl}
+  - {id: phoenosec, name: "EMBER by PhoenoSec", site: phoenosec.com, category: other, clerk: clerk.phoenosec.com}
+  - {id: playciso, name: "playciso.com", site: playciso.com, category: gaming, clerk: clerk.playciso.com}
+  - {id: playkit, name: "PlayKit.ai", site: playkit.ai, category: gaming, clerk: clerk.playkit.ai}
+  - {id: policycheck, name: "Policy Check", site: policycheck.online, category: finance, clerk: clerk.policycheck.online}
+  - {id: pomelo, name: "Pomelo", site: pomelo.app, category: other, clerk: clerk.pomelo.app}
+  - {id: popframe, name: "PopFrame.art", site: popframe.art, category: shopping, clerk: clerk.popframe.art}
+  - {id: ntc, name: "NTC QoS", site: ntc.gov.ph, category: other, clerk: {host: clerk.qos.ntc.gov.ph, origin: "https://qos.ntc.gov.ph"}}
+  - {id: rips, name: "RIPS", site: rips.com, category: shopping, clerk: clerk.rips.com}
+  - {id: royaltyone, name: "Royalty One", site: royaltyone.app, category: other, clerk: clerk.royaltyone.app}
+  - {id: rxt, name: "RXT", site: rxt.fund, category: health, clerk: clerk.rxt.fund}
+  - {id: agents365, name: "365agents Secure Messaging", site: 365agents.com, category: work, clerk: {host: clerk.secure-messaging.365agents.com, origin: "https://secure-messaging.365agents.com"}}
+  - {id: sentientiq, name: "SeeRM", site: sentientiq.app, category: work, clerk: clerk.sentientiq.app}
+  - {id: servicecontracting, name: "SCS Studio", site: servicecontracting.app, category: work, clerk: clerk.servicecontracting.app}
+  - {id: sfmc, name: "SFMC", site: sfmc.com, category: other, clerk: clerk.sfmc.com}
+  - {id: smylfitness, name: "Smyl Fitness Rx", site: smylfitness.com, category: health, clerk: clerk.smylfitness.com}
+  - {id: souqna, name: "Souqna", site: souqna.qa, category: shopping, clerk: clerk.souqna.qa}
+  - {id: subscruber, name: "Subscrub", site: subscruber.com, category: other, clerk: clerk.subscruber.com}
+  - {id: super44, name: "Super44", site: super44.ai, category: other, clerk: clerk.super44.ai}
+  - {id: synthiaresearch, name: "Synthia Research", site: synthiaresearch.com, category: learning, clerk: clerk.synthiaresearch.com}
+  - {id: textmefirst, name: "Text Me First", site: textmefirst.com, category: dating, clerk: clerk.textmefirst.com}
+  - {id: theethosteam, name: "Ethos Portal", site: theethosteam.com, category: work, clerk: clerk.theethosteam.com}
+  - {id: thefasttrackgirl, name: "The Fast Track Girl (TESS)", site: thefasttrackgirl.com, category: other, clerk: clerk.thefasttrackgirl.com}
+  - {id: threebie, name: "Threebie", site: threebie.com, category: shopping, clerk: clerk.threebie.com}
+  - {id: torahealth, name: "Tora Health", site: torahealth.au, category: health, clerk: clerk.torahealth.au}
+  - {id: tronxvi, name: "TronXVI", site: tronxvi.com, category: other, clerk: clerk.tronxvi.com}
+  - {id: unlock, name: "Unlock", site: unlock.kiwi, category: other, clerk: clerk.unlock.kiwi}
+  - {id: usedinero, name: "Dinero", site: usedinero.com, category: finance, clerk: clerk.usedinero.com}
+  - {id: valormembers, name: "Valor Hunt Club", site: valormembers.com, category: other, clerk: clerk.valormembers.com}
+  - {id: verisoul, name: "Verisoul", site: verisoul.ai, category: tech, clerk: clerk.verisoul.ai}
+  - {id: privue, name: "Privue", site: privue.ai, category: other, clerk: {host: clerk.verify.privue.ai, origin: "https://verify.privue.ai"}}
+  - {id: webpayee, name: "WebPayee", site: webpayee.com, category: finance, clerk: clerk.webpayee.com}
+  - {id: wellsync, name: "WellSync", site: wellsync.com, category: health, clerk: clerk.wellsync.com}
+  - {id: wyldbanking, name: "WyldBanking", site: wyldbanking.com, category: finance, clerk: clerk.wyldbanking.com}
+  - {id: zaply, name: "Zaply", site: zaply.us, category: other, clerk: clerk.zaply.us}
+  # More Clerk phone-sign-in instances from the completed urlscan sweep (2026-12-19); long-tail
+  - {id: racingsupport, name: "RacingSupport", site: racingsupport.com, category: sport, clerk: clerk.racingsupport.com}
+  - {id: pinpoint, name: "Pinpoint App", site: getpinpoint.io, category: other, clerk: clerk.getpinpoint.io}
+  - {id: fulfilled, name: "Fulfilled", site: fulfilled.so, category: other, clerk: clerk.fulfilled.so}
+  - {id: calcpa, name: "CalCPA", site: calcpa.org, category: learning, clerk: clerk.calcpa.org}
+  - {id: data, name: "Data Bing", site: databingsolutions.com, category: other, clerk: clerk.databingsolutions.com}
+  - {id: turn24safety, name: "Turn24Safety", site: turn2sc.com, category: other, clerk: clerk.turn2sc.com}
+  - {id: onbrd, name: "Onbrd", site: onbrd.uk, category: other, clerk: clerk.onbrd.uk}
+  - {id: qtis, name: "Qtis AI Skincare Pilot", site: qtis.ai, category: health, clerk: clerk.qtis.ai}
+  - {id: garrison, name: "Garrison Ledger", site: garrisonledger.com, category: finance, clerk: clerk.garrisonledger.com}
+  - {id: nunc, name: "Nunc", site: nunc.cloud, category: other, clerk: clerk.nunc.cloud}
+  - {id: locksheet, name: "LOCKSHEET", site: locksheet.com, category: other, clerk: clerk.locksheet.com}
+  - {id: karisma, name: "Karisma", site: karisma.club, category: other, clerk: clerk.karisma.club}
+  - {id: paxom, name: "Paxom Billing", site: billing.paxom.ai, category: finance, clerk: clerk.billing.paxom.ai}
+  - {id: wysely, name: "Wysely", site: wysely.co.za, category: other, clerk: clerk.wysely.co.za}
+  - {id: elbilen, name: "Elbilen", site: elbilen.se, category: other, clerk: clerk.elbilen.se}
+  - {id: workmate, name: "Workmate", site: workmate.com, category: other, clerk: clerk.workmate.com}
+  - {id: pellamt, name: "PellaMT Time Tracking", site: pellamt-timetracking.com, category: other, clerk: clerk.pellamt-timetracking.com}
+  - {id: aenon, name: "Aenon Card", site: aenon-card.com, category: finance, clerk: clerk.aenon-card.com}
+  - {id: equisafe, name: "Equisafe", site: equisafe.io, category: finance, clerk: clerk.equisafe.io}
+  - {id: partner, name: "Partner Gateway", site: partner-gateway.treehouse.pro, category: other, clerk: clerk.partner-gateway.treehouse.pro}
+  - {id: jaktoswim, name: "JaktoSwim", site: jaktoswim.pl, category: sport, clerk: clerk.jaktoswim.pl}
+  - {id: qolar, name: "qolar", site: qolar.app, category: other, clerk: clerk.qolar.app}
+  - {id: vexion, name: "VEXiON cards", site: vexioncards.one, category: finance, clerk: clerk.vexioncards.one}
+  - {id: arlington, name: "Arlington Gem & Mineral Club", site: agmc57.club, category: sport, clerk: clerk.agmc57.club}
+  - {id: actionlogics, name: "ActionLogics", site: actionlogics.com, category: other, clerk: clerk.actionlogics.com}
+  - {id: fastcommerce, name: "fast-commerce", site: fastcommerce.app, category: shopping, clerk: clerk.fastcommerce.app}
+  - {id: oversightos, name: "OversightOS", site: oversightos.com, category: other, clerk: clerk.oversightos.com}
+  - {id: tradehand, name: "Tradehand", site: tradehand.com, category: other, clerk: clerk.tradehand.com}
+  - {id: compliance, name: "Compliance Grid", site: compliancegrid.ai, category: other, clerk: clerk.compliancegrid.ai}
+  - {id: nudgly, name: "Nudgly", site: nudgly.io, category: other, clerk: clerk.nudgly.io}
+  - {id: cruina, name: "Cruina", site: cruina.com, category: other, clerk: clerk.cruina.com}
+  - {id: pagarva, name: "Pagarva", site: pagarva.to, category: other, clerk: clerk.pagarva.to}
+  - {id: depot, name: "Depot Center", site: depot.center, category: travel, clerk: clerk.depot.center}
+  - {id: leaselabops, name: "leaselab-ops", site: leaselab.ai, category: other, clerk: clerk.leaselab.ai}
+  - {id: cook, name: "Cook EZ", site: cookezapp.com, category: other, clerk: clerk.cookezapp.com}
+  - {id: zellerfeld, name: "Zellerfeld", site: zellerfeld.com, category: other, clerk: clerk.zellerfeld.com}
+  - {id: racqle, name: "Racqle", site: racqle.com, category: sport, clerk: clerk.racqle.com}
+  - {id: eaglebarcc, name: "eaglebarcc", site: eaglebarcc.com, category: other, clerk: clerk.eaglebarcc.com}
+  - {id: coverpanda, name: "CoverPanda", site: coverpanda.co, category: shopping, clerk: clerk.coverpanda.co}
+  - {id: dayof, name: "DayOf", site: dayofweddings.com, category: sport, clerk: clerk.dayofweddings.com}
+  - {id: orthovendor, name: "OrthoVendor", site: orthovendors.com, category: shopping, clerk: clerk.orthovendors.com}
+  - {id: liquid, name: "Liquid Gold", site: safemomma.org, category: health, clerk: clerk.safemomma.org}
+  - {id: flightline, name: "Flightline", site: flightlinehq.com, category: travel, clerk: clerk.flightlinehq.com}
+  - {id: zeal, name: "Zeal", site: byzeal.com, category: shopping, clerk: clerk.byzeal.com}
+  - {id: magicareai, name: "Magicare.AI", site: exponentialcare.ai, category: health, clerk: clerk.exponentialcare.ai}
+  - {id: zion, name: "Zion HealthShare", site: zionhealthshare.org, category: health, clerk: clerk.zionhealthshare.org}
+  - {id: peregrine, name: "Peregrine Land", site: peregrine.land, category: travel, clerk: clerk.peregrine.land}
+  - {id: talo, name: "Talo", site: withtalo.com, category: other, clerk: clerk.withtalo.com}
+  - {id: ai, name: "AI Bill of Rights", site: theaibill.org, category: other, clerk: clerk.theaibill.org}
+  - {id: legacy, name: "Legacy Martial Arts", site: meridianata.com, category: sport, clerk: clerk.meridianata.com}
+  - {id: azzidigital, name: "azzi.digital", site: azzi.digital, category: other, clerk: clerk.azzi.digital}
+  - {id: appeal, name: "Appeal Support Dashboard", site: healthaccessinnovation.org, category: health, clerk: clerk.healthaccessinnovation.org}
+  - {id: rivalsaccount, name: "RivalsAccount", site: rivalsaccount.net, category: other, clerk: clerk.rivalsaccount.net}
+  - {id: preen, name: "Preen & Clean", site: preenandclean.com, category: shopping, clerk: clerk.preenandclean.com}
+  - {id: vortexify, name: "Vortexify", site: vortexify.ai, category: other, clerk: clerk.vortexify.ai}
+  - {id: webperfex, name: "WebPerfex Dashboard", site: clients.webperfex.com, category: other, clerk: clerk.clients.webperfex.com}
+  - {id: valor, name: "Valor", site: joinvalor.com, category: other, clerk: clerk.joinvalor.com}
+  - {id: loyallabs, name: "LoyalLabs", site: loyal-labs.com, category: other, clerk: clerk.loyal-labs.com}
+  - {id: ortella, name: "Ortella", site: ortella.science, category: other, clerk: clerk.ortella.science}
+  - {id: draiv, name: "DRAIV", site: draiv.ch, category: other, clerk: clerk.draiv.ch}
+  - {id: ziplicit, name: "Ziplicit", site: ziplicit.com, category: other, clerk: clerk.ziplicit.com}
+  - {id: prets, name: "Prets", site: prets.app, category: other, clerk: clerk.prets.app}
+  # The rest of the sweep (2026-12-19): invite-only (restricted) and waitlist instances, which answer
+  # a made-up number the same way; dev, staging and beta copies of a site already here left out
+  - {id: arcusis, name: "Arcusis Customer Portal", site: arcusis.com, category: work, clerk: clerk.arcusis.com}
+  - {id: automateworks, name: "Automate Works", site: automate-works.com, category: work, clerk: clerk.automate-works.com}
+  - {id: bespokeecon, name: "Maricopa Unified Data Dashboard", site: bespokeecon.com, category: work, clerk: clerk.bespokeecon.com}
+  - {id: blanc, name: "Blanc", site: blanc.design, category: other, clerk: clerk.blanc.design}
+  - {id: busta, name: "Busta Mail", site: busta.app, category: email, clerk: clerk.busta.app}
+  - {id: clearflow, name: "Clearflow", site: clearflow.health, category: health, clerk: clerk.clearflow.health}
+  - {id: cleavr, name: "Cleavr", site: cleavr.com, category: tech, clerk: clerk.cleavr.com}
+  - {id: commandop, name: "CommandOp", site: commandop.com, category: work, clerk: clerk.commandop.com}
+  - {id: ecair, name: "Ecair", site: ecair.eco, category: other, clerk: clerk.ecair.eco}
+  - {id: forekala, name: "Forekala", site: forekala.com, category: other, clerk: clerk.forekala.com}
+  - {id: geauxwrenchit, name: "geauxWRENCHit", site: geauxwrenchit.com, category: other, clerk: clerk.geauxwrenchit.com}
+  - {id: getperformance, name: "Edge (getperformance.ai)", site: getperformance.ai, category: other, clerk: clerk.getperformance.ai}
+  - {id: goodnook, name: "Goodnook", site: goodnook.com, category: other, clerk: clerk.goodnook.com}
+  - {id: herballedger, name: "HerbalLedger", site: herballedger.com, category: other, clerk: clerk.herballedger.com}
+  - {id: iestraining, name: "IES Training", site: intuitenterprisesuitetraining.com, category: learning, clerk: clerk.intuitenterprisesuitetraining.com}
+  - {id: jellyflare, name: "Jellyflare", site: jellyflare.app, category: other, clerk: clerk.jellyflare.app}
+  - {id: leasefacto, name: "LeaseFacto", site: leasefacto.com, category: other, clerk: clerk.leasefacto.com}
+  - {id: linc, name: "Linc", site: lincfi.com, category: finance, clerk: clerk.lincfi.com}
+  - {id: old6, name: "old-6", site: old-6.com, category: other, clerk: clerk.old-6.com}
+  - {id: ressio, name: "Ressio", site: ressio.app, category: other, clerk: clerk.ressio.app}
+  - {id: sedrus, name: "Sedrus", site: sedrus.com, category: other, clerk: clerk.sedrus.com}
+  - {id: sitedeck, name: "Sitedeck", site: sitedeck.de, category: work, clerk: clerk.sitedeck.de}
+  - {id: texmg, name: "TexMG", site: texmg.com, category: other, clerk: clerk.texmg.com}
+  - {id: trackedlifts, name: "Trackedlifts", site: trackedlifts.shop, category: sport, clerk: clerk.trackedlifts.shop}
+  - {id: triggr, name: "Triggr", site: triggr-app.com, category: other, clerk: clerk.triggr-app.com}
+  - {id: triptease, name: "Triptease", site: triptease.io, category: travel, clerk: clerk.triptease.io}
+  - {id: ventu, name: "Ventu Dashboard", site: ventupartners.com, category: finance, clerk: clerk.ventupartners.com}
+  - {id: vestris, name: "Vestris", site: vestris.ai, category: other, clerk: clerk.vestris.ai}
+  - {id: zensa, name: "Zensa Partner Portal", site: zensaskincare.com, category: shopping, clerk: clerk.zensaskincare.com}
+
+  # Inspire Brands' customer lookup (the restaurants' shared sign-in API, the email checks' with
+  # type PHONE): a US or Canadian number's account with the customer's name. Arby's and Buffalo
+  # Wild Wings (2026-12-18); Sonic's and Dunkin' turn automated requests away, so they aren't asked.
+  - id: arbys
+    name: Arby's
+    site: arbys.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api.arbys.com/arb/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.arbys.com", Referer: "https://www.arbys.com/"}
+    registered: &inspire_yes {status: 200, json: "customers[0].idpCustomerId", exists: true}
+    not_registered: &inspire_no {status: 404, json: "errors[0].reasonCode", equals: CRS_ACCOUNT_NOT_FOUND}
+    reason: errorMessage
+    details: &inspire_details
+      Name: ["customers[0].firstName", "customers[0].lastName"]
+      Email: customers[0].email
+      Signs in with: customers[0].references
+      Phone sign-in: customers[0].phoneLoginEnabled
+      Email verified (MFA): customers[0].mfaEmailStatus
+      Phone verified (MFA): customers[0].mfaSmsStatus
+  - id: buffalowildwings
+    name: Buffalo Wild Wings
+    site: buffalowildwings.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.buffalowildwings.com/bww/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.buffalowildwings.com", Referer: "https://www.buffalowildwings.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
+  # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
+  # account signs in; codes and pushes are later, separate calls. Only a number an account
+  # signs in with is found; one kept only as a security phone is not.
+  - id: yandex
+    name: Yandex ID
+    site: yandex.com
+    category: email
+    method: signin
+    tokens:
+      page:
+        url: https://passport.yandex.com/auth
+        patterns: {csrf: '__CSRF__ = "([^"]+)"', uuid: "'process_uuid':'([^']+)'", location: "'location_id':'([^']+)'",
+                   group: "'monitoring_group':'([^']+)'"}
+    request:
+      method: POST
+      url: https://passport.yandex.com/pwl-yandex/api/passport/auth/multistep_start
+      json: {login: "{e164}", display_language: en, retpath: "https://id.yandex.com/"}
+      headers: {x-csrf-token: "{csrf}", process-uuid: "{uuid}", tractor-location: "{location}", tractor-non-proxy: "1",
+                c11n: "{group}", Origin: "https://passport.yandex.com", Referer: "https://passport.yandex.com/auth"}
+    registered: {status: 200, json: can_authorize, equals: true}
+    not_registered: {status: 200, all: [{json: can_authorize, equals: false}, {json: can_register, equals: true}]}
+    reason: "errors[0]"
+    details: {Signs in with: "auth_methods|methods", Preferred: preferred_auth_method, Two-factor (RFC): is_rfc_2fa_enabled}
+  # Sleeper's sign-in first step takes a number too (E.164); see the email check
+  - id: sleeper
+    name: Sleeper
+    site: sleeper.com
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://api.sleeper.app/graphql
+      json:
+        operationName: login_context_by_email_or_phone_or_username
+        query: "query login_context_by_email_or_phone_or_username($email_or_phone_or_username: String!) { login_context_by_email_or_phone_or_username(email_or_phone_or_username: $email_or_phone_or_username) }"
+        variables: {email_or_phone_or_username: "{e164}"}
+      headers: {Origin: "https://sleeper.com", Referer: "https://sleeper.com/"}
+    registered: {status: 200, json: data.login_context_by_email_or_phone_or_username.user_id, exists: true}
+    not_registered: {status: 200, json: "errors[0].message", contains: unable to find anyone}
+    reason: "errors[0].message"
+    details:
+      Name: data.login_context_by_email_or_phone_or_username.real_name
+      Display name: data.login_context_by_email_or_phone_or_username.display_name
+      User ID: data.login_context_by_email_or_phone_or_username.user_id
+      Email (masked): data.login_context_by_email_or_phone_or_username.masked_email
+      Phone (masked): data.login_context_by_email_or_phone_or_username.masked_phone
+      Has password: data.login_context_by_email_or_phone_or_username.has_password
+      Has email: data.login_context_by_email_or_phone_or_username.has_email
+      Has phone: data.login_context_by_email_or_phone_or_username.has_phone
+      Passkeys: data.login_context_by_email_or_phone_or_username.has_passkeys
+  # Sonic and Dunkin' answer only from US addresses (403 elsewhere)
+  - id: sonic
+    name: Sonic Drive-In
+    site: sonicdrivein.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.sonicdrivein.com/snc/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.sonicdrivein.com", Referer: "https://www.sonicdrivein.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
+  - id: dunkin
+    name: Dunkin'
+    site: dunkindonuts.com
+    category: food
+    method: signin
+    countries: [US, CA]
+    request:
+      url: https://api-idp.dunkindonuts.com/dun/digital-exp-api/v2/customers/account
+      query: {type: PHONE, value: "{nsn}"}
+      headers: {X-Session-Id: "{random}", X-Channel: WEBOA, Origin: "https://www.dunkindonuts.com", Referer: "https://www.dunkindonuts.com/"}
+    registered: *inspire_yes
+    not_registered: *inspire_no
+    reason: errorMessage
+    details: *inspire_details
+
+  # Times Internet's single sign-on (Times of India, Gaana...): the identifier step's status for an
+  # Indian mobile (the email check's call); a number from elsewhere is an invalid identifier
+  - id: timesinternet
+    name: Times of India, Gaana
+    site: indiatimes.com
+    category: news
+    method: signin
+    countries: [IN]
+    request:
+      method: POST
+      url: https://jsso.indiatimes.com/sso/crossapp/identity/web/checkUserExists
+      json: {identifier: "{e164}"}
+      headers: {sdkversion: 0.8.1, channel: toi, platform: WAP, Origin: "https://timesofindia.indiatimes.com", Referer: "https://timesofindia.indiatimes.com/"}
+    registered: {json: data.status, in: [VERIFIED_MOBILE, UNVERIFIED_MOBILE]}
+    not_registered: {json: data.status, equals: UNREGISTERED_MOBILE}
+    details: {Status: data.status}

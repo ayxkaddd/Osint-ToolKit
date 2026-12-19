@@ -14,6 +14,8 @@ const lookupEls = {
 };
 const startedHere = new Set();
 let lastDetection = null;
+let detectRequest = null; // the analysis on its way: a new one stops it
+let submitting = false;
 
 function selectedLookups() {
     return Array.from(lookupEls.candidates.querySelectorAll('input[data-module]:checked')).map((box) => ({
@@ -31,7 +33,7 @@ function updateRunBar() {
     lookupEls.runSummary.textContent = picks.length
         ? `${picks.length} lookup${picks.length > 1 ? 's' : ''} selected${paid ? ` · ${paid} use paid credits` : ''}`
         : 'Select the modules to run';
-    lookupEls.runButton.disabled = !picks.length;
+    lookupEls.runButton.disabled = submitting || !picks.length;
     lookupEls.runButton.textContent = picks.length ? `Run ${picks.length}` : 'Run';
 }
 
@@ -139,23 +141,35 @@ function articleFor(label) {
 
 async function analyze(query) {
     query = (query || '').trim();
-    if (!query) return;
+    if (!query || submitting) return;
+    detectRequest?.abort();
+    const request = (detectRequest = new AbortController());
     history.replaceState(null, '', `/lookup?q=${encodeURIComponent(query)}`);
     lookupEls.candidates.innerHTML =
         '<p class="text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Analyzing…</p>';
     try {
-        const response = await fetch(`/api/lookup/detect?q=${encodeURIComponent(query)}`);
+        const response = await fetch(`/api/lookup/detect?q=${encodeURIComponent(query)}`, {
+            signal: request.signal,
+        });
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
-        renderCandidates(data);
+        if (request === detectRequest) renderCandidates(data);
     } catch (error) {
+        if (request.signal.aborted) return;
         lookupEls.candidates.innerHTML = `<p class="text-red-400">${escapeHtml(error.message)}</p>`;
     }
 }
 
+let startedJobs = []; // as last shown
 function renderStartedJobs(jobs) {
-    const mine = jobs.filter((j) => startedHere.has(j.id));
+    const mine = (startedJobs = jobs.filter((j) => startedHere.has(j.id)));
     lookupEls.jobsSection.classList.toggle('hidden', mine.length === 0);
+    const counts = {};
+    for (const job of mine) counts[job.status] = (counts[job.status] || 0) + 1;
+    document.getElementById('jobTotals').textContent = ['queued', 'running', 'done', 'failed', 'cancelled']
+        .filter((status) => counts[status])
+        .map((status) => `${counts[status]} ${status}`)
+        .join(' · ');
     lookupEls.jobs.innerHTML = mine
         .map((job) => {
             const link = jobResultLink(job);
@@ -167,6 +181,7 @@ function renderStartedJobs(jobs) {
           </div>
           <div class="flex gap-3 text-sm shrink-0">
               ${job.status === 'running' || job.status === 'queued' ? `<button type="button" data-job-cancel="${escapeAttr(job.id)}" class="text-gray-400 hover:text-red-300">Cancel</button>` : ''}
+              ${job.status === 'failed' && job.investigation_id === lastDetection?.investigation_id ? `<button type="button" data-job-retry="${escapeAttr(job.id)}" class="text-gray-400 hover:text-white">Retry</button>` : ''}
               ${link ? `<a href="${escapeAttr(link)}" class="text-purple-300 hover:text-white">Open result</a>` : ''}
           </div>
       </div>`;
@@ -199,21 +214,52 @@ lookupEls.candidates.addEventListener('click', (e) => {
 
 lookupEls.runButton.addEventListener('click', async () => {
     const picks = selectedLookups();
-    if (!picks.length) return;
+    if (submitting || !lastDetection || !picks.length) return;
     if (!lastDetection.investigation_id) {
         showTemporaryNotification('Select or create an investigation first', 'error');
         return;
     }
-    lookupEls.runButton.disabled = true;
-    for (const pick of picks) {
-        const job = await startJob(pick.module, pick.type, pick.value);
-        if (job) startedHere.add(job.id);
-    }
-    lookupEls.candidates.querySelectorAll('input[data-module]:checked').forEach((box) => {
-        box.checked = false;
-    });
+    const boxes = [...lookupEls.candidates.querySelectorAll('input[data-module]:checked')];
+    submitting = true;
     updateRunBar();
+    let started = 0;
+    try {
+        for (const [i, pick] of picks.entries()) {
+            const job = await startJob(pick.module, pick.type, pick.value, null, { quiet: true });
+            if (!job) continue;
+            started++;
+            startedHere.add(job.id);
+            // the ones that didn't start stay ticked, to run again
+            boxes[i].checked = false;
+        }
+    } finally {
+        submitting = false;
+        updateRunBar();
+    }
+    if (started)
+        showTemporaryNotification(
+            started === picks.length
+                ? `Started ${started} lookup${started > 1 ? 's' : ''}`
+                : `Started ${started} of ${picks.length} lookups; the others are still ticked`,
+            started === picks.length ? 'info' : 'error'
+        );
+    refreshJobs();
     lookupEls.jobsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+lookupEls.jobs.addEventListener('click', async (e) => {
+    const retry = e.target.closest('[data-job-retry]');
+    if (!retry || retry.disabled) return;
+    const job = startedJobs.find((j) => j.id === retry.dataset.jobRetry);
+    if (!job) return;
+    retry.disabled = true;
+    const again = await startJob(job.module_id, job.entity_type, job.value, job.parent_result_id);
+    if (!again) {
+        retry.disabled = false;
+        return;
+    }
+    startedHere.delete(job.id);
+    startedHere.add(again.id);
 });
 
 document.addEventListener('jobs:updated', (e) => renderStartedJobs(e.detail));

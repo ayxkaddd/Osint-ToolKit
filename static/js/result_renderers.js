@@ -1199,8 +1199,11 @@ const EMAIL_ACCOUNT_CATEGORIES = {
     dating: 'Dating',
     adult: 'Adult',
     tech: 'Tech and developers',
+    communication: 'Messaging and calls',
     work: 'Work',
+    finance: 'Money',
     shopping: 'Shopping',
+    food: 'Food and delivery',
     music: 'Music',
     entertainment: 'Entertainment',
     gaming: 'Gaming',
@@ -1422,7 +1425,7 @@ function renderEmailAccounts(data, opts = {}) {
         }
         ${
             missing.length
-                ? `<details class="text-sm"><summary class="cursor-pointer w-fit text-gray-400 hover:text-gray-200">Not registered on ${missing.length} sites</summary><div class="mt-2">${emailAccountIcons(missing)}${
+                ? `<details class="text-sm" data-keep-open="not-registered"><summary class="cursor-pointer w-fit text-gray-400 hover:text-gray-200">Not registered on ${missing.length} sites</summary><div class="mt-2">${emailAccountIcons(missing)}${
                       missing.some((e) => e.reason)
                           ? `<div class="mt-2 space-y-0.5 text-xs text-gray-400">${missing
                                 .filter((e) => e.reason)

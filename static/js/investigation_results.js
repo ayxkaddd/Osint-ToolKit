@@ -5,6 +5,9 @@
 const investigationId = pageData('investigationId');
 let currentInvestigation = null;
 let allResults = []; // summaries from /results
+// made again only when allResults is replaced: sorted copies, a result's search text
+let sortedSource, sortedOrder, sortedResults;
+const resultSearchText = new WeakMap(); // summary -> {note, text}
 const detailCache = {}; // result_id -> full record
 const openCards = new Set();
 const selectedResults = new Set(); // ticked for bulk delete / move / assessment
@@ -65,7 +68,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document
         .querySelectorAll('[data-tab]')
-        .forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+        .forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tab, true)));
+    // the tabs as a tab list: arrow keys, Home and End move between them
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+    tabs.forEach((tab, i) => {
+        tab.setAttribute('role', 'tab');
+        tab.addEventListener('keydown', (e) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+            e.preventDefault();
+            const next =
+                e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? tabs.length - 1
+                      : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+            tabs[next].focus();
+            tabs[next].click();
+        });
+    });
     setupEntitiesPanel();
     setupEventsPanel();
     setupManualModal();
@@ -75,21 +95,36 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('entitySearchInput').value = identifier;
         entityState.q = identifier;
     }
-    if (location.hash === '#identifiers') switchTab('entities');
-    else if (location.hash === '#events') switchTab('events');
-    else if (location.hash === '#graph') switchTab('graph');
-    window.addEventListener('hashchange', openLinkedResult);
+    switchTab(TAB_OF_HASH[location.hash] || 'timeline');
+    // Back and Forward move between the tabs
+    window.addEventListener('hashchange', () => {
+        if (location.hash.startsWith('#result-')) return openLinkedResult();
+        switchTab(TAB_OF_HASH[location.hash] || 'timeline');
+    });
 });
 
-function switchTab(name) {
-    document.querySelectorAll('[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+const TAB_OF_HASH = { '#identifiers': 'entities', '#events': 'events', '#graph': 'graph' };
+const tabScroll = new Map(); // tab -> where the page was scrolled when it was left
+
+// push: a click on a tab, which Back undoes
+function switchTab(name, push = false) {
+    const current = document.querySelector('[data-tab].active')?.dataset.tab;
+    if (current && current !== name) tabScroll.set(current, window.scrollY);
+    document.querySelectorAll('[data-tab]').forEach((t) => {
+        t.classList.toggle('active', t.dataset.tab === name);
+        t.setAttribute('aria-selected', String(t.dataset.tab === name));
+    });
     document.getElementById('timelinePanel').classList.toggle('hidden', name !== 'timeline');
     document.getElementById('eventsPanel').classList.toggle('hidden', name !== 'events');
     document.getElementById('entitiesPanel').classList.toggle('hidden', name !== 'entities');
     // the graph is outside .page: it takes the whole width under the tabs
     document.getElementById('graphPanel').classList.toggle('hidden', name !== 'graph');
     const hash = { entities: '#identifiers', events: '#events', graph: '#graph' }[name] || '';
-    history.replaceState(null, '', location.pathname + location.search + hash);
+    if (location.hash !== hash && !(name === 'timeline' && location.hash.startsWith('#result-')))
+        history[push ? 'pushState' : 'replaceState'](null, '', location.pathname + location.search + hash);
+    if (name !== 'graph' && current !== name && tabScroll.has(name)) window.scrollTo(0, tabScroll.get(name));
+    // results are drawn once the tab is first shown (the page opened on another tab)
+    if (name === 'timeline' && document.getElementById('resultsContainer').dataset.deferred) renderResults();
     if (name === 'entities' && !entityState.loaded) loadEntities(true);
     if (name === 'events' && !eventState.loaded) loadEvents();
     if (name === 'graph') {
@@ -128,8 +163,13 @@ async function loadInvestigationData() {
         allResults = resultsData.results || [];
         document.getElementById('loadingResults').classList.add('hidden');
         populateModuleFilterOptions();
-        renderResults();
-        openLinkedResult();
+        if (document.getElementById('timelinePanel').classList.contains('hidden')) {
+            document.getElementById('resultsCountBadge').textContent = allResults.length;
+            document.getElementById('resultsContainer').dataset.deferred = '1';
+        } else {
+            renderResults();
+            openLinkedResult();
+        }
     } catch (error) {
         console.error('Error loading investigation data:', error);
         document.getElementById('loadingResults').innerHTML =
@@ -269,7 +309,14 @@ function filteredResults() {
     const sort = document.getElementById('sortSelect')?.value || 'newest';
     const triage = document.getElementById('triageFilterSelect')?.value || 'all';
 
-    const list = allResults.filter((r) => {
+    if (sortedSource !== allResults || sortedOrder !== sort) {
+        sortedSource = allResults;
+        sortedOrder = sort;
+        sortedResults = allResults
+            .slice()
+            .sort((a, b) => (sort === 'oldest' ? 1 : -1) * (a.timestamp || '').localeCompare(b.timestamp || ''));
+    }
+    return sortedResults.filter((r) => {
         if (service !== 'all' && r.service_name !== service) return false;
         const status = (r.triage || {}).status || null;
         if (triage === 'marked' && !['confirmed', 'important'].includes(status)) return false;
@@ -277,6 +324,10 @@ function filteredResults() {
         if (triage === 'untriaged' && status) return false;
         if (triage === 'hide_fp' && status === 'false_positive') return false;
         if (!search) return true;
+        // the triage note is the only part changed in place
+        const note = (r.triage || {}).note || '';
+        const cached = resultSearchText.get(r);
+        if (cached?.note === note) return cached.text.includes(search);
         const haystack = [
             r.target,
             r.summary,
@@ -289,14 +340,9 @@ function filteredResults() {
         ]
             .join(' ')
             .toLowerCase();
+        resultSearchText.set(r, { note, text: haystack });
         return haystack.includes(search);
     });
-    list.sort((a, b) =>
-        sort === 'oldest'
-            ? (a.timestamp || '').localeCompare(b.timestamp || '')
-            : (b.timestamp || '').localeCompare(a.timestamp || '')
-    );
-    return list;
 }
 
 function dayLabel(iso) {
@@ -311,6 +357,7 @@ function dayLabel(iso) {
 
 function renderResults() {
     const container = document.getElementById('resultsContainer');
+    delete container.dataset.deferred;
     const results = filteredResults();
     // Only what's on screen stays selected, so a filter can't hide what a bulk action touches
     const shown = new Set(results.map((r) => r.result_id));
@@ -409,18 +456,26 @@ function renderCard(r) {
 }
 
 // The same lookup (module, method, query) ran before in this investigation: open it to see what changed
+let runSource, previousRuns; // allResults they were found in, summary -> the run before
 function previousRunOf(r) {
-    const same = JSON.stringify(r.parameters || {});
-    return allResults
-        .filter(
-            (o) =>
-                o.result_id !== r.result_id &&
-                o.service_name === r.service_name &&
-                o.method_name === r.method_name &&
-                (o.timestamp || '') < (r.timestamp || '') &&
-                JSON.stringify(o.parameters || {}) === same
-        )
-        .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0];
+    // each lookup's runs in time order, once per allResults; runs at the same time are not
+    // each other's earlier run
+    if (runSource !== allResults) {
+        runSource = allResults;
+        previousRuns = new WeakMap();
+        const latest = new Map();
+        const rows = allResults.slice().sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''));
+        for (const row of rows) {
+            const key = JSON.stringify([row.service_name, row.method_name, row.parameters || {}]);
+            const prior = latest.get(key);
+            if (prior && prior.timestamp === row.timestamp) previousRuns.set(row, previousRuns.get(prior));
+            else {
+                previousRuns.set(row, prior);
+                latest.set(key, row);
+            }
+        }
+    }
+    return previousRuns.get(r);
 }
 
 function rerunBadge(r) {
@@ -1190,7 +1245,11 @@ function setupEntitiesPanel() {
         .catch(() => {});
 }
 
+let entityRequest; // the request on its way: a new list stops it, "Show more" waits for it
 async function loadEntities(reset) {
+    if (!reset && entityRequest) return;
+    entityRequest?.abort();
+    const request = (entityRequest = new AbortController());
     if (reset) entityState.offset = 0;
     const params = new URLSearchParams({ limit: entityState.pageSize, offset: entityState.offset });
     if (entityState.type) params.set('type', entityState.type);
@@ -1200,9 +1259,12 @@ async function loadEntities(reset) {
     const list = document.getElementById('entitiesList');
     if (reset) list.innerHTML = '<p class="text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Loading…</p>';
     try {
-        const response = await fetch(`/api/investigations/${investigationId}/entities?${params}`);
+        const response = await fetch(`/api/investigations/${investigationId}/entities?${params}`, {
+            signal: request.signal,
+        });
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+        if (entityRequest !== request) return;
         entityState.loaded = true;
         entityState.total = data.total;
         setSharedCount(data.shared_count);
@@ -1217,7 +1279,25 @@ async function loadEntities(reset) {
         more.classList.toggle('hidden', entityState.offset >= data.total);
         more.textContent = `Show more (${(data.total - entityState.offset).toLocaleString()} left)`;
     } catch (e) {
-        list.innerHTML = `<p class="text-red-400 text-sm">Failed to load identifiers: ${escapeHtml(e.message)}</p>`;
+        if (request.signal.aborted) return;
+        entityState.loaded = false;
+        document.getElementById('entitiesMore').classList.add('hidden');
+        const error = document.createElement('p');
+        error.className = 'text-red-400 text-sm';
+        error.textContent = `Failed to load identifiers: ${e.message} `;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn-ghost';
+        retry.textContent = 'Try again';
+        retry.addEventListener('click', () => {
+            error.remove();
+            loadEntities(reset);
+        });
+        error.append(retry);
+        if (reset) list.replaceChildren(error);
+        else list.append(error);
+    } finally {
+        if (entityRequest === request) entityRequest = null;
     }
 }
 

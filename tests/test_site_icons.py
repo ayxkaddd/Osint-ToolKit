@@ -91,3 +91,17 @@ def test_always_saved_as_png(tmp_path, monkeypatch):
     _client(monkeypatch, handler)
     path, media = asyncio.run(si.get_icon("figma.com"))
     assert path.endswith(".png") and media == "image/png"
+
+
+def test_samsung_account_hosts_share_brand_icon_despite_cached_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(si, "ICON_DIR", str(tmp_path))
+    (tmp_path / "account.samsung.com.missing").touch()
+    (tmp_path / "accounts.samsung.com.missing").touch()
+    calls = _client(monkeypatch, lambda url: _png(64, (0, 100, 200, 0)))
+    icon = asyncio.run(si.get_icon("account.samsung.com"))
+    assert icon == (str(tmp_path / "samsung.com.png"), "image/png")
+    assert calls and all("domain=samsung.com" in url or "/samsung.com" in url for url in calls)
+    fetched = len(calls)
+    assert asyncio.run(si.get_icon("accounts.samsung.com")) == icon
+    assert asyncio.run(si.get_icon("samsung.com")) == icon
+    assert len(calls) == fetched

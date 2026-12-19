@@ -869,7 +869,7 @@ checks:
     name: Éxito
     site: exito.com
     category: shopping
-    vtex: www.exito.com
+    vtex: tienda.exito.com
     known: [test@gmail.com]
   - id: americanas
     name: Americanas
@@ -1038,6 +1038,208 @@ checks:
     category: shopping
     vtex: www.drogariasaopaulo.com.br
     known: [teste@gmail.com]
+  - id: diesel_br
+    name: Diesel Brasil
+    site: br.diesel.com
+    category: shopping
+    vtex: br.diesel.com
+    known: [teste@gmail.com]
+  - id: thebar_br
+    name: TheBar Brasil
+    site: br.thebar.com
+    category: shopping
+    vtex: br.thebar.com
+    known: [teste@gmail.com]
+  - id: electrolux_br
+    name: Electrolux Brasil
+    site: electrolux.com.br
+    category: shopping
+    vtex: loja.electrolux.com.br
+    known: [test@gmail.com]
+  - id: karcher_br
+    name: Kärcher Brasil
+    site: karcher.com.br
+    category: shopping
+    vtex: loja.karcher.com.br
+    known: [teste@gmail.com]
+  - id: polar_br
+    name: Polar Brasil
+    site: polar.com
+    category: shopping
+    vtex: store-br.polar.com
+    known: [teste@gmail.com]
+  - id: levi_br
+    name: Levi's Brasil
+    site: levi.com.br
+    category: shopping
+    vtex: www.levi.com.br
+    known: [teste@teste.com]
+  - id: lelis
+    name: Le Lis
+    site: lelis.com.br
+    category: shopping
+    vtex: www.lelis.com.br
+    known: [teste@teste.com.br]
+  - id: claro_pe
+    name: Claro Perú (tienda)
+    site: claro.com.pe
+    category: shopping
+    vtex: tienda.claro.com.pe
+    known: [test@gmail.com]
+  - id: brunoferrini
+    name: Bruno Ferrini
+    site: brunoferrini.com.pe
+    category: shopping
+    vtex: www.brunoferrini.com.pe
+    known: [test@test.com]
+  - id: thomsonreuters_ar
+    name: Thomson Reuters Argentina (tienda)
+    site: thomsonreuters.com.ar
+    category: shopping
+    vtex: tienda.thomsonreuters.com.ar
+    known: [test@test.com]
+  - id: bmw_motorrad_co
+    name: BMW Motorrad Colombia
+    site: bmw-motorrad.co
+    category: shopping
+    vtex: www.bmw-motorrad.co
+    known: [test@gmail.com]
+  - id: offcorss
+    name: OFFCORSS
+    site: offcorss.com
+    category: shopping
+    vtex: www.offcorss.com
+    known: [test@gmail.com]
+  - id: oster_cl
+    name: Oster Chile
+    site: oster.cl
+    category: shopping
+    vtex: www.oster.cl
+    known: [test@test.com]
+  - id: perfumeriasrouge
+    name: Perfumerías Rouge
+    site: perfumeriasrouge.com
+    category: shopping
+    vtex: www.perfumeriasrouge.com
+    known: [test@test.com]
+  - id: tena_mx
+    name: TENA México
+    site: tena.com.mx
+    category: shopping
+    vtex: www.tena.com.mx
+    known: [test@gmail.com]
+  - id: unicentro_py
+    name: Unicentro
+    site: unicentro.com.py
+    category: shopping
+    vtex: www.unicentro.com.py
+    known: [test@gmail.com]
+  - id: hotpoint_uk
+    name: Hotpoint UK
+    site: hotpoint.co.uk
+    category: shopping
+    vtex: www.hotpoint.co.uk
+    known: [test@test.com]
+  - id: hotpoint_it
+    name: Hotpoint Italia
+    site: hotpoint.it
+    category: shopping
+    vtex: www.hotpoint.it
+    known: [test@test.com]
+  - id: whirlpool_fr
+    name: Whirlpool France
+    site: whirlpool.fr
+    category: shopping
+    vtex: www.whirlpool.fr
+    known: [test@test.com]
+  # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
+  # account signs in; codes and pushes are later, separate calls. An outside address is found when
+  # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.
+  - id: yandex
+    name: Yandex ID
+    site: yandex.com
+    category: email
+    method: signin
+    tokens:
+      page:
+        url: https://passport.yandex.com/auth
+        patterns: {csrf: '__CSRF__ = "([^"]+)"', uuid: "'process_uuid':'([^']+)'", location: "'location_id':'([^']+)'",
+                   group: "'monitoring_group':'([^']+)'"}
+    request:
+      method: POST
+      url: https://passport.yandex.com/pwl-yandex/api/passport/auth/multistep_start
+      json: {login: "{email}", display_language: en, retpath: "https://id.yandex.com/"}
+      headers: {x-csrf-token: "{csrf}", process-uuid: "{uuid}", tractor-location: "{location}", tractor-non-proxy: "1",
+                c11n: "{group}", Origin: "https://passport.yandex.com", Referer: "https://passport.yandex.com/auth"}
+    registered: {status: 200, json: can_authorize, equals: true}
+    not_registered: {status: 200, all: [{json: can_authorize, equals: false}, {json: can_register, equals: true}]}
+    reason: "errors[0]"
+    details: {Signs in with: "auth_methods|methods", Preferred: preferred_auth_method, Two-factor (RFC): is_rfc_2fa_enabled}
+  # Peloton: the members site's "does this account exist?" (email or username)
+  - id: peloton
+    name: Peloton
+    site: onepeloton.com
+    category: sport
+    method: signup
+    request:
+      method: POST
+      url: https://api.onepeloton.com/api/user/exists
+      json: {email: "{email}"}
+      headers: {Origin: "https://members.onepeloton.com", Referer: "https://members.onepeloton.com/"}
+    registered: {status: 200, json: exists, equals: true}
+    not_registered: {status: 200, json: exists, equals: false}
+    known: [test@gmail.com]
+  - id: padelmates
+    name: Padelmates
+    site: padelmates.se
+    category: sport
+    firebase: {key: AIzaSyCTllK1OKm-YRcEeKXEc2KNcPtmZFZrqIk, page: 'https://padelmates.se/sign-in'}
+    known: [test@gmail.com]
+  - id: gowish
+    name: GoWish
+    site: gowish.com
+    category: shopping
+    method: signup
+    request:
+      method: POST
+      url: https://api.gowish.com/graphql
+      json:
+        operationName: IsEmailAvailable
+        query: "query IsEmailAvailable($input: EmailInput!) { users { isEmailAvailable(input: $input) isEmailValid(input: $input) } }"
+        variables: {input: {email: "{email}"}}
+      headers: {Origin: "https://gowish.com", Referer: "https://gowish.com/"}
+    registered: {status: 200, json: data.users.isEmailAvailable, equals: false}
+    not_registered: {status: 200, json: data.users.isEmailAvailable, equals: true}
+    known: [test@gmail.com]
+  # Sleeper's sign-in first step (an email, phone or username): the account's name and how it signs
+  # in, masked email and phone; the code is a separate step, never asked. No throwaway is registered:
+  # confirmed with Sleeper's own brand username
+  - id: sleeper
+    name: Sleeper
+    site: sleeper.com
+    category: sport
+    method: signin
+    request:
+      method: POST
+      url: https://api.sleeper.app/graphql
+      json:
+        operationName: login_context_by_email_or_phone_or_username
+        query: "query login_context_by_email_or_phone_or_username($email_or_phone_or_username: String!) { login_context_by_email_or_phone_or_username(email_or_phone_or_username: $email_or_phone_or_username) }"
+        variables: {email_or_phone_or_username: "{email}"}
+      headers: {Origin: "https://sleeper.com", Referer: "https://sleeper.com/"}
+    registered: {status: 200, json: data.login_context_by_email_or_phone_or_username.user_id, exists: true}
+    not_registered: {status: 200, json: "errors[0].message", contains: unable to find anyone}
+    reason: "errors[0].message"
+    details:
+      Name: data.login_context_by_email_or_phone_or_username.real_name
+      Display name: data.login_context_by_email_or_phone_or_username.display_name
+      User ID: data.login_context_by_email_or_phone_or_username.user_id
+      Email (masked): data.login_context_by_email_or_phone_or_username.masked_email
+      Phone (masked): data.login_context_by_email_or_phone_or_username.masked_phone
+      Has password: data.login_context_by_email_or_phone_or_username.has_password
+      Has email: data.login_context_by_email_or_phone_or_username.has_email
+      Has phone: data.login_context_by_email_or_phone_or_username.has_phone
+      Passkeys: data.login_context_by_email_or_phone_or_username.has_passkeys
   - id: tubi
     name: Tubi
     site: tubi.tv
@@ -1507,6 +1709,11 @@ checks:
     category: dating
     firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
+  - id: wps
+    name: WPS
+    site: wps.com
+    category: work
+    firebase: {key: AIzaSyDokOCPwvKt8jQ8a9MOJEbFlTHgn-JGVyI, page: 'https://wps.com/'}
   # Found by the overnight domain/APK scan (December 2026), each confirmed with a throwaway address
   - id: magic
     name: Magic
@@ -1620,12 +1827,6 @@ checks:
     category: tech
     firebase: {key: AIzaSyCIkYxnqa1RS102ufSY0R-rcdrJiqCiH30, page: 'https://topai.tools/'}
   # Confirmed open projects from the fast scan (each registered a throwaway address)
-  - id: set
-    name: Set
-    site: set.live
-    category: other
-    firebase: {key: AIzaSyA85SXfL34USxOT-6zq-ccUbXbH2CsQo8U, page: 'https://set.live/'}
-    known: [test@test.com]
   - id: myvolumio
     name: Myvolumio
     site: myvolumio.org
@@ -2191,21 +2392,6 @@ checks:
     site: multimango.com
     category: tech
     clerk: clerk.multimango.com
-  - id: myonlineradio
-    name: Myonlineradio
-    site: myonlineradio.hu
-    category: music
-    firebase: {key: AIzaSyD_zijFwC9pJdNyzBsYbySmLsIXDVh-RyQ, page: 'https://myonlineradio.hu/'}
-  - id: myradioonline
-    name: Myradioonline
-    site: myradioonline.pl
-    category: music
-    firebase: {key: AIzaSyDeOiUcitaO5Fj6LYsbEgfKiV_nQHBy7Yw, page: 'https://myradioonline.pl/'}
-  - id: myradioonline2
-    name: Myradioonline
-    site: myradioonline.ro
-    category: music
-    firebase: {key: AIzaSyCvKOjyanFcRdc2JmchRI6Cfj8niGukErc, page: 'https://myradioonline.ro/'}
   - id: nin
     name: Nin
     site: nin.rs
@@ -4464,12 +4650,6 @@ checks:
     category: learning
     firebase: {key: AIzaSyAEJcoGF-5ueF3bvaujcJm2PUV7RHKQwTw, page: 'https://boostcamp.app/'}
     known: [test@gmail.com]
-  - id: hinata
-    name: Hinata
-    site: hinata.me
-    category: tech
-    firebase: {key: AIzaSyDV-p9HCeqzhoXVa68kNMl5WKNdVUAaUdQ, page: 'https://hinata.me/'}
-    known: [test@test.com]
   - id: crowdparty
     name: Crowdparty
     site: crowdparty.app
@@ -4530,12 +4710,6 @@ checks:
     category: travel
     firebase: {key: AIzaSyDrlQBFWVD8rq17GTpV1utDMUV4--DScvg, page: 'https://stippl.io/'}
     known: [test@gmail.com]
-  - id: to_teach
-    name: To Teach
-    site: to-teach.ai
-    category: learning
-    firebase: {key: AIzaSyCeDb02Uzoit0-W0fbibboF0g9HUpvds3M, page: 'https://to-teach.ai/'}
-    known: [test@test.com]
   - id: chatfast
     name: Chatfast
     site: chatfast.io
@@ -5243,12 +5417,6 @@ checks:
     site: thebulletin.io
     category: tech
     firebase: {key: AIzaSyBWATlEnaoTsn00kYWTfIlO8r99ZHP-APs, page: 'https://thebulletin.io/'}
-    known: [test@gmail.com]
-  - id: coworker
-    name: Coworker
-    site: coworker.ai
-    category: tech
-    firebase: {key: AIzaSyAe_7YyQYO64mG7_BwA4FTX3iaMShr_ZGs, page: 'https://coworker.ai/'}
     known: [test@gmail.com]
   - id: atcsports
     name: Atcsports

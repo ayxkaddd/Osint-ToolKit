@@ -388,3 +388,24 @@ select:focus-visible {
     border-radius: 2px;
     object-fit: cover;
 }
+
+/* Result cards off screen aren't laid out or painted until scrolled near (long investigations) */
+.inv-result-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 90px;
+}
+@media print {
+    .inv-result-card {
+        content-visibility: visible;
+    }
+}
+
+/* Graph toolbar: the zoom and "Saved" keep their width as their text changes */
+.graph-zoom {
+    min-width: 2.75rem;
+    text-align: center;
+}
+.graph-save-status {
+    min-width: 7rem;
+    justify-content: flex-start !important;
+}
