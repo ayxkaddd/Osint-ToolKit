@@ -51,8 +51,8 @@ import yaml
 from curl_cffi.requests import AsyncSession
 from curl_cffi.requests.exceptions import RequestException
 
-from services import (akamai_solver, anticaptcha_solver, cloudflare_solver, email_breaches,
-                      mailbox_service, samsung_accounts)
+from services import (akamai_solver, cloudflare_solver, email_breaches,
+                      mailbox_service, samsung_solver)
 from services.mailbox_service import CheckError, _unexpected
 from utils.blowfish import Blowfish
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
@@ -66,7 +66,7 @@ HEALTH_FILE = Path("assets/email-check-health.json")
 
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
 CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
-MAX_PARALLEL = 16
+MAX_PARALLEL = 96           # checks asked at once in a search: ~1,200 sites in about 30 s
 
 # Self-test states
 OK, SAYS_YES, MISSES, BLOCKED = "ok", "says_yes", "misses", "blocked"
@@ -103,6 +103,7 @@ class Check:
     needs: str = ""                    # the settings it needs, in words
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
     follow_redirects: bool = True      # False for options flows that must not advance into verification
+    proxy_setting: str = ""           # optional fixed proxy for a region-blocked public check
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -981,34 +982,75 @@ FITON_CONTACTS = "https://api.fitonapp.com/api/v2/user/contact/web"
 FITON_GENDERS = {1: "male", 2: "female"}
 
 
+_contact_sync_locks: dict[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = {}
+
+
+def _contact_sync_lock(service: str) -> asyncio.Lock:
+    """Email and phone syncs share accounts: keep each provider's upload and matching together."""
+    for loop in list(_contact_sync_locks):
+        if loop.is_closed():
+            del _contact_sync_locks[loop]
+    locks = _contact_sync_locks.setdefault(asyncio.get_running_loop(), {})
+    return locks.setdefault(service, asyncio.Lock())
+
+
 async def fiton_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
     if SELF_TESTING.get():
         return {}, None
+    if not _bearer(get_setting("FITON_TOKEN")):
+        return {}, None
+    try:
+        async with BrowserClient(timeout=15, direct=True) as own:
+            return await fiton_contact_profile(email, own), None
+    except CheckError as e:
+        return {"Profile not read": str(e)}, None
+
+
+async def fiton_contact_profile(identifier: str, http: BrowserClient, *, phone: bool = False) -> dict[str, Any]:
+    """The same contact lookup for email and phone; FitOn hashes international phone digits without +."""
+    async with _contact_sync_lock("fiton"):
+        return await _fiton_contact_profile(identifier, http, phone=phone)
+
+
+async def _fiton_contact_profile(identifier: str, http: BrowserClient, *, phone: bool) -> dict[str, Any]:
+    if SELF_TESTING.get():
+        return {}
     token = _bearer(get_setting("FITON_TOKEN"))
     if not token:
-        return {}, None
-    digest = hashlib.md5(email.strip().encode()).hexdigest()      # noqa: S324 - FitOn hashes contacts with md5
+        return {}
+    value = identifier.strip().lstrip("+") if phone else identifier.strip()
+    digest = hashlib.md5(value.encode()).hexdigest()      # noqa: S324 - FitOn hashes contacts with md5
     body = {"addressbook": [{"id": "1", "hashes": [digest]}]}
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                "platform": "web", "app_version": "7.5.2"}
-    async with BrowserClient(timeout=15, direct=True) as own:
-        response = await own.request("POST", FITON_CONTACTS, json=body, headers=headers)
-    if response.status_code == 401:
-        return {"Profile not read": "Your FitOn session has expired: sign in at app.fitonapp.com "
-                                    "again and update FITON_TOKEN in Settings"}, None
+    response = await http.request("POST", FITON_CONTACTS, json=body, headers=headers)
+    if response.status_code in (401, 403):
+        raise CheckError("Your FitOn session has expired: sign in at app.fitonapp.com "
+                         "again and update FITON_TOKEN in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "FitOn")
     try:
-        match = (((json.loads(response.content) or {}).get("data") or {}).get("addressbook") or [{}])[0]
-        fiton = match.get("fiton") if isinstance(match, dict) else None
-    except (ValueError, AttributeError, IndexError):
-        fiton = None
-    if not isinstance(fiton, dict) or fiton.get("id") is None:
-        return {}, None
+        rows = json.loads(response.content)["data"]["addressbook"]
+    except (ValueError, TypeError, KeyError):
+        raise _unexpected(response, "FitOn") from None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise _unexpected(response, "FitOn")
+    match = next((row for row in rows if str(row.get("id")) == "1"), None)
+    if match is None:
+        if rows:
+            raise _unexpected(response, "FitOn")
+        return {}
+    fiton = match.get("fiton")
+    if fiton is None:
+        return {}
+    if not isinstance(fiton, dict) or not fiton.get("id"):
+        raise _unexpected(response, "FitOn")
     details = {"Username": fiton.get("userName"), "Picture": fiton.get("avatar"),
                "City": fiton.get("city"), "Birthday": _as_date(fiton.get("birthday")),
                "Gender": FITON_GENDERS.get(fiton.get("gender")), "FitOn ID": fiton.get("id")}
     if isinstance(details["Picture"], str) and STOCK_PICTURE.search(details["Picture"]):
         details["Picture"] = None
-    return details, None
+    return details
 
 
 # Argus (Azumio's fitness apps). The /v1/utils emailExists check (in the YAML) is a clean
@@ -1535,6 +1577,77 @@ async def teams(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details=details)
 
 
+# Voxer's people search (progressive_search, the web app's "find people" box) takes a full email address
+# or a phone number and returns the matching public profile: name, username, picture. It needs a signed-in
+# session (any regular account): Rv_session_key in the query string, sent to the account's home server
+# (VOXER_ROUTER). With the operator's own session, direct, never self-tested; a lookup only reads
+# the directory, nothing reaches the person.
+VOXER_SEARCH = "https://{router}/4/cs/progressive_search"
+VOXER_STOCK = "/assets/img/person.png"
+
+
+def _voxer_router(value: Optional[str]) -> str:
+    """The home server's host, from whatever was pasted (a URL, host:port, or a bare host)."""
+    value = (value or "").strip()
+    value = re.sub(r"^[a-z]+://", "", value).split("/")[0]
+    return value if re.fullmatch(r"[A-Za-z0-9.-]+\.voxer\.com(:\d+)?", value) else ""
+
+
+async def voxer_lookup(query: str, http: BrowserClient) -> Answer:
+    """The Voxer profile behind an address or a number (E.164), from the people search."""
+    session_key = (get_setting("VOXER_SESSION_KEY") or "").strip()
+    cookies = (get_setting("VOXER_COOKIES") or "").strip()
+    if cookies.lower().startswith("cookie:"):
+        cookies = cookies[len("cookie:"):].strip()
+    router = _voxer_router(get_setting("VOXER_ROUTER"))
+    if not session_key or not router:
+        return Answer(SKIPPED, "Needs your Voxer session (VOXER_SESSION_KEY and VOXER_ROUTER in Settings)")
+    now = time.time()
+    body = json.dumps({"message_id": uuid.uuid4().hex, "create_time": now, "model": "mozilla/5.0",
+                       "q": query.strip(), "index": "profiles", "limit": 50}) + "\r\n"
+    params = urlencode({"now": now, "Rv_session_key": session_key})
+    headers = {"Content-Type": "text/plain", "Origin": "https://web.voxer.com",
+               "Referer": "https://web.voxer.com/"}
+    if cookies:
+        headers["Cookie"] = cookies
+    response = await http.request("POST", VOXER_SEARCH.format(router=router) + "?" + params,
+                                  content=body, headers=headers)
+    if response.status_code in (401, 403):
+        raise CheckError("Your Voxer session has expired: sign in at web.voxer.com again and update "
+                         "VOXER_SESSION_KEY in Settings")
+    if response.status_code != 200:
+        raise _unexpected(response, "Voxer")
+    try:
+        payload = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "Voxer") from None
+    if not isinstance(payload, dict):
+        raise _unexpected(response, "Voxer")
+    if payload.get("error"):
+        if "session" in str(payload["error"]).lower():
+            raise CheckError("Voxer rejected your session: sign in at web.voxer.com again and update "
+                             "VOXER_SESSION_KEY in Settings")
+        raise _unexpected(response, "Voxer")
+    rows = payload.get("rows")
+    if not isinstance(rows, list):
+        raise _unexpected(response, "Voxer")
+    people = [r for r in rows if isinstance(r, dict) and r.get("user_id") and not r.get("is_team")]
+    if not people:
+        return Answer(NOT_REGISTERED)
+    person = people[0]
+    name = (person.get("name") or " ".join(str(person.get(k) or "").strip() for k in ("first", "last"))).strip()
+    picture = person.get("avatar_url") or person.get("image_url")
+    if not isinstance(picture, str) or VOXER_STOCK in picture or not picture.startswith("http"):
+        picture = None
+    details = {"Name": name or None, "Username": person.get("username"), "Picture": picture,
+               "User ID": person.get("user_id")}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "")})
+
+
+async def voxer(email: str, http: BrowserClient) -> Answer:
+    return await voxer_lookup(email, http)
+
+
 # Duolingo removed the find-by-email lookup (it answers empty for everyone now). What still works is
 # contact sync, the app's "find friends from your contacts": upload the address (hashed as the app
 # does), and an account that allows being found by its contacts shows up as a direct match on
@@ -1547,7 +1660,7 @@ DUOLINGO_USER = ("https://www.duolingo.com/2017-06-30/users/{id}?fields=username
 DUOLINGO_SIGNUP = "https://www.duolingo.com/2017-06-30/users?fields=id"
 DUOLINGO_UPDATE = "https://www.duolingo.com/2017-06-30/users/{id}"
 DUOLINGO_UA = "Duodroid/5.141.7 Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230805.001)"
-DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # address hash -> saved profile (or {"notfound"})
+DUOLINGO_CACHE = Path("assets/duolingo-matches.json")       # email hash / phone:<hash> -> profile (or {"notfound"})
 DUOLINGO_FROZEN = Path("assets/duolingo-frozen.json")       # ids of sessions whose matching went stale
 DUOLINGO_AUTO = Path("assets/duolingo-auto.json")           # sessions the toolkit created for itself
 DUOLINGO_USED = Path("assets/duolingo-used.json")           # ids of sessions it has synced through
@@ -1566,10 +1679,9 @@ def _duo_uid(token: str) -> Optional[int]:
         return None
 
 
-def _duo_hash(email: str) -> str:
-    """The address hashed as the Android app hashes a contact (the last 16 hex of its SHA-256,
-    lower-cased), what ``hashed_identifiers`` in the contact upload holds."""
-    return hashlib.sha256(email.strip().lower().encode()).hexdigest()[-16:]
+def _duo_hash(identifier: str) -> str:
+    """The app's contact encoding for an email or E.164 phone (last 16 hex of SHA-256)."""
+    return hashlib.sha256(identifier.strip().lower().encode()).hexdigest()[-16:]
 
 
 def _duo_expired(response: BrowserResponse) -> None:
@@ -1737,8 +1849,9 @@ async def _duo_provision(http: BrowserClient) -> str:
     return token
 
 
-async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tuple[Optional[dict], bool]:
-    """Upload the address on this one session and return (profile or None, the account was clean).
+async def _duo_resolve_with(token: str, identifier: str, http: BrowserClient, *,
+                            phone: bool = False) -> tuple[Optional[dict], bool]:
+    """Upload one email or phone on this session and return (profile or None, the account was clean).
     "clean" means it had synced nothing yet (its first sync, no matches), so a miss is a real "not
     findable", not a session that stopped matching.
     Raises CheckError("expired") when the session is dead, so the caller drops it."""
@@ -1750,8 +1863,9 @@ async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tupl
     except CheckError as e:
         raise CheckError("expired") from e
     body = {"config": {"hash_algo": "sha256", "hash_bits": 64}, "via": "add_friends",
-            "contacts": [{"email_address": email.strip(), "phone_number": None,
-                          "hashed_identifiers": [_duo_hash(email)]}]}
+            "contacts": [{"email_address": None if phone else identifier.strip(),
+                          "phone_number": identifier.strip() if phone else None,
+                          "hashed_identifiers": [_duo_hash(identifier)]}]}
     upload = await http.request("POST", DUOLINGO_CONTACTS, json=body,
                                 headers={**headers, "Content-Type": "application/json"})
     if upload.status_code in (401, 403):
@@ -1761,6 +1875,8 @@ async def _duo_resolve_with(token: str, email: str, http: BrowserClient) -> tupl
     _duo_mark_used(used | {_tok_id(token)})
     for attempt in range(DUOLINGO_POLLS):
         new = [a for rid, a in (await _duo_associations(http, headers)).items() if rid not in before]
+        if len(new) > 1:
+            raise CheckError("Duolingo returned multiple new contact matches; use a fresh throwaway session")
         if new:
             return await _duo_full_profile(http, new[0], headers), first and not before
         if attempt < DUOLINGO_POLLS - 1:
@@ -1774,9 +1890,11 @@ async def _duo_associations(http: BrowserClient, headers: dict) -> dict[int, dic
     response = await http.get(DUOLINGO_ASSOC, headers=headers)
     _duo_expired(response)
     try:
-        items = json.loads(response.text).get("associations") or []
-    except (ValueError, AttributeError):
+        items = json.loads(response.text)["associations"]
+    except (ValueError, TypeError, KeyError):
         raise _unexpected(response, "Duolingo") from None
+    if not isinstance(items, list):
+        raise _unexpected(response, "Duolingo")
     out = {}
     for a in items:
         if isinstance(a, dict) and a.get("is_direct_match") and a.get("user_id") is not None:
@@ -1800,8 +1918,14 @@ async def _duo_full_profile(http: BrowserClient, assoc: dict, headers: dict) -> 
     return prof
 
 
-async def duolingo(email: str, http: BrowserClient) -> Answer:
-    """The Duolingo account an address belongs to, through contact sync: the address is uploaded as a
+async def duolingo(identifier: str, http: BrowserClient, *, phone: bool = False) -> Answer:
+    """Email and phone lookups share matching, caches, sessions and automatic provisioning."""
+    async with _contact_sync_lock("duolingo"):
+        return await _duolingo_contact(identifier, http, phone=phone)
+
+
+async def _duolingo_contact(identifier: str, http: BrowserClient, *, phone: bool) -> Answer:
+    """The Duolingo account an email or phone belongs to: the identifier is uploaded as a
     contact (hashed as the app does) and an account that allows being found by its contacts shows up
     as a direct match on /contacts/associations, whose public profile (username, name, picture, XP,
     streak, courses) is read by its id.
@@ -1818,11 +1942,12 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     if not pool and not autocreate:
         return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts): paste a jwt_token, "
                                "or turn on auto-create to let the toolkit make its own throwaway accounts")
-    key = _duo_hash(email)
+    kind = "number" if phone else "address"
+    key = ("phone:" if phone else "") + _duo_hash(identifier)
     cached = _duo_cache_get(key)
     if cached is not None:
         if cached.get("notfound"):
-            raise CheckError("Duolingo: this address isn't findable by contacts")
+            raise CheckError(f"Duolingo: this {kind} isn't findable by contacts")
         return _duo_profile(cached)
     _duo_used()          # once: the sessions made before it was kept count as used, never a new one
     frozen = _duo_frozen()
@@ -1833,7 +1958,7 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
         """Resolve on one session: on a match, freeze the live sessions that missed first (they were
         stale, since a healthy account matches a findable address) and return the profile."""
         try:
-            prof, was_clean = await _duo_resolve_with(token, email, http)
+            prof, was_clean = await _duo_resolve_with(token, identifier, http, phone=phone)
         except CheckError as e:
             if str(e) == "expired":
                 _duo_freeze(token)
@@ -1854,7 +1979,7 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     # a session that had synced nothing yet still saw no match means the address genuinely isn't findable
     if any(was_clean for _, was_clean in missed):
         _duo_cache_put(key, {"notfound": True})
-        raise CheckError("Duolingo: this address isn't findable by contacts (the account may have that "
+        raise CheckError(f"Duolingo: this {kind} isn't findable by contacts (the account may have that "
                          "turned off, or there's no account for it)")
     # no live session resolved it (pool empty or every one stale)
     if not autocreate:
@@ -1864,7 +1989,7 @@ async def duolingo(email: str, http: BrowserClient) -> Answer:
     if answer:
         return answer
     _duo_cache_put(key, {"notfound": True})
-    raise CheckError("Duolingo: this address isn't findable by contacts")
+    raise CheckError(f"Duolingo: this {kind} isn't findable by contacts")
 
 
 
@@ -2356,6 +2481,7 @@ async def google(email: str, http: BrowserClient) -> Answer:
 # for a `visitor_signup_gql_token`, then posts the query with it as the bearer.
 UPWORK_SIGNUP = "https://www.upwork.com/nx/signup/"
 UPWORK_GQL = "https://www.upwork.com/api/graphql/v1"
+UPWORK_PLAIN_TRIES = 3          # proxies tried without the solver before it is used
 
 
 def _upwork_answer(availability: Any) -> Answer:
@@ -2366,13 +2492,42 @@ def _upwork_answer(availability: Any) -> Answer:
     raise CheckError(f"Upwork gave an unexpected availability: {str(availability)[:40]}")
 
 
+async def _upwork_plain(query: str, http: BrowserClient) -> Optional[Answer]:
+    """The check without the solver, on the check's own sticky client: the sign-up page hands out the
+    visitor token, then the query. None when Cloudflare challenged the page instead (no token)."""
+    page = await http.get(UPWORK_SIGNUP)
+    token = http.cookie("visitor_signup_gql_token")
+    if not token or "just a moment" in page.text[:2000].lower():
+        return None
+    answer = await http.request("POST", UPWORK_GQL, json={"query": query}, headers={
+        "Authorization": f"bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest", "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP})
+    try:
+        return _upwork_answer(json.loads(answer.content)["data"]["email"]["availability"])
+    except (ValueError, KeyError, TypeError):
+        if "just a moment" in answer.text[:1500].lower():
+            return None
+        raise _unexpected(answer, "Upwork") from None
+
+
 async def upwork(email: str, http: BrowserClient) -> Answer:
     """Whether an address has an Upwork account, from Upwork's sign-up email-availability
-    check. Through the Cloudflare solver (Upwork is Cloudflare-fronted): `availability`
-    NOT_AVAILABLE means the address is registered, AVAILABLE means it is free."""
-    if not cloudflare_solver.configured():
-        return Answer(SKIPPED, "The Cloudflare solver isn't set up (set CLOUDFLARE_SOLVER_BIN)")
+    check: `availability` NOT_AVAILABLE means the address is registered, AVAILABLE means it is free.
+    Upwork is Cloudflare-fronted but usually lets a browser-like client straight in; the Cloudflare
+    solver is only used when the page comes back as a challenge."""
     query = '{ email(email: ' + json.dumps(email) + ') { availability } }'
+    plain = await _upwork_plain(query, http)
+    # Cloudflare challenges some exits and not others: try two more proxies before the solver
+    for _ in range(UPWORK_PLAIN_TRIES - 1 if plain is None and isinstance(http, BrowserClient) else 0):
+        async with BrowserClient(timeout=15, sticky=True) as other:
+            plain = await _upwork_plain(query, other)
+        if plain is not None:
+            break
+    if plain is not None:
+        return plain
+    if not cloudflare_solver.configured():
+        raise CheckError("Cloudflare challenged Upwork's sign-up page and the Cloudflare solver isn't set up "
+                         "(CLOUDFLARE_SOLVER_BIN)")
     for attempt in (1, 2):
         cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
         base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}
@@ -2408,9 +2563,10 @@ async def upwork(email: str, http: BrowserClient) -> Answer:
 
 
 async def samsung(account: str, http: BrowserClient) -> Answer:
-    if not anticaptcha_solver.configured():
-        return Answer(SKIPPED, "Needs the Anti-captcha API key in Settings (shared by Email and Phone accounts)")
-    result = await samsung_accounts.lookup(account, http)
+    try:
+        result = await samsung_solver.lookup(account, http)
+    except samsung_solver.Unavailable as error:
+        return Answer(SKIPPED, str(error))
     return Answer(REGISTERED if result.registered else NOT_REGISTERED,
                   reason=result.warning, details=result.details)
 
@@ -2495,18 +2651,44 @@ async def doordash(email: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, reason=warning, details=details)
 
 
+async def facebook(email: str, http: BrowserClient) -> Answer:
+    from services.facebook_accounts import lookup
+    return await lookup(email, http, phone=False)
+
+
+async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
+    from services.snapchat_accounts import lookup_email
+    return await lookup_email(email, http)
+
+
 CODE_CHECKS = [
+    Check("snapchat_browser", "Snapchat (browser)", "snapchat.com", "social", "signin", snapchat_browser,
+          direct=True, self_test=False, timeout=90.0,
+          returns="Registered or not, from an explicit password challenge or account-not-found response",
+          needs="SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; "
+                "optional SNAPCHAT_BROWSER_BIN",
+          note="Headless browser uses the email login field and Snapchat's own CAPTCHA flow. "
+               "Stops before password/OTP actions. Shares the browser setting and queue with Phone accounts; "
+               "enable in Settings → Phone accounts. The separate Bitmoji email check is also available"),
+    Check("facebook", "Facebook", "facebook.com", "social", "recovery_options", facebook,
+          steps=True, self_test=False, follow_redirects=False,
+          returns="Name, picture, number of matching accounts",
+          note="Anonymous account search only. No recovery link is opened or delivery option selected; "
+               "no code is requested. Hidden profiles can limit the details returned"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",
           note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
                "sending a code, authentication or sign-up; never automatically self-tested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=480.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=300.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
-          needs="`ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested",
-          note="Samsung account's identifier and masked-phone options; the solver handles one additional "
-               "interactive CAPTCHA when required; no account-verification code or password reset is sent"),
+          needs="Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha",
+          note="Samsung account's identifier and masked-phone options; the selected free browser mode uses local audio solving "
+               "and up to three saved proxy sessions, with no direct fallback when proxies are saved. "
+               "Headed mode needs a display on the app host; paid mode needs an API key and up to three billed tasks. "
+               "No automatic provider fallback and no guaranteed success rate. "
+               "No account-verification code or password reset is sent; never automatically self-tested"),
     # sweeps every country's site (accounts are per-country); its sign-in names the account, no session
     Check("computrabajo", "Computrabajo", "computrabajo.com", "work", "signin", computrabajo,
           known=["test@gmail.com"], timeout=60.0,
@@ -2556,6 +2738,11 @@ CODE_CHECKS = [
           needs="`TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
+    Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
+          returns="Name, username, picture, user ID",
+          needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; "
+                "not asked without the key and router",
+          note="With your Voxer session: the profile behind an address, from Voxer's people search"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
@@ -2591,12 +2778,12 @@ CODE_CHECKS = [
           needs="The GHunt session, once allowed in Email finder",
           note="Uses your GHunt session, once allowed in Email finder"),
     # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
-    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, self_test=False,
-          known=["test@gmail.com"],
+    Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, steps=True, self_test=False,
+          known=["test@gmail.com"], timeout=60.0,
           returns="Registered or not",
-          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN); skipped without it",
-          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA), reached through "
-               "the Cloudflare solver; says whether an address has an Upwork account"),
+          needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page",
+          note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA); asked directly, and "
+               "through the Cloudflare solver when Cloudflare challenges the sign-up page"),
 ]
 
 
@@ -2692,8 +2879,10 @@ def made_up_address() -> str:
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
     if check.steps and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
+        proxy = get_setting(check.proxy_setting) if check.proxy_setting else None
+        proxy_options = {"proxy": proxy} if proxy else {}
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
-                                 follow_redirects=check.follow_redirects) as own:
+                                 follow_redirects=check.follow_redirects, **proxy_options) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 
@@ -2808,7 +2997,7 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     email = email.strip()
     checks = find_checks(ids)
     left_out = [c for c in checks if not health.usable(c)]
-    checks = [c for c in checks if health.usable(c)]
+    checks = sorted((c for c in checks if health.usable(c)), key=slow_first)
     breaches = not ids and email_breaches.enabled()
     started = time.monotonic()
     yield {"event_type": "started", "data": {"email": email, "checks": [c.id for c in checks], "breaches": breaches,
@@ -2816,7 +3005,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                                                           for c in left_out]}}
     counts = {REGISTERED: 0, NOT_REGISTERED: 0, ERROR: 0, SKIPPED: 0}
     queue: asyncio.Queue = asyncio.Queue()
-    async with BrowserClient(timeout=15) as http, BrowserClient(timeout=15, direct=True) as direct:
+    async with BrowserClient(timeout=15, max_clients=MAX_PARALLEL) as http, \
+            BrowserClient(timeout=15, direct=True, max_clients=MAX_PARALLEL) as direct:
         limit = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(check: Check):
@@ -2851,6 +3041,14 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
                 task.cancel()
     yield {"event_type": "completed", "data": {**counts, "email": email,
                                                "duration": round(time.monotonic() - started, 1)}}
+
+
+def slow_first(check: Check) -> bool:
+    """The search's order: the checks that take longest (code checks, several steps, a forum's form timer,
+    a solver) start first, so they run alongside the quick ones instead of after them."""
+    spec = check.spec or {}
+    return not (not check.spec or check.steps or check.timeout > CHECK_TIMEOUT or spec.get("wait")
+                or any(spec.get(k) for k in ("xenforo", "ips", "akamai", "cloudflare")))
 
 
 def valid_email(value: str) -> Optional[str]:
@@ -3002,8 +3200,9 @@ def docs() -> str:
         "     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Email accounts module (`/email-accounts`) asks {len(checks)} sites whether an address is registered "
-        "there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner "
-        "(no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, "
+        "there, through sign-up, sign-in, read-only recovery options or contact matching. No verification "
+        "code, password reset, password attempt or target account sign-up is requested. Contact matching "
+        "may suggest the session's account to the owner; use throwaways. Each answer is registered, "
         "not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the "
         "address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).",
         "",

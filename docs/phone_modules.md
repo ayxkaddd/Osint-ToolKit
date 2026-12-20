@@ -3,11 +3,12 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone number is registered there, through sign-in, sign-up or Samsung's send-free recovery options: nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 272 sites whether a phone number is registered there, through sign-in, sign-up, read-only recovery options or contact matching. No verification code, call, password reset or target account sign-up is requested. Contact matching uses the same sessions as Email accounts and may suggest the session's account to the owner; use throwaways. An unmatched contact is couldn't tell, because privacy settings can hide it. Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Telegram](https://telegram.org) | `telegram` | Code (sign-in step) | Name, username, user ID, last seen, premium, verified | contacts.resolvePhone with the operator's session (a t.me/+number link); only accounts that let everybody find them by number answer, so no answer is couldn't tell |
+| [Voxer](https://voxer.com) | `voxer` | Code (sign-in step) | Name, username, picture, user ID | With your Voxer session: the profile behind a number, from Voxer's people search |
 | [BabeChat (Eleven)](https://babechat.ai) | `babechat` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [HMU](https://hmu.co) | `hmu` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Lovie](https://lovie.co) | `lovie` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -52,7 +53,10 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [Clearflow](https://clearflow.health) | `clearflow` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Doctonica](https://doctonica.com) | `doctonica` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Doctronic](https://doctronic.ai) | `doctronic` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [European Wax Center](https://waxcenter.com) | `european_wax_center` | Sign-in step | Username, Matches, Has password, Suspended, Locked | Public booking-account lookup by phone; username (often an email) and account flags. No session or API key to supply; the site issues an anonymous token automatically; only numbers from US, CA |
 | [Femometer](https://femometer.com) | `femometer` | Sign-in step | User ID, Server |  |
+| [FitOn](https://fitonapp.com) | `fiton` | Code (sign-in step) | Username, picture, city, birthday, gender, FitOn ID | Phone contact sync using your FitOn session. No match is couldn't tell; contact discovery can be disabled. The owner may see the session's account suggested |
+| [Hand & Stone](https://handandstone.com) | `handandstone` | Sign-in step | Username, Matches, Has password, Suspended, Locked | Public booking-account lookup by phone; username (often an email) and account flags. No session or API key to supply; the site issues an anonymous token automatically; only numbers from US, CA |
 | [Liquid Gold](https://safemomma.org) | `liquid` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Magicare.AI](https://exponentialcare.ai) | `magicareai` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Maisha Health](https://maishahealth.dev) | `maishahealth` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -66,6 +70,7 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [CalCPA](https://calcpa.org) | `calcpa` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Cappelen Damm](https://cappelendamm.no) | `cappelendamm` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [CV95](https://cv95.eu) | `cv95` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Duolingo](https://duolingo.com) | `duolingo` | Code (sign-in step) | Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID | Phone contact sync using the shared Duolingo session pool and optional auto-create. No match is couldn't tell; contact discovery can be disabled. The owner may see the session's account suggested |
 | [IES Training](https://intuitenterprisesuitetraining.com) | `iestraining` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [NoteNudge](https://notenudge.com) | `notenudge` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Synthia Research](https://synthiaresearch.com) | `synthiaresearch` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -81,6 +86,7 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [Askespresso](https://askespresso.com) | `askespresso` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Authentichain](https://authentichain.io) | `authentichain` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [azzi.digital](https://azzi.digital) | `azzidigital` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Baidu](https://baidu.com) | `baidu` | Sign-up form | Registered or not | only numbers from CN |
 | [Blanc](https://blanc.design) | `blanc` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [botBrains Platform](https://botbrains.io) | `botbrains` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [CarboNet](https://carbonet.app) | `carbonet` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -197,6 +203,7 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
 | [Gimme Delivery](https://gimmedelivery.com) | `gimmedelivery` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Islamic Greeting Cards](https://islamicgreetingcards.store) | `islamicgreetingcards` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Lidl](https://lidl.com) | `lidl` | Code (recovery options (send-free)) | Email/phone hints, available sign-in methods | Lidl ID sign-in-method lookup only, using the German storefront client; no code is requested. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; availability can depend on the proxy's region |
 | [Muse](https://usemuse.app) | `usemuse` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Netlaces](https://netlaces.com) | `netlaces` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [OrthoVendor](https://orthovendors.com) | `orthovendor` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -214,9 +221,12 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [ArtistHut](https://artisthut.io) | `artisthut` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [CollabKeep](https://collabkeep.com) | `collabkeep` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Devent](https://devent.live) | `devent` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Facebook](https://facebook.com) | `facebook` | Code (recovery options (send-free)) | Name, picture, number of matching accounts | Anonymous account search only. No recovery link is opened or delivery option selected; no code is requested. Hidden profiles can limit the details returned |
 | [Fred](https://fredapp.com) | `fredapp` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Heckler](https://heckler.com) | `heckler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Holler](https://holler.com) | `holler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [OK.ru](https://ok.ru) | `okru` | Code (recovery options (send-free)) | Masked name, phone/email hints, age, join date when available | Anonymous account search and recovery-options page only; no code or password attempt. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; a proxy is needed where OK.ru is blocked |
+| [Snapchat](https://snapchat.com) | `snapchat` | Code (sign-in step) | Registered or not, from an explicit password challenge or account-not-found response | Headless browser runs Snapchat's own CAPTCHA flow. Only one identifier lookup and up to two native CAPTCHA answers; final response withheld before password/OTP actions. Runs directly and serially; never automatically self-tested |
 | [State of Everything](https://stateofeverything.uk) | `stateofeverything` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Willow Stories](https://willow-stories.com) | `willowstories` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Arlington Gem & Mineral Club](https://agmc57.club) | `arlington` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -231,7 +241,7 @@ The Phone accounts module (`/phone-accounts`) asks 262 sites whether a phone num
 | [Trackedlifts](https://trackedlifts.shop) | `trackedlifts` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Cleavr](https://cleavr.com) | `cleavr` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Parsel](https://parsel.app) | `parsel` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
-| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Phone sign-in IDs in South Korea, India and China only, not security-only numbers; recovery options only, no account-verification code or reset; handles one additional interactive CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); skipped without it and never automatically self-tested |
+| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Phone sign-in IDs in South Korea, India and China only, not security-only numbers; recovery options only, no account-verification code or reset; free browser modes use local audio solving and up to three saved proxy sessions, with no direct fallback when proxies are saved. Headed mode needs a display on the app host; paid mode needs an API key and up to three billed tasks. No automatic provider fallback or guaranteed success rate; never automatically self-tested |
 | [Stanley](https://getstanley.ai) | `getstanley` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Verisoul](https://verisoul.ai) | `verisoul` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Depot Center](https://depot.center) | `depot` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

@@ -1,4 +1,9 @@
-"""Samsung's identifier and masked-phone options, without sending account verification.
+"""Samsung's paid HTTP provider, used only when explicitly selected in Settings.
+
+services.samsung_solver chooses this or one of the free browser modes. This
+provider is never an automatic fallback from a free mode.
+
+Samsung's identifier and masked-phone options, without sending account verification.
 
 The operator's captured flow is described in TODO_next.md, section 7.3. Rechecked
 against Samsung's public IAM scripts on 2026-12-19: /account validates an ID;

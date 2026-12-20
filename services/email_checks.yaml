@@ -91,6 +91,55 @@
 # copyright Kaif) and holehe; each was tried live and written again here.
 
 checks:
+  # The current Archive signup input uses op=check. Account creation is a
+  # different operation, and is never submitted. A server-issued CSRF token
+  # and its cookie are obtained together first.
+  - id: internetarchive
+    name: Internet Archive
+    site: archive.org
+    category: community
+    method: signup
+    tokens:
+      csrf:
+        url: https://archive.org/services/csrf-token
+        json: value.token
+    request:
+      method: POST
+      url: https://archive.org/services/account/signup/
+      json: {op: check, field: username, value: "{email}", t: "{csrf}"}
+      headers:
+        X-CSRF-Token: "{csrf}"
+        Origin: https://archive.org
+        Referer: https://archive.org/signup
+    cannot_create: Only the field-validation operation op=check is sent; no signup operation or password is submitted.
+    registered:
+      status: 400
+      all:
+        - {json: success, equals: false}
+        - {json: error, contains: "(or an alias) is already taken."}
+    not_registered: {status: 200, json: success, equals: true}
+    reason: error
+    note: Checks an email or alias only; unsupported email providers remain couldn't tell.
+    known: [info@archive.org]
+
+  # Read-only email availability used by the current Kahoot auth client. The
+  # identifier is a header, not a login/password or email-verification request.
+  - id: kahoot
+    name: Kahoot!
+    site: kahoot.com
+    category: learning
+    method: signup
+    request:
+      method: GET
+      url: https://create.kahoot.it/rest/users/emailavailable
+      headers:
+        X-Kahoot-User-Identifier: "{email}"
+        Accept: application/json
+        Referer: https://create.kahoot.it/auth/register
+    registered: {status: 200, json: isEmailAvailable, equals: false}
+    not_registered: {status: 200, json: isEmailAvailable, equals: true}
+    known: [test@gmail.com]
+
   - id: spotify
     name: Spotify
     site: spotify.com
@@ -1152,6 +1201,130 @@ checks:
     category: shopping
     vtex: www.whirlpool.fr
     known: [test@test.com]
+  # More VTEX stores (2026-12-19): stores urlscan.io saw loading VTEX's assets, each with a throwaway
+  # buyer on file (a made-up address there has no profile)
+  - {id: marykay_br, name: "Mary Kay Brasil", site: marykay.com.br, category: shopping, vtex: loja.marykay.com.br, known: [teste@teste.com]}
+  - {id: positivo, name: "Positivo Tecnologia", site: meupositivo.com.br, category: shopping, vtex: loja.meupositivo.com.br, known: [teste@teste.com]}
+  - {id: mash, name: "Mash", site: mash.com.br, category: shopping, vtex: secure.mash.com.br, known: [teste@gmail.com]}
+  - {id: alobebe, name: "Alô Bebê", site: alobebe.com.br, category: shopping, vtex: www.alobebe.com.br, known: [teste@gmail.com]}
+  - {id: interdental, name: "Interdental", site: lojainterdental.com.br, category: health, vtex: secure.lojainterdental.com.br, known: [teste@teste.com]}
+  - {id: dohler, name: "Döhler", site: dohler.com.br, category: shopping, vtex: www.dohler.com.br, known: [teste@teste.com]}
+  - {id: dunnesstores, name: "Dunnes Stores", site: dunnesstores.com, category: shopping, vtex: www.dunnesstores.com, known: [teste@teste.com]}
+  - {id: audiomusica, name: "Audiomusica", site: audiomusica.com, category: shopping, vtex: www.audiomusica.com, known: [test@gmail.com]}
+  - {id: avinka, name: "Avinka", site: avinkadelivery.com, category: food, vtex: www.avinkadelivery.com, known: [test@gmail.com]}
+  - {id: hinode, name: "Hinode", site: hinode.com.br, category: shopping, vtex: www.hinode.com.br, known: [teste@gmail.com]}
+  - {id: liz, name: "Liz", site: liz.com.br, category: shopping, vtex: www.liz.com.br, known: [teste@gmail.com]}
+  - {id: gamaitaly, name: "GA.MA Italy", site: gamaitaly.com.br, category: shopping, vtex: www.gamaitaly.com.br, known: [teste@teste.com]}
+  - {id: malwee, name: "Malwee", site: malwee.com.br, category: shopping, vtex: www.malwee.com.br, known: [teste@gmail.com]}
+  - {id: leatherlabs, name: "Leather Labs", site: leatherlabs.com, category: shopping, vtex: www.leatherlabs.com, known: [teste@teste.com.br]}
+  - {id: pensedentrodacaixa, name: "Pense Dentro da Caixa", site: pensedentrodacaixa.com.br, category: shopping, vtex: www.pensedentrodacaixa.com.br, known: [teste@gmail.com]}
+  - {id: philco, name: "Philco", site: philco.com.br, category: shopping, vtex: www.philco.com.br, known: [teste@gmail.com]}
+  - {id: mservice, name: "M.Service", site: mservice.com.br, category: shopping, vtex: www.mservice.com.br, known: [teste@teste.com.br]}
+  - {id: skelt, name: "Skelt", site: skelt.com.br, category: shopping, vtex: www.skelt.com.br, known: [teste@teste.com]}
+  - {id: petitejolie, name: "Petite Jolie", site: petitejolie.com.br, category: shopping, vtex: www.petitejolie.com.br, known: [teste@gmail.com]}
+  - {id: tena_br, name: "TENA Brasil", site: tena.com.br, category: health, vtex: www.tena.com.br, known: [teste@gmail.com]}
+  - {id: underarmour_br, name: "Under Armour Brasil", site: underarmour.com.br, category: shopping, vtex: www.underarmour.com.br, known: [teste@teste.com]}
+  - {id: vivara, name: "Vivara", site: vivara.com.br, category: shopping, vtex: www.vivara.com.br, known: [teste@gmail.com]}
+  - {id: tiendariver, name: "Tienda River (River Plate)", site: tiendariver.com, category: shopping, vtex: www.tiendariver.com, known: [test@gmail.com]}
+  - {id: varanda, name: "Varanda", site: varanda.com.br, category: shopping, vtex: www.varanda.com.br, known: [teste@gmail.com]}
+  - {id: chillibeans, name: "Chilli Beans", site: chillibeans.com.br, category: shopping, vtex: loja.chillibeans.com.br, known: [teste@gmail.com]}
+  - {id: wella_br, name: "Wella Brasil", site: wella.com.br, category: shopping, vtex: loja.wella.com.br, known: [test@test.com]}
+  - {id: iviteb, name: "Iviteb", site: iviteb.com, category: shopping, vtex: secure.shop.iviteb.com, known: [test@test.com]}
+  - {id: auteco, name: "Auteco", site: auteco.com.co, category: shopping, vtex: www.auteco.com.co, known: [teste@gmail.com]}
+  - {id: bemol, name: "Bemol", site: bemol.com.br, category: shopping, vtex: www.bemol.com.br, known: [teste@gmail.com]}
+  - {id: calvinklein_br, name: "Calvin Klein Brasil", site: calvinklein.com.br, category: shopping, vtex: www.calvinklein.com.br, known: [teste@gmail.com]}
+  - {id: authen, name: "Authen", site: authen.com.br, category: shopping, vtex: www.authen.com.br, known: [teste@teste.com]}
+  - {id: fastshop, name: "Fast Shop", site: fastshop.com.br, category: shopping, vtex: site.fastshop.com.br, known: [teste@teste.com.br]}
+  - {id: consul, name: "Consul", site: consul.com.br, category: shopping, vtex: www.consul.com.br, known: [teste@gmail.com]}
+  - {id: constance, name: "Constance", site: constance.com.br, category: shopping, vtex: www.constance.com.br, known: [teste@teste.com]}
+  - {id: cartier_mx, name: "Cartier México", site: cartier.mx, category: shopping, vtex: www.cartier.mx, known: [test@test.com]}
+  - {id: institutouniversal, name: "Instituto Universal Brasileiro", site: institutouniversal.com.br, category: learning, vtex: www.institutouniversal.com.br, known: [teste@gmail.com]}
+  - {id: baraodistribuidor, name: "Barão Distribuidor", site: baraodistribuidor.com.br, category: shopping, vtex: www.baraodistribuidor.com.br, known: [teste@teste.com.br]}
+  - {id: lego_br, name: "LEGO Brasil", site: lego.com.br, category: shopping, vtex: www.lego.com.br, known: [teste@gmail.com]}
+  - {id: metro_pe, name: "Metro (Perú)", site: metro.pe, category: food, vtex: www.metro.pe, known: [teste@gmail.com]}
+  - {id: lojastorra, name: "Lojas Torra", site: lojastorra.com.br, category: shopping, vtex: www.lojastorra.com.br, known: [teste@teste.com]}
+  - {id: motorola_in, name: "Motorola India", site: motorola.in, category: shopping, vtex: www.motorola.in, known: [teste@gmail.com]}
+  - {id: precopopular, name: "Preço Popular", site: precopopular.com.br, category: health, vtex: www.precopopular.com.br, known: [teste@gmail.com]}
+  - {id: santalolla, name: "Santa Lolla", site: santalolla.com.br, category: shopping, vtex: www.santalolla.com.br, known: [teste@gmail.com]}
+  - {id: olympikus, name: "Olympikus", site: olympikus.com.br, category: shopping, vtex: www.olympikus.com.br, known: [teste@teste.com]}
+  - {id: shopclub, name: "ShopClub", site: shopclub.com.br, category: shopping, vtex: www.shopclub.com.br, known: [teste@gmail.com]}
+  - {id: umbro_br, name: "Umbro Brasil", site: umbro.com.br, category: shopping, vtex: www.umbro.com.br, known: [teste@gmail.com]}
+  - {id: oncity, name: "OnCity", site: oncity.com, category: shopping, vtex: www.oncity.com, known: [test@gmail.com]}
+  - {id: walmart_gt, name: "Walmart Guatemala", site: walmart.com.gt, category: shopping, vtex: www.walmart.com.gt, known: [test@test.com]}
+  - {id: walmart_cr, name: "Walmart Costa Rica", site: walmart.co.cr, category: shopping, vtex: www.walmart.co.cr, known: [test@test.com]}
+  - {id: andrea_mx, name: "Andrea", site: andrea.com, category: shopping, vtex: mx.andrea.com, known: [test@test.com]}
+  - {id: medicinalnaweb, name: "Medicinal na Web", site: medicinalnaweb.com.br, category: health, vtex: secure.medicinalnaweb.com.br, known: [teste@teste.com]}
+  - {id: agaval, name: "Agaval", site: agaval.com, category: shopping, vtex: www.agaval.com, known: [test@test.com]}
+  - {id: brastemp, name: "Brastemp", site: brastemp.com.br, category: shopping, vtex: www.brastemp.com.br, known: [teste@gmail.com]}
+  - {id: epocacosmeticos, name: "Época Cosméticos", site: epocacosmeticos.com.br, category: shopping, vtex: www.epocacosmeticos.com.br, known: [teste@gmail.com]}
+  - {id: drogal, name: "Drogal", site: drogal.com.br, category: health, vtex: www.drogal.com.br, known: [teste@teste.com]}
+  - {id: elmundodeljuguete, name: "El Mundo del Juguete", site: elmundodeljuguete.com.ar, category: shopping, vtex: www.elmundodeljuguete.com.ar, known: [test@test.com]}
+  - {id: libresse_br, name: "Libresse Brasil", site: libresse.com.br, category: health, vtex: www.libresse.com.br, known: [teste@teste.com]}
+  - {id: marinbrasil, name: "Marin Brasil", site: marinbrasil.com.br, category: shopping, vtex: www.marinbrasil.com.br, known: [teste@teste.com]}
+  - {id: makro_pe, name: "Makro Perú", site: plazavea.com.pe, category: food, vtex: www.makro.plazavea.com.pe, known: [test@test.com]}
+  - {id: motorola_br, name: "Motorola Brasil", site: motorola.com.br, category: shopping, vtex: www.motorola.com.br, known: [teste@gmail.com]}
+  - {id: morana, name: "Morana", site: morana.com.br, category: shopping, vtex: www.morana.com.br, known: [teste@gmail.com]}
+  - {id: rasco, name: "Rasco", site: rasco.com.br, category: shopping, vtex: www.rasco.com.br, known: [teste@gmail.com]}
+  - {id: shoppingdoscosmeticos, name: "Shopping dos Cosméticos", site: shoppingdoscosmeticos.com.br, category: shopping, vtex: www.shoppingdoscosmeticos.com.br, known: [teste@teste.com]}
+  - {id: tugo, name: "Tugó", site: tugo.co, category: shopping, vtex: www.tugo.co, known: [test@test.com]}
+  - {id: casaferretera, name: "Casa Ferretera", site: casaferretera.com, category: shopping, vtex: www.casaferretera.com, known: [test@test.com]}
+  - {id: batistella, name: "Calzados Batistella", site: calzadosbatistella.com.ar, category: shopping, vtex: www.calzadosbatistella.com.ar, known: [test@gmail.com]}
+  - {id: bretas, name: "Bretas", site: bretas.com.br, category: food, vtex: www.bretas.com.br, known: [teste@teste.com.br]}
+  - {id: elbalcon, name: "El Balcón", site: elbalcon.com, category: shopping, vtex: www.elbalcon.com, known: [test@test.com]}
+  - {id: estuardosanchez, name: "Estuardo Sánchez", site: estuardosanchez.com, category: shopping, vtex: www.estuardosanchez.com, known: [test@test.com]}
+  - {id: lojasantoantonio, name: "Loja Santo Antônio", site: lojasantoantonio.com.br, category: shopping, vtex: www.lojasantoantonio.com.br, known: [teste@teste.com]}
+  - {id: forli, name: "Forli", site: forli.com.pe, category: shopping, vtex: www.forli.com.pe, known: [test@gmail.com]}
+  - {id: lojasmm, name: "Lojas MM", site: lojasmm.com, category: shopping, vtex: www.lojasmm.com, known: [teste@teste.com]}
+  - {id: oechsle, name: "Oechsle", site: oechsle.pe, category: shopping, vtex: www.oechsle.pe, known: [teste@teste.com]}
+  - {id: tudoqueeuamo, name: "Tudo que eu amo", site: tudoqueeuamo.com.br, category: shopping, vtex: www.tudoqueeuamo.com.br, known: [teste@gmail.com]}
+  - {id: bauducco, name: "Bauducco", site: bauducco.com.br, category: food, vtex: secure.bauducco.com.br, known: [teste@gmail.com]}
+  - {id: viasono, name: "Viasono", site: viasono.com.ar, category: shopping, vtex: www.viasono.com.ar, known: [test@gmail.com]}
+  - {id: amobeleza, name: "Amo Beleza", site: amobeleza.com.br, category: shopping, vtex: www.amobeleza.com.br, known: [teste@gmail.com]}
+  - {id: chevignon, name: "Chevignon", site: chevignon.com.co, category: shopping, vtex: www.chevignon.com.co, known: [teste@teste.com]}
+  - {id: ligaretro, name: "Liga Retrô", site: ligaretro.com.br, category: shopping, vtex: secure.ligaretro.com.br, known: [teste@teste.com.br]}
+  - {id: decanter, name: "Decanter", site: decanter.com.br, category: food, vtex: www.decanter.com.br, known: [teste@gmail.com]}
+  - {id: plazavea, name: "Plaza Vea", site: plazavea.com.pe, category: food, vtex: www.plazavea.com.pe, known: [test@test.com]}
+  - {id: neeche, name: "Neeche", site: neeche.com.br, category: shopping, vtex: www.neeche.com.br, known: [teste@gmail.com]}
+  - {id: newsport, name: "Newsport", site: newsport.com.ar, category: shopping, vtex: www.newsport.com.ar, known: [test@test.com]}
+  - {id: spicy, name: "Spicy", site: spicy.com.br, category: shopping, vtex: www.spicy.com.br, known: [teste@gmail.com]}
+  - {id: webcontinental, name: "WebContinental", site: webcontinental.com.br, category: shopping, vtex: www.webcontinental.com.br, known: [teste@gmail.com]}
+  - {id: walita, name: "Walita", site: walita.com.br, category: shopping, vtex: www.walita.com.br, known: [teste@gmail.com]}
+  - {id: vans_mx, name: "Vans México", site: vans.mx, category: shopping, vtex: www.vans.mx, known: [test@test.com]}
+  - {id: crocs_br, name: "Crocs Brasil", site: crocs.com.br, category: shopping, vtex: www.crocs.com.br, known: [teste@gmail.com]}
+  - {id: farmaciaindiana, name: "Farmácia Indiana", site: farmaciaindiana.com.br, category: health, vtex: www.farmaciaindiana.com.br, known: [teste@teste.com]}
+  - {id: gbarbosa, name: "GBarbosa", site: gbarbosa.com.br, category: food, vtex: www.gbarbosa.com.br, known: [teste@teste.com]}
+  - {id: hardcorefootwear, name: "Hardcore Footwear", site: hardcorefootwear.com.br, category: shopping, vtex: www.hardcorefootwear.com.br, known: [teste@teste.com]}
+  - {id: martinsfontes, name: "Martins Fontes Paulista", site: martinsfontespaulista.com.br, category: shopping, vtex: www.martinsfontespaulista.com.br, known: [teste@gmail.com]}
+  - {id: lacolonia, name: "La Colonia", site: lacolonia.com, category: food, vtex: www.lacolonia.com, known: [test@test.com]}
+  - {id: mobo, name: "Mobo", site: mobo.com.mx, category: shopping, vtex: www.mobo.com.mx, known: [test@test.com]}
+  - {id: sporting_ar, name: "Sporting", site: sporting.com.ar, category: shopping, vtex: www.sporting.com.ar, known: [teste@teste.com]}
+  - {id: telhanorte, name: "Telhanorte", site: telhanorte.com.br, category: shopping, vtex: www.telhanorte.com.br, known: [teste@gmail.com]}
+  - {id: petdoginbox, name: "Pet Dog in Box", site: petdoginbox.com.br, category: shopping, vtex: www.petdoginbox.com.br, known: [teste@teste.com.br]}
+  - {id: usaflex, name: "Usaflex", site: usaflex.com.br, category: shopping, vtex: www.usaflex.com.br, known: [teste@gmail.com]}
+  - {id: todomoda_br, name: "Todo Moda", site: todomoda.com, category: shopping, vtex: br.todomoda.com, known: [teste@gmail.com]}
+  - {id: ofitexto, name: "Oficina de Textos", site: ofitexto.com.br, category: shopping, vtex: www.ofitexto.com.br, known: [teste@gmail.com]}
+  - {id: cobasi, name: "Cobasi", site: cobasi.com.br, category: shopping, vtex: www.cobasi.com.br, known: [teste@gmail.com]}
+  - {id: oldnavy_mx, name: "Old Navy México", site: oldnavy.mx, category: shopping, vtex: www.oldnavy.mx, known: [test@test.com]}
+  - {id: marti, name: "Marti", site: marti.mx, category: shopping, vtex: www.marti.mx, known: [teste@gmail.com]}
+  - {id: branco, name: "Branco", site: branco.casa, category: shopping, vtex: secure.branco.casa, known: [teste@gmail.com]}
+  - {id: bagaggio, name: "Bagaggio", site: bagaggio.com.br, category: shopping, vtex: secure.bagaggio.com.br, known: [teste@gmail.com]}
+  - {id: douxstore, name: "Doux Store", site: douxstore.com, category: shopping, vtex: secure.douxstore.com, known: [teste@gmail.com]}
+  - {id: decathlon_br, name: "Decathlon Brasil", site: decathlon.com.br, category: sport, vtex: secure.decathlon.com.br, known: [teste@teste.com]}
+  - {id: drim, name: "Drim", site: drim.es, category: shopping, vtex: secure.drim.es, known: [test@test.com]}
+  - {id: eurorelogios, name: "Euro Relógios", site: eurorelogios.com.br, category: shopping, vtex: secure.eurorelogios.com.br, known: [teste@teste.com]}
+  - {id: mercafe, name: "Mercafé", site: mercafe.com.br, category: food, vtex: secure.mercafe.com.br, known: [teste@gmail.com]}
+  - {id: gigatron, name: "Gigatron", site: gigatron.rs, category: shopping, vtex: secure.gigatron.rs, known: [test@gmail.com]}
+  - {id: minipreco, name: "Minipreço", site: minipreco.com.br, category: food, vtex: secure.minipreco.com.br, known: [teste@teste.com.br]}
+  - {id: pcbox, name: "PC Box", site: pcbox.com, category: shopping, vtex: secure.pcbox.com, known: [test@test.com]}
+  - {id: miess, name: "Miess", site: miess.com.br, category: shopping, vtex: secure.miess.com.br, known: [teste@teste.com.br]}
+  - {id: zanotti, name: "Zanotti Refrigeração", site: zanottirefrigeracao.com.br, category: shopping, vtex: secure.zanottirefrigeracao.com.br, known: [teste@teste.com]}
+  - {id: vizcaya, name: "Vizcaya", site: vizcaya.com.br, category: shopping, vtex: secure.vizcaya.com.br, known: [teste@teste.com]}
+  - {id: todolivro, name: "Todolivro", site: todolivro.com.br, category: shopping, vtex: secure.todolivro.com.br, known: [teste@teste.com.br]}
+  - {id: lilibag, name: "Lilibag", site: lilibag.com.br, category: shopping, vtex: www.lilibag.com.br, known: [teste@gmail.com]}
+  # Asked on the store's VTEX account host (<account>.vtexcommercestable.com.br) when its own domain is
+  # behind a bot wall: the same checkout API, answered by VTEX directly (Carrefour's food store shares it)
+  - {id: carrefour_br, name: "Carrefour Brasil", site: carrefour.com.br, category: shopping, vtex: carrefourbr.vtexcommercestable.com.br, known: [teste@gmail.com]}
+  - {id: paguemenos, name: "Pague Menos", site: paguemenos.com.br, category: health, vtex: www.paguemenos.com.br, known: [teste@gmail.com]}
   # Yandex ID's sign-in first step (multistep_start): it opens a sign-in track and names how the
   # account signs in; codes and pushes are later, separate calls. An outside address is found when
   # it signs in to a Yandex account (a "lite" account); no throwaway is: confirmed with a known login.
@@ -1709,11 +1882,6 @@ checks:
     category: dating
     firebase: {key: AIzaSyCsyxwwMvs6AlhW1U3gDk3Jdxvlsqfo6w0, page: 'https://boo.world/'}
     known: [test@test.com]
-  - id: wps
-    name: WPS
-    site: wps.com
-    category: work
-    firebase: {key: AIzaSyDokOCPwvKt8jQ8a9MOJEbFlTHgn-JGVyI, page: 'https://wps.com/'}
   # Found by the overnight domain/APK scan (December 2026), each confirmed with a throwaway address
   - id: magic
     name: Magic
@@ -5554,21 +5722,11 @@ checks:
     site: truecontact.me
     category: communication
     firebase: {key: AIzaSyAkg_ZF1SI4Viq_A8RHNPj92ygs3afNM-k, page: 'http://localhost', headers: false}
-  - id: mysms
-    name: mysms
-    site: mysms.com
-    category: communication
-    firebase: {key: AIzaSyAY_Tyni0EI_RqnOca7K22ODZhA45y_CtM, page: 'http://localhost', headers: false}
   - id: wephone
     name: WePhone
     site: wephoneapp.com
     category: communication
     firebase: {key: AIzaSyBCruhFJnOaXvgmu5_qy9Rci5MSCfvcpNk, page: 'http://localhost', headers: false}
-  - id: whoscall
-    name: Whoscall
-    site: whoscall.com
-    category: communication
-    firebase: {key: AIzaSyBhzb4Xt4z-rZM2VoVEGZY8wGaXwf-X928, page: 'http://localhost', headers: false}
   - id: privatesmsbox
     name: Private SMS Box
     site: privatesmsbox.com
@@ -5649,6 +5807,16 @@ checks:
     category: osint
     firebase: {key: AIzaSyCX9ru6j70PX2My1Eq6Q1zoMAhuTdXlzSw, page: 'https://app.cybrary.it/'}
     known: [test@gmail.com]
+  # Firebase projects the hunt found open but couldn't confirm with a throwaway (2026-12-19): a role
+  # address at the site's own domain is registered there, a made-up one is not
+  - {id: mytvsuper, name: myTV SUPER, site: mytvsuper.com, category: entertainment, firebase: {key: AIzaSyCIu2r8Mm901vVfoI1Je_tjfR1CPRHRgrw, page: "https://mytvsuper.com/"}, known: [test@mytvsuper.com]}
+  - {id: thequint, name: The Quint, site: thequint.com, category: news, firebase: {key: AIzaSyCbvrs0ffCdn6jKt-ZUFLTxwAn59pKgiNM, page: "https://thequint.com/"}, known: [test@thequint.com]}
+  - {id: mmm_page, name: mmm.page, site: mmm.page, category: tech, firebase: {key: AIzaSyBeKXrsx_3bhi3Q-vz8PBIm7zRCsRox3r4, page: "https://mmm.page/"}, known: [test@mmm.page]}
+  - {id: ofuse, name: OFUSE, site: ofuse.me, category: social, firebase: {key: AIzaSyBseH8Y3zK6WOouZ1T1nc1dHck_HfC1odQ, page: "https://ofuse.me/"}, known: [contact@ofuse.me]}
+  - {id: shuru, name: Shuru, site: shuru.co.in, category: social, firebase: {key: AIzaSyCEceBbKlPIwAPkcX1Bicv_LeZRIG4y6P0, page: "https://shuru.co.in/"}, known: [info@shuru.co.in]}
+  # confirmed by the hunt with a throwaway (2026-12-11) but never added
+  - {id: lner, name: LNER, site: lner.co.uk, category: travel, firebase: {key: AIzaSyBqpbhh-qXoJu1sRj7GlcML9Yk1frR1iEc, page: "https://www.lner.co.uk/"}, known: [test@gmail.com]}
+  - {id: mifarma, name: Mifarma, site: mifarma.com.pe, category: health, firebase: {key: AIzaSyA7K7vbfVA-ga6F_w-tZQOIdGxS4O4AuTE, page: "https://www.mifarma.com.pe/"}, known: [test@gmail.com]}
   # Clerk instances that name a missing account (form_identifier_not_found), so they can tell; no
   # throwaway or role address is registered in any of them, so they have no self-test address
   - id: sherlockeye
@@ -5696,6 +5864,456 @@ checks:
       - {json: "errors[0].code", equals: form_identifier_not_found}
       - {status: 403, json: "errors[0].code", equals: not_allowed_access}
     known: [test@example.com]
+  # Clerk sites from the full urlscan.io clerk.* sweep (2026-12-19): email is a first factor, a made-up
+  # address is form_identifier_not_found, and a throwaway or a role address at the site's own domain is
+  # a user (a made-up one at that domain is not); dev, staging and test instances left out
+  - {id: abarva, name: abarva, site: abarva.ai, category: tech, clerk: clerk.abarva.ai, known: [admin@abarva.ai]}
+  - {id: abc_apply, name: ABC Apply, site: abchomecare.org, category: health, clerk: clerk.abchomecare.org, known: [info@abchomecare.org]}
+  - {id: acceltra_ops, name: acceltra-ops, site: acceltradigital.com, category: other, clerk: clerk.acceltradigital.com, known: [sales@acceltradigital.com]}
+  - {id: ceendesis_accounting, name: Ceendesis Accounting, site: ceendesis.com, category: finance, clerk: {host: clerk.accounting.ceendesis.com, origin: "https://accounting.ceendesis.com"}, known: [info@ceendesis.com]}
+  - {id: accounting_wise, name: Accounting Wise, site: accountingwise.app, category: finance, clerk: clerk.accountingwise.app, known: [test@example.com]}
+  - {id: accounts_draft, name: Accounts Draft, site: accountsdraft.com, category: other, clerk: clerk.accountsdraft.com, known: [test@test.com]}
+  - {id: account_thread, name: Account Thread, site: accountthread.com, category: other, clerk: clerk.accountthread.com, known: [contact@accountthread.com]}
+  - {id: adlass, name: adlass, site: adlass.io, category: other, clerk: clerk.adlass.io, known: [admin@adlass.io]}
+  - {id: aegeanbot, name: Aegeanbot, site: aegeanbot.com, category: other, clerk: clerk.aegeanbot.com, known: [test@aegeanbot.com]}
+  - {id: adwhispr, name: AdWhispr, site: adwhispr.com, category: other, clerk: clerk.adwhispr.com, known: [hello@adwhispr.com]}
+  - {id: afterlid, name: Afterlid, site: afterlid.com, category: other, clerk: clerk.afterlid.com, known: [test@gmail.com]}
+  - {id: ahacreator, name: AhaCreator, site: ahacreator.com, category: other, clerk: clerk.ahacreator.com, known: [admin@ahacreator.com]}
+  - {id: ahr_construction, name: AHR Construction, site: ahrconstruction.pro, category: other, clerk: clerk.ahrconstruction.pro, known: [sales@ahrconstruction.pro]}
+  - {id: aidetect, name: AIDetect, site: aidetect.com, category: other, clerk: clerk.aidetect.com, known: [support@aidetect.com]}
+  - {id: aiio, name: aiio, site: aiio.de, category: other, clerk: clerk.aiio.de, known: [support@aiio.de]}
+  - {id: aimt, name: AiMT, site: aimarketingtechnology.com, category: shopping, clerk: clerk.aimarketingtechnology.com, known: [admin@aimarketingtechnology.com]}
+  - {id: aim, name: AIM, site: aimgroup.tech, category: other, clerk: clerk.aimgroup.tech, known: [test@test.com]}
+  - {id: airfairness, name: airfairness, site: airfairness.com, category: other, clerk: clerk.airfairness.com, known: [test@airfairness.com]}
+  - {id: aituber, name: AITuber, site: aituber.app, category: tech, clerk: clerk.aituber.app, known: [hello@aituber.app]}
+  - {id: alasprop, name: AlasProp, site: alasprop.com.ar, category: other, clerk: clerk.alasprop.com.ar, known: [admin@alasprop.com.ar]}
+  - {id: all_hot_wheels, name: All Hot Wheels, site: allhotwheels.com, category: other, clerk: clerk.allhotwheels.com, known: [admin@allhotwheels.com]}
+  - {id: habib_a_alkhridah_est, name: HABIB A. ALKHRIDAH EST., site: alkhridah.com, category: other, clerk: clerk.alkhridah.com, known: [info@alkhridah.com]}
+  - {id: allodia, name: Allodia, site: allodia.io, category: other, clerk: clerk.allodia.io, known: [support@allodia.io]}
+  - {id: session_analytics, name: session-analytics, site: llevant.ai, category: tech, clerk: {host: clerk.analytics.llevant.ai, origin: "https://analytics.llevant.ai"}, known: [admin@llevant.ai]}
+  - {id: anywhere_learning, name: Anywhere Learning, site: anywherelearning.co, category: learning, clerk: clerk.anywherelearning.co, known: [info@anywherelearning.co]}
+  - {id: shieldbill, name: ShieldBill, site: shieldbill.io, category: other, clerk: {host: clerk.app.shieldbill.io, origin: "https://app.shieldbill.io"}, known: [contact@shieldbill.io]}
+  - {id: architai, name: ArchitAI, site: architai.com, category: other, clerk: clerk.architai.com, known: [contact@architai.com]}
+  - {id: archivist_gallery, name: Archivist Gallery, site: archivistgallery.com, category: other, clerk: clerk.archivistgallery.com, known: [info@archivistgallery.com]}
+  - {id: arkopilot, name: Arkopilot, site: arkopilot.app, category: tech, clerk: clerk.arkopilot.app, known: [contact@arkopilot.app]}
+  - {id: assurance_ai, name: Assurance AI, site: assuranceaigroup.com, category: tech, clerk: clerk.assuranceaigroup.com, known: [test@assuranceaigroup.com]}
+  - {id: ata_travel, name: Ata Travel, site: atatravels.com, category: travel, clerk: clerk.atatravels.com, known: [info@atatravels.com]}
+  - {id: aurea_suite, name: Aurea Suite, site: aureasuite.ai, category: tech, clerk: clerk.aureasuite.ai, known: [hello@aureasuite.ai]}
+  - {id: authentikflow_io, name: authentikflow.io, site: authentikflow.io, category: other, clerk: clerk.authentikflow.io, known: [test@authentikflow.io]}
+  - {id: prism_workspace, name: PRISM Workspace, site: oktoberlab.com, category: other, clerk: {host: clerk.auth-prism.oktoberlab.com, origin: "https://auth-prism.oktoberlab.com"}, known: [info@oktoberlab.com]}
+  - {id: avec_amour_eshop, name: Avec Amour Eshop, site: avecamour.gr, category: shopping, clerk: clerk.avecamour.gr, known: [info@avecamour.gr]}
+  - {id: awajimaa_apps, name: Awajimaa Apps, site: awajimaa.com, category: other, clerk: clerk.awajimaa.com, known: [admin@awajimaa.com]}
+  - {id: barkyn_portugal, name: Barkyn Portugal, site: barkyn.com, category: other, clerk: clerk.barkyn.com, known: [test@barkyn.com]}
+  - {id: barkyn_espana, name: Barkyn España, site: barkyn.es, category: other, clerk: clerk.barkyn.es, known: [test@barkyn.es]}
+  - {id: bellatune, name: Bellatune, site: bellatune.com, category: other, clerk: clerk.bellatune.com, known: [test@bellatune.com]}
+  - {id: bebooking, name: BeBooking, site: bebooking.app, category: tech, clerk: clerk.bebooking.app, known: [support@bebooking.app]}
+  - {id: belli, name: Belli, site: belli.ai, category: tech, clerk: clerk.belli.ai, known: [info@belli.ai]}
+  - {id: benji_card, name: Benji Card, site: benjicard.com, category: other, clerk: clerk.benjicard.com, known: [support@benjicard.com]}
+  - {id: berryblox_production, name: berryblox-production, site: berryblox.com, category: other, clerk: clerk.berryblox.com, known: [contact@berryblox.com]}
+  - {id: bettermen_academy_team_hq, name: BetterMen Academy Team HQ, site: bettermen.io, category: learning, clerk: clerk.bettermen.io, known: [admin@bettermen.io]}
+  - {id: beyflo_com, name: beyflo.com, site: beyflo.com, category: other, clerk: clerk.beyflo.com, known: [test@beyflo.com]}
+  - {id: bike_club, name: Bike Club, site: bikeclub.de, category: other, clerk: clerk.bikeclub.de, known: [info@bikeclub.de]}
+  - {id: billrecon, name: BillRecon, site: billrecon.com, category: other, clerk: clerk.billrecon.com, known: [admin@billrecon.com]}
+  - {id: billroo, name: Billroo, site: billroo.com, category: other, clerk: clerk.billroo.com, known: [support@billroo.com]}
+  - {id: the_birches_health_platform, name: the Birches Health Platform, site: bircheshealth.com, category: health, clerk: clerk.bircheshealth.com, known: [test@bircheshealth.com]}
+  - {id: bite_the_menu, name: Bite The Menu, site: bitethemenu.com, category: other, clerk: clerk.bitethemenu.com, known: [hello@bitethemenu.com]}
+  - {id: bliqat, name: bliqat, site: bliqat.com, category: other, clerk: clerk.bliqat.com, known: [info@bliqat.com]}
+  - {id: bloombilt, name: Bloombilt, site: bloombilt.com, category: other, clerk: clerk.bloombilt.com, known: [support@bloombilt.com]}
+  - {id: boqo_ai, name: boqo.ai, site: boqo.ai, category: tech, clerk: clerk.boqo.ai, known: [test@boqo.ai]}
+  - {id: ndd_booking, name: NDD Booking, site: nodietdietitian.com, category: other, clerk: {host: clerk.booking.nodietdietitian.com, origin: "https://booking.nodietdietitian.com"}, known: [info@nodietdietitian.com]}
+  - {id: customer, name: Customer, site: booksafe.co.uk, category: other, clerk: clerk.booksafe.co.uk, known: [hello@booksafe.co.uk]}
+  - {id: scalepost_ai, name: ScalePost AI, site: scalepost.ai, category: tech, clerk: {host: clerk.bot.scalepost.ai, origin: "https://bot.scalepost.ai"}, known: [info@scalepost.ai]}
+  - {id: boxncase, name: BoxNCase, site: boxncase.com, category: other, clerk: clerk.boxncase.com, known: [support@boxncase.com]}
+  - {id: brd_golf, name: brd-golf, site: brdlabs.com, category: sport, clerk: clerk.brdlabs.com, known: [support@brdlabs.com]}
+  - {id: brunensis_biotechnology, name: Brunensis Biotechnology, site: brunensislabs.com, category: other, clerk: clerk.brunensislabs.com, known: [admin@brunensislabs.com]}
+  - {id: built_by_foundry_inc, name: Built by Foundry, Inc., site: builtbyfoundry.io, category: other, clerk: clerk.builtbyfoundry.io, known: [support@builtbyfoundry.io]}
+  - {id: caleida, name: Caleida, site: caleida.io, category: other, clerk: clerk.caleida.io, known: [admin@caleida.io]}
+  - {id: callsheet, name: Callsheet, site: callsheetpicks.com, category: other, clerk: clerk.callsheetpicks.com, known: [contact@callsheetpicks.com]}
+  - {id: cardhouse, name: cardhouse, site: cardhouse.live, category: other, clerk: clerk.cardhouse.live, known: [support@cardhouse.live]}
+  - {id: casaloop_accounts, name: casaloop-accounts, site: casaloop.ch, category: other, clerk: clerk.casaloop.ch, known: [info@casaloop.ch]}
+  - {id: cerebral_valley_platform, name: Cerebral Valley Platform, site: cerebralvalley.ai, category: tech, clerk: clerk.cerebralvalley.ai, known: [admin@cerebralvalley.ai]}
+  - {id: cert_verify, name: Cert-Verify, site: cert-verify.org, category: other, clerk: clerk.cert-verify.org, known: [admin@cert-verify.org]}
+  - {id: chase_the_arc, name: Chase The Arc, site: chasethearc.com, category: other, clerk: clerk.chasethearc.com, known: [admin@chasethearc.com]}
+  - {id: claimtrace, name: ClaimTrace, site: claimtrace.tech, category: other, clerk: clerk.claimtrace.tech, known: [test@claimtrace.tech]}
+  - {id: finz_claims, name: finz-claims, site: finzaiconsulting.com, category: other, clerk: {host: clerk.claims.finzaiconsulting.com, origin: "https://claims.finzaiconsulting.com"}, known: [info@finzaiconsulting.com]}
+  - {id: ctf_racing_investor_portal, name: CTF Racing Investor Portal, site: claimtofameracing.com, category: finance, clerk: clerk.claimtofameracing.com, known: [info@claimtofameracing.com]}
+  - {id: cleve, name: Cleve, site: cleve.ai, category: tech, clerk: clerk.cleve.ai, known: [test@cleve.ai]}
+  - {id: the_modern_stand, name: The Modern Stand, site: themodernstand.com, category: other, clerk: {host: clerk.clients.themodernstand.com, origin: "https://clients.themodernstand.com"}, known: [support@themodernstand.com]}
+  - {id: clientsynq, name: ClientSynq, site: clientsynq.com, category: other, clerk: clerk.clientsynq.com, known: [admin@clientsynq.com]}
+  - {id: cp_company, name: CP Company, site: clubparadiseac.com, category: other, clerk: clerk.clubparadiseac.com, known: [info@clubparadiseac.com]}
+  - {id: coastalcorridor_africa, name: coastalcorridor.africa, site: coastalcorridor.africa, category: other, clerk: clerk.coastalcorridor.africa, known: [admin@coastalcorridor.africa]}
+  - {id: commandra, name: Commandra, site: commandra.app, category: tech, clerk: clerk.commandra.app, known: [test@commandra.app]}
+  - {id: colorbooklabs, name: ColorBookLabs, site: colorbooklabs.com, category: other, clerk: clerk.colorbooklabs.com, known: [hello@colorbooklabs.com]}
+  - {id: neuralshipper, name: NeuralShipper, site: computemaritime.com, category: other, clerk: clerk.computemaritime.com, known: [support@computemaritime.com]}
+  - {id: confection_digitale, name: Confection Digitale, site: confection-digitale.fr, category: other, clerk: clerk.confection-digitale.fr, known: [contact@confection-digitale.fr]}
+  - {id: confirmaia, name: ConfirmaIA, site: confirmaia.com, category: other, clerk: clerk.confirmaia.com, known: [info@confirmaia.com]}
+  - {id: consolevariations, name: Consolevariations, site: consolevariations.com, category: other, clerk: clerk.consolevariations.com, known: [info@consolevariations.com]}
+  - {id: contaclt, name: ContaCLT, site: contaclt.com, category: other, clerk: clerk.contaclt.com, known: [support@contaclt.com]}
+  - {id: convopilot, name: ConvoPilot, site: convopilot.fyi, category: other, clerk: clerk.convopilot.fyi, known: [admin@convopilot.fyi]}
+  - {id: copyhero, name: CopyHero, site: copyhero.app, category: tech, clerk: clerk.copyhero.app, known: [info@copyhero.app]}
+  - {id: ifocus_core, name: iFocus Core, site: ifocusapp.co.uk, category: tech, clerk: {host: clerk.core.ifocusapp.co.uk, origin: "https://core.ifocusapp.co.uk"}, known: [support@ifocusapp.co.uk]}
+  - {id: corespine, name: Corespine, site: corespine.us, category: other, clerk: clerk.corespine.us, known: [hello@corespine.us]}
+  - {id: corporate_gift_experts, name: Corporate Gift Experts, site: corporategiftexperts.com, category: other, clerk: clerk.corporategiftexperts.com, known: [info@corporategiftexperts.com]}
+  - {id: coverpin, name: CoverPin, site: coverpin.com, category: other, clerk: clerk.coverpin.com, known: [support@coverpin.com]}
+  - {id: heaven_se_crm, name: Heaven-SE CRM, site: heavenseeds.us, category: work, clerk: {host: clerk.crm.heavenseeds.us, origin: "https://crm.heavenseeds.us"}, known: [admin@heavenseeds.us]}
+  - {id: cropboard, name: CropBoard, site: cropboard.studio, category: other, clerk: clerk.cropboard.studio, known: [contact@cropboard.studio]}
+  - {id: cura, name: Cura, site: cura.inc, category: other, clerk: clerk.cura.inc, known: [test@cura.inc]}
+  - {id: cureoscity, name: Cureoscity, site: cureoscity.com, category: other, clerk: clerk.cureoscity.com, known: [test@cureoscity.com]}
+  - {id: reachpilot_customers, name: ReachPilot Customers, site: zognitive.com, category: other, clerk: {host: clerk.customers.reachpilot.zognitive.com, origin: "https://customers.reachpilot.zognitive.com"}, known: [admin@zognitive.com]}
+  - {id: stayi_customers_admin, name: stayi Customers Admin, site: stay-mate.gr, category: other, clerk: {host: clerk.customers.stay-mate.gr, origin: "https://customers.stay-mate.gr"}, known: [info@stay-mate.gr]}
+  - {id: cveelo, name: Cveelo, site: cveelo.com, category: other, clerk: clerk.cveelo.com, known: [admin@cveelo.com]}
+  - {id: cyphr, name: Cyphr, site: cyphrai.com, category: other, clerk: clerk.cyphrai.com, known: [admin@cyphrai.com]}
+  - {id: dafi, name: DAFI, site: blueaxolotllabs.com, category: other, clerk: {host: clerk.dafi.service.blueaxolotllabs.com, origin: "https://dafi.service.blueaxolotllabs.com"}, known: [hello@blueaxolotllabs.com]}
+  - {id: dayweaver, name: Dayweaver, site: dayweaver.site, category: other, clerk: clerk.dayweaver.site, known: [support@dayweaver.site]}
+  - {id: employee_system, name: employee system, site: deepcart.io, category: other, clerk: clerk.deepcart.io, known: [info@deepcart.io]}
+  - {id: deepxl_console, name: DeepXL Console, site: deepxl.ai, category: tech, clerk: clerk.deepxl.ai, known: [hello@deepxl.ai]}
+  - {id: docverifai, name: DocVerifAI, site: docverifai.com, category: other, clerk: clerk.docverifai.com, known: [admin@docverifai.com]}
+  - {id: dohdar, name: DohDar, site: dohdar.com, category: other, clerk: clerk.dohdar.com, known: [support@dohdar.com]}
+  - {id: dolfino, name: Dolfino, site: dolfino.tv, category: other, clerk: clerk.dolfino.tv, known: [admin@dolfino.tv]}
+  - {id: domiu_data_studio, name: Domiu Data Studio, site: domiu.com, category: tech, clerk: clerk.domiu.com, known: [hello@domiu.com]}
+  - {id: drivebest, name: DriveBest, site: drivebest.app, category: tech, clerk: clerk.drivebest.app, known: [support@drivebest.app]}
+  - {id: dsplay, name: DSPLAY, site: dsplay.tv, category: other, clerk: clerk.dsplay.tv, known: [admin@dsplay.tv]}
+  - {id: dugoutdata, name: DugoutData, site: dugoutdata.co, category: tech, clerk: clerk.dugoutdata.co, known: [admin@dugoutdata.co]}
+  - {id: durable, name: Durable, site: durable.com, category: other, clerk: clerk.durable.com, known: [info@durable.com]}
+  - {id: dutch, name: Dutch, site: dutch.com, category: other, clerk: clerk.dutch.com, known: [test@dutch.com]}
+  - {id: dyogene, name: Dyogene, site: dyogene.ai, category: tech, clerk: clerk.dyogene.ai, known: [info@dyogene.ai]}
+  - {id: easy_belly, name: Easy Belly, site: easybelly.com, category: other, clerk: clerk.easybelly.com, known: [hello@easybelly.com]}
+  - {id: amazon_ebay_lister_vps, name: Amazon eBay Lister VPS, site: buy-it-now.co.uk, category: other, clerk: {host: clerk.ebaylister.buy-it-now.co.uk, origin: "https://ebaylister.buy-it-now.co.uk"}, known: [contact@buy-it-now.co.uk]}
+  - {id: efc_admin, name: EFC Admin, site: efc.nz, category: other, clerk: clerk.efc.nz, known: [admin@efc.nz]}
+  - {id: elevate_members, name: Elevate Members, site: elevatemembers.com, category: other, clerk: clerk.elevatemembers.com, known: [admin@elevatemembers.com]}
+  - {id: embedded_canvas, name: Embedded Canvas, site: embeddedcanvas.com, category: other, clerk: clerk.embeddedcanvas.com, known: [hello@embeddedcanvas.com]}
+  - {id: engyne, name: Engyne, site: engyne.space, category: other, clerk: clerk.engyne.space, known: [admin@engyne.space]}
+  - {id: energy_tracker, name: Energy Tracker, site: energy-tracker.nl, category: other, clerk: clerk.energy-tracker.nl, known: [info@energy-tracker.nl]}
+  - {id: e_ticketpro, name: e-ticketpro, site: e-ticketpro.com, category: other, clerk: clerk.e-ticketpro.com, known: [admin@e-ticketpro.com]}
+  - {id: evenroad_tms, name: evenroad TMS, site: evenroad.co, category: other, clerk: clerk.evenroad.co, known: [info@evenroad.co]}
+  - {id: pg, name: PG, site: exlaso.in, category: other, clerk: clerk.exlaso.in, known: [contact@exlaso.in]}
+  - {id: portal, name: Portal, site: fildelivery.com, category: other, clerk: clerk.fildelivery.com, known: [support@fildelivery.com]}
+  - {id: figurestudio_ai, name: FigureStudio.ai, site: figurestudio.ai, category: tech, clerk: clerk.figurestudio.ai, known: [contact@figurestudio.ai]}
+  - {id: fintechful, name: FinTechful, site: fintechful.com, category: other, clerk: clerk.fintechful.com, known: [info@fintechful.com]}
+  - {id: fitgap, name: FitGap, site: fitgap.app, category: tech, clerk: clerk.fitgap.app, known: [admin@fitgap.app]}
+  - {id: fixa, name: Fixa, site: fixanow.com, category: other, clerk: clerk.fixanow.com, known: [info@fixanow.com]}
+  - {id: flamingovpn, name: FlamingoVPN, site: flamingovpn.com, category: other, clerk: clerk.flamingovpn.com, known: [admin@flamingovpn.com]}
+  - {id: flarechart, name: FlareChart, site: flarechart.com, category: other, clerk: clerk.flarechart.com, known: [admin@flarechart.com]}
+  - {id: flaim, name: Flaim, site: flaim.app, category: tech, clerk: clerk.flaim.app, known: [support@flaim.app]}
+  - {id: forex_fundamentals, name: Forex Fundamentals, site: forexfundamentals.com, category: health, clerk: clerk.forexfundamentals.com, known: [test@forexfundamentals.com]}
+  - {id: fotopayer, name: FotoPayer, site: fotopayer.com, category: finance, clerk: clerk.fotopayer.com, known: [test@fotopayer.com]}
+  - {id: forum_membranes_wiki, name: forum.membranes.wiki, site: membranes.wiki, category: other, clerk: {host: clerk.forum.membranes.wiki, origin: "https://forum.membranes.wiki"}, known: [info@membranes.wiki]}
+  - {id: fractionalise_hub, name: Fractionalise Hub, site: fractionalise.com.au, category: other, clerk: clerk.fractionalise.com.au, known: [hello@fractionalise.com.au]}
+  - {id: gaicc_portal, name: GAICC Portal, site: gaicc.org, category: other, clerk: clerk.gaicc.org, known: [test@gaicc.org]}
+  - {id: generato, name: Generato, site: generato.io, category: other, clerk: clerk.generato.io, known: [hello@generato.io]}
+  - {id: geo_stellar, name: GEO Stellar, site: geostellar.ai, category: tech, clerk: clerk.geostellar.ai, known: [support@geostellar.ai]}
+  - {id: anchorapp, name: anchorapp, site: getanchor.help, category: tech, clerk: clerk.getanchor.help, known: [support@getanchor.help]}
+  - {id: duckbill, name: Duckbill, site: getduckbill.com, category: other, clerk: clerk.getduckbill.com, known: [support@getduckbill.com]}
+  - {id: hiros, name: Hiros, site: gethiros.com, category: other, clerk: clerk.gethiros.com, known: [admin@gethiros.com]}
+  - {id: nios, name: NIOS, site: getnios.com, category: other, clerk: clerk.getnios.com, known: [hello@getnios.com]}
+  - {id: edge, name: Edge, site: getperformance.ai, category: tech, clerk: clerk.getperformance.ai, known: [hello@getperformance.ai]}
+  - {id: primsy, name: Primsy, site: getprimsy.com, category: other, clerk: clerk.getprimsy.com, known: [admin@getprimsy.com]}
+  - {id: getrepeat, name: Getrepeat, site: getrepeat.in, category: other, clerk: clerk.getrepeat.in, known: [support@getrepeat.in]}
+  - {id: ghostcv, name: GhostCV, site: ghostcv.ai, category: tech, clerk: clerk.ghostcv.ai, known: [contact@ghostcv.ai]}
+  - {id: giggidy, name: Giggidy, site: giggidy.live, category: other, clerk: clerk.giggidy.live, known: [hello@giggidy.live]}
+  - {id: clear_flow, name: Clear Flow, site: goclearflow.io, category: other, clerk: clerk.goclearflow.io, known: [support@goclearflow.io]}
+  - {id: good_grief, name: Good Grief, site: goodgriefrelief.co, category: other, clerk: clerk.goodgriefrelief.co, known: [admin@goodgriefrelief.co]}
+  - {id: marz, name: Marz, site: go-marz.com, category: other, clerk: clerk.go-marz.com, known: [hello@go-marz.com]}
+  - {id: gooni, name: Gooni, site: gooni.ai, category: tech, clerk: clerk.gooni.ai, known: [hello@gooni.ai]}
+  - {id: guided, name: Guided, site: guided.co, category: other, clerk: clerk.guided.co, known: [admin@guided.co]}
+  - {id: hakobozu, name: ハコボウズ, site: hakobozu.com, category: other, clerk: clerk.hakobozu.com, known: [contact@hakobozu.com]}
+  - {id: hdr_auto_bot, name: HDR auto bot, site: hdrautobot.com, category: tech, clerk: clerk.hdrautobot.com, known: [contact@hdrautobot.com]}
+  - {id: hella_karl, name: Hella-Karl, site: hella-karl.horse, category: other, clerk: clerk.hella-karl.horse, known: [info@hella-karl.horse]}
+  - {id: groot, name: Groot, site: hellogroot.com, category: other, clerk: clerk.hellogroot.com, known: [support@hellogroot.com]}
+  - {id: recess, name: Recess, site: hello-recess.com, category: other, clerk: clerk.hello-recess.com, known: [support@hello-recess.com]}
+  - {id: navi, name: NAVi, site: hello-navi.com, category: other, clerk: clerk.hello-navi.com, known: [contact@hello-navi.com]}
+  - {id: helpwire, name: HelpWire, site: helpwire.app, category: tech, clerk: clerk.helpwire.app, known: [admin@helpwire.app]}
+  - {id: hermon, name: Hermon, site: hermon.io, category: other, clerk: clerk.hermon.io, known: [support@hermon.io]}
+  - {id: hicrew, name: HiCrew, site: hicrew.eu, category: other, clerk: clerk.hicrew.eu, known: [contact@hicrew.eu]}
+  - {id: hungerdevs, name: HungerDevs, site: hungrydevs.app, category: tech, clerk: clerk.hungrydevs.app, known: [support@hungrydevs.app]}
+  - {id: hurdle, name: Hurdle, site: hurdle.ai, category: tech, clerk: clerk.hurdle.ai, known: [support@hurdle.ai]}
+  - {id: ilands, name: iLands, site: ilands.ai, category: tech, clerk: clerk.ilands.ai, known: [admin@ilands.ai]}
+  - {id: imperius_ai, name: Imperius AI, site: imperius-ai.com, category: tech, clerk: clerk.imperius-ai.com, known: [test@imperius-ai.com]}
+  - {id: imbik, name: İMBİK, site: imbik.ai, category: tech, clerk: clerk.imbik.ai, known: [support@imbik.ai]}
+  - {id: incarnate, name: Incarnate, site: incarnatelabs.com, category: other, clerk: clerk.incarnatelabs.com, known: [admin@incarnatelabs.com]}
+  - {id: instabot, name: InstaBot, site: instabot.gr, category: other, clerk: clerk.instabot.gr, known: [info@instabot.gr]}
+  - {id: intely, name: Intely, site: intelyai.com, category: other, clerk: clerk.intelyai.com, known: [contact@intelyai.com]}
+  - {id: obia_internal, name: Obia Internal, site: obia.io, category: other, clerk: {host: clerk.internal.obia.io, origin: "https://internal.obia.io"}, known: [admin@obia.io]}
+  - {id: invoice_data_extraction, name: Invoice Data Extraction, site: invoicedataextraction.com, category: tech, clerk: clerk.invoicedataextraction.com, known: [support@invoicedataextraction.com]}
+  - {id: indigenous_petroleum_organizat, name: Indigenous Petroleum Organization, site: ipofuels.com, category: other, clerk: clerk.ipofuels.com, known: [admin@ipofuels.com]}
+  - {id: janus, name: Janus, site: janus.cam, category: other, clerk: clerk.janus.cam, known: [support@janus.cam]}
+  - {id: jobveta, name: Jobveta, site: jobveta.com, category: other, clerk: clerk.jobveta.com, known: [info@jobveta.com]}
+  - {id: johnnydecimal_com, name: johnnydecimal.com, site: johnnydecimal.com, category: other, clerk: clerk.johnnydecimal.com, known: [hello@johnnydecimal.com]}
+  - {id: joltpost, name: JoltPost, site: joltpost.com, category: other, clerk: clerk.joltpost.com, known: [test@joltpost.com]}
+  - {id: recapd, name: Recapd, site: joinrecapd.com, category: other, clerk: clerk.joinrecapd.com, known: [hello@joinrecapd.com]}
+  - {id: joyful_health, name: Joyful Health, site: joyfulhealth.com, category: health, clerk: clerk.joyfulhealth.com, known: [test@joyfulhealth.com]}
+  - {id: jonathansayeb_com, name: jonathansayeb.com, site: jonathansayeb.com, category: other, clerk: clerk.jonathansayeb.com, known: [contact@jonathansayeb.com]}
+  - {id: jutalk, name: JuTalk, site: jutalk.app, category: tech, clerk: clerk.jutalk.app, known: [support@jutalk.app]}
+  - {id: kabryl, name: Kabryl, site: kabryl.ar, category: other, clerk: clerk.kabryl.ar, known: [admin@kabryl.ar]}
+  - {id: keep, name: Keep, site: kadeandco.xyz, category: other, clerk: clerk.kadeandco.xyz, known: [info@kadeandco.xyz]}
+  - {id: kathleen_grace_fitness, name: Kathleen Grace Fitness, site: kathleengracefitness.com, category: sport, clerk: clerk.kathleengracefitness.com, known: [info@kathleengracefitness.com]}
+  - {id: studio, name: Studio, site: kelownaactorsstudio.com, category: other, clerk: clerk.kelownaactorsstudio.com, known: [info@kelownaactorsstudio.com]}
+  - {id: keywordsearch, name: KeywordSearch, site: keywordsearch.com, category: other, clerk: clerk.keywordsearch.com, known: [support@keywordsearch.com]}
+  - {id: kitsos, name: Kitsos, site: kitsos.net, category: other, clerk: clerk.kitsos.net, known: [support@kitsos.net]}
+  - {id: knockgenius, name: KnockGenius, site: knockgenius.com, category: other, clerk: clerk.knockgenius.com, known: [hello@knockgenius.com]}
+  - {id: kouchd, name: Kouchd, site: kouchd.com, category: other, clerk: clerk.kouchd.com, known: [test@kouchd.com]}
+  - {id: kova_loyalty, name: KOVA Loyalty, site: kovaloyalty.com, category: other, clerk: clerk.kovaloyalty.com, known: [admin@kovaloyalty.com]}
+  - {id: kynes_lab, name: Kynes Lab, site: kyneslab.fr, category: other, clerk: clerk.kyneslab.fr, known: [admin@kyneslab.fr]}
+  - {id: lanehelp, name: Lanehelp, site: lanehelp.com, category: other, clerk: clerk.lanehelp.com, known: [admin@lanehelp.com]}
+  - {id: lawdie, name: Lawdie, site: lawdie.ai, category: work, clerk: clerk.lawdie.ai, known: [admin@lawdie.ai]}
+  - {id: lawli, name: Lawli, site: lawli.ai, category: work, clerk: clerk.lawli.ai, known: [admin@lawli.ai]}
+  - {id: leak, name: LEAK, site: leakfinance.com, category: finance, clerk: clerk.leakfinance.com, known: [hello@leakfinance.com]}
+  - {id: l6_aviation_production, name: l6-aviation-production, site: level6aviation.com, category: other, clerk: clerk.level6aviation.com, known: [admin@level6aviation.com]}
+  - {id: lexalign, name: LexAlign, site: lexalign.ai, category: tech, clerk: clerk.lexalign.ai, known: [admin@lexalign.ai]}
+  - {id: sellerverse_erp, name: Sellerverse ERP, site: sellerverse.ai, category: tech, clerk: {host: clerk.leverify.sellerverse.ai, origin: "https://leverify.sellerverse.ai"}, known: [contact@sellerverse.ai]}
+  - {id: lheure_privee, name: L’Heure Privée, site: lheureprivee.fr, category: other, clerk: clerk.lheureprivee.fr, known: [contact@lheureprivee.fr]}
+  - {id: licence_to_let_partner_ops, name: Licence To Let - Partner Ops, site: licencetolet.com, category: other, clerk: clerk.licencetolet.com, known: [hello@licencetolet.com]}
+  - {id: lifeform, name: Lifeform, site: lifeform.io, category: other, clerk: clerk.lifeform.io, known: [support@lifeform.io]}
+  - {id: licensed_to_glow, name: Licensed To Glow, site: licensedtoglow.com, category: other, clerk: clerk.licensedtoglow.com, known: [hello@licensedtoglow.com]}
+  - {id: linecrush, name: LineCrush, site: linecrush.com, category: other, clerk: clerk.linecrush.com, known: [hello@linecrush.com]}
+  - {id: linki_security, name: Linki Security, site: linkisecurity.com, category: other, clerk: clerk.linkisecurity.com, known: [support@linkisecurity.com]}
+  - {id: live_home_inspections, name: Live Home Inspections, site: livehomeinspections.com.au, category: other, clerk: clerk.livehomeinspections.com.au, known: [admin@livehomeinspections.com.au]}
+  - {id: litl_portal, name: Litl Portal, site: litlcreative.com, category: other, clerk: clerk.litlcreative.com, known: [hello@litlcreative.com]}
+  - {id: lockr, name: Lockr, site: lockr.net, category: other, clerk: clerk.lockr.net, known: [admin@lockr.net]}
+  - {id: locus_intelligence, name: Locus Intelligence, site: locus-intelligence.com, category: other, clerk: clerk.locus-intelligence.com, known: [hello@locus-intelligence.com]}
+  - {id: holdco, name: HoldCo, site: strsearch.com, category: other, clerk: {host: clerk.login.strsearch.com, origin: "https://login.strsearch.com"}, known: [support@strsearch.com]}
+  - {id: longhorn_houses_accounting, name: Longhorn Houses Accounting, site: longhornhouses.com, category: finance, clerk: clerk.longhornhouses.com, known: [admin@longhornhouses.com]}
+  - {id: lottie, name: Lottie, site: lottie.org, category: other, clerk: clerk.lottie.org, known: [test@lottie.org]}
+  - {id: lostcreek, name: LostCreek, site: lostcreek.io, category: other, clerk: clerk.lostcreek.io, known: [info@lostcreek.io]}
+  - {id: lots_parcel, name: Lots & Parcel, site: lotsandparcel.com, category: other, clerk: clerk.lotsandparcel.com, known: [hello@lotsandparcel.com]}
+  - {id: lucio, name: Lucio, site: lucioai.com, category: other, clerk: clerk.lucioai.com, known: [hello@lucioai.com]}
+  - {id: foodservice_guru, name: Foodservice Guru, site: magisterus.com, category: food, clerk: clerk.magisterus.com, known: [admin@magisterus.com]}
+  - {id: mailverifier, name: MailVerifier, site: mailverifier.net, category: other, clerk: clerk.mailverifier.net, known: [admin@mailverifier.net]}
+  - {id: makra, name: Makra, site: makralabs.org, category: other, clerk: clerk.makralabs.org, known: [test@makralabs.org]}
+  - {id: mamasign, name: MamaSign, site: mamasign.com, category: other, clerk: clerk.mamasign.com, known: [hello@mamasign.com]}
+  - {id: catering, name: Catering, site: manita.io, category: other, clerk: clerk.manita.io, known: [admin@manita.io]}
+  - {id: coaching_marina, name: coaching-marina, site: marinayagunova.ru, category: sport, clerk: clerk.marinayagunova.ru, known: [info@marinayagunova.ru]}
+  - {id: mastermind_com, name: Mastermind.com, site: mastermind.com, category: other, clerk: clerk.mastermind.com, known: [test@mastermind.com]}
+  - {id: maxly_vet, name: Maxly Vet, site: maxly.vet, category: other, clerk: clerk.maxly.vet, known: [hello@maxly.vet]}
+  - {id: meddado, name: Meddado, site: meddado.net, category: other, clerk: clerk.meddado.net, known: [admin@meddado.net]}
+  - {id: medsynthea, name: MedSynthea, site: medsynthea.com, category: other, clerk: clerk.medsynthea.com, known: [admin@medsynthea.com]}
+  - {id: merch_master_com, name: Merch-Master.com, site: merch-master.com, category: other, clerk: clerk.merch-master.com, known: [info@merch-master.com]}
+  - {id: metro_music_network, name: Metro Music Network, site: metromusicnetwork.com, category: other, clerk: clerk.metromusicnetwork.com, known: [admin@metromusicnetwork.com]}
+  - {id: microservice_md, name: Microservice.MD, site: microservice.md, category: other, clerk: clerk.microservice.md, known: [contact@microservice.md]}
+  - {id: minasto_connect, name: Minasto Connect, site: minasto-event-support.com, category: other, clerk: clerk.minasto-event-support.com, known: [info@minasto-event-support.com]}
+  - {id: minah_io, name: Minah.io, site: minah.io, category: other, clerk: clerk.minah.io, known: [contact@minah.io]}
+  - {id: minha_embaixada, name: Minha Embaixada, site: minhaembaixada.com, category: other, clerk: clerk.minhaembaixada.com, known: [test@minhaembaixada.com]}
+  - {id: mindtale, name: Mindtale, site: mindtale.ro, category: other, clerk: clerk.mindtale.ro, known: [hello@mindtale.ro]}
+  - {id: ministry_memos, name: Ministry Memos, site: ministrymemos.com, category: other, clerk: clerk.ministrymemos.com, known: [support@ministrymemos.com]}
+  - {id: mise_praxis, name: MISE Praxis, site: misepraxis.com, category: other, clerk: clerk.misepraxis.com, known: [admin@misepraxis.com]}
+  - {id: mn_crime, name: MN CRIME, site: mncrime.com, category: other, clerk: clerk.mncrime.com, known: [contact@mncrime.com]}
+  - {id: molly_gateway, name: Molly Gateway, site: mollygateway.com, category: other, clerk: clerk.mollygateway.com, known: [support@mollygateway.com]}
+  - {id: mymembers, name: MyMembers, site: mymembers.io, category: other, clerk: clerk.mymembers.io, known: [support@mymembers.io]}
+  - {id: meridian, name: Meridian, site: mymeridian.tech, category: other, clerk: clerk.mymeridian.tech, known: [info@mymeridian.tech]}
+  - {id: mytrial, name: MyTrial, site: mytrial.com, category: other, clerk: clerk.mytrial.com, known: [admin@mytrial.com]}
+  - {id: payments_namola, name: payments.namola, site: namola.com, category: finance, clerk: clerk.namola.com, known: [hello@namola.com]}
+  - {id: navi_booking, name: Navi-Booking, site: navi-booking.com, category: other, clerk: clerk.navi-booking.com, known: [admin@navi-booking.com]}
+  - {id: naverela, name: Naverela, site: naverela.com, category: other, clerk: clerk.naverela.com, known: [info@naverela.com]}
+  - {id: nc_listing_pros, name: NC Listing Pros, site: nclistingpros.com, category: other, clerk: clerk.nclistingpros.com, known: [info@nclistingpros.com]}
+  - {id: neuracamp, name: NeuraCamp, site: neuracamp.com, category: other, clerk: clerk.neuracamp.com, known: [admin@neuracamp.com]}
+  - {id: new_negotiator, name: New Negotiator, site: newnegotiator.com, category: other, clerk: clerk.newnegotiator.com, known: [admin@newnegotiator.com]}
+  - {id: nextral_bo, name: Nextral BO, site: nextralgaming.com, category: other, clerk: clerk.nextralgaming.com, known: [admin@nextralgaming.com]}
+  - {id: nitacampus, name: nitacampus, site: nitacampus.com, category: other, clerk: clerk.nitacampus.com, known: [support@nitacampus.com]}
+  - {id: noctyne, name: Noctyne, site: noctyne.com, category: other, clerk: clerk.noctyne.com, known: [contact@noctyne.com]}
+  - {id: nomos_console, name: Nomos Console, site: nomosintelligence.com, category: other, clerk: clerk.nomosintelligence.com, known: [admin@nomosintelligence.com]}
+  - {id: notenudge, name: NoteNudge, site: notenudge.com, category: other, clerk: clerk.notenudge.com, known: [support@notenudge.com]}
+  - {id: nudgly, name: Nudgly, site: nudgly.io, category: other, clerk: clerk.nudgly.io, known: [support@nudgly.io]}
+  - {id: nuwtonic, name: Nuwtonic, site: nuwtonic.com, category: other, clerk: clerk.nuwtonic.com, known: [support@nuwtonic.com]}
+  - {id: nws_staffing, name: NWS Staffing, site: nwsales.org, category: work, clerk: clerk.nwsales.org, known: [admin@nwsales.org]}
+  - {id: nxtjob_ai, name: NxtJob.ai, site: nxtjob.ai, category: tech, clerk: clerk.nxtjob.ai, known: [hello@nxtjob.ai]}
+  - {id: oakgen_ai, name: Oakgen.ai, site: oakgen.ai, category: tech, clerk: clerk.oakgen.ai, known: [contact@oakgen.ai]}
+  - {id: office_hours, name: Office Hours, site: officehours.com, category: other, clerk: clerk.officehours.com, known: [admin@officehours.com]}
+  - {id: old_6, name: old-6, site: old-6.com, category: other, clerk: clerk.old-6.com, known: [admin@old-6.com]}
+  - {id: olfactra, name: Olfactra, site: olfactra.ai, category: tech, clerk: clerk.olfactra.ai, known: [support@olfactra.ai]}
+  - {id: ollin_club, name: Ollin.club, site: ollin.club, category: other, clerk: clerk.ollin.club, known: [contact@ollin.club]}
+  - {id: ontaris, name: Ontaris, site: ontaris.ai, category: tech, clerk: clerk.ontaris.ai, known: [hello@ontaris.ai]}
+  - {id: claim_depot_operations, name: Claim Depot Operations, site: claimdepot.com, category: other, clerk: {host: clerk.ops.claimdepot.com, origin: "https://ops.claimdepot.com"}, known: [info@claimdepot.com]}
+  - {id: opzami, name: Opzami, site: opzami.com, category: other, clerk: clerk.opzami.com, known: [support@opzami.com]}
+  - {id: original_minds_workspace, name: Original Minds Workspace, site: originalminds.co, category: other, clerk: clerk.originalminds.co, known: [hello@originalminds.co]}
+  - {id: oruon, name: Oruon, site: oruon.app, category: tech, clerk: clerk.oruon.app, known: [admin@oruon.app]}
+  - {id: oryn_quest, name: ORYN Quest, site: orynquest.com, category: other, clerk: clerk.orynquest.com, known: [admin@orynquest.com]}
+  - {id: havn, name: HAVN, site: ourhavn.com, category: other, clerk: clerk.ourhavn.com, known: [info@ourhavn.com]}
+  - {id: paired, name: Paired, site: pairedart.com, category: other, clerk: clerk.pairedart.com, known: [admin@pairedart.com]}
+  - {id: airline_game, name: Airline.Game, site: airline.game, category: other, clerk: clerk.airline.game, known: [test@gmail.com]}
+  - {id: appelent, name: AppElent, site: appelent.nl, category: other, clerk: clerk.appelent.nl, known: [test@test.com]}
+  - {id: arthelper, name: ArtHelper, site: arthelper.com, category: other, clerk: clerk.arthelper.com, known: [test@example.com]}
+  - {id: barkyn_italia, name: Barkyn Italia, site: barkyn.it, category: other, clerk: clerk.barkyn.it, known: [test@gmail.com]}
+  - {id: best_antivirus_market, name: Best Antivirus Market, site: bestantivirusmarket.com, category: shopping, clerk: clerk.bestantivirusmarket.com, known: [test@gmail.com]}
+  - {id: betboss, name: Betboss, site: betboss.ai, category: tech, clerk: clerk.betboss.ai, known: [test@test.com]}
+  - {id: bill_dock, name: Bill.Dock, site: billdock.io, category: other, clerk: clerk.billdock.io, known: [test@example.com]}
+  - {id: biov8_clinic_australia, name: BIOV8 Clinic Australia, site: biov8.com.au, category: health, clerk: clerk.biov8.com.au, known: [test@gmail.com]}
+  - {id: boligiq, name: BoligIQ, site: boligiq.dk, category: other, clerk: clerk.boligiq.dk, known: [test@gmail.com]}
+  - {id: bulls_money_academy_mq, name: Bulls Money Academy MQ, site: bullsmoneyfinance.fr, category: finance, clerk: clerk.bullsmoneyfinance.fr, known: [test@gmail.com]}
+  - {id: ceendesis, name: ceendesis, site: ceendesis.com, category: other, clerk: clerk.ceendesis.com, known: [info@ceendesis.com]}
+  - {id: ams_hub, name: AMS Hub, site: chooseams.com, category: other, clerk: clerk.chooseams.com, known: [test@example.com]}
+  - {id: christian_mingle, name: Christian Mingle, site: christianmingle.com, category: other, clerk: clerk.christianmingle.com, known: [test@test.com]}
+  - {id: claimshero, name: ClaimsHero, site: claimshero.com, category: other, clerk: clerk.claimshero.com, known: [test@gmail.com]}
+  - {id: claren, name: Claren, site: claren.law, category: work, clerk: clerk.claren.law, known: [test@example.com]}
+  - {id: clipfy, name: Clipfy, site: clipfyai.com, category: other, clerk: clerk.clipfyai.com, known: [teste@gmail.com]}
+  - {id: collegize, name: Collegize, site: collegize.ai, category: tech, clerk: clerk.collegize.ai, known: [test@gmail.com]}
+  - {id: contentlens, name: Contentlens, site: contentlens.tech, category: other, clerk: clerk.contentlens.tech, known: [test@example.com]}
+  - {id: ahacreator_2, name: AhaCreator, site: ahacreator.com, category: other, clerk: {host: clerk.creator.ahacreator.com, origin: "https://creator.ahacreator.com"}, known: [admin@ahacreator.com]}
+  - {id: creatorical, name: Creatorical, site: creatorical.com, category: other, clerk: clerk.creatorical.com, known: [hi@creatorical.com]}
+  - {id: cryptoback, name: Cryptoback, site: cryptoback.io, category: finance, clerk: clerk.cryptoback.io, known: [test@gmail.com]}
+  - {id: dayof, name: DayOf, site: dayofweddings.com, category: other, clerk: clerk.dayofweddings.com, known: [help@dayofweddings.com]}
+  - {id: decant_index, name: Decant Index, site: decantindex.com, category: other, clerk: clerk.decantindex.com, known: [test@gmail.com]}
+  - {id: draftbit, name: Draftbit, site: draftbit.com, category: other, clerk: clerk.draftbit.com, known: [team@draftbit.com]}
+  - {id: ecair, name: Ecair, site: ecair.eco, category: other, clerk: clerk.ecair.eco, known: [test@test.com]}
+  - {id: partquote, name: PartQuote, site: partquote.eu, category: other, clerk: clerk.partquote.eu, known: [support@partquote.eu]}
+  - {id: passportscan, name: PassportScan, site: passportscan.net, category: sport, clerk: clerk.passportscan.net, known: [support@passportscan.net]}
+  - {id: security_first_hub, name: Security First Hub, site: paulportelli.mt, category: other, clerk: clerk.paulportelli.mt, known: [hello@paulportelli.mt]}
+  - {id: pauseplayrepeat, name: PausePlayRepeat, site: pauseplayrepeat.com, category: other, clerk: clerk.pauseplayrepeat.com, known: [contact@pauseplayrepeat.com]}
+  - {id: clocknext, name: Clocknext, site: clocknext.com, category: other, clerk: {host: clerk.payments.clocknext.com, origin: "https://payments.clocknext.com"}, known: [support@clocknext.com]}
+  - {id: pencheff, name: pencheff, site: pencheff.com, category: other, clerk: clerk.pencheff.com, known: [hello@pencheff.com]}
+  - {id: peregrine_land, name: Peregrine Land, site: peregrine.land, category: other, clerk: clerk.peregrine.land, known: [admin@peregrine.land]}
+  - {id: perpdb, name: PerpDB, site: perpdb.xyz, category: other, clerk: clerk.perpdb.xyz, known: [admin@perpdb.xyz]}
+  - {id: persuits, name: Persuits, site: persuits.com, category: other, clerk: clerk.persuits.com, known: [support@persuits.com]}
+  - {id: picflow, name: Picflow, site: picflow.com, category: other, clerk: clerk.picflow.com, known: [hello@picflow.com]}
+  - {id: venueos, name: VenueOS, site: pickleduels.com, category: other, clerk: clerk.pickleduels.com, known: [hello@pickleduels.com]}
+  - {id: pickupchecker, name: PickupChecker, site: pickupchecker.com, category: other, clerk: clerk.pickupchecker.com, known: [test@pickupchecker.com]}
+  - {id: picklemileage, name: PickleMileage, site: picklemileage.com, category: other, clerk: clerk.picklemileage.com, known: [hello@picklemileage.com]}
+  - {id: pina, name: PIÑA, site: pi-na.com, category: other, clerk: clerk.pi-na.com, known: [admin@pi-na.com]}
+  - {id: dreamforge, name: DreamForge, site: playdreamforge.com, category: other, clerk: clerk.playdreamforge.com, known: [test@playdreamforge.com]}
+  - {id: playskan, name: Playskan, site: playskan.com, category: other, clerk: clerk.playskan.com, known: [hello@playskan.com]}
+  - {id: plays_ranch_programming_corpor, name: Plays Ranch Programming Corporation, site: playsranch.com, category: other, clerk: clerk.playsranch.com, known: [contact@playsranch.com]}
+  - {id: zemerc_pms, name: ZEMERC PMS, site: zemerc.com, category: other, clerk: {host: clerk.pms.zemerc.com, origin: "https://pms.zemerc.com"}, known: [admin@zemerc.com]}
+  - {id: pm_marketing_os, name: PM Marketing OS, site: jonathansayeb.com, category: shopping, clerk: {host: clerk.pm-m.jonathansayeb.com, origin: "https://pm-m.jonathansayeb.com"}, known: [contact@jonathansayeb.com]}
+  - {id: polo_clubhouse, name: Polo Clubhouse, site: poloclubhouse.app, category: tech, clerk: clerk.poloclubhouse.app, known: [test@poloclubhouse.app]}
+  - {id: popupfronts, name: POPUPFRONTS, site: popupfronts.com, category: other, clerk: clerk.popupfronts.com, known: [admin@popupfronts.com]}
+  - {id: postbuzz, name: PostBuzz, site: postbuzz.ai, category: tech, clerk: clerk.postbuzz.ai, known: [test@postbuzz.ai]}
+  - {id: postauth, name: PostAuth, site: postauth.app, category: tech, clerk: clerk.postauth.app, known: [support@postauth.app]}
+  - {id: postari, name: Postari, site: postari.jp, category: other, clerk: clerk.postari.jp, known: [info@postari.jp]}
+  - {id: postmatic, name: Postmatic, site: hyperflow.cloud, category: tech, clerk: {host: clerk.post.hyperflow.cloud, origin: "https://post.hyperflow.cloud"}, known: [hello@hyperflow.cloud]}
+  - {id: postlitic, name: Postlitic, site: postlitic.com, category: other, clerk: clerk.postlitic.com, known: [test@postlitic.com]}
+  - {id: posturo_bilan, name: Posturo Bilan, site: posturo-velo.fr, category: other, clerk: clerk.posturo-velo.fr, known: [contact@posturo-velo.fr]}
+  - {id: premivate, name: PREMIVATE, site: premivate.com, category: other, clerk: clerk.premivate.com, known: [support@premivate.com]}
+  - {id: prisero, name: Prisero, site: prisero.no, category: other, clerk: clerk.prisero.no, known: [test@prisero.no]}
+  - {id: prizeparadice, name: Prizeparadice, site: prizeparadice.com, category: other, clerk: clerk.prizeparadice.com, known: [support@prizeparadice.com]}
+  - {id: prof_muhaya, name: Prof Muhaya, site: profmuhaya.com, category: other, clerk: clerk.profmuhaya.com, known: [admin@profmuhaya.com]}
+  - {id: pronta_pra_sair, name: Pronta pra Sair, site: prontaprasair.com, category: other, clerk: clerk.prontaprasair.com, known: [admin@prontaprasair.com]}
+  - {id: pronto_charge, name: Pronto Charge, site: prontocharge.it, category: other, clerk: clerk.prontocharge.it, known: [admin@prontocharge.it]}
+  - {id: propsmadness, name: PropsMadness, site: propsmadness.com, category: other, clerk: clerk.propsmadness.com, known: [hello@propsmadness.com]}
+  - {id: pybix, name: PyBix, site: pybix.com, category: other, clerk: clerk.pybix.com, known: [admin@pybix.com]}
+  - {id: qtis_ai_skincare_pilot, name: Qtis AI Skincare Pilot, site: qtis.ai, category: health, clerk: clerk.qtis.ai, known: [support@qtis.ai]}
+  - {id: quickfiling, name: Quickfiling, site: quickfiling.us, category: other, clerk: clerk.quickfiling.us, known: [test@quickfiling.us]}
+  - {id: quiqup, name: Quiqup, site: quiqup.com, category: other, clerk: clerk.quiqup.com, known: [admin@quiqup.com]}
+  - {id: ramain_auth, name: RamAIn Auth, site: ramain.ai, category: tech, clerk: clerk.ramain.ai, known: [admin@ramain.ai]}
+  - {id: ranklyst_dashboard, name: Ranklyst dashboard, site: ranklyst.net, category: other, clerk: clerk.ranklyst.net, known: [admin@ranklyst.net]}
+  - {id: reclutio, name: Reclutio, site: reclutio.com, category: other, clerk: clerk.reclutio.com, known: [info@reclutio.com]}
+  - {id: reflect_memory, name: Reflect Memory, site: reflectmemory.com, category: other, clerk: clerk.reflectmemory.com, known: [support@reflectmemory.com]}
+  - {id: regarding_research, name: Regarding Research, site: regardingsemi.com, category: other, clerk: clerk.regardingsemi.com, known: [hello@regardingsemi.com]}
+  - {id: rpr_app, name: RPR App, site: relentlesspursuitrecruiting.com, category: work, clerk: clerk.relentlesspursuitrecruiting.com, known: [admin@relentlesspursuitrecruiting.com]}
+  - {id: repupr, name: RepuPR, site: repupr.com, category: other, clerk: clerk.repupr.com, known: [support@repupr.com]}
+  - {id: resso_ai, name: Resso.ai, site: resso.ai, category: tech, clerk: clerk.resso.ai, known: [admin@resso.ai]}
+  - {id: reveil_media, name: ReVeil Media, site: reveilmedia.com, category: other, clerk: clerk.reveilmedia.com, known: [test@reveilmedia.com]}
+  - {id: reto_production, name: Reto Production, site: retopro.co, category: other, clerk: clerk.retopro.co, known: [info@retopro.co]}
+  - {id: revenuestreamai, name: RevenueStreamAI, site: revenuestream.ai, category: tech, clerk: clerk.revenuestream.ai, known: [info@revenuestream.ai]}
+  - {id: roanoke_weaponry, name: Roanoke Weaponry, site: roanokeweaponry.com, category: other, clerk: clerk.roanokeweaponry.com, known: [admin@roanokeweaponry.com]}
+  - {id: urdf_studio, name: URDF Studio, site: robostudio.app, category: tech, clerk: clerk.robostudio.app, known: [hello@robostudio.app]}
+  - {id: ronni_shino, name: Ronni Shino, site: ronnishino.com, category: other, clerk: clerk.ronnishino.com, known: [info@ronnishino.com]}
+  - {id: legalpass, name: LegalPass, site: rule-tech.com, category: work, clerk: clerk.rule-tech.com, known: [info@rule-tech.com]}
+  - {id: swift, name: Swift, site: runswiftapp.com, category: tech, clerk: clerk.runswiftapp.com, known: [support@runswiftapp.com]}
+  - {id: rxt, name: RXT, site: rxt.fund, category: finance, clerk: clerk.rxt.fund, known: [admin@rxt.fund]}
+  - {id: sakiori, name: Sakiori, site: sakiori.app, category: tech, clerk: clerk.sakiori.app, known: [hello@sakiori.app]}
+  - {id: samfrew, name: Samfrew, site: samfrew.com, category: other, clerk: clerk.samfrew.com, known: [support@samfrew.com]}
+  - {id: scout, name: Scout, site: scout-re.com, category: other, clerk: clerk.scout-re.com, known: [test@scout-re.com]}
+  - {id: scrapcycle_org, name: ScrapCycle.org, site: scrapcycle.org, category: other, clerk: clerk.scrapcycle.org, known: [info@scrapcycle.org]}
+  - {id: seated_with_love, name: Seated With Love, site: seatedwithlove.com, category: other, clerk: clerk.seatedwithlove.com, known: [admin@seatedwithlove.com]}
+  - {id: secondpage, name: SecondPage, site: secondpage.cc, category: other, clerk: clerk.secondpage.cc, known: [hello@secondpage.cc]}
+  - {id: rwazi, name: Rwazi, site: rwazi.com, category: other, clerk: {host: clerk.sena.rwazi.com, origin: "https://sena.rwazi.com"}, known: [support@rwazi.com]}
+  - {id: sentinel_credit, name: Sentinel Credit, site: sentinel-credit.com, category: finance, clerk: clerk.sentinel-credit.com, known: [admin@sentinel-credit.com]}
+  - {id: seerm, name: SeeRM, site: sentientiq.app, category: tech, clerk: clerk.sentientiq.app, known: [support@sentientiq.app]}
+  - {id: secure_portal_sherrylane_ca, name: Secure-portal.sherrylane.ca, site: sherrylane.ca, category: other, clerk: clerk.sherrylane.ca, known: [info@sherrylane.ca]}
+  - {id: shopeasy, name: ShopEasy, site: shopeasy.fi, category: shopping, clerk: clerk.shopeasy.fi, known: [info@shopeasy.fi]}
+  - {id: shulsearch, name: ShulSearch, site: shulsearch.com, category: other, clerk: clerk.shulsearch.com, known: [info@shulsearch.com]}
+  - {id: shuru_2, name: Shuru, site: shuru.io, category: other, clerk: clerk.shuru.io, known: [hello@shuru.io]}
+  - {id: sigma_crm, name: Sigma CRM, site: sigmafactory.fr, category: work, clerk: clerk.sigmafactory.fr, known: [contact@sigmafactory.fr]}
+  - {id: siteseer, name: SiteSeer, site: siteseer.tech, category: other, clerk: clerk.siteseer.tech, known: [test@siteseer.tech]}
+  - {id: skedyul, name: Skedyul, site: skedyul.it, category: other, clerk: clerk.skedyul.it, known: [support@skedyul.it]}
+  - {id: smartmemory, name: SmartMemory, site: smartmemory.ai, category: tech, clerk: clerk.smartmemory.ai, known: [admin@smartmemory.ai]}
+  - {id: snaptrude, name: Snaptrude, site: snaptrude.com, category: other, clerk: clerk.snaptrude.com, known: [test@snaptrude.com]}
+  - {id: socalogy, name: Socalogy, site: socalogy.com, category: other, clerk: clerk.socalogy.com, known: [admin@socalogy.com]}
+  - {id: social_dude, name: Social Dude, site: socialdude.ai, category: tech, clerk: clerk.socialdude.ai, known: [hello@socialdude.ai]}
+  - {id: song_space, name: Song Space, site: songhub.space, category: other, clerk: clerk.songhub.space, known: [support@songhub.space]}
+  - {id: spaceplanner, name: SpacePlanner, site: spaceplannerai.com, category: other, clerk: clerk.spaceplannerai.com, known: [support@spaceplannerai.com]}
+  - {id: splitmarket, name: SplitMarket, site: splitmarket.es, category: shopping, clerk: clerk.splitmarket.es, known: [admin@splitmarket.es]}
+  - {id: propsedge, name: PropsEdge, site: sportlytiq.com, category: sport, clerk: clerk.sportlytiq.com, known: [support@sportlytiq.com]}
+  - {id: spotcheck_ad, name: SpotCheck.ad, site: spotcheck.ad, category: other, clerk: clerk.spotcheck.ad, known: [admin@spotcheck.ad]}
+  - {id: stacked, name: Stacked, site: stacked.com, category: other, clerk: clerk.stacked.com, known: [support@stacked.com]}
+  - {id: stackado, name: Stackado, site: stackado.com, category: other, clerk: clerk.stackado.com, known: [hello@stackado.com]}
+  - {id: stayrated, name: StayRated, site: stayrated.co, category: other, clerk: clerk.stayrated.co, known: [hello@stayrated.co]}
+  - {id: steepleops, name: steepleops, site: steepleops.com, category: other, clerk: clerk.steepleops.com, known: [support@steepleops.com]}
+  - {id: stellar_studio, name: Stellar Studio, site: stellarcs.ai, category: tech, clerk: clerk.stellarcs.ai, known: [support@stellarcs.ai]}
+  - {id: stereovoid, name: StereoVoid, site: stereovoid.com, category: other, clerk: clerk.stereovoid.com, known: [test@stereovoid.com]}
+  - {id: stock_tracker_ai, name: Stock-Tracker.ai, site: stock-tracker.ai, category: tech, clerk: clerk.stock-tracker.ai, known: [admin@stock-tracker.ai]}
+  - {id: stocktune, name: StockTune, site: stocktune.com, category: other, clerk: clerk.stocktune.com, known: [support@stocktune.com]}
+  - {id: storenextdoor, name: StoreNextDoor, site: storenextdoor.com.au, category: shopping, clerk: clerk.storenextdoor.com.au, known: [hello@storenextdoor.com.au]}
+  - {id: strandprint, name: Strandprint, site: strandprint.com, category: other, clerk: clerk.strandprint.com, known: [info@strandprint.com]}
+  - {id: str_holdco, name: STR Holdco, site: strsearch.com, category: other, clerk: clerk.strsearch.com, known: [support@strsearch.com]}
+  - {id: superb_support, name: Superb Support, site: superb.works, category: other, clerk: clerk.superb.works, known: [test@superb.works]}
+  - {id: swedishembedded_com, name: swedishembedded.com, site: swedishembedded.com, category: other, clerk: clerk.swedishembedded.com, known: [info@swedishembedded.com]}
+  - {id: prod, name: PROD, site: sylla.io, category: other, clerk: clerk.sylla.io, known: [info@sylla.io]}
+  - {id: syntratech, name: SyntraTech, site: syntraxtech.com, category: other, clerk: clerk.syntraxtech.com, known: [support@syntraxtech.com]}
+  - {id: tacivora_auth, name: tacivora-auth, site: tacivora.com, category: other, clerk: clerk.tacivora.com, known: [contact@tacivora.com]}
+  - {id: tanzanite, name: Tanzanite, site: tanzanite.xyz, category: other, clerk: clerk.tanzanite.xyz, known: [admin@tanzanite.xyz]}
+  - {id: teebly, name: Teebly, site: teebly.io, category: other, clerk: clerk.teebly.io, known: [hello@teebly.io]}
+  - {id: telify_ai, name: telify.ai, site: telify.ai, category: tech, clerk: clerk.telify.ai, known: [info@telify.ai]}
+  - {id: termsbuilder, name: TermsBuilder, site: termsbuilder.com, category: other, clerk: clerk.termsbuilder.com, known: [hello@termsbuilder.com]}
+  - {id: terraclaim, name: TerraClaim, site: terra-claim.com, category: other, clerk: clerk.terra-claim.com, known: [contact@terra-claim.com]}
+  - {id: testnear_org, name: TestNear.org, site: testnear.org, category: other, clerk: clerk.testnear.org, known: [info@testnear.org]}
+  - {id: t_fashion, name: T-Fashion, site: tfashion.ai, category: tech, clerk: clerk.tfashion.ai, known: [test@tfashion.ai]}
+  - {id: text_me_first, name: Text Me First, site: textmefirst.com, category: other, clerk: clerk.textmefirst.com, known: [hello@textmefirst.com]}
+  - {id: thebalancegrp_com, name: thebalancegrp.com, site: thebalancegrp.com, category: other, clerk: clerk.thebalancegrp.com, known: [admin@thebalancegrp.com]}
+  - {id: the_coaching_masters, name: The Coaching Masters, site: thecoachingmasters.com, category: sport, clerk: clerk.thecoachingmasters.com, known: [test@thecoachingmasters.com]}
+  - {id: the_kennel_manager, name: The Kennel Manager, site: thekennelmanager.com, category: other, clerk: clerk.thekennelmanager.com, known: [test@thekennelmanager.com]}
+  - {id: kings_portal, name: Kings Portal, site: thekings.ai, category: tech, clerk: clerk.thekings.ai, known: [admin@thekings.ai]}
+  - {id: lens_link, name: Lens Link, site: thelenslink.com, category: other, clerk: clerk.thelenslink.com, known: [support@thelenslink.com]}
+  - {id: one_influence, name: One Influence, site: theoneinfluence.com, category: other, clerk: clerk.theoneinfluence.com, known: [support@theoneinfluence.com]}
+  - {id: squawk, name: Squawk, site: thesquawkapp.com, category: tech, clerk: clerk.thesquawkapp.com, known: [test@thesquawkapp.com]}
+  - {id: topout, name: Topout, site: topout.build, category: other, clerk: clerk.topout.build, known: [admin@topout.build]}
+  - {id: tospek_management, name: ToSpek Management, site: tospek.com, category: other, clerk: clerk.tospek.com, known: [support@tospek.com]}
+  - {id: tough_customer, name: Tough Customer, site: toughcustomer.ai, category: tech, clerk: clerk.toughcustomer.ai, known: [support@toughcustomer.ai]}
+  - {id: touroperate, name: TourOperate, site: touroperate.com, category: travel, clerk: clerk.touroperate.com, known: [info@touroperate.com]}
+  - {id: tracktag, name: TrackTag, site: tracktag.me, category: other, clerk: clerk.tracktag.me, known: [info@tracktag.me]}
+  - {id: treadcommand, name: TreadCommand, site: treadcommand.com, category: other, clerk: clerk.treadcommand.com, known: [admin@treadcommand.com]}
+  - {id: trophi_ai, name: trophi.ai, site: trophi.ai, category: tech, clerk: clerk.trophi.ai, known: [test@trophi.ai]}
+  - {id: trovagem, name: Trovagem, site: trovagem.com, category: other, clerk: clerk.trovagem.com, known: [hello@trovagem.com]}
+  - {id: trsh, name: TRSH, site: trsh.co, category: other, clerk: clerk.trsh.co, known: [hello@trsh.co]}
+  - {id: meerkat, name: Meerkat, site: trymeerkat.ai, category: tech, clerk: clerk.trymeerkat.ai, known: [support@trymeerkat.ai]}
+  - {id: tsurito, name: Tsurito, site: tsurito.com, category: other, clerk: clerk.tsurito.com, known: [hello@tsurito.com]}
+  - {id: twimbit, name: Twimbit, site: twimbit.com, category: other, clerk: clerk.twimbit.com, known: [admin@twimbit.com]}
+  - {id: umut_krtasiye_proje_takip, name: Umut Kırtasiye | Proje Takip, site: umutkopyalama.com, category: other, clerk: clerk.umutkopyalama.com, known: [info@umutkopyalama.com]}
+  - {id: unlimited_verifier, name: Unlimited Verifier, site: unlimitedverifier.com, category: other, clerk: clerk.unlimitedverifier.com, known: [admin@unlimitedverifier.com]}
+  - {id: upful, name: Upful, site: upful.app, category: tech, clerk: clerk.upful.app, known: [admin@upful.app]}
+  - {id: uptomic, name: Uptomic, site: uptomic.com, category: other, clerk: clerk.uptomic.com, known: [support@uptomic.com]}
+  - {id: fastlane, name: Fastlane, site: usefastlane.ai, category: tech, clerk: clerk.usefastlane.ai, known: [hello@usefastlane.ai]}
+  - {id: flare, name: Flare, site: useflareb2b.com, category: other, clerk: clerk.useflareb2b.com, known: [support@useflareb2b.com]}
+  - {id: user_intuition, name: User Intuition, site: userintuition.ai, category: tech, clerk: clerk.userintuition.ai, known: [admin@userintuition.ai]}
+  - {id: ux_wealth_partners, name: UX Wealth Partners, site: uxwp.com, category: finance, clerk: clerk.uxwp.com, known: [support@uxwp.com]}
+  - {id: vcam, name: VCam, site: vcam.ai, category: tech, clerk: clerk.vcam.ai, known: [support@vcam.ai]}
+  - {id: verifluent, name: VeriFluent, site: verifluent.ai, category: tech, clerk: clerk.verifluent.ai, known: [admin@verifluent.ai]}
+  - {id: verifynvestor, name: Verifynvestor, site: verifynvestor.com, category: other, clerk: clerk.verifynvestor.com, known: [support@verifynvestor.com]}
+  - {id: veritaslabpvt, name: VeritasLabPvt, site: veritaslabpvt.com, category: other, clerk: clerk.veritaslabpvt.com, known: [info@veritaslabpvt.com]}
+  - {id: versos_ai, name: Versos AI, site: versos.ai, category: tech, clerk: clerk.versos.ai, known: [admin@versos.ai]}
+  - {id: vibetrack, name: VibeTrack, site: vibetrack.com, category: other, clerk: clerk.vibetrack.com, known: [test@vibetrack.com]}
+  - {id: vibeonly, name: VibeOnly, site: vibeonly.ai, category: tech, clerk: clerk.vibeonly.ai, known: [admin@vibeonly.ai]}
+  - {id: vienstream, name: Vienstream, site: vienstream.xyz, category: other, clerk: clerk.vienstream.xyz, known: [admin@vienstream.xyz]}
+  - {id: visnly, name: Visnly, site: visnly.com, category: other, clerk: clerk.visnly.com, known: [test@visnly.com]}
+  - {id: voice_swap, name: Voice-Swap, site: voice-swap.ai, category: tech, clerk: clerk.voice-swap.ai, known: [admin@voice-swap.ai]}
+  - {id: vytron_me, name: vytron.me, site: vytron.me, category: other, clerk: clerk.vytron.me, known: [hello@vytron.me]}
+  - {id: zlar_wallet, name: ZLAR Wallet, site: zlar.ai, category: tech, clerk: {host: clerk.wallet.zlar.ai, origin: "https://wallet.zlar.ai"}, known: [hello@zlar.ai]}
+  - {id: watchguide, name: WatchGuide, site: watchguide.app, category: tech, clerk: clerk.watchguide.app, known: [support@watchguide.app]}
+  - {id: webelieve_festival, name: WeBelieve Festival, site: webelievefestival.com, category: other, clerk: clerk.webelievefestival.com, known: [info@webelievefestival.com]}
+  - {id: kno, name: Kno, site: welcometokno.com, category: other, clerk: clerk.welcometokno.com, known: [hello@welcometokno.com]}
+  - {id: winclap_catalyst, name: Winclap Catalyst, site: winclap.com, category: other, clerk: clerk.winclap.com, known: [test@winclap.com]}
+  - {id: world_asset_register, name: World Asset Register, site: worldassetregister.com, category: other, clerk: clerk.worldassetregister.com, cannot_create: "a Clerk sign-in step: \"register\" is only in the site's name", known: [info@worldassetregister.com]}
+  - {id: world_footage_production, name: World Footage Production, site: world-footage.com, category: other, clerk: clerk.world-footage.com, known: [info@world-footage.com]}
+  - {id: asblkit_admin, name: ASBLkit Admin, site: asblkit.be, category: other, clerk: {host: clerk.www.asblkit.be, origin: "https://www.asblkit.be"}, known: [support@asblkit.be]}
+  - {id: wysely, name: Wysely, site: wysely.co.za, category: other, clerk: clerk.wysely.co.za, known: [admin@wysely.co.za]}
+  - {id: xplorescene, name: xplorescene, site: xplorescene.com, category: other, clerk: clerk.xplorescene.com, known: [admin@xplorescene.com]}
+  - {id: ymhc_education, name: YMHC Education, site: ymhc.ngo, category: learning, clerk: clerk.ymhc.ngo, known: [admin@ymhc.ngo]}
+  - {id: yousty, name: Yousty, site: yousty.ch, category: other, clerk: clerk.yousty.ch, known: [test@yousty.ch]}
+  - {id: ysno, name: YSNO, site: ysno.net, category: other, clerk: clerk.ysno.net, known: [hello@ysno.net]}
+  - {id: yuuum, name: YUUUM, site: yuuum.jp, category: other, clerk: clerk.yuuum.jp, known: [info@yuuum.jp]}
+  - {id: zeno_bank, name: Zeno Bank, site: zenobank.io, category: finance, clerk: clerk.zenobank.io, known: [admin@zenobank.io]}
+  - {id: zcalable_solutions_ltd, name: Zcalable Solutions LTD, site: zcalablesolutionsltd.com, category: other, clerk: clerk.zcalablesolutionsltd.com, known: [contact@zcalablesolutionsltd.com]}
+  - {id: zerosettle, name: ZeroSettle, site: zerosettle.io, category: other, clerk: clerk.zerosettle.io, known: [admin@zerosettle.io]}
+  - {id: zevyora, name: Zevyora, site: zevyoracapital.com, category: finance, clerk: clerk.zevyoracapital.com, known: [support@zevyoracapital.com]}
   # Hacking and fraud forums: the forum engine's own registration form, sent with no username so it's always
   # turned down; the errors it lists name a taken address
   - id: rstforums
@@ -5729,24 +6347,23 @@ checks:
     not_registered: {body: notfound}
     unclear:
       - {body: banned, say: HACK-FORUM bans this address or its domain from registering}
-
-  # --- Behind Akamai Bot Manager (needs the solver) -----------------------------------------
-  # These sites answer only from a page Akamai guards: plain and Chrome-fingerprint clients get a
-  # 403 "Access Denied". `akamai: <page_url>` (or {page_url}) sends the request through a session
-  # the external solver warms on that page by running the page's own sensor headlessly
-  # (services/akamai_solver.py, web-re-toolkit). The request, registered/not_registered, details
-  # and the like are written as usual; only the transport differs. Skipped, and left out of the
-  # background self-test, until the operator sets AKAMAI_SOLVER_BIN and AKAMAI_RUNTIME.
-  - id: asics
-    name: OneASICS
-    site: asics.com
-    category: shopping
-    method: signin
-    akamai: {page_url: "https://id.asics.com/"}
+  # MyBB checks the address as it's typed on its registration page: xmlhttp.php's email_availability
+  # with the page's my_post_key answers "true" (free) or that the address is "already in use". Of the
+  # 20 MyBB forums MailAccess lists (2026-12-19), the others turn bots away (403), switched the action
+  # off, or answer "true" to every address
+  - id: kodi_forum
+    name: Kodi forum
+    site: forum.kodi.tv
+    category: tech
+    method: signup
+    tokens:
+      key: {url: "https://forum.kodi.tv/index.php", pattern: "my_post_key\\s*=\\s*\"([0-9a-f]{32})\""}
     request:
-      method: GET
-      url: https://id.asics.com/api/v2/public/users?email={email}
-    registered: {status: 200}
-    not_registered: {status: 404, json: "reasons[0]", equals: user_not_found}
-    # 404 "user_not_found" is live-confirmed. A registered answer is 200; its body fields (for
-    # details) and a `known` address are added once confirmed against a real OneASICS account.
+      method: POST
+      url: https://forum.kodi.tv/xmlhttp.php?action=email_availability
+      form: {email: "{email}", my_post_key: "{key}"}
+      headers: {X-Requested-With: XMLHttpRequest, Referer: "https://forum.kodi.tv/member.php?action=register"}
+    registered: {contains: already in use}
+    not_registered: {body: '"true"'}
+    known: [test@hotmail.com]
+

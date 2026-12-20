@@ -238,5 +238,25 @@
     "can_register": true
    }
   ]
+ },
+ "baidu": {
+  "registered": [
+   200,
+   {
+    "errInfo": {
+     "no": "130020",
+     "msg": "手机号已被注册，请直接登录或更换手机号注册"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errInfo": {
+     "no": "0",
+     "msg": "成功"
+    }
+   }
+  ]
  }
 }

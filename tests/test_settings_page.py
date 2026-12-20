@@ -28,13 +28,13 @@ const modules = [
  {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
   {key:'ANTICAPTCHA_API_KEY', type:'password', display:'••••old1', configured:true}]}];
 const groups = buildGroups(modules);
-const solver = groups.find(g=>g.title==='Anti-captcha');
-assert.equal(solver.section,'connections');
+const solver = groups.find(g=>g.title==='Samsung');
+assert.equal(solver.section,'modules');
 assert.equal(solver.fields.length,1);
 assert.equal(solver.usedBy.length,2);
 assert.equal(groups.find(g=>g.title==='Dropbox').section,'sessions');
 assert.equal(groups.find(g=>g.title==='Cloudflare runtime').section,'advanced');
-const preferences = groups.find(g=>g.section==='modules');
+const preferences = groups.find(g=>g.fields.some(f=>f.key==='EMAIL_BREACHES'));
 assert.deepEqual(changedValues(preferences,{EMAIL_BREACHES:'false'}),{EMAIL_BREACHES:'false'});
 assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:''}),{});
 assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:' synthetic-key-1234 '}),{ANTICAPTCHA_API_KEY:'synthetic-key-1234'});
@@ -49,6 +49,63 @@ assert.ok(!JSON.stringify(rows).includes('secret'));
 assert.ok(!JSON.stringify(rows).includes('user-country'));
 ''', ROOT / 'static/js/settings_model.js')
 
+
+def test_samsung_modes_share_one_card_show_relevant_fields_and_preserve_hidden_values():
+    node(r'''
+import assert from 'node:assert/strict';
+const {buildGroups, changedValues, fieldVisible, optionHelp, applySaved} = await import(process.argv[1]);
+const fields = [
+ {key:'SAMSUNG_SOLVER',type:'select',display:'free_headless',option_help:{free_headless:'No visible window',free_headed:'Opens on the app host',paid:'Billed tasks'}},
+ {key:'ANTICAPTCHA_API_KEY',type:'password',display:'••••1234',show_if:{SAMSUNG_SOLVER:['paid']}},
+ {key:'SAMSUNG_BROWSER_BIN',type:'text',display:'/usr/bin/chrome',show_if:{SAMSUNG_SOLVER:['free_headless','free_headed']}}
+];
+const [group] = buildGroups([{module:'Email accounts',endpoint:'/email-accounts',fields}]);
+assert.equal(group.title,'Samsung');
+assert.equal(group.section,'modules');
+assert.deepEqual(group.usedBy.map(m=>m.endpoint).sort(),['/email-accounts','/phone-accounts']);
+assert.equal(optionHelp(fields[0],'free_headed'),'Opens on the app host');
+assert.equal(fieldVisible(fields[1],{SAMSUNG_SOLVER:'free_headless'}),false);
+assert.equal(fieldVisible(fields[1],{SAMSUNG_SOLVER:'paid'}),true);
+assert.equal(fieldVisible(fields[2],{SAMSUNG_SOLVER:'paid'}),false);
+assert.deepEqual(changedValues(group,{SAMSUNG_SOLVER:'free_headed',ANTICAPTCHA_API_KEY:'hidden-draft',SAMSUNG_BROWSER_BIN:'/usr/bin/chrome'}),{SAMSUNG_SOLVER:'free_headed'});
+const changes=changedValues(group,{SAMSUNG_SOLVER:'paid',ANTICAPTCHA_API_KEY:'new-paid-key',SAMSUNG_BROWSER_BIN:'/hidden/draft'});
+assert.deepEqual(changes,{SAMSUNG_SOLVER:'paid',ANTICAPTCHA_API_KEY:'new-paid-key'});
+const saved=applySaved(group,changes,Object.keys(changes));
+assert.equal(saved.fields[1].display,'••••-key');
+assert.equal(saved.fields[2].display,'/usr/bin/chrome');
+''', ROOT / 'static/js/settings_model.js')
+
+
+
+def test_a_modules_settings_stay_on_one_card():
+    """A module's key, toggles and tool paths are one card in one section, never split by field type."""
+    node(r"""
+import assert from 'node:assert/strict';
+const {buildGroups} = await import(process.argv[1]);
+const groups = buildGroups([
+ {module:'Email accounts', endpoint:'/email-accounts', fields:[
+  {key:'GITLAB_TOKEN', type:'password'}, {key:'EMAIL_BREACHES', type:'checkbox'},
+  {key:'VOXER_SESSION_KEY', type:'password'}, {key:'VOXER_ROUTER', type:'text'}]},
+ {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
+  {key:'PHONE_LOOKUP_PROXY', type:'password'},
+  {key:'SNAPCHAT_BROWSER_ENABLED', type:'checkbox'}, {key:'SNAPCHAT_BROWSER_BIN', type:'text'}]},
+ {module:'DNS Recon', endpoint:'/dnsrecon', fields:[
+  {key:'VIRUSTOTAL_API_KEY', type:'password'}, {key:'NMAP_PATH', type:'text'}]},
+ {module:'GHunt', endpoint:'/ghunt', fields:[{key:'GHUNT_SCRIPT_PATH', type:'text'}]},
+ {module:'Share link', endpoint:'/share-link', fields:[{key:'SHARE_LINKS_AUTO', type:'checkbox'}]}]);
+const card = (key) => groups.find(g => g.fields.some(f => f.key === key));
+const keys = (key) => card(key).fields.map(f => f.key);
+assert.deepEqual(keys('GITLAB_TOKEN'), ['GITLAB_TOKEN', 'EMAIL_BREACHES']);
+assert.deepEqual(keys('VOXER_ROUTER'), ['VOXER_SESSION_KEY', 'VOXER_ROUTER']);
+assert.equal(card('VOXER_ROUTER').section, 'sessions');
+assert.deepEqual(keys('SNAPCHAT_BROWSER_BIN'), ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']);
+assert.deepEqual(card('SNAPCHAT_BROWSER_BIN').usedBy.map(m => m.endpoint).sort(), ['/email-accounts', '/phone-accounts']);
+assert.deepEqual(keys('NMAP_PATH'), ['VIRUSTOTAL_API_KEY', 'NMAP_PATH']);
+assert.equal(card('NMAP_PATH').section, 'connections');
+assert.equal(card('GHUNT_SCRIPT_PATH').section, 'advanced');
+assert.equal(card('SHARE_LINKS_AUTO').section, 'modules');
+assert.equal(new Set(groups.map(g => g.id)).size, groups.length);
+""", ROOT / 'static/js/settings_model.js')
 
 def test_saving_one_group_keeps_another_groups_draft_and_unload_notice():
     node(r'''
@@ -84,6 +141,7 @@ globalThis.location={hash:''};
 globalThis.CSS={escape:s=>s};
 globalThis.escapeHtml=globalThis.escapeAttr=s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 globalThis.showTemporaryNotification=()=>{};
+globalThis.faIcon=name=>`fas fa-${name}`;
 globalThis.FormData=class {constructor(form){this.entries=form.inputs.filter(i=>!i.disabled).map(i=>[i.name,i.value]);}[Symbol.iterator](){return this.entries[Symbol.iterator]();}};
 let reads=0;const posts=[];const timers=[];
 globalThis.setTimeout=fn=>timers.push(fn);

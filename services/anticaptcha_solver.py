@@ -14,8 +14,8 @@ from services.mailbox_service import CheckError
 from utils.config import get_setting
 
 API = "https://api.anti-captcha.com"
-SOLVE_TIMEOUT = 120.0
-POLL_INTERVAL = 5.0
+SOLVE_TIMEOUT = 60.0
+POLL_INTERVAL = 3.0
 
 
 @dataclass(frozen=True)

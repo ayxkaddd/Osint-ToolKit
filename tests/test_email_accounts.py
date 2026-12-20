@@ -66,6 +66,9 @@ RECORDED = {k: v for k, v in json.loads((Path(__file__).parent / "data" / "email
 
 # Two-step sites: (what the sign-up page hands out: a page or a cookie, registered, not registered)
 TOKEN_ANSWERS = {
+    "internetarchive": ((200, '{"success":true,"value":{"token":"CSRF-archive"}}'), "CSRF-archive",
+                        (400, {"success": False, "error": "jane@example.com (or an alias) is already taken."}),
+                        (200, {"success": True})),
     "pornhub": ((200, 'checkAccountUrl&quot;:&quot;https:\\/\\/www.pornhub.com\\/api\\/v1\\/user\\/'
                       'create_account_check?token=TOK123.&quot;'), "TOK123.",
                 (200, {"email": "create_account_failed", "error_message": "Email has been taken."}),
@@ -131,7 +134,8 @@ class FakeClient:
         return False
 
     async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
-        self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+        self.asked.append({"method": method, "url": url, "json": json, "form": data, "content": content,
+                           "headers": headers or {}})
         return self.answer(method, url, json, data)
 
     async def get(self, url, **kwargs):
@@ -154,7 +158,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -164,17 +168,18 @@ def test_the_check_list_is_quiet_and_complete():
         assert check.method in ("signup", "signin", "recovery_options") and check.site and check.name
         # an akamai-transport check is skipped (and not self-tested) until the solver is set up,
         # and has no throwaway account registered there
-        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "mysms", "wephone", "whoscall", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
+        assert check.known or not check.self_test or (check.spec and check.spec.get("akamai")) or check.id in ("pornhub", "npm", "sleeper", "yandex", "nebula", "mastodon", "difm", "gradgpt", "remini", "rosebud", "gankster", "betterlaunch", "capy", "charsnap", "copilotkit", "encore", "flux1", "flock", "happenstance", "introdb", "moda", "pickfinder", "playcast", "realie", "showzone", "smartbet", "unscreen", "atime", "carplates", "jamku", "anisakura", "chatgbot", "forefront", "gridstatus", "guppy", "inhouse", "mirelo", "numberpanel", "pixeldojo", "prohost", "rustlabs", "seedance2ai", "sobrietyhub", "sweetdream", "trader", "textplus", "compressorio", "linemate", "menupp", "noff", "prosto", "soulgen", "cyberdust", "callcontrol", "truecontact", "wephone", "privatesmsbox", "freedompop", "calleridfaker", "callerlocation", "corrlinks", "oto", "privacystar", "texty", "blabber", "google_calendar", "braintrust", "diffit", "imgly",
             "sakurafm", "stealthgpt", "dindondan", "ooopenlab", "topaitools", "autoreelapp", "croatia", "daysai",
             "dorar", "exp", "goonlinetools", "lockedinai", "mockuuups", "supportai", "talto", "thetopvillas",
             "thewatchpages", "vibemeai", "wokiapp", "zonos", "aparsclassroom", "gcloudbackup", "knowledgeboat",
             "multimango", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "wps")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
-                                       "admin", "hello", "info", "contact") for k in check.known)
+                                       "admin", "hello", "info", "contact", "team", "hi", "help", "sales")
+                   for k in check.known)
 
 
 @pytest.mark.parametrize("check_id", sorted(ANSWERS))
@@ -1229,6 +1234,88 @@ def _with_settings(monkeypatch, **settings):
     monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
 
 
+def test_voxer_finds_the_profile_behind_an_address_with_the_operators_session(monkeypatch):
+    _with_settings(monkeypatch)
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, "")))
+    assert answer.status == SKIPPED and "Voxer session" in answer.reason
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session+key&value=1", VOXER_COOKIES="Cookie: wc_rc=abc",
+                   VOXER_ROUTER="https://gcp1-prod-nr51.voxer.com/")
+    found = {"content_type": "search_results", "total": 1,
+             "rows": [{"user_id": "u1", "first": "John", "last": "Doe", "username": "jdoe",
+                       "image_url": "https://cdn.voxer.com/p/u1.jpg", "is_team": 0}]}
+    client = FakeClient(lambda *a: _response(200, found))
+    hit = _run(_check("voxer"), "j.doe@mail.test", client)
+    [asked] = client.asked
+    assert asked["url"].startswith("https://gcp1-prod-nr51.voxer.com/4/cs/progressive_search?now=")
+    params = parse_qs(urlsplit(asked["url"]).query)
+    assert params["Rv_session_key"] == ["session+key&value=1"]
+    assert float(params["now"][0]) > 0
+    assert asked["headers"]["Cookie"] == "wc_rc=abc"
+    assert asked["headers"]["Content-Type"] == "text/plain"
+    body = json.loads(asked["content"])
+    assert body["q"] == "j.doe@mail.test" and body["index"] == "profiles"
+    assert body["message_id"] and body["create_time"] and body["model"]
+    assert hit.status == REGISTERED and hit.details == {"Name": "John Doe", "Username": "jdoe",
+                                                        "Picture": "https://cdn.voxer.com/p/u1.jpg", "User ID": "u1"}
+    # a team, the stock picture, an empty search
+    teams_only = {"rows": [{"user_id": "t1", "name": "Ops", "is_team": 1}]}
+    assert _run(_check("voxer"), "x@mail.test", FakeClient(lambda *a: _response(200, teams_only))).status == NOT_REGISTERED
+    stock = {"rows": [{"user_id": "u2", "name": "Ann", "avatar_url": "/assets/img/person.png"}]}
+    assert "Picture" not in _run(_check("voxer"), "a@mail.test", FakeClient(lambda *a: _response(200, stock))).details
+    assert _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(200, {"rows": []}))).status == NOT_REGISTERED
+    expired = _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(403, "")))
+    assert expired.status == ERROR and "expired" in expired.reason
+    # a router that isn't Voxer's is not used
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="evil.example.com")
+    assert _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(200, found))).status == SKIPPED
+
+
+def test_voxer_authenticates_with_the_session_key_without_cookies(monkeypatch):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY=" session-key ", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    found = {"rows": [{"user_id": "u1", "name": "John Doe", "username": "jdoe",
+                       "avatar_url": "https://cdn.voxer.com/p/u1.jpg"}]}
+    client = FakeClient(lambda *a: _response(200, found))
+    hit = _run(_check("voxer"), " j.doe@mail.test ", client)
+    assert hit.status == REGISTERED and hit.details["Name"] == "John Doe" and hit.details["Username"] == "jdoe"
+    [asked] = client.asked
+    assert parse_qs(urlsplit(asked["url"]).query)["Rv_session_key"] == ["session-key"]
+    assert "Cookie" not in asked["headers"]
+    assert json.loads(asked["content"])["q"] == "j.doe@mail.test"
+
+
+@pytest.mark.parametrize("settings", [
+    {"VOXER_COOKIES": "wc_rc=abc", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"},
+    {"VOXER_SESSION_KEY": " ", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"},
+    {"VOXER_SESSION_KEY": "session-key"},
+])
+def test_voxer_requires_a_session_key_and_router_before_asking(monkeypatch, settings):
+    _with_settings(monkeypatch, **settings)
+    client = FakeClient(lambda *a: _response(200, {"rows": []}))
+    answer = _run(_check("voxer"), "j.doe@mail.test", client)
+    assert answer.status == SKIPPED and "VOXER_SESSION_KEY" in answer.reason
+    assert client.asked == []
+
+
+@pytest.mark.parametrize("status, payload", [
+    (401, ""), (403, ""),
+    (200, {"error": 'Missing Rv_session_key in request query_string= now="1"', "rows": []}),
+    (200, {"error": "Invalid Rv_session_key session-key", "rows": []}),
+])
+def test_voxer_reports_rejected_sessions_without_exposing_the_key(monkeypatch, status, payload):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(status, payload)))
+    assert answer.status == ERROR and "VOXER_SESSION_KEY" in answer.reason
+    assert "session-key" not in answer.reason
+
+
+@pytest.mark.parametrize("payload", [None, [], "bad json", {}, {"rows": {}},
+                                      {"error": "Search failed", "rows": []}])
+def test_voxer_does_not_treat_unexpected_answers_as_a_missing_account(monkeypatch, payload):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(200, payload)))
+    assert answer.status == ERROR
+
+
 def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
     _with_settings(monkeypatch)
     answer = _run(_check("teams"), "j.doe@corp.test", FakeClient(lambda *a: _response(500, "")))
@@ -1808,10 +1895,17 @@ def _solver_answer(status, body):
     return SolverResponse(status_code=status, content=raw.encode("utf-8"), headers={})
 
 
+# An Akamai-guarded site (no such site is in the list now: OneASICS turned enumeration protection on)
+AKAMAI_EXAMPLE = {"id": "akamai_example", "name": "Example", "site": "example.test", "category": "shopping",
+                  "method": "signin", "akamai": {"page_url": "https://id.example.test/"},
+                  "request": {"method": "GET", "url": "https://id.example.test/api/users?email={email}"},
+                  "registered": {"status": 200},
+                  "not_registered": {"status": 404, "json": "reasons[0]", "equals": "user_not_found"}}
+
+
 def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
-    # ASICS answers only from a page Akamai guards; the request goes through the warmed session,
-    # not the http client. A registered address is a 200, a made-up one a 404 user_not_found.
-    check = _check("asics")
+    # the request goes through the session the solver warmed on the site's page, not the http client
+    check = email_accounts.data_check(AKAMAI_EXAMPLE)
     calls = []
 
     async def fake_fetch(page_url, method, url, *, headers=None, json_body=None, form_body=None):
@@ -1825,13 +1919,13 @@ def test_an_akamai_site_is_asked_through_the_solver(monkeypatch):
     assert _run(check, "found@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
     assert _run(check, "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
     # it warmed the session on the site's own page and sent the request there
-    assert calls and calls[0][0] == "https://id.asics.com/"
-    assert calls[-1][2].startswith("https://id.asics.com/api/v2/public/users?email=")
+    assert calls and calls[0][0] == "https://id.example.test/"
+    assert calls[-1][2].startswith("https://id.example.test/api/users?email=")
 
 
 def test_an_akamai_site_is_skipped_without_the_solver(monkeypatch):
     monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: False)
-    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    answer = _run(email_accounts.data_check(AKAMAI_EXAMPLE), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == SKIPPED and "solver" in (answer.reason or "")
 
 
@@ -1843,7 +1937,7 @@ def test_a_solver_failure_is_couldnt_tell_not_not_registered(monkeypatch):
 
     monkeypatch.setattr(email_accounts.akamai_solver, "configured", lambda: True)
     monkeypatch.setattr(email_accounts.akamai_solver, "fetch", broken)
-    answer = _run(_check("asics"), "nobody@gmail.com", FakeClient(lambda *a: None))
+    answer = _run(email_accounts.data_check(AKAMAI_EXAMPLE), "nobody@gmail.com", FakeClient(lambda *a: None))
     assert answer.status == ERROR and "solver" in (answer.reason or "")
 
 
@@ -1882,13 +1976,28 @@ class _FakeSession:
         return _FakeResp(json.dumps({"data": {"email": {"availability": self._availability}}}))
 
 
+def _upwork_direct(availability):
+    def answer(method, url, body, form):
+        if method == "GET":
+            return _response(200, "<html>signup</html>")
+        return _response(200, {"data": {"email": {"availability": availability}}})
+    return FakeClient(answer, cookies={"visitor_signup_gql_token": "tok"})
+
+
 def test_upwork_signup_availability(monkeypatch):
     cs = email_accounts.cloudflare_solver
-    # skipped until the Cloudflare solver is set up
+    # asked directly first: the sign-up page's visitor token, then the query, with no solver at all
     monkeypatch.setattr(cs, "configured", lambda: False)
-    skipped = _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None))
-    assert skipped.status == SKIPPED and "Cloudflare solver" in (skipped.reason or "")
+    client = _upwork_direct("NOT_AVAILABLE")
+    assert _run(_check("upwork"), "test@gmail.com", client).status == REGISTERED
+    assert client.asked[-1]["headers"]["Authorization"] == "bearer tok"
+    assert _run(_check("upwork"), "nobody@gmail.com", _upwork_direct("AVAILABLE")).status == NOT_REGISTERED
+    # a Cloudflare challenge without the solver set up is "couldn't tell", saying why
+    challenged = FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>"))
+    blocked = _run(_check("upwork"), "nobody@gmail.com", challenged)
+    assert blocked.status == ERROR and "Cloudflare solver" in (blocked.reason or "")
 
+    # challenged with the solver set up: the cleared session asks instead
     monkeypatch.setattr(cs, "configured", lambda: True)
 
     class _Clear:
@@ -1901,15 +2010,15 @@ def test_upwork_signup_availability(monkeypatch):
     monkeypatch.setattr(cs, "drop", lambda page_url: None)
 
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
-    assert _run(_check("upwork"), "test@gmail.com", FakeClient(lambda *a: None)).status == REGISTERED
+    assert _run(_check("upwork"), "test@gmail.com", challenged).status == REGISTERED
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == NOT_REGISTERED
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == NOT_REGISTERED
     # an unexpected availability is "couldn't tell", never "not registered"
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
     # no visitor token (challenge/clearance aged out) is an error, never "not registered"
     monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
-    assert _run(_check("upwork"), "nobody@gmail.com", FakeClient(lambda *a: None)).status == ERROR
+    assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
 
 
 def test_upwork_answer_mapping():

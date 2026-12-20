@@ -82,9 +82,12 @@ def list_settings():
                 "display": _mask(value) if kind == "password" else value,
                 **({"options": config["options"]} if config.get("options") else {}),
                 **({"help": config["help"]} if config.get("help") else {}),
+                **({"option_help": config["option_help"]} if config.get("option_help") else {}),
+                **({"show_if": config["show_if"]} if config.get("show_if") else {}),
             })
         if fields:
-            out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "fields": fields})
+            out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "icon": module.get("icon"),
+                        "fields": fields})
     own_keys = plugin_loader.setting_keys()
     for plugin in plugin_loader.refresh().values():
         fields = []
@@ -101,5 +104,6 @@ def list_settings():
                 "help": field["help"],
             })
         if fields:
-            out.append({"module": plugin.name, "endpoint": f"/plugins/{plugin.id}", "fields": fields, "plugin": True})
+            out.append({"module": plugin.name, "endpoint": f"/plugins/{plugin.id}", "icon": plugin.public().get("icon"),
+                        "fields": fields, "plugin": True})
     return {"modules": out}

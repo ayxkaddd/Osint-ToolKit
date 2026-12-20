@@ -1,4 +1,4 @@
-import { SECTIONS, buildGroups, changedValues, applySaved, proxyRows } from './settings_model.js';
+import { SECTIONS, buildGroups, changedValues, applySaved, proxyRows, fieldVisible, optionHelp } from './settings_model.js';
 
 const container = document.getElementById('settingsModules');
 const search = document.getElementById('settingsSearch');
@@ -64,6 +64,7 @@ function settingField(f) {
         input = `<div class="flex items-center gap-2"><input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="checkbox" class="accent-purple-500" ${f.display === 'true' ? 'checked' : ''}>${label}</div>`;
     } else if (f.type === 'select') {
         input = `<div class="mb-1">${label}</div><select id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" class="field field-sm">${(f.options || []).map(([value, name]) => `<option value="${escapeAttr(value)}" ${value === f.display ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+        if (f.option_help) input += `<p class="mt-2 text-sm text-gray-400 leading-relaxed" data-option-help="${escapeAttr(f.key)}" aria-live="polite">${escapeHtml(optionHelp(f, f.display))}</p>`;
     } else {
         input = `<div class="flex items-center justify-between gap-3 mb-1">${label}${status}</div>
             <input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
@@ -77,7 +78,7 @@ function groupHtml(group) {
         .map((m) => `<a href="${escapeAttr(m.endpoint)}" class="hover:text-purple-300">${escapeHtml(m.name)}</a>`)
         .join(', ');
     return `<form class="card" data-settings-form="${escapeAttr(group.id)}">
-        <div class="mb-4"><h3 class="text-base font-semibold">${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
+        <div class="mb-4"><h3 class="text-base font-semibold"><i class="${faIcon(group.icon)} w-4 mr-2 text-center text-purple-400" aria-hidden="true"></i>${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
         <div class="space-y-4">${group.fields.map(settingField).join('')}</div>
         <div class="flex items-center justify-between gap-3 mt-4"><span class="text-xs text-amber-300" data-draft role="status"></span><button type="submit" class="btn-primary !py-2 text-sm" data-save disabled>Save</button></div>
     </form>`;
@@ -89,13 +90,19 @@ function filter() {
     container.querySelectorAll('[data-settings-form]').forEach((form) => {
         const group = groups.find((g) => g.id === form.dataset.settingsForm);
         if (!group) return;
+        const values = { ...Object.fromEntries(group.fields.map((f) => [f.key, f.display || ''])), ...valuesFor(form) };
         const groupMatch = `${group.title} ${group.usedBy.map((m) => m.name).join(' ')} ${group.section}`
             .toLowerCase()
             .includes(query);
         let fields = 0;
         group.fields.forEach((f) => {
-            const match = !query || groupMatch || `${f.key} ${f.label} ${f.help || ''}`.toLowerCase().includes(query);
+            const match = fieldVisible(f, values) && (!query || groupMatch ||
+                `${f.key} ${f.label} ${f.help || ''} ${Object.values(f.option_help || {}).join(' ')}`.toLowerCase().includes(query));
             form.querySelector(`[data-settings-field="${CSS.escape(f.key)}"]`).hidden = !match;
+            if (f.option_help) {
+                const explanation = form.querySelector(`[data-option-help="${CSS.escape(f.key)}"]`);
+                if (explanation) explanation.textContent = optionHelp(f, values[f.key]);
+            }
             if (match) fields++;
         });
         form.hidden = query ? !fields : group.section !== section;
@@ -123,10 +130,13 @@ function filter() {
     });
 }
 
-nav.innerHTML = SECTIONS.map(
-    ([id, title]) =>
-        `<button type="button" class="btn-ghost justify-start whitespace-nowrap" data-section="${id}">${title}</button>`
-).join('');
+function renderNav() {
+    nav.innerHTML = SECTIONS.map(([id, title, , icon]) => {
+        const count = groups.filter((g) => g.section === id).length;
+        return `<button type="button" class="btn-ghost justify-between gap-3 whitespace-nowrap" data-section="${id}"><span><i class="fas fa-${icon} w-4 mr-2 text-center text-gray-500" aria-hidden="true"></i>${title}</span>${count ? `<span class="text-xs text-gray-500">${count}</span>` : ''}</button>`;
+    }).join('');
+}
+renderNav();
 nav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-section]');
     if (!button) return;
@@ -135,8 +145,9 @@ nav.addEventListener('click', (event) => {
     filter();
 });
 search.addEventListener('input', filter);
-container.addEventListener('input', updateChanges);
-container.addEventListener('change', updateChanges);
+const fieldChanged = () => { filter(); updateChanges(); };
+container.addEventListener('input', fieldChanged);
+container.addEventListener('change', fieldChanged);
 window.addEventListener('beforeunload', (event) => {
     if (!pending) return;
     event.preventDefault();
@@ -167,6 +178,7 @@ async function load() {
         const data = await response.json();
         if (!response.ok || !Array.isArray(data.modules)) throw new Error(data.detail || `HTTP ${response.status}`);
         groups = buildGroups(data.modules);
+        renderNav();
         container.innerHTML = groups.map(groupHtml).join('');
         filter();
         focusHashField();

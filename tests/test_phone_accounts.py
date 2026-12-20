@@ -2,12 +2,13 @@
 answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import phonenumbers
 
-from services import phone_accounts
+from services import email_accounts, phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SAYS_YES, SKIPPED, Answer, Check, Health
 from services.investigations.cards import build_cards
 from tests.test_email_accounts import MS_PAGE, FakeClient, _response
@@ -21,6 +22,31 @@ def _check(check_id):
 
 def _run(check, number, client):
     return asyncio.run(phone_accounts._ask(check, number, client))
+
+
+def test_only_okru_and_lidl_get_the_dedicated_proxy(monkeypatch):
+    configurations = []
+
+    class Session(FakeClient):
+        def __init__(self, **kwargs):
+            self.options = kwargs
+            configurations.append(kwargs)
+            super().__init__(lambda *a: None)
+
+    async def run(identifier, http):
+        return Answer(REGISTERED, details={"fixed_proxy": bool(http.options.get("proxy"))})
+
+    monkeypatch.setattr(email_accounts, "BrowserClient", Session)
+    monkeypatch.setattr(email_accounts, "get_setting", lambda key: "http://fixed:8080"
+                        if key == "PHONE_LOOKUP_PROXY" else None)
+    outer = Session()
+    for check_id in ("okru", "lidl", "facebook"):
+        check = replace(_check(check_id), run=run)
+        result = _run(check, "+13125550142", outer)
+        assert result.status == REGISTERED
+        assert result.details["fixed_proxy"] is (check_id in ("okru", "lidl"))
+        if check_id in ("okru", "lidl"):
+            assert configurations[-1]["proxy"] == "http://fixed:8080"
 
 
 def test_a_number_needs_its_country_code():
@@ -184,6 +210,27 @@ def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
     assert _run(_check("teams"), "+13125550142", nobody).status == NOT_REGISTERED
     settings.pop("TEAMS_SKYPE_TOKEN")
     assert _run(_check("teams"), "+13125550142", nobody).status == SKIPPED
+
+
+def test_voxer_finds_the_profile_behind_a_number_with_the_operators_session(monkeypatch):
+    settings = {"VOXER_SESSION_KEY": "session-key", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"}
+    monkeypatch.setattr(phone_accounts.email_accounts, "get_setting", lambda key: settings.get(key))
+    found = {"rows": [{"user_id": "u1", "first": "Jane", "last": "Doe", "username": "jane"}]}
+    sent = []
+
+    class Client(FakeClient):
+        async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
+            sent.append(content)
+            return await super().request(method, url, headers=headers, json=json, data=data)
+    client = Client(lambda *a: _response(200, found))
+    answer = _run(_check("voxer"), "+380501234567", client)
+    assert '"q": "+380501234567"' in sent[0]
+    assert parse_qs(urlsplit(client.asked[0]["url"]).query)["Rv_session_key"] == ["session-key"]
+    assert answer.status == REGISTERED and answer.details == {"Name": "Jane Doe", "Username": "jane", "User ID": "u1"}
+    nobody = FakeClient(lambda *a: _response(200, {"rows": []}))
+    assert _run(_check("voxer"), "+13125550142", nobody).status == NOT_REGISTERED
+    settings.clear()
+    assert _run(_check("voxer"), "+13125550142", nobody).status == SKIPPED
 
 
 def test_telegram_resolves_the_number_without_touching_contacts(monkeypatch):
