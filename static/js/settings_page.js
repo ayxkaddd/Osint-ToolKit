@@ -1,4 +1,4 @@
-import { SECTIONS, buildGroups, changedValues, applySaved, proxyRows } from './settings_model.js';
+import { SECTIONS, buildGroups, changedValues, applySaved, proxyRows, fieldVisible, optionHelp } from './settings_model.js';
 
 const container = document.getElementById('settingsModules');
 const search = document.getElementById('settingsSearch');
@@ -64,6 +64,7 @@ function settingField(f) {
         input = `<div class="flex items-center gap-2"><input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="checkbox" class="accent-purple-500" ${f.display === 'true' ? 'checked' : ''}>${label}</div>`;
     } else if (f.type === 'select') {
         input = `<div class="mb-1">${label}</div><select id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" class="field field-sm">${(f.options || []).map(([value, name]) => `<option value="${escapeAttr(value)}" ${value === f.display ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+        if (f.option_help) input += `<p class="mt-2 text-sm text-gray-400 leading-relaxed" data-option-help="${escapeAttr(f.key)}" aria-live="polite">${escapeHtml(optionHelp(f, f.display))}</p>`;
     } else {
         input = `<div class="flex items-center justify-between gap-3 mb-1">${label}${status}</div>
             <input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
@@ -89,13 +90,19 @@ function filter() {
     container.querySelectorAll('[data-settings-form]').forEach((form) => {
         const group = groups.find((g) => g.id === form.dataset.settingsForm);
         if (!group) return;
+        const values = { ...Object.fromEntries(group.fields.map((f) => [f.key, f.display || ''])), ...valuesFor(form) };
         const groupMatch = `${group.title} ${group.usedBy.map((m) => m.name).join(' ')} ${group.section}`
             .toLowerCase()
             .includes(query);
         let fields = 0;
         group.fields.forEach((f) => {
-            const match = !query || groupMatch || `${f.key} ${f.label} ${f.help || ''}`.toLowerCase().includes(query);
+            const match = fieldVisible(f, values) && (!query || groupMatch ||
+                `${f.key} ${f.label} ${f.help || ''} ${Object.values(f.option_help || {}).join(' ')}`.toLowerCase().includes(query));
             form.querySelector(`[data-settings-field="${CSS.escape(f.key)}"]`).hidden = !match;
+            if (f.option_help) {
+                const explanation = form.querySelector(`[data-option-help="${CSS.escape(f.key)}"]`);
+                if (explanation) explanation.textContent = optionHelp(f, values[f.key]);
+            }
             if (match) fields++;
         });
         form.hidden = query ? !fields : group.section !== section;
@@ -138,8 +145,9 @@ nav.addEventListener('click', (event) => {
     filter();
 });
 search.addEventListener('input', filter);
-container.addEventListener('input', updateChanges);
-container.addEventListener('change', updateChanges);
+const fieldChanged = () => { filter(); updateChanges(); };
+container.addEventListener('input', fieldChanged);
+container.addEventListener('change', fieldChanged);
 window.addEventListener('beforeunload', (event) => {
     if (!pending) return;
     event.preventDefault();

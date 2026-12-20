@@ -56,6 +56,8 @@ class Module:
     service: str = ""
     plugin: bool = False             # added from plugins/ (services/plugin_loader.py)
     extra_problems: Optional[Callable[[], list[str]]] = None
+    # Explicit provider choices can make a module paid independently of key presence.
+    paid_when: Optional[Callable[[], bool]] = None
 
     def __post_init__(self):
         self.service = self.service or SAVED_SERVICE.get(self.id, self.id)
@@ -78,6 +80,10 @@ def _username_search(value: str) -> dict:
     return {"params": {"username": value, "extract_profile": "true", "follow_clues": "true"}}
 
 
+def _samsung_paid() -> bool:
+    return get_setting("SAMSUNG_SOLVER") == "paid"
+
+
 MODULES: list[Module] = [
     Module("phone_info", "Phone number info", "/phone", "phone",
            {"phone": RunSpec("GET", "/api/phone/info", _q("phone"))},
@@ -98,12 +104,14 @@ MODULES: list[Module] = [
            {"email": RunSpec("GET", "/api/email-accounts/stream", _q("email"), stream=True)},
            cost_note="Sign-up, sign-in and send-free account options; nothing reaches the owner",
            speed="medium", prefill={"input": "#emailAccountsInput"}, optional_keys=["ANTICAPTCHA_API_KEY"],
-           paid_with=("ANTICAPTCHA_API_KEY", "Other checks are free; Samsung uses paid Anti-captcha credit")),
+           paid_with=("ANTICAPTCHA_API_KEY", "Samsung paid solver selected: up to three billed Anti-captcha tasks; other checks are free"),
+           paid_when=_samsung_paid),
     Module("phone_accounts", "Phone accounts", "/phone-accounts", "mobile-screen-button",
            {"phone": RunSpec("GET", "/api/phone-accounts/stream", _q("phone"), stream=True)},
            cost_note="Sign-in, sign-up and send-free account options; no SMS or call reaches the owner",
            speed="medium", prefill={"input": "#emailAccountsInput"}, optional_keys=["ANTICAPTCHA_API_KEY"],
-           paid_with=("ANTICAPTCHA_API_KEY", "Other checks are free; Samsung uses paid Anti-captcha credit")),
+           paid_with=("ANTICAPTCHA_API_KEY", "Samsung paid solver selected: up to three billed Anti-captcha tasks; other checks are free"),
+           paid_when=_samsung_paid),
     Module("gitfive", "GitHub (GitFive)", "/gitfive", "github",
            {"username": RunSpec("GET", "/api/gitfive/query", _q("username"))},
            speed="slow", tools=["GITFIVE_SCRIPT_PATH"], concurrency=1, prefill={"input": "#usernameInput"}),
@@ -284,8 +292,9 @@ async def module_status(module: Module) -> dict[str, Any]:
         fixes += [_fix(problem, "Review the plugin" if module.plugin else problem,
                        "/plugins" if module.plugin else "/settings") for problem in module.extra_problems()]
     problems = [fix["problem"] for fix in fixes]
-    missing_optional = [k for k in module.optional_keys if not get_setting(k)]
-    paid = bool(module.paid_with and get_setting(module.paid_with[0]))
+    paid = bool(module.paid_with and (module.paid_when() if module.paid_when else get_setting(module.paid_with[0])))
+    missing_optional = [k for k in module.optional_keys if not get_setting(k)
+                        and not (module.paid_when and module.paid_with and k == module.paid_with[0] and not paid)]
     missing_optional += [t for t in module.optional_tools if _tool_available(t)]
     return {
         "id": module.id,

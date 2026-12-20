@@ -1,5 +1,9 @@
 {
  "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "kahoot": {
+  "registered": [200, {"isEmailAvailable": false}],
+  "not_registered": [200, {"isEmailAvailable": true}]
+ },
  "21st": {
   "registered": [
    200,

@@ -91,6 +91,55 @@
 # copyright Kaif) and holehe; each was tried live and written again here.
 
 checks:
+  # The current Archive signup input uses op=check. Account creation is a
+  # different operation, and is never submitted. A server-issued CSRF token
+  # and its cookie are obtained together first.
+  - id: internetarchive
+    name: Internet Archive
+    site: archive.org
+    category: community
+    method: signup
+    tokens:
+      csrf:
+        url: https://archive.org/services/csrf-token
+        json: value.token
+    request:
+      method: POST
+      url: https://archive.org/services/account/signup/
+      json: {op: check, field: username, value: "{email}", t: "{csrf}"}
+      headers:
+        X-CSRF-Token: "{csrf}"
+        Origin: https://archive.org
+        Referer: https://archive.org/signup
+    cannot_create: Only the field-validation operation op=check is sent; no signup operation or password is submitted.
+    registered:
+      status: 400
+      all:
+        - {json: success, equals: false}
+        - {json: error, contains: "(or an alias) is already taken."}
+    not_registered: {status: 200, json: success, equals: true}
+    reason: error
+    note: Checks an email or alias only; unsupported email providers remain couldn't tell.
+    known: [info@archive.org]
+
+  # Read-only email availability used by the current Kahoot auth client. The
+  # identifier is a header, not a login/password or email-verification request.
+  - id: kahoot
+    name: Kahoot!
+    site: kahoot.com
+    category: learning
+    method: signup
+    request:
+      method: GET
+      url: https://create.kahoot.it/rest/users/emailavailable
+      headers:
+        X-Kahoot-User-Identifier: "{email}"
+        Accept: application/json
+        Referer: https://create.kahoot.it/auth/register
+    registered: {status: 200, json: isEmailAvailable, equals: false}
+    not_registered: {status: 200, json: isEmailAvailable, equals: true}
+    known: [test@gmail.com]
+
   - id: spotify
     name: Spotify
     site: spotify.com

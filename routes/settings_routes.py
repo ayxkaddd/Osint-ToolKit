@@ -82,6 +82,8 @@ def list_settings():
                 "display": _mask(value) if kind == "password" else value,
                 **({"options": config["options"]} if config.get("options") else {}),
                 **({"help": config["help"]} if config.get("help") else {}),
+                **({"option_help": config["option_help"]} if config.get("option_help") else {}),
+                **({"show_if": config["show_if"]} if config.get("show_if") else {}),
             })
         if fields:
             out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "icon": module.get("icon"),

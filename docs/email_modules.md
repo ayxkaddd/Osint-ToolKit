@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1184 sites whether an address is registered there, through sign-up, sign-in or Samsung's send-free recovery options: nothing reaches the address's owner (no codes, resets, login attempts or sign-ups that could go through). Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1188 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -11,14 +11,15 @@ The Email accounts module (`/email-accounts`) asks 1184 sites whether an address
 
 Credentials are never sent through the proxy pool. These checks are never used by the background self-test.
 
-- **Voxer** (`voxer`): `VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session); not asked without them
+- **Voxer** (`voxer`): `VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; not asked without the key and router
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
+- **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
-- **Samsung** (`samsung`): `ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested
+- **Samsung** (`samsung`): Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
 - **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page
 
@@ -53,8 +54,14 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [TextPlus](https://textplus.com) | `textplus` | Firebase sign-in | Signs in with |  |
 | [Texty](https://texty.com) | `texty` | Firebase sign-in | Signs in with |  |
 | [TrueContact](https://truecontact.me) | `truecontact` | Firebase sign-in | Signs in with |  |
-| [Voxer](https://voxer.com) | `voxer` | Code (sign-in step) | Name, username, picture, user ID | With your Voxer session: the profile behind an address, from Voxer's people search; needs `VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session); not asked without them |
+| [Voxer](https://voxer.com) | `voxer` | Code (sign-in step) | Name, username, picture, user ID | With your Voxer session: the profile behind an address, from Voxer's people search; needs `VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; not asked without the key and router |
 | [WePhone](https://wephoneapp.com) | `wephone` | Firebase sign-in | Signs in with |  |
+
+### Community (1)
+
+| Site | ID | Asks | Returns | Note |
+|---|---|---|---|---|
+| [Internet Archive](https://archive.org) | `internetarchive` | Sign-up form | Registered or not | Checks an email or alias only; unsupported email providers remain couldn't tell. |
 
 ### Dating (7)
 
@@ -277,7 +284,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topdoctors](https://topdoctors.com.co) | `topdoctors` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Vagaro](https://vagaro.com) | `vagaro` | Code (sign-up form) | Name, phone, city, picture, user ID | The Vagaro account behind an address (salons, spas, fitness bookings): its booking page's customer lookup returns the name, cell, city and photo, no session |
 
-### Learning (38)
+### Learning (39)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -307,6 +314,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [edX](https://edx.org) | `edx` | Sign-up form | Registered or not |  |
 | [GradGPT](https://gradgpt.com) | `gradgpt` | Firebase sign-in | Signs in with |  |
 | [Instituto Universal Brasileiro](https://institutouniversal.com.br) | `institutouniversal` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Kahoot!](https://kahoot.com) | `kahoot` | Sign-up form | Registered or not |  |
 | [Knowledgeboat](https://knowledgeboat.com) | `knowledgeboat` | Firebase sign-in | Signs in with |  |
 | [MasterClass](https://masterclass.com) | `masterclass` | Sign-in step | Facebook sign-in, Setup unfinished |  |
 | [ORCID](https://orcid.org) | `orcid` | Sign-in step | ORCID iD, Name, Other names, Works at, Other emails, link to the account | A researcher's ORCID record that lists the address publicly |
@@ -944,7 +952,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
-### Social (33)
+### Social (35)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -957,6 +965,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Dailymotion](https://dailymotion.com) | `dailymotion` | Sign-in step | Registered or not |  |
 | [Disqus](https://disqus.com) | `disqus` | Sign-up form | Registered or not |  |
 | [Dust (Cyber Dust)](https://dust.com) | `cyberdust` | Firebase sign-in | Signs in with |  |
+| [Facebook](https://facebook.com) | `facebook` | Code (recovery options (send-free)) | Name, picture, number of matching accounts | Anonymous account search only. No recovery link is opened or delivery option selected; no code is requested. Hidden profiles can limit the details returned |
 | [Flickr](https://flickr.com) | `flickr` | AWS Cognito sign-in | Registered or not; then the profile, when its owner lets people find them by address: username, name, picture, Flickr ID, place, hometown, occupation, about, join date, photo count, first upload, Pro, links (website, Facebook, X, Instagram, Pinterest, Tumblr) |  |
 | [Gravatar](https://gravatar.com) | `gravatar` | Code (sign-in step) | Username, name, picture, place, job, company, pronouns, about, links, the accounts its owner verified, join date | A public profile: name, place and the accounts its owner verified |
 | [Guppy](https://guppy.so) | `guppy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -977,6 +986,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Sakura.fm](https://sakura.fm) | `sakurafm` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Shuru](https://shuru.co.in) | `shuru` | Firebase sign-in | Signs in with |  |
 | [Snapchat (Bitmoji)](https://snapchat.com) | `snapchat` | Sign-in step | Account type |  |
+| [Snapchat (browser)](https://snapchat.com) | `snapchat_browser` | Code (sign-in step) | Registered or not, from an explicit password challenge or account-not-found response | Headless browser uses the email login field and Snapchat's own CAPTCHA flow. Stops before password/OTP actions. Shares the browser setting and queue with Phone accounts; enable in Settings → Phone accounts. The separate Bitmoji email check is also available; needs SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN |
 | [Tandem](https://tandem.net) | `tandem` | Firebase sign-in | Signs in with |  |
 | [Tumblr](https://tumblr.com) | `tumblr` | Sign-up form | Registered or not |  |
 | [WordPress.com](https://wordpress.com) | `wordpress` | Sign-in step | Registered or not |  |
@@ -1160,7 +1170,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Roomsgpt](https://roomsgpt.io) | `roomsgpt` | Firebase sign-in | Signs in with |  |
 | [RubyGems](https://rubygems.org) | `rubygems` | Sign-up form | Registered or not |  |
 | [Sakiori](https://sakiori.app) | `sakiori` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Samsung account's identifier and masked-phone options; the solver handles one additional interactive CAPTCHA when required; no account-verification code or password reset is sent; needs `ANTICAPTCHA_API_KEY` (up to three paid CAPTCHA tasks per lookup); skipped without it; never automatically self-tested |
+| [Samsung](https://account.samsung.com) | `samsung` | Code (recovery options (send-free)) | Registered or not; masked phone options when available | Samsung account's identifier and masked-phone options; the selected free browser mode uses local audio solving and up to three saved proxy sessions, with no direct fallback when proxies are saved. Headed mode needs a display on the app host; paid mode needs an API key and up to three billed tasks. No automatic provider fallback and no guaranteed success rate. No account-verification code or password reset is sent; never automatically self-tested; needs Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha |
 | [ScalePost AI](https://scalepost.ai) | `scalepost_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SecScan](https://secscan.dev) | `secscan` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Seedance AI](https://seedance2ai.io) | `seedance2ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

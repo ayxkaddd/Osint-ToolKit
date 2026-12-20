@@ -15,13 +15,13 @@ export const SECTIONS = [
 // Settings shared by several modules, or a service's session, are one card of their own.
 // Everything else stays with its module, so a module's settings are never split across sections.
 const SHARED = [
-    ['ANTICAPTCHA_API_KEY', 'connections', 'Anti-captcha', 'robot'],
+    ['SAMSUNG_', 'modules', 'Samsung', 'robot'],
+    ['ANTICAPTCHA_API_KEY', 'modules', 'Samsung', 'robot'],
     ['AKAMAI_', 'advanced', 'Akamai runtime', 'shield-alt'],
     ['CLOUDFLARE_', 'advanced', 'Cloudflare runtime', 'cloudflare'],
     ['SNAPCHAT_BROWSER_', 'modules', 'Snapchat browser', 'snapchat'],
     ['DROPBOX_', 'sessions', 'Dropbox', 'dropbox'],
     ['TEAMS_', 'sessions', 'Microsoft Teams', 'microsoft'],
-    ['STRAVA_', 'sessions', 'Strava', 'strava'],
     ['FITON_', 'sessions', 'FitOn', 'dumbbell'],
     ['MAPMY_', 'sessions', 'MapMyWalk', 'person-walking'],
     ['VOXER_', 'sessions', 'Voxer', 'microphone'],
@@ -33,6 +33,8 @@ const SHARED = [
 // Modules that use a setting without declaring it in resources.json.
 const ALSO_USED_BY = {
     ANTICAPTCHA_API_KEY: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
+    SAMSUNG_SOLVER: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
+    SAMSUNG_BROWSER_BIN: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
     SNAPCHAT_BROWSER_ENABLED: { name: 'Email accounts', endpoint: '/email-accounts' },
 };
 
@@ -82,13 +84,23 @@ export function buildGroups(modules) {
 
 export function changedValues(group, values) {
     const changes = {};
+    const effective = { ...Object.fromEntries(group.fields.map((f) => [f.key, f.display || ''])), ...values };
     for (const f of group.fields) {
+        if (!fieldVisible(f, effective)) continue;
         const value = String(values[f.key] ?? '').trim();
         if (f.type === 'password') {
             if (value) changes[f.key] = value;
         } else if (value && value !== String(f.display || '')) changes[f.key] = value;
     }
     return changes;
+}
+
+export function fieldVisible(field, values) {
+    return Object.entries(field.show_if || {}).every(([key, allowed]) => allowed.includes(String(values[key] ?? '')));
+}
+
+export function optionHelp(field, value) {
+    return field.option_help?.[value] || '';
 }
 
 export function applySaved(group, values, updated) {

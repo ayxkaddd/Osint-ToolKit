@@ -9,6 +9,11 @@ recovery options, stopping before account verification or sending anything. A ch
 is added only once the site's script shows what the call does, and its whole answer is read for
 signs that something went out (sms_sent, resend_after, code_length, verification_id).
 
+Duolingo and FitOn reuse the email integrations' contact matching with a phone instead
+of an address. They use the same sessions and settings, directly and never in a self-test.
+Contact sync can suggest the operator's account to the owner, so these sessions should be
+throwaways. Privacy-hidden or unmatched contacts say couldn't tell, never not registered.
+
 The checks are data (services/phone_checks.yaml, the same format as services/email_checks.yaml,
 read by email_accounts.data_check) or code (below). A data check's request can use the number in
 the shapes sites take it (``number_values``): {e164} +380501234567, {digits} 380501234567,
@@ -48,7 +53,7 @@ from typing import Any, Optional
 import phonenumbers
 import yaml
 
-from services import email_accounts
+from services import email_accounts, facebook_accounts, lidl_accounts, okru_accounts, snapchat_accounts
 from services.email_accounts import (BLOCKED, ERROR, MISSES, NOT_REGISTERED, OK, REGISTERED, SAYS_YES, SKIPPED,
                                      Answer, Check, CheckError, Health, _ask, _result)
 from utils.browser_client import BrowserClient
@@ -261,6 +266,19 @@ async def voxer(e164: str, http: BrowserClient) -> Answer:
     return await email_accounts.voxer_lookup(e164, http)
 
 
+async def duolingo(e164: str, http: BrowserClient) -> Answer:
+    return await email_accounts.duolingo(e164, http, phone=True)
+
+
+async def fiton(e164: str, http: BrowserClient) -> Answer:
+    if not email_accounts._bearer(email_accounts.get_setting("FITON_TOKEN")):
+        return Answer(SKIPPED, "Needs your FitOn session (Settings > Email accounts, FitOn session)")
+    details = await email_accounts.fiton_contact_profile(e164, http, phone=True)
+    if not details:
+        raise CheckError("No FitOn contact matched this number; the account may not allow phone discovery")
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "")})
+
+
 async def samsung(e164: str, http: BrowserClient) -> Answer:
     # Samsung's current IAM form accepts phone IDs only from these countries, as
     # national digits (its isValidPhoneNumber validates against KR, IN and CN).
@@ -279,18 +297,58 @@ async def samsung(e164: str, http: BrowserClient) -> Answer:
 
 
 CODE_CHECKS = [
+    Check("snapchat", "Snapchat", "snapchat.com", "social", "signin", snapchat_accounts.lookup,
+          direct=True, self_test=False, timeout=90.0,
+          returns="Registered or not, from an explicit password challenge or account-not-found response",
+          needs="SNAPCHAT_BROWSER_ENABLED and Chrome/Chromium (optional SNAPCHAT_BROWSER_BIN)",
+          note="Headless browser runs Snapchat's own CAPTCHA flow. Only one identifier lookup and "
+               "up to two native CAPTCHA answers; final response withheld before password/OTP actions. "
+               "Runs directly and serially; never automatically self-tested"),
+    Check("lidl", "Lidl", "lidl.com", "shopping", "recovery_options", lidl_accounts.lookup,
+          steps=True, self_test=False, follow_redirects=False,
+          proxy_setting="PHONE_LOOKUP_PROXY",
+          returns="Email/phone hints, available sign-in methods",
+          note="Lidl ID sign-in-method lookup only, using the German storefront client; no code is "
+               "requested. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; "
+               "availability can depend on the proxy's region"),
+    Check("okru", "OK.ru", "ok.ru", "social", "recovery_options", okru_accounts.lookup,
+          steps=True, self_test=False, follow_redirects=False,
+          proxy_setting="PHONE_LOOKUP_PROXY",
+          returns="Masked name, phone/email hints, age, join date when available",
+          note="Anonymous account search and recovery-options page only; no code or password attempt. "
+               "Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; "
+               "a proxy is needed where OK.ru is blocked"),
+    Check("facebook", "Facebook", "facebook.com", "social", "recovery_options", facebook_accounts.lookup,
+          steps=True, self_test=False, follow_redirects=False,
+          returns="Name, picture, number of matching accounts",
+          note="Anonymous account search only. No recovery link is opened or delivery option selected; "
+               "no code is requested. Hidden profiles can limit the details returned"),
+    Check("duolingo", "Duolingo", "duolingo.com", "learning", "signin", duolingo,
+          direct=True, self_test=False, timeout=90.0,
+          returns="Username, name, picture, place, bio, join date, streak, total XP, courses, Super, user ID",
+          needs="DUOLINGO_JWT or DUOLINGO_AUTOCREATE (shared with Email accounts)",
+          note="Phone contact sync using the shared Duolingo session pool and optional auto-create. "
+               "No match is couldn't tell; contact discovery can be disabled. "
+               "The owner may see the session's account suggested"),
+    Check("fiton", "FitOn", "fitonapp.com", "health", "signin", fiton, direct=True, self_test=False,
+          returns="Username, picture, city, birthday, gender, FitOn ID",
+          needs="FITON_TOKEN (shared with Email accounts)",
+          note="Phone contact sync using your FitOn session. No match is couldn't tell; contact discovery "
+               "can be disabled. The owner may see the session's account suggested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=150.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=300.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
-          needs="ANTICAPTCHA_API_KEY (shared with Email accounts; up to three paid CAPTCHA tasks per lookup)",
+          needs="Samsung solver choice in Settings (shared with Email accounts): free headless, free headed, or paid Anti-captcha",
           note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "
-               "recovery options only, no account-verification code or reset; handles one additional interactive "
-               "CAPTCHA; needs the shared Anti-captcha API key in Settings (up to three paid tasks); "
-               "skipped without it and never automatically self-tested"),
+               "recovery options only, no account-verification code or reset; free browser modes use local "
+               "audio solving and up to three saved proxy sessions, with no direct fallback when proxies are saved. "
+               "Headed mode needs a display on the app host; paid mode needs an API key and up to three billed tasks. "
+               "No automatic provider fallback or guaranteed success rate; "
+               "never automatically self-tested"),
     Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
           returns="Name, username, picture, user ID",
-          needs="`VOXER_COOKIES` + `VOXER_ROUTER` (your Voxer web session, set under Email accounts); not asked "
-                "without them",
+          needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session, set under Email accounts); "
+                "optional `VOXER_COOKIES`; not asked without the key and router",
           note="With your Voxer session: the profile behind a number, from Voxer's people search"),
     Check("telegram", "Telegram", "telegram.org", "communication", "signin", telegram, direct=True, self_test=False,
           returns="Name, username, user ID, last seen, premium, verified",
@@ -488,8 +546,10 @@ def docs() -> str:
         "     code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Phone accounts module (`/phone-accounts`) asks {len(rows)} sites whether a phone number is "
-        "registered there, through sign-in, sign-up or Samsung's send-free recovery options: "
-        "nothing reaches the number's owner (no SMS, call, messenger code, push, reset or sign-up). Each "
+        "registered there, through sign-in, sign-up, read-only recovery options or contact matching. "
+        "No verification code, call, password reset or target account sign-up is requested. Contact matching "
+        "uses the same sessions as Email accounts and may suggest the session's account to the owner; "
+        "use throwaways. An unmatched contact is couldn't tell, because privacy settings can hide it. Each "
         "answer is registered, not registered, couldn't tell (with why) or not asked. The number must "
         "carry its country code.",
         "",

@@ -66,6 +66,9 @@ RECORDED = {k: v for k, v in json.loads((Path(__file__).parent / "data" / "email
 
 # Two-step sites: (what the sign-up page hands out: a page or a cookie, registered, not registered)
 TOKEN_ANSWERS = {
+    "internetarchive": ((200, '{"success":true,"value":{"token":"CSRF-archive"}}'), "CSRF-archive",
+                        (400, {"success": False, "error": "jane@example.com (or an alias) is already taken."}),
+                        (200, {"success": True})),
     "pornhub": ((200, 'checkAccountUrl&quot;:&quot;https:\\/\\/www.pornhub.com\\/api\\/v1\\/user\\/'
                       'create_account_check?token=TOK123.&quot;'), "TOK123.",
                 (200, {"email": "create_account_failed", "error_message": "Email has been taken."}),
@@ -131,7 +134,8 @@ class FakeClient:
         return False
 
     async def request(self, method, url, *, headers=None, json=None, data=None, content=None):
-        self.asked.append({"method": method, "url": url, "json": json, "form": data, "headers": headers or {}})
+        self.asked.append({"method": method, "url": url, "json": json, "form": data, "content": content,
+                           "headers": headers or {}})
         return self.answer(method, url, json, data)
 
     async def get(self, url, **kwargs):
@@ -154,7 +158,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -1234,13 +1238,23 @@ def test_voxer_finds_the_profile_behind_an_address_with_the_operators_session(mo
     _with_settings(monkeypatch)
     answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(500, "")))
     assert answer.status == SKIPPED and "Voxer session" in answer.reason
-    _with_settings(monkeypatch, VOXER_COOKIES="Cookie: rv=abc", VOXER_ROUTER="https://nv-12.voxer.com/")
-    found = {"rows": [{"user_id": "u1", "first": "John", "last": "Doe", "username": "jdoe",
-                       "avatar_url": "https://cdn.voxer.com/p/u1.jpg", "is_team": 0}]}
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session+key&value=1", VOXER_COOKIES="Cookie: wc_rc=abc",
+                   VOXER_ROUTER="https://gcp1-prod-nr51.voxer.com/")
+    found = {"content_type": "search_results", "total": 1,
+             "rows": [{"user_id": "u1", "first": "John", "last": "Doe", "username": "jdoe",
+                       "image_url": "https://cdn.voxer.com/p/u1.jpg", "is_team": 0}]}
     client = FakeClient(lambda *a: _response(200, found))
     hit = _run(_check("voxer"), "j.doe@mail.test", client)
-    assert client.asked[0]["url"].startswith("https://nv-12.voxer.com/4/cs/progressive_search?now=")
-    assert client.asked[0]["headers"]["Cookie"] == "rv=abc"
+    [asked] = client.asked
+    assert asked["url"].startswith("https://gcp1-prod-nr51.voxer.com/4/cs/progressive_search?now=")
+    params = parse_qs(urlsplit(asked["url"]).query)
+    assert params["Rv_session_key"] == ["session+key&value=1"]
+    assert float(params["now"][0]) > 0
+    assert asked["headers"]["Cookie"] == "wc_rc=abc"
+    assert asked["headers"]["Content-Type"] == "text/plain"
+    body = json.loads(asked["content"])
+    assert body["q"] == "j.doe@mail.test" and body["index"] == "profiles"
+    assert body["message_id"] and body["create_time"] and body["model"]
     assert hit.status == REGISTERED and hit.details == {"Name": "John Doe", "Username": "jdoe",
                                                         "Picture": "https://cdn.voxer.com/p/u1.jpg", "User ID": "u1"}
     # a team, the stock picture, an empty search
@@ -1252,8 +1266,54 @@ def test_voxer_finds_the_profile_behind_an_address_with_the_operators_session(mo
     expired = _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(403, "")))
     assert expired.status == ERROR and "expired" in expired.reason
     # a router that isn't Voxer's is not used
-    _with_settings(monkeypatch, VOXER_COOKIES="rv=abc", VOXER_ROUTER="evil.example.com")
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="evil.example.com")
     assert _run(_check("voxer"), "n@mail.test", FakeClient(lambda *a: _response(200, found))).status == SKIPPED
+
+
+def test_voxer_authenticates_with_the_session_key_without_cookies(monkeypatch):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY=" session-key ", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    found = {"rows": [{"user_id": "u1", "name": "John Doe", "username": "jdoe",
+                       "avatar_url": "https://cdn.voxer.com/p/u1.jpg"}]}
+    client = FakeClient(lambda *a: _response(200, found))
+    hit = _run(_check("voxer"), " j.doe@mail.test ", client)
+    assert hit.status == REGISTERED and hit.details["Name"] == "John Doe" and hit.details["Username"] == "jdoe"
+    [asked] = client.asked
+    assert parse_qs(urlsplit(asked["url"]).query)["Rv_session_key"] == ["session-key"]
+    assert "Cookie" not in asked["headers"]
+    assert json.loads(asked["content"])["q"] == "j.doe@mail.test"
+
+
+@pytest.mark.parametrize("settings", [
+    {"VOXER_COOKIES": "wc_rc=abc", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"},
+    {"VOXER_SESSION_KEY": " ", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"},
+    {"VOXER_SESSION_KEY": "session-key"},
+])
+def test_voxer_requires_a_session_key_and_router_before_asking(monkeypatch, settings):
+    _with_settings(monkeypatch, **settings)
+    client = FakeClient(lambda *a: _response(200, {"rows": []}))
+    answer = _run(_check("voxer"), "j.doe@mail.test", client)
+    assert answer.status == SKIPPED and "VOXER_SESSION_KEY" in answer.reason
+    assert client.asked == []
+
+
+@pytest.mark.parametrize("status, payload", [
+    (401, ""), (403, ""),
+    (200, {"error": 'Missing Rv_session_key in request query_string= now="1"', "rows": []}),
+    (200, {"error": "Invalid Rv_session_key session-key", "rows": []}),
+])
+def test_voxer_reports_rejected_sessions_without_exposing_the_key(monkeypatch, status, payload):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(status, payload)))
+    assert answer.status == ERROR and "VOXER_SESSION_KEY" in answer.reason
+    assert "session-key" not in answer.reason
+
+
+@pytest.mark.parametrize("payload", [None, [], "bad json", {}, {"rows": {}},
+                                      {"error": "Search failed", "rows": []}])
+def test_voxer_does_not_treat_unexpected_answers_as_a_missing_account(monkeypatch, payload):
+    _with_settings(monkeypatch, VOXER_SESSION_KEY="session-key", VOXER_ROUTER="gcp1-prod-nr51.voxer.com")
+    answer = _run(_check("voxer"), "j.doe@mail.test", FakeClient(lambda *a: _response(200, payload)))
+    assert answer.status == ERROR
 
 
 def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):

@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from services import anticaptcha_solver, email_accounts, phone_accounts, samsung_accounts
+from services import anticaptcha_solver, email_accounts, phone_accounts, samsung_accounts, samsung_browser
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED
 from services.mailbox_service import CheckError
 from services.entities import extract_entities
@@ -24,6 +24,10 @@ PHONES = {"phones": [{"id": "PRIMARY", "countryCode": "US", "phoneNumber": "(61*
 @pytest.fixture
 def solved(monkeypatch):
     calls = []
+    # Retain protocol/legacy-provider regression coverage without a real browser.
+    # The new free provider's policy and browser guard are covered separately.
+    monkeypatch.setattr(samsung_browser, "configured", lambda: True)
+    monkeypatch.setattr(samsung_browser, "lookup", samsung_accounts.lookup)
     monkeypatch.setattr(anticaptcha_solver, "configured", lambda: True)
 
     async def solve(*args, **kwargs):
@@ -260,11 +264,11 @@ def test_phone_ids_use_national_digits_and_the_shared_flow(solved, number, natio
 
 
 @pytest.mark.parametrize("engine,value", [(email_accounts, "test@example.com"), (phone_accounts, "+919876543210")])
-def test_without_key_both_modules_skip_without_requests(monkeypatch, engine, value):
-    monkeypatch.setattr(anticaptcha_solver, "configured", lambda: False)
+def test_without_free_browser_setup_both_modules_skip_without_requests(monkeypatch, engine, value):
+    monkeypatch.setattr(samsung_browser, "configured", lambda: False)
     client = FakeClient(lambda *args: pytest.fail("Samsung must not be contacted"))
     answer = run(client, value, engine)
-    assert answer.status == SKIPPED and "API key" in answer.reason and not client.asked
+    assert answer.status == SKIPPED and "free browser setup" in answer.reason and not client.asked
 
 
 def test_unsupported_countries_do_not_spend_credit(solved):
@@ -406,20 +410,20 @@ def test_both_checks_use_fresh_sessions_without_redirects_or_background_solves(m
         assert sessions[-1] == {"timeout": 15, "sticky": True, "direct": False, "follow_redirects": False}
 
 
-def test_shared_api_key_can_be_saved_masked_and_marks_both_modules_as_paid(client):
+def test_both_modules_remain_free_even_with_a_legacy_paid_key(client):
     from utils.config import update_env
     key = "dummy-anti-captcha-key-5678"
     try:
-        response = client.post("/api/settings/update", json={"ANTICAPTCHA_API_KEY": key})
-        assert response.status_code == 200 and response.json()["updated"] == ["ANTICAPTCHA_API_KEY"]
+        update_env({"ANTICAPTCHA_API_KEY": key})
         assert anticaptcha_solver.configured()
         settings = client.get("/api/settings").json()
         fields = [f for m in settings["modules"] for f in m["fields"] if f["key"] == "ANTICAPTCHA_API_KEY"]
-        assert len(fields) == 1 and fields[0]["type"] == "password" and fields[0]["configured"]
-        assert fields[0]["display"] == "••••5678" and key not in json.dumps(settings)
+        assert len(fields) == 1 and fields[0]["display"] == "••••5678" and key not in json.dumps(settings)
+        browser_fields = [f for m in settings["modules"] for f in m["fields"] if f["key"] == "SAMSUNG_BROWSER_BIN"]
+        assert len(browser_fields) == 1
         modules = client.get("/api/modules").json()["modules"]
         for module in [m for m in modules if m["id"] in {"email_accounts", "phone_accounts"}]:
-            assert module["ready"] and module["cost"] == "paid" and "Samsung" in module["cost_note"]
+            assert module["ready"] and module["cost"] == "free" and "paid Anti-captcha" not in module["cost_note"]
     finally:
         update_env({"ANTICAPTCHA_API_KEY": None})
 

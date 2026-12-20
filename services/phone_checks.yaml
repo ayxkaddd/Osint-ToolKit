@@ -22,6 +22,85 @@
 # Firebase phone sign-in always sends a code: never used.
 
 checks:
+  # Zenoti's public booking sites obtain an anonymous API token before the guest's
+  # identifier lookup. CheckUserName only reads; SendOtp, SignIn and Register are
+  # separate calls, never made. MatchedWith=2 is a phone match (1 is an email or
+  # username match). Use NANP national digits, as the booking form does.
+  # Confirmed with reserved 555 numbers: 2125550100 matched a tester's account in
+  # both systems; 3125550142 and 4155550123 did not. No personal data is recorded.
+  - id: european_wax_center
+    name: European Wax Center
+    site: waxcenter.com
+    category: health
+    method: signin
+    countries: [US, CA]
+    tokens:
+      init:
+        method: POST
+        url: https://waxcenter.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://waxcenter.zenoti.com
+          Referer: https://waxcenter.zenoti.com/webstoreNew/
+        patterns: &zenoti_phone_tokens
+          host: 'webApiUrl\\"\s*:\s*\\"(https://[a-z0-9-]+\.zenoti\.com)/?\\"'
+          tok: 'webApiToken\\"\s*:\s*\\"(AN:[^"\\]+)'
+    request: &zenoti_phone_lookup
+      method: GET
+      url: "{host}/api/Catalog/Guests/CheckUserName"
+      query: {UserName: "{nsn}", LoginSource: "0"}
+      headers: {Authorization: "bearer {tok}", application_name: Webstore V2, application_version: 1.0.0, Accept: application/json}
+    registered: &zenoti_phone_yes
+      status: 200
+      all:
+        - {json: Success, equals: true}
+        - {json: NumOfMatches, gt: 0}
+        - {json: MatchedWith, equals: 2}
+        - {json: error, exists: false}
+    not_registered: &zenoti_phone_no
+      status: 200
+      all:
+        - {json: Success, equals: true}
+        - {json: NumOfMatches, equals: 0, gt: -1, lt: 1}
+        - {json: MatchedWith, equals: 0}
+        - {json: error, exists: false}
+    details: &zenoti_phone_details
+      Username: ActualUserName
+      Matches: NumOfMatches
+      Has password: hasZenotiCreds
+      Suspended: IsAccountSuspended
+      Locked: IsAccountLockedOut
+    known: ["+12125550100"]
+    note: Public booking-account lookup by phone; username (often an email) and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: handandstone
+    name: Hand & Stone
+    site: handandstone.com
+    category: health
+    method: signin
+    countries: [US, CA]
+    tokens:
+      init:
+        method: POST
+        url: https://handandstone.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://handandstone.zenoti.com
+          Referer: https://handandstone.zenoti.com/webstoreNew/
+        patterns: *zenoti_phone_tokens
+    request: *zenoti_phone_lookup
+    registered: *zenoti_phone_yes
+    not_registered: *zenoti_phone_no
+    details: *zenoti_phone_details
+    known: ["+12125550100"]
+    note: Public booking-account lookup by phone; username (often an email) and account flags. No session or API key to supply; the site issues an anonymous token automatically
   # The sign-in page's identifier step (Zoho's own lookup when a number is typed; the code or
   # password page that follows is a separate call). Found through watson (morvein) and
   # user-scanner (Kaif, MIT). The number goes as <cc>-<national number>.

@@ -94,7 +94,7 @@
     },
     {
       "name": "Email accounts",
-      "description": "The sites an email address is registered on, asked the way each site's sign-up or sign-in page asks: nothing reaches the owner",
+      "description": "Accounts linked to an email address through account checks and contact matching; no verification code or reset is requested",
       "endpoint": "/email-accounts",
       "icon": "at",
       "icon_color": "teal",
@@ -110,10 +110,32 @@
           "label": "GitLab token (optional)",
           "help": "For the GitLab account that shows the address as its public email: its username, name, picture, bio, place, work and links. A basic personal access token with only the read_user scope (gitlab.com, Preferences, Access tokens). Without it GitLab isn't asked."
         },
+        "SAMSUNG_SOLVER": {
+          "type": "select",
+          "label": "Samsung solver",
+          "options": [
+            ["free_headless", "Free — headless browser (default)"],
+            ["free_headed", "Free — opens a browser window"],
+            ["paid", "Paid — Anti-captcha"]
+          ],
+          "option_help": {
+            "free_headless": "Free. Runs Chrome/Chromium in the background with local speech recognition; no visible window or CAPTCHA API key. It has returned masked hints in live tests, but can require additional challenges or be rejected. Needs the free browser/speech setup. Saved proxies are used when available.",
+            "free_headed": "Free. Opens Chrome/Chromium on the machine running this app, not in the web visitor's browser. Needs an active desktop or virtual display. Local solving is automatic; you can complete a CAPTCHA manually if you can access that desktop. Headed mode has both succeeded and been blocked in tests; an almost-100% success rate has not been established.",
+            "paid": "Uses your Anti-captcha API key and funded provider balance; no local browser is needed. A lookup can purchase one to three CAPTCHA tasks. Tasks may be billed even if Samsung rejects the result. Paid solving also has no guaranteed success rate."
+          },
+          "help": "Shared by Samsung in Email accounts and Phone accounts. Saved changes apply to new lookups. Only the selected method runs: there is no automatic switch to a paid service or another browser mode. All modes read account presence and available masked phone hints without requesting a verification code or reset. Browser modes use local Vosk recognition, up to three pinned saved proxy sessions and bounded retries."
+        },
         "ANTICAPTCHA_API_KEY": {
           "type": "password",
-          "label": "Anti-captcha API key (optional)",
-          "help": "Unlocks Samsung in both Email accounts and Phone accounts. Get your API key from https://anti-captcha.com and fund its balance. A lookup uses one paid score-based CAPTCHA task. If Samsung requests additional interactive verification, the solver completes it once and obtains a fresh score token for the retry: at most three paid tasks total, with no retry loop. Background self-tests never run this check. Only Samsung's public page URL, site key and CAPTCHA action go to the solver, never the searched email, phone or Samsung assessment reference. The lookup reads account existence and masked phone options without sending an account-verification code or reset. Phone sign-in IDs are supported only in South Korea, India and China. Without this key Samsung is skipped."
+          "label": "Anti-captcha API key (paid mode only)",
+          "show_if": {"SAMSUNG_SOLVER": ["paid"]},
+          "help": "Required only when Paid — Anti-captcha is selected above. Get a key and fund its balance at anti-captcha.com. Samsung may need up to three billed tasks per lookup; failed lookups can still consume credit. The key is sent only to Anti-captcha. Leaving this field blank keeps the saved key. A saved key alone never enables paid mode."
+        },
+        "SAMSUNG_BROWSER_BIN": {
+          "type": "text",
+          "label": "Chrome/Chromium path (free modes, optional)",
+          "show_if": {"SAMSUNG_SOLVER": ["free_headless", "free_headed"]},
+          "help": "Chrome/Chromium is detected automatically, or set its executable path here. Install requirements-lock.txt and run python -m services.samsung_browser setup to prepare the free speech model. Headed mode needs a display on the app host; headless does not. Browser attempts stay pinned to saved proxies when available, without falling back direct. Rejections remain unknown, not absent accounts."
         },
         "EMAIL_BREACHES": {
           "type": "checkbox",
@@ -164,7 +186,7 @@
         "FITON_TOKEN": {
           "type": "password",
           "label": "FitOn session (optional)",
-          "help": "For the FitOn profile (username, city, birthday, gender, picture) behind an address, found by syncing it as a contact. Sign in at app.fitonapp.com with a throwaway account, open your browser's network tab, click any request to api.fitonapp.com and copy its Authorization header (after \"Bearer \"). Used only for this check, never through a proxy. Syncing uploads the address as a contact of that account, so FitOn may suggest it to the owner - keep the account a throwaway."
+          "help": "For the FitOn profile (username, city, birthday, gender, picture) behind an address or phone number, found by syncing it as a contact. Shared by Email accounts and Phone accounts. Sign in at app.fitonapp.com with a throwaway account, open your browser's network tab, click any request to api.fitonapp.com and copy its Authorization header (after \"Bearer \"). Used only for FitOn, never through a proxy. Syncing uploads the identifier as a contact of that account, so FitOn may suggest it to the owner - keep the account a throwaway."
         },
         "TEAMS_TOKEN": {
           "type": "password",
@@ -176,15 +198,20 @@
           "label": "Teams Skype token (personal account)",
           "help": "Only for a personal account (teams.live.com), whose search needs it along with the token above: copy the x-skypetoken header of any request to teams.live.com. It lasts 8 hours. Leave empty for a work account."
         },
+        "VOXER_SESSION_KEY": {
+          "type": "password",
+          "label": "Voxer session key",
+          "help": "Required for the Voxer name and username behind an address or a number. Sign in at web.voxer.com, open your browser's network tab, search for someone, and copy Rv_session_key from the query string of the /4/cs/progressive_search request. It is also stored as Rv_session_key in the session entry for your account's region in browser storage. Used only for Voxer, never through a proxy."
+        },
         "VOXER_COOKIES": {
           "type": "password",
           "label": "Voxer session cookie (optional)",
-          "help": "For the Voxer profile (name, username, picture) behind an address or a number, from Voxer's people search. Sign in at web.voxer.com with any account (a throwaway is best), open your browser's network tab, type something in the search box, and copy the Cookie header of the request ending in /4/cs/progressive_search. Used only for this check, never through a proxy; the person isn't notified."
+          "help": "Optional Cookie header from the /4/cs/progressive_search request in your browser's network tab (for example wc_rc=...). The required Rv_session_key goes in the session key setting above; cookies alone cannot authenticate the lookup. Used only for Voxer, never through a proxy."
         },
         "VOXER_ROUTER": {
           "type": "text",
           "label": "Voxer home server",
-          "help": "The host of that same request (the part before /4/cs/progressive_search, e.g. something.voxer.com). Needed with the cookie above."
+          "help": "The host of that same request (the part before /4/cs/progressive_search, e.g. gcp1-prod-nr51.voxer.com). Required together with the session key."
         },
         "TEAMS_REGION": {
           "type": "select",
@@ -199,13 +226,13 @@
         "DUOLINGO_JWT": {
           "type": "password",
           "label": "Duolingo session (optional)",
-          "help": "For the Duolingo account behind an address (username, name, picture, streak, courses), found by syncing the address as a contact. Sign in at duolingo.com with a throwaway account and copy its jwt_token cookie (browser storage, cookies, duolingo.com); paste several (one per line) so they rotate. A Duolingo account stops matching new contacts once it has synced many, so sessions go stale with use and are skipped automatically - top up with fresh ones when they all do, or turn on auto-create below. Used only for this check, never through a proxy. The owner may see a session's account suggested to them in return, so keep them throwaways."
+          "help": "For the Duolingo account behind an address or phone number (username, name, picture, streak, courses), found by syncing it as a contact. Email accounts and Phone accounts share this session pool and the auto-create setting below. Sign in at duolingo.com with a throwaway account and copy its jwt_token cookie (browser storage, cookies, duolingo.com); paste several (one per line) so they rotate. Sessions go stale with use and are skipped automatically - top up with fresh ones when they all do, or turn on auto-create below. Used only for Duolingo, never through a proxy. The owner may see a session's account suggested to them in return, so keep them throwaways."
         },
         "DUOLINGO_AUTOCREATE": {
           "type": "checkbox",
           "default": "false",
           "label": "Let the toolkit create its own Duolingo accounts",
-          "help": "When the sessions above run out (or you add none), the toolkit creates its own throwaway Duolingo accounts to keep looking addresses up, so you never have to add sessions by hand. Automating account creation is against Duolingo's terms of service; leave this off unless you accept that. The accounts are set to an unroutable example.com address (nobody is emailed) and used only for this check."
+          "help": "When the sessions above run out (or you add none), the toolkit creates its own throwaway Duolingo accounts for email and phone contact lookups, so you never have to add sessions by hand. Automating account creation is against Duolingo's terms of service; leave this off unless you accept that. The accounts are set to an unroutable example.com address (nobody is emailed) and used only for Duolingo."
         }
       }
     },
@@ -377,7 +404,7 @@
     },
     {
       "name": "Phone accounts",
-      "description": "The sites a phone number is registered on, asked the way each site's sign-in page asks: no SMS or call reaches the owner",
+      "description": "Accounts linked to a phone number through account checks and contact matching; no verification code or call is requested",
       "endpoint": "/phone-accounts",
       "icon": "mobile-screen-button",
       "icon_color": "blue",
@@ -386,7 +413,24 @@
         "Phone",
         "Accounts",
         "OSINT"
-      ]
+      ],
+      "settings": {
+        "PHONE_LOOKUP_PROXY": {
+          "type": "password",
+          "label": "OK.ru and Lidl proxy (optional)",
+          "help": "A fixed http:// or socks5:// proxy for OK.ru and Lidl phone checks, even when the global proxy pool is off. OK.ru is blocked in Ukraine, and Lidl can deny some regions. Each lookup keeps one proxy and session. If this proxy fails, the check reports couldn't tell. Leave empty to use the usual proxy-pool setting."
+        },
+        "SNAPCHAT_BROWSER_ENABLED": {
+          "type": "checkbox",
+          "label": "Enable Snapchat browser checks (email and phone)",
+          "help": "Shared by Email accounts and Phone accounts. Uses headless Chrome or Chromium for Snapchat's identifier lookup and the site's own CAPTCHA flow. Needs Playwright from the project dependencies and an installed browser. It stops before any password, code or notification action. Slower than HTTP checks; email and phone browser lookups share one queue and are never automatically self-tested. Unresolved CAPTCHA means couldn't tell."
+        },
+        "SNAPCHAT_BROWSER_BIN": {
+          "type": "text",
+          "label": "Snapchat browser executable (optional)",
+          "help": "Path to Chrome or Chromium. Leave empty to detect an installed Chrome/Chromium, or the Chromium installed with playwright install chromium. Uses a fresh anonymous browser context, without your personal browser profile or account session."
+        }
+      }
     },
     {
       "name": "Face Search",

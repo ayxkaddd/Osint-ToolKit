@@ -181,13 +181,18 @@ class BrowserClient:
                  verify: bool = True, follow_redirects: bool = True, max_body: Optional[int] = None,
                  retries: int = PROXY_RETRIES, attempt_timeout: Optional[float] = None,
                  impersonate: str = BROWSER, sticky: bool = False, direct: bool = False,
-                 keep_cookies: bool = True):
+                 keep_cookies: bool = True, proxy: Optional[str] = None):
         """``sticky``: every request of this client goes through the same proxy (or
         direct), for checks in several steps - a token, then the question - that a
         site ties to one address. ``direct``: never through the proxy pool (requests
         that carry the operator's own session cookies). ``keep_cookies=False``: a client
         that asks thousands of sites one request each (username search) keeps none: the
-        jar would be copied into every request, slower and slower."""
+        jar would be copied into every request, slower and slower. ``proxy`` pins
+        an explicitly configured proxy even when the pool is off; failure never
+        falls back to a direct connection."""
+        if direct and proxy:
+            raise ValueError("A direct client cannot use a fixed proxy")
+        self._fixed_proxy = proxy
         self._timeout = timeout
         self._connect_timeout = connect_timeout
         self._max_body = max_body
@@ -235,6 +240,8 @@ class BrowserClient:
             return await self._send(method, url, headers, json, data if data is not None else content, proxy)
 
         try:
+            if self._fixed_proxy:
+                return await send(self._fixed_proxy)
             if self._direct:
                 return await send(None)
             if self._sticky:
@@ -281,7 +288,7 @@ class BrowserClient:
                 return CURL_WRITEFUNC_ERROR  # stop downloading: we have enough
             return len(chunk)
 
-        connect = PROXY_CONNECT_TIMEOUT if proxy else self._connect_timeout
+        connect = PROXY_CONNECT_TIMEOUT if proxy and not self._fixed_proxy else self._connect_timeout
         pinned = None if proxy else await _pinned(url)  # through a proxy, the proxy resolves
         if pinned and self._resolved.get(pinned[0]) != pinned[1]:
             self._resolved[pinned[0]] = pinned[1]

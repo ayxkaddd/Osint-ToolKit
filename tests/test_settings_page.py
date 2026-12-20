@@ -28,13 +28,13 @@ const modules = [
  {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
   {key:'ANTICAPTCHA_API_KEY', type:'password', display:'••••old1', configured:true}]}];
 const groups = buildGroups(modules);
-const solver = groups.find(g=>g.title==='Anti-captcha');
-assert.equal(solver.section,'connections');
+const solver = groups.find(g=>g.title==='Samsung');
+assert.equal(solver.section,'modules');
 assert.equal(solver.fields.length,1);
 assert.equal(solver.usedBy.length,2);
 assert.equal(groups.find(g=>g.title==='Dropbox').section,'sessions');
 assert.equal(groups.find(g=>g.title==='Cloudflare runtime').section,'advanced');
-const preferences = groups.find(g=>g.section==='modules');
+const preferences = groups.find(g=>g.fields.some(f=>f.key==='EMAIL_BREACHES'));
 assert.deepEqual(changedValues(preferences,{EMAIL_BREACHES:'false'}),{EMAIL_BREACHES:'false'});
 assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:''}),{});
 assert.deepEqual(changedValues(solver,{ANTICAPTCHA_API_KEY:' synthetic-key-1234 '}),{ANTICAPTCHA_API_KEY:'synthetic-key-1234'});
@@ -47,6 +47,32 @@ assert.deepEqual(rows[0],{endpoint:'http://proxy.example:10000',country:'US',ses
 assert.equal(rows[1].healthy,false);
 assert.ok(!JSON.stringify(rows).includes('secret'));
 assert.ok(!JSON.stringify(rows).includes('user-country'));
+''', ROOT / 'static/js/settings_model.js')
+
+
+def test_samsung_modes_share_one_card_show_relevant_fields_and_preserve_hidden_values():
+    node(r'''
+import assert from 'node:assert/strict';
+const {buildGroups, changedValues, fieldVisible, optionHelp, applySaved} = await import(process.argv[1]);
+const fields = [
+ {key:'SAMSUNG_SOLVER',type:'select',display:'free_headless',option_help:{free_headless:'No visible window',free_headed:'Opens on the app host',paid:'Billed tasks'}},
+ {key:'ANTICAPTCHA_API_KEY',type:'password',display:'••••1234',show_if:{SAMSUNG_SOLVER:['paid']}},
+ {key:'SAMSUNG_BROWSER_BIN',type:'text',display:'/usr/bin/chrome',show_if:{SAMSUNG_SOLVER:['free_headless','free_headed']}}
+];
+const [group] = buildGroups([{module:'Email accounts',endpoint:'/email-accounts',fields}]);
+assert.equal(group.title,'Samsung');
+assert.equal(group.section,'modules');
+assert.deepEqual(group.usedBy.map(m=>m.endpoint).sort(),['/email-accounts','/phone-accounts']);
+assert.equal(optionHelp(fields[0],'free_headed'),'Opens on the app host');
+assert.equal(fieldVisible(fields[1],{SAMSUNG_SOLVER:'free_headless'}),false);
+assert.equal(fieldVisible(fields[1],{SAMSUNG_SOLVER:'paid'}),true);
+assert.equal(fieldVisible(fields[2],{SAMSUNG_SOLVER:'paid'}),false);
+assert.deepEqual(changedValues(group,{SAMSUNG_SOLVER:'free_headed',ANTICAPTCHA_API_KEY:'hidden-draft',SAMSUNG_BROWSER_BIN:'/usr/bin/chrome'}),{SAMSUNG_SOLVER:'free_headed'});
+const changes=changedValues(group,{SAMSUNG_SOLVER:'paid',ANTICAPTCHA_API_KEY:'new-paid-key',SAMSUNG_BROWSER_BIN:'/hidden/draft'});
+assert.deepEqual(changes,{SAMSUNG_SOLVER:'paid',ANTICAPTCHA_API_KEY:'new-paid-key'});
+const saved=applySaved(group,changes,Object.keys(changes));
+assert.equal(saved.fields[1].display,'••••-key');
+assert.equal(saved.fields[2].display,'/usr/bin/chrome');
 ''', ROOT / 'static/js/settings_model.js')
 
 

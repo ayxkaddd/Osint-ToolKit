@@ -117,6 +117,29 @@ def test_goes_through_a_proxy_from_the_pool(echo):
     assert pool._by_url[f"http://{echo}"].fails == 0
 
 
+def test_explicit_proxy_works_when_the_pool_is_disabled(echo):
+    update_env({"PROXY_ENABLED": "false"})
+    assert _get("http://site.test/x", proxy=f"http://{echo}").text.startswith("proxy|")
+
+
+def test_explicit_proxy_failure_does_not_fall_back_to_direct():
+    calls = []
+
+    async def run():
+        async with BrowserClient(proxy="http://fixed:1") as client:
+            _fake_send(client, _raise(CurlECode.COULDNT_CONNECT), calls)
+            await client.get("http://site.test/")
+
+    with pytest.raises(RequestError):
+        asyncio.run(run())
+    assert calls == ["http://fixed:1"]
+
+
+def test_direct_session_cannot_be_routed_through_an_explicit_proxy():
+    with pytest.raises(ValueError, match="direct client"):
+        BrowserClient(direct=True, proxy="http://fixed:1")
+
+
 def _fake_send(client, proxy_behaviour, calls):
     async def send(method, url, headers, json, data, proxy):
         calls.append(proxy)
