@@ -808,8 +808,3612 @@ checks:
       headers: {Authorization: "bearer {tok}", application_name: Webstore V2, application_version: 1.0.0, Accept: application/json}
     registered: {json: NumOfMatches, gt: 0}
     not_registered: {json: NumOfMatches, equals: 0}
-    details: {Zenoti password: hasZenotiCreds, Suspended: IsAccountSuspended}
+    details: {Account: ActualUserName, Zenoti password: hasZenotiCreds, Suspended: IsAccountSuspended}
     known: [test@gmail.com]
+  - id: european_wax_center
+    name: "European Wax Center"
+    site: waxcenter.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://waxcenter.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://waxcenter.zenoti.com
+          Referer: https://waxcenter.zenoti.com/webstoreNew/
+        patterns: &zenoti_email_tokens
+          host: 'webApiUrl\\"\s*:\s*\\"(https://[a-z0-9.-]+\.zenoti\.com)/?\\"'
+          tok: 'webApiToken\\"\s*:\s*\\"(AN:[^"\\]+)'
+    request: &zenoti_email_lookup
+      method: GET
+      url: "{host}/api/Catalog/Guests/CheckUserName?username={email}"
+      headers: {Authorization: "bearer {tok}", application_name: Webstore V2, application_version: 1.0.0, Accept: application/json}
+    registered: &zenoti_email_yes {json: NumOfMatches, gt: 0}
+    not_registered: &zenoti_email_no {json: NumOfMatches, equals: 0}
+    details: &zenoti_email_details {Account: ActualUserName, Has password: hasZenotiCreds, Suspended: IsAccountSuspended}
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_handandstoneca
+    name: "Hand & Stone (Canada)"
+    site: handandstone.ca
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://handandstoneca.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://handandstoneca.zenoti.com
+          Referer: https://handandstoneca.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_massageheights
+    name: "Massage Heights"
+    site: massageheights.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://massageheights.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://massageheights.zenoti.com
+          Referer: https://massageheights.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_waxingthecity
+    name: "Waxing The City"
+    site: waxingthecity.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://waxingthecity.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://waxingthecity.zenoti.com
+          Referer: https://waxingthecity.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_fantasticsams
+    name: "Fantastic Sams"
+    site: fantasticsams.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://fantasticsams.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://fantasticsams.zenoti.com
+          Referer: https://fantasticsams.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_haircuttery
+    name: "Hair Cuttery"
+    site: haircuttery.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://haircuttery.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://haircuttery.zenoti.com
+          Referer: https://haircuttery.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_lakme
+    name: "Lakme Salon"
+    site: lakmesalon.in
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://lakme.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://lakme.zenoti.com
+          Referer: https://lakme.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_bblunt
+    name: "BBlunt"
+    site: bblunt.com
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://bblunt.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://bblunt.zenoti.com
+          Referer: https://bblunt.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_vlccqatar
+    name: "VLCC Qatar"
+    site: vlccwellness.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://vlccqatar.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://vlccqatar.zenoti.com
+          Referer: https://vlccqatar.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_toniandguyau
+    name: "Toni&Guy Australia"
+    site: toniandguy.com.au
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://toniandguyau.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://toniandguyau.zenoti.com
+          Referer: https://toniandguyau.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_toniandguysl
+    name: "Toni&Guy Sri Lanka"
+    site: toniandguy.lk
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://toniandguysl.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://toniandguysl.zenoti.com
+          Referer: https://toniandguysl.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_eighteeneight
+    name: "18|8 Fine Men's Salons"
+    site: eighteeneight.com
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://eighteeneight.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://eighteeneight.zenoti.com
+          Referer: https://eighteeneight.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_hammerandnails
+    name: "Hammer & Nails"
+    site: hammerandnailsgrooming.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://hammerandnails.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://hammerandnails.zenoti.com
+          Referer: https://hammerandnails.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sorbetgroup
+    name: "Sorbet"
+    site: sorbet.co.za
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://sorbetgroup.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sorbetgroup.zenoti.com
+          Referer: https://sorbetgroup.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_genejuarez
+    name: "Gene Juarez Salons & Spas"
+    site: genejuarez.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://genejuarez.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://genejuarez.zenoti.com
+          Referer: https://genejuarez.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_mgmresorts
+    name: "MGM Resorts Spa"
+    site: mgmresorts.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://mgmresorts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://mgmresorts.zenoti.com
+          Referer: https://mgmresorts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_scandinave
+    name: "Scandinave Spa"
+    site: scandinave.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://scandinave.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://scandinave.zenoti.com
+          Referer: https://scandinave.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_number76sg
+    name: "Number76"
+    site: number76.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://number76sg.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://number76sg.zenoti.com
+          Referer: https://number76sg.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_corepoweryoga
+    name: "CorePower Yoga"
+    site: corepoweryoga.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://corepoweryoga.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://corepoweryoga.zenoti.com
+          Referer: https://corepoweryoga.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_rushsalons
+    name: "Rush Hair & Beauty"
+    site: rush.co.uk
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://rushsalons.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://rushsalons.zenoti.com
+          Referer: https://rushsalons.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_fuzzwaxbar
+    name: "Fuzz Wax Bar"
+    site: fuzzwaxbar.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://fuzzwaxbar.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://fuzzwaxbar.zenoti.com
+          Referer: https://fuzzwaxbar.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_facegymus
+    name: "FaceGym"
+    site: facegym.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://facegymus.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://facegymus.zenoti.com
+          Referer: https://facegymus.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_frenchies
+    name: "Frenchies Modern Nail Care"
+    site: frenchies.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://frenchies.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://frenchies.zenoti.com
+          Referer: https://frenchies.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_unikwax
+    name: "Uni K Wax"
+    site: unikwax.com
+    category: health
+    method: signin
+    tokens:
+      init:
+        method: POST
+        url: https://unikwax.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://unikwax.zenoti.com
+          Referer: https://unikwax.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_absolutespa
+    name: "Absolute Spa"
+    site: absolutespa.com
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://absolutespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://absolutespa.zenoti.com
+          Referer: https://absolutespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_oriki
+    name: "ORIKI"
+    site: orikigroup.com
+    category: health
+    method: signin
+    self_test: false
+    tokens:
+      init:
+        method: POST
+        url: https://oriki.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://oriki.zenoti.com
+          Referer: https://oriki.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_1847
+    name: "1847"
+    site: 1847.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://1847.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://1847.zenoti.com
+          Referer: https://1847.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_1884ssandiego
+    name: "1884ssandiego"
+    site: 1884ssandiego.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://1884ssandiego.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://1884ssandiego.zenoti.com
+          Referer: https://1884ssandiego.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_academy
+    name: "Academy"
+    site: academy.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://academy.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://academy.zenoti.com
+          Referer: https://academy.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_agelessorlando
+    name: "Agelessorlando"
+    site: agelessorlando.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://agelessorlando.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://agelessorlando.zenoti.com
+          Referer: https://agelessorlando.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_alleemassage
+    name: "Alleemassage"
+    site: alleemassage.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://alleemassage.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://alleemassage.zenoti.com
+          Referer: https://alleemassage.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_avesta_eu
+    name: "Avesta"
+    site: avesta.eu.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://avesta.eu.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://avesta.eu.zenoti.com
+          Referer: https://avesta.eu.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_bbd
+    name: "Bbd"
+    site: bbd.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://bbd.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://bbd.zenoti.com
+          Referer: https://bbd.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_beebrazilian
+    name: "Beebrazilian"
+    site: beebrazilian.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://beebrazilian.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://beebrazilian.zenoti.com
+          Referer: https://beebrazilian.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_bergamotmassage
+    name: "Bergamotmassage"
+    site: bergamotmassage.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://bergamotmassage.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://bergamotmassage.zenoti.com
+          Referer: https://bergamotmassage.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_birdsbarbershop
+    name: "Birdsbarbershop"
+    site: birdsbarbershop.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://birdsbarbershop.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://birdsbarbershop.zenoti.com
+          Referer: https://birdsbarbershop.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_boardroomsalon
+    name: "Boardroomsalon"
+    site: boardroomsalon.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://boardroomsalon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://boardroomsalon.zenoti.com
+          Referer: https://boardroomsalon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_bodyandbeauty
+    name: "Bodyandbeauty"
+    site: bodyandbeauty.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://bodyandbeauty.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://bodyandbeauty.zenoti.com
+          Referer: https://bodyandbeauty.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_bodysense
+    name: "Bodysense"
+    site: bodysense.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://bodysense.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://bodysense.zenoti.com
+          Referer: https://bodysense.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_boheme
+    name: "Boheme"
+    site: boheme.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://boheme.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://boheme.zenoti.com
+          Referer: https://boheme.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_botabota
+    name: "Botabota"
+    site: botabota.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://botabota.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://botabota.zenoti.com
+          Referer: https://botabota.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_camelotspa
+    name: "Camelotspa"
+    site: camelotspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://camelotspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://camelotspa.zenoti.com
+          Referer: https://camelotspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_cliqueorganic
+    name: "Cliqueorganic"
+    site: cliqueorganic.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://cliqueorganic.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://cliqueorganic.zenoti.com
+          Referer: https://cliqueorganic.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_clovrlifespa
+    name: "Clovrlifespa"
+    site: clovrlifespa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://clovrlifespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://clovrlifespa.zenoti.com
+          Referer: https://clovrlifespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_collagespa
+    name: "Collagespa"
+    site: collagespa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://collagespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://collagespa.zenoti.com
+          Referer: https://collagespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_craigscuts
+    name: "Craigscuts"
+    site: craigscuts.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://craigscuts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://craigscuts.zenoti.com
+          Referer: https://craigscuts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_dalaspa
+    name: "Dalaspa"
+    site: dalaspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://dalaspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://dalaspa.zenoti.com
+          Referer: https://dalaspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_dermallaser
+    name: "Dermallaser"
+    site: dermallaser.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://dermallaser.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://dermallaser.zenoti.com
+          Referer: https://dermallaser.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_doctorfeelgood
+    name: "Doctorfeelgood"
+    site: doctorfeelgood.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://doctorfeelgood.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://doctorfeelgood.zenoti.com
+          Referer: https://doctorfeelgood.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_douglasj
+    name: "Douglasj"
+    site: douglasj.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://douglasj.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://douglasj.zenoti.com
+          Referer: https://douglasj.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_eccosalon
+    name: "Eccosalon"
+    site: eccosalon.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://eccosalon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://eccosalon.zenoti.com
+          Referer: https://eccosalon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_eitrlounge
+    name: "Eitrlounge"
+    site: eitrlounge.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://eitrlounge.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://eitrlounge.zenoti.com
+          Referer: https://eitrlounge.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_elumalaser
+    name: "Elumalaser"
+    site: elumalaser.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://elumalaser.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://elumalaser.zenoti.com
+          Referer: https://elumalaser.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_envisalons
+    name: "Envisalons"
+    site: envisalons.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://envisalons.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://envisalons.zenoti.com
+          Referer: https://envisalons.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_essensualsindias
+    name: "Essensualsindias"
+    site: essensualsindias.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://essensualsindias.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://essensualsindias.zenoti.com
+          Referer: https://essensualsindias.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_evergreenfactor
+    name: "Evergreenfactor"
+    site: evergreenfactor.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://evergreenfactor.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://evergreenfactor.zenoti.com
+          Referer: https://evergreenfactor.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_evolvegrooming
+    name: "Evolvegrooming"
+    site: evolvegrooming.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://evolvegrooming.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://evolvegrooming.zenoti.com
+          Referer: https://evolvegrooming.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_excentrichair
+    name: "Excentrichair"
+    site: excentrichair.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://excentrichair.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://excentrichair.zenoti.com
+          Referer: https://excentrichair.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_fizzfacialbar
+    name: "Fizzfacialbar"
+    site: fizzfacialbar.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://fizzfacialbar.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://fizzfacialbar.zenoti.com
+          Referer: https://fizzfacialbar.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_flawlessreflect
+    name: "Flawlessreflect"
+    site: flawlessreflect.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://flawlessreflect.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://flawlessreflect.zenoti.com
+          Referer: https://flawlessreflect.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_futurahair
+    name: "Futurahair"
+    site: futurahair.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://futurahair.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://futurahair.zenoti.com
+          Referer: https://futurahair.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_fxstudios
+    name: "Fxstudios"
+    site: fxstudios.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://fxstudios.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://fxstudios.zenoti.com
+          Referer: https://fxstudios.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_genesis
+    name: "Genesis"
+    site: genesis.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://genesis.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://genesis.zenoti.com
+          Referer: https://genesis.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_gentcuts
+    name: "Gentcuts"
+    site: gentcuts.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://gentcuts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://gentcuts.zenoti.com
+          Referer: https://gentcuts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_glaminatorbeauty
+    name: "Glaminatorbeauty"
+    site: glaminatorbeauty.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://glaminatorbeauty.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://glaminatorbeauty.zenoti.com
+          Referer: https://glaminatorbeauty.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_goathaircuts
+    name: "Goathaircuts"
+    site: goathaircuts.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://goathaircuts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://goathaircuts.zenoti.com
+          Referer: https://goathaircuts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_grandsalon
+    name: "Grandsalon"
+    site: grandsalon.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://grandsalon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://grandsalon.zenoti.com
+          Referer: https://grandsalon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_hammamspa
+    name: "Hammamspa"
+    site: hammamspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://hammamspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://hammamspa.zenoti.com
+          Referer: https://hammamspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_ibw
+    name: "Ibw"
+    site: ibw.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://ibw.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://ibw.zenoti.com
+          Referer: https://ibw.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_indiglomedspa
+    name: "Indiglomedspa"
+    site: indiglomedspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://indiglomedspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://indiglomedspa.zenoti.com
+          Referer: https://indiglomedspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_infinitywellness
+    name: "Infinitywellness"
+    site: infinitywellness.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://infinitywellness.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://infinitywellness.zenoti.com
+          Referer: https://infinitywellness.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_inkaspa
+    name: "Inkaspa"
+    site: inkaspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://inkaspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://inkaspa.zenoti.com
+          Referer: https://inkaspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_isaac
+    name: "Isaac"
+    site: isaac.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://isaac.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://isaac.zenoti.com
+          Referer: https://isaac.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_kurvesbrowbar
+    name: "Kurvesbrowbar"
+    site: kurvesbrowbar.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://kurvesbrowbar.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://kurvesbrowbar.zenoti.com
+          Referer: https://kurvesbrowbar.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_laderma
+    name: "Laderma"
+    site: laderma.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://laderma.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://laderma.zenoti.com
+          Referer: https://laderma.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_lemondropsalon
+    name: "Lemondropsalon"
+    site: lemondropsalon.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://lemondropsalon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://lemondropsalon.zenoti.com
+          Referer: https://lemondropsalon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_livehydrationspa
+    name: "Livehydrationspa"
+    site: livehydrationspa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://livehydrationspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://livehydrationspa.zenoti.com
+          Referer: https://livehydrationspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_lookwell
+    name: "Lookwell"
+    site: lookwell.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://lookwell.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://lookwell.zenoti.com
+          Referer: https://lookwell.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_luminaskin
+    name: "Luminaskin"
+    site: luminaskin.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://luminaskin.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://luminaskin.zenoti.com
+          Referer: https://luminaskin.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_luxelaser
+    name: "Luxelaser"
+    site: luxelaser.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://luxelaser.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://luxelaser.zenoti.com
+          Referer: https://luxelaser.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_massagematters
+    name: "Massagematters"
+    site: massagematters.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://massagematters.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://massagematters.zenoti.com
+          Referer: https://massagematters.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_medemo
+    name: "Medemo"
+    site: medemo.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://medemo.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://medemo.zenoti.com
+          Referer: https://medemo.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_mekobfill
+    name: "Mekobfill"
+    site: mekobfill.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://mekobfill.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://mekobfill.zenoti.com
+          Referer: https://mekobfill.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_motherhood
+    name: "Motherhood"
+    site: motherhood.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://motherhood.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://motherhood.zenoti.com
+          Referer: https://motherhood.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_mrnaturalz
+    name: "Mrnaturalz"
+    site: mrnaturalz.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://mrnaturalz.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://mrnaturalz.zenoti.com
+          Referer: https://mrnaturalz.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_mughaircuts
+    name: "Mughaircuts"
+    site: mughaircuts.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://mughaircuts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://mughaircuts.zenoti.com
+          Referer: https://mughaircuts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_myoka
+    name: "Myoka"
+    site: myoka.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://myoka.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://myoka.zenoti.com
+          Referer: https://myoka.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_naturaspa
+    name: "Naturaspa"
+    site: naturaspa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://naturaspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://naturaspa.zenoti.com
+          Referer: https://naturaspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_nbar
+    name: "Nbar"
+    site: nbar.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://nbar.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://nbar.zenoti.com
+          Referer: https://nbar.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_nerolisalonspa
+    name: "Nerolisalonspa"
+    site: nerolisalonspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://nerolisalonspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://nerolisalonspa.zenoti.com
+          Referer: https://nerolisalonspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_newyouspas
+    name: "Newyouspas"
+    site: newyouspas.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://newyouspas.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://newyouspas.zenoti.com
+          Referer: https://newyouspas.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_ngents
+    name: "Ngents"
+    site: ngents.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://ngents.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://ngents.zenoti.com
+          Referer: https://ngents.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_options
+    name: "Options"
+    site: options.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://options.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://options.zenoti.com
+          Referer: https://options.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_ottalaus
+    name: "Ottalaus"
+    site: ottalaus.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://ottalaus.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://ottalaus.zenoti.com
+          Referer: https://ottalaus.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_paloma
+    name: "Paloma"
+    site: paloma.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://paloma.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://paloma.zenoti.com
+          Referer: https://paloma.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_pausestudio
+    name: "Pausestudio"
+    site: pausestudio.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://pausestudio.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://pausestudio.zenoti.com
+          Referer: https://pausestudio.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_pinkparlourid
+    name: "Pinkparlourid"
+    site: pinkparlourid.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://pinkparlourid.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://pinkparlourid.zenoti.com
+          Referer: https://pinkparlourid.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_planetfitnessmx
+    name: "Planetfitnessmx"
+    site: planetfitnessmx.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://planetfitnessmx.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://planetfitnessmx.zenoti.com
+          Referer: https://planetfitnessmx.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_pratpartners
+    name: "Pratpartners"
+    site: pratpartners.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://pratpartners.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://pratpartners.zenoti.com
+          Referer: https://pratpartners.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_radiancewoodbury
+    name: "Radiancewoodbury"
+    site: radiancewoodbury.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://radiancewoodbury.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://radiancewoodbury.zenoti.com
+          Referer: https://radiancewoodbury.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_reach
+    name: "Reach"
+    site: reach.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://reach.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://reach.zenoti.com
+          Referer: https://reach.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_regalgrooming
+    name: "Regalgrooming"
+    site: regalgrooming.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://regalgrooming.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://regalgrooming.zenoti.com
+          Referer: https://regalgrooming.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_remedy
+    name: "Remedy"
+    site: remedy.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://remedy.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://remedy.zenoti.com
+          Referer: https://remedy.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_replenishiv
+    name: "Replenishiv"
+    site: replenishiv.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://replenishiv.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://replenishiv.zenoti.com
+          Referer: https://replenishiv.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_rescuespa
+    name: "Rescuespa"
+    site: rescuespa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://rescuespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://rescuespa.zenoti.com
+          Referer: https://rescuespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sabaithaispa
+    name: "Sabaithaispa"
+    site: sabaithaispa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://sabaithaispa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sabaithaispa.zenoti.com
+          Referer: https://sabaithaispa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sakoonthespa
+    name: "Sakoonthespa"
+    site: sakoonthespa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://sakoonthespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sakoonthespa.zenoti.com
+          Referer: https://sakoonthespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_salonvenere
+    name: "Salonvenere"
+    site: salonvenere.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://salonvenere.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://salonvenere.zenoti.com
+          Referer: https://salonvenere.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_shinemassagespa
+    name: "Shinemassagespa"
+    site: shinemassagespa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://shinemassagespa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://shinemassagespa.zenoti.com
+          Referer: https://shinemassagespa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sisters
+    name: "Sisters"
+    site: sisters.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://sisters.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sisters.zenoti.com
+          Referer: https://sisters.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_skinrenewal
+    name: "Skinrenewal"
+    site: skinrenewal.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://skinrenewal.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://skinrenewal.zenoti.com
+          Referer: https://skinrenewal.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_skinspirit
+    name: "Skinspirit"
+    site: skinspirit.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://skinspirit.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://skinspirit.zenoti.com
+          Referer: https://skinspirit.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_slimstudioatl
+    name: "Slimstudioatl"
+    site: slimstudioatl.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://slimstudioatl.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://slimstudioatl.zenoti.com
+          Referer: https://slimstudioatl.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_soakbathhouse
+    name: "Soakbathhouse"
+    site: soakbathhouse.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://soakbathhouse.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://soakbathhouse.zenoti.com
+          Referer: https://soakbathhouse.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_socialbarber
+    name: "Socialbarber"
+    site: socialbarber.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://socialbarber.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://socialbarber.zenoti.com
+          Referer: https://socialbarber.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_spautopia
+    name: "Spautopia"
+    site: spautopia.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://spautopia.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://spautopia.zenoti.com
+          Referer: https://spautopia.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_spotlessclinics
+    name: "Spotlessclinics"
+    site: spotlessclinics.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://spotlessclinics.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://spotlessclinics.zenoti.com
+          Referer: https://spotlessclinics.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sso
+    name: "Sso"
+    site: sso.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://sso.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sso.zenoti.com
+          Referer: https://sso.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_straticaderm
+    name: "Straticaderm"
+    site: straticaderm.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://straticaderm.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://straticaderm.zenoti.com
+          Referer: https://straticaderm.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_stromspa
+    name: "Stromspa"
+    site: stromspa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://stromspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://stromspa.zenoti.com
+          Referer: https://stromspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_sugaring
+    name: "Sugaring"
+    site: sugaring.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://sugaring.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://sugaring.zenoti.com
+          Referer: https://sugaring.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_summitmedical
+    name: "Summitmedical"
+    site: summitmedical.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://summitmedical.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://summitmedical.zenoti.com
+          Referer: https://summitmedical.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_svgroup
+    name: "Svgroup"
+    site: svgroup.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://svgroup.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://svgroup.zenoti.com
+          Referer: https://svgroup.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_thebanya_ap
+    name: "Thebanya"
+    site: thebanya.ap.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://thebanya.ap.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://thebanya.ap.zenoti.com
+          Referer: https://thebanya.ap.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_thebarbers
+    name: "Thebarbers"
+    site: thebarbers.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://thebarbers.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://thebarbers.zenoti.com
+          Referer: https://thebarbers.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_thefacialworks
+    name: "Thefacialworks"
+    site: thefacialworks.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://thefacialworks.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://thefacialworks.zenoti.com
+          Referer: https://thefacialworks.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_thekidzklinik
+    name: "Thekidzklinik"
+    site: thekidzklinik.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://thekidzklinik.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://thekidzklinik.zenoti.com
+          Referer: https://thekidzklinik.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_themandaraspa
+    name: "Themandaraspa"
+    site: themandaraspa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://themandaraspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://themandaraspa.zenoti.com
+          Referer: https://themandaraspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_themansalon
+    name: "Themansalon"
+    site: themansalon.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://themansalon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://themansalon.zenoti.com
+          Referer: https://themansalon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_theparlourroom_ap
+    name: "Theparlourroom"
+    site: theparlourroom.ap.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://theparlourroom.ap.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://theparlourroom.ap.zenoti.com
+          Referer: https://theparlourroom.ap.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_theskinboutique
+    name: "Theskinboutique"
+    site: theskinboutique.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://theskinboutique.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://theskinboutique.zenoti.com
+          Referer: https://theskinboutique.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_theskinclique
+    name: "Theskinclique"
+    site: theskinclique.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://theskinclique.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://theskinclique.zenoti.com
+          Referer: https://theskinclique.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_tlb
+    name: "Tlb"
+    site: tlb.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://tlb.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://tlb.zenoti.com
+          Referer: https://tlb.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_tnmedicalspa
+    name: "Tnmedicalspa"
+    site: tnmedicalspa.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://tnmedicalspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://tnmedicalspa.zenoti.com
+          Referer: https://tnmedicalspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_tuneup
+    name: "Tuneup"
+    site: tuneup.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://tuneup.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://tuneup.zenoti.com
+          Referer: https://tuneup.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_ultracuts
+    name: "Ultracuts"
+    site: ultracuts.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://ultracuts.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://ultracuts.zenoti.com
+          Referer: https://ultracuts.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_uniqlaser
+    name: "Uniqlaser"
+    site: uniqlaser.zenoti.com
+    category: health
+    method: signin
+    self_test: false
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://uniqlaser.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://uniqlaser.zenoti.com
+          Referer: https://uniqlaser.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_urbannirvanaus
+    name: "Urbannirvanaus"
+    site: urbannirvanaus.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://urbannirvanaus.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://urbannirvanaus.zenoti.com
+          Referer: https://urbannirvanaus.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_urbanretreat
+    name: "Urbanretreat"
+    site: urbanretreat.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://urbanretreat.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://urbanretreat.zenoti.com
+          Referer: https://urbanretreat.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_vanmichael
+    name: "Vanmichael"
+    site: vanmichael.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://vanmichael.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://vanmichael.zenoti.com
+          Referer: https://vanmichael.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_viomedspa
+    name: "Viomedspa"
+    site: viomedspa.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://viomedspa.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://viomedspa.zenoti.com
+          Referer: https://viomedspa.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_vivaskinclinics
+    name: "Vivaskinclinics"
+    site: vivaskinclinics.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://vivaskinclinics.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://vivaskinclinics.zenoti.com
+          Referer: https://vivaskinclinics.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_waxon
+    name: "Waxon"
+    site: waxon.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://waxon.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://waxon.zenoti.com
+          Referer: https://waxon.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_winklaserstudio
+    name: "Winklaserstudio"
+    site: winklaserstudio.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://winklaserstudio.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://winklaserstudio.zenoti.com
+          Referer: https://winklaserstudio.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
+  - id: zenoti_zenest
+    name: "Zenest"
+    site: zenest.zenoti.com
+    category: health
+    method: signin
+    gated_by: ZENOTI_ALL_STORES
+    tokens:
+      init:
+        method: POST
+        url: https://zenest.zenoti.com/WebStore/NgWebstoreNew.aspx/WebStoreAppInit
+        json: {centerId: ""}
+        headers:
+          Authorization: bearer undefined
+          application_name: Webstore V2
+          application_version: 1.0.0
+          Accept: application/json
+          Origin: https://zenest.zenoti.com
+          Referer: https://zenest.zenoti.com/webstoreNew/
+        patterns: *zenoti_email_tokens
+    request: *zenoti_email_lookup
+    registered: *zenoti_email_yes
+    not_registered: *zenoti_email_no
+    details: *zenoti_email_details
+    known: [test@gmail.com]
+    note: Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically
   - id: fitonhealth
     name: FitOn Health (Peerfit)
     site: fitonhealth.com

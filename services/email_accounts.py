@@ -662,7 +662,8 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
-                 direct=bool(spec.get("direct")), spec=spec, timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
+                 direct=bool(spec.get("direct")), self_test=bool(spec.get("self_test", True)), spec=spec,
+                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
 
 
 # ---------------------------------------------------------------------------
@@ -2822,6 +2823,18 @@ def find_checks(ids: Optional[list[str]]) -> list[Check]:
     return [c for c in checks if c.id in wanted]
 
 
+def setting_on(key: str) -> bool:
+    """A settings checkbox read as a boolean (true/1/yes/on)."""
+    return str(get_setting(key) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def gate_ok(check: Check) -> bool:
+    """A check carrying ``gated_by: SETTING`` runs only when that checkbox is on; others always do.
+    Lets a large opt-in family (e.g. every Zenoti booking site) stay out of the default search."""
+    gate = (check.spec or {}).get("gated_by")
+    return not gate or setting_on(gate)
+
+
 # ---------------------------------------------------------------------------
 # Self-test
 # ---------------------------------------------------------------------------
@@ -2927,7 +2940,7 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
     akamai_ok, cf_ok = akamai_solver.configured(), cloudflare_solver.configured()
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c)) and gate_ok(c)
               and (akamai_ok or not (c.spec and c.spec.get("akamai")))
               and (cf_ok or not (c.spec and c.spec.get("cloudflare")))]
     if not checks:
@@ -2996,6 +3009,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
     email = email.strip()
     checks = find_checks(ids)
+    if not ids:                                   # an opt-in family stays out unless its toggle is on
+        checks = [c for c in checks if gate_ok(c)]
     left_out = [c for c in checks if not health.usable(c)]
     checks = sorted((c for c in checks if health.usable(c)), key=slow_first)
     breaches = not ids and email_breaches.enabled()

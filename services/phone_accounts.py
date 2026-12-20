@@ -436,7 +436,8 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))]
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+              and email_accounts.gate_ok(c)]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}
@@ -486,6 +487,8 @@ async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
     """Events as the sites answer: started, site_result (one per check), completed.
     ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
     checks = find_checks(ids)
+    if not ids:                                   # an opt-in family stays out unless its toggle is on
+        checks = [c for c in checks if email_accounts.gate_ok(c)]
     left_out = [c for c in checks if not health.usable(c)]
     checks = sorted((c for c in checks if health.usable(c)), key=email_accounts.slow_first)
     started = time.monotonic()
