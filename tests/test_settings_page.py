@@ -50,6 +50,37 @@ assert.ok(!JSON.stringify(rows).includes('user-country'));
 ''', ROOT / 'static/js/settings_model.js')
 
 
+
+def test_a_modules_settings_stay_on_one_card():
+    """A module's key, toggles and tool paths are one card in one section, never split by field type."""
+    node(r"""
+import assert from 'node:assert/strict';
+const {buildGroups} = await import(process.argv[1]);
+const groups = buildGroups([
+ {module:'Email accounts', endpoint:'/email-accounts', fields:[
+  {key:'GITLAB_TOKEN', type:'password'}, {key:'EMAIL_BREACHES', type:'checkbox'},
+  {key:'VOXER_SESSION_KEY', type:'password'}, {key:'VOXER_ROUTER', type:'text'}]},
+ {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
+  {key:'PHONE_LOOKUP_PROXY', type:'password'},
+  {key:'SNAPCHAT_BROWSER_ENABLED', type:'checkbox'}, {key:'SNAPCHAT_BROWSER_BIN', type:'text'}]},
+ {module:'DNS Recon', endpoint:'/dnsrecon', fields:[
+  {key:'VIRUSTOTAL_API_KEY', type:'password'}, {key:'NMAP_PATH', type:'text'}]},
+ {module:'GHunt', endpoint:'/ghunt', fields:[{key:'GHUNT_SCRIPT_PATH', type:'text'}]},
+ {module:'Share link', endpoint:'/share-link', fields:[{key:'SHARE_LINKS_AUTO', type:'checkbox'}]}]);
+const card = (key) => groups.find(g => g.fields.some(f => f.key === key));
+const keys = (key) => card(key).fields.map(f => f.key);
+assert.deepEqual(keys('GITLAB_TOKEN'), ['GITLAB_TOKEN', 'EMAIL_BREACHES']);
+assert.deepEqual(keys('VOXER_ROUTER'), ['VOXER_SESSION_KEY', 'VOXER_ROUTER']);
+assert.equal(card('VOXER_ROUTER').section, 'sessions');
+assert.deepEqual(keys('SNAPCHAT_BROWSER_BIN'), ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']);
+assert.deepEqual(card('SNAPCHAT_BROWSER_BIN').usedBy.map(m => m.endpoint).sort(), ['/email-accounts', '/phone-accounts']);
+assert.deepEqual(keys('NMAP_PATH'), ['VIRUSTOTAL_API_KEY', 'NMAP_PATH']);
+assert.equal(card('NMAP_PATH').section, 'connections');
+assert.equal(card('GHUNT_SCRIPT_PATH').section, 'advanced');
+assert.equal(card('SHARE_LINKS_AUTO').section, 'modules');
+assert.equal(new Set(groups.map(g => g.id)).size, groups.length);
+""", ROOT / 'static/js/settings_model.js')
+
 def test_saving_one_group_keeps_another_groups_draft_and_unload_notice():
     node(r'''
 import assert from 'node:assert/strict';
@@ -84,6 +115,7 @@ globalThis.location={hash:''};
 globalThis.CSS={escape:s=>s};
 globalThis.escapeHtml=globalThis.escapeAttr=s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 globalThis.showTemporaryNotification=()=>{};
+globalThis.faIcon=name=>`fas fa-${name}`;
 globalThis.FormData=class {constructor(form){this.entries=form.inputs.filter(i=>!i.disabled).map(i=>[i.name,i.value]);}[Symbol.iterator](){return this.entries[Symbol.iterator]();}};
 let reads=0;const posts=[];const timers=[];
 globalThis.setTimeout=fn=>timers.push(fn);

@@ -77,7 +77,7 @@ function groupHtml(group) {
         .map((m) => `<a href="${escapeAttr(m.endpoint)}" class="hover:text-purple-300">${escapeHtml(m.name)}</a>`)
         .join(', ');
     return `<form class="card" data-settings-form="${escapeAttr(group.id)}">
-        <div class="mb-4"><h3 class="text-base font-semibold">${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
+        <div class="mb-4"><h3 class="text-base font-semibold"><i class="${faIcon(group.icon)} w-4 mr-2 text-center text-purple-400" aria-hidden="true"></i>${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
         <div class="space-y-4">${group.fields.map(settingField).join('')}</div>
         <div class="flex items-center justify-between gap-3 mt-4"><span class="text-xs text-amber-300" data-draft role="status"></span><button type="submit" class="btn-primary !py-2 text-sm" data-save disabled>Save</button></div>
     </form>`;
@@ -123,10 +123,13 @@ function filter() {
     });
 }
 
-nav.innerHTML = SECTIONS.map(
-    ([id, title]) =>
-        `<button type="button" class="btn-ghost justify-start whitespace-nowrap" data-section="${id}">${title}</button>`
-).join('');
+function renderNav() {
+    nav.innerHTML = SECTIONS.map(([id, title, , icon]) => {
+        const count = groups.filter((g) => g.section === id).length;
+        return `<button type="button" class="btn-ghost justify-between gap-3 whitespace-nowrap" data-section="${id}"><span><i class="fas fa-${icon} w-4 mr-2 text-center text-gray-500" aria-hidden="true"></i>${title}</span>${count ? `<span class="text-xs text-gray-500">${count}</span>` : ''}</button>`;
+    }).join('');
+}
+renderNav();
 nav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-section]');
     if (!button) return;
@@ -167,6 +170,7 @@ async function load() {
         const data = await response.json();
         if (!response.ok || !Array.isArray(data.modules)) throw new Error(data.detail || `HTTP ${response.status}`);
         groups = buildGroups(data.modules);
+        renderNav();
         container.innerHTML = groups.map(groupHtml).join('');
         filter();
         focusHashField();

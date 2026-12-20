@@ -84,7 +84,8 @@ def list_settings():
                 **({"help": config["help"]} if config.get("help") else {}),
             })
         if fields:
-            out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "fields": fields})
+            out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "icon": module.get("icon"),
+                        "fields": fields})
     own_keys = plugin_loader.setting_keys()
     for plugin in plugin_loader.refresh().values():
         fields = []
@@ -101,5 +102,6 @@ def list_settings():
                 "help": field["help"],
             })
         if fields:
-            out.append({"module": plugin.name, "endpoint": f"/plugins/{plugin.id}", "fields": fields, "plugin": True})
+            out.append({"module": plugin.name, "endpoint": f"/plugins/{plugin.id}", "icon": plugin.public().get("icon"),
+                        "fields": fields, "plugin": True})
     return {"modules": out}
