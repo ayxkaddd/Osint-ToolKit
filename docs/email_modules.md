@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1188 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1383 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -15,6 +15,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
+- **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
@@ -63,6 +64,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Internet Archive](https://archive.org) | `internetarchive` | Sign-up form | Registered or not | Checks an email or alias only; unsupported email providers remain couldn't tell. |
 
+### Creativity (1)
+
+| Site | ID | Asks | Returns | Note |
+|---|---|---|---|---|
+| [Fotor](https://fotor.com) | `fotor_email` | Sign-up form | Registered or not | Current production account bundle's emailcheck field validator. Positive and negative verified live without a browser, token or proxy. Login, registration and password-recovery delivery are separate operations and are never called. |
+
 ### Dating (7)
 
 | Site | ID | Asks | Returns | Note |
@@ -83,18 +90,22 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Hugging Face](https://huggingface.co) | `huggingface` | Sign-up form | Registered or not |  |
 | [Wondershare](https://wondershare.com) | `wondershare` | Sign-up form | Registered or not |  |
 
-### Education (1)
+### Education (3)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [Ruangguru](https://ruangguru.com) | `ruangguru_email` | Sign-in step | Verified, Profile complete | Both email outcomes verified live. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation. |
 | [Silid](https://silid.co) | `silid` | Firebase sign-in | Signs in with |  |
+| [Typing.com (teachers)](https://typing.com) | `typingcom` | Sign-in step | Registered or not | Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request. |
 
-### Email (3)
+### Email (5)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Proton Mail](https://proton.me) | `proton` | Sign-in step | Key fingerprint, Key created | Also an address on a custom domain hosted at Proton |
 | [Rambler ID](https://rambler.ru) | `rambler` | Sign-up form | Registered or not |  |
+| [Seznam Email](https://seznam.cz) | `seznam` | Sign-up form | Registered or not | Whether a seznam.cz, email.cz or post.cz mailbox exists, from the mailbox sign-up's username check. Other domains are skipped; only addresses at email.cz, post.cz, seznam.cz |
+| [Yahoo / AOL](https://yahoo.com) | `yahoo` | Code (sign-up form) | Registered or not | Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check |
 | [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
 
 ### Entertainment (35)
@@ -137,7 +148,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [VinoLive](https://vinolive.chat) | `vinolive` | Firebase sign-in | Signs in with |  |
 | [Watchparty](https://watchparty.me) | `watchparty` | Firebase sign-in | Signs in with |  |
 
-### Finance (27)
+### Finance (28)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -159,6 +170,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Realie](https://realie.ai) | `realie` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [rePocket](https://repocket.co) | `repocket` | Firebase sign-in | Signs in with |  |
 | [RXT](https://rxt.fund) | `rxt` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Screener](https://screener.in) | `screener` | Sign-up form | Registered or not |  |
 | [Sentinel Credit](https://sentinel-credit.com) | `sentinel_credit` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SnapCheck](https://snapcheck.ch) | `snapcheck` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SquareDonations](https://squaredonations.com) | `squaredonations` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -175,7 +187,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Fitness Blender](https://fitnessblender.com) | `fitnessblender` | Sign-up form | Registered or not |  |
 
-### Food (19)
+### Food (20)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -197,6 +209,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Minipreço](https://minipreco.com.br) | `minipreco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Myrealfood](https://myrealfood.app) | `myrealfood` | Firebase sign-in | Signs in with |  |
 | [Plaza Vea](https://plazavea.com.pe) | `plazavea` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Rappi](https://rappi.com) | `rappi` | Sign-in step | Registered or not | Rappi answers a handful of addresses per connection, then says to wait |
 | [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 
 ### Gaming (37)
@@ -241,48 +254,193 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 
-### Health (38)
+### Health (183)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [1847](https://1847.zenoti.com) | `zenoti_1847` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [1884ssandiego](https://1884ssandiego.zenoti.com) | `zenoti_1884ssandiego` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [18\|8 Fine Men's Salons](https://eighteeneight.com) | `zenoti_eighteeneight` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [ABC Apply](https://abchomecare.org) | `abc_apply` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Absolute Spa](https://absolutespa.com) | `zenoti_absolutespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Academy](https://academy.zenoti.com) | `zenoti_academy` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Agelessorlando](https://agelessorlando.zenoti.com) | `zenoti_agelessorlando` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Alleemassage](https://alleemassage.zenoti.com) | `zenoti_alleemassage` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Argus](https://argusfitness.com) | `argus` | Sign-in step | Has a password; then name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes) |  |
 | [Arketa](https://arketa.co) | `arketa` | Firebase sign-in | Signs in with |  |
+| [Avesta](https://avesta.eu.zenoti.com) | `zenoti_avesta_eu` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Bbd](https://bbd.zenoti.com) | `zenoti_bbd` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [BBlunt](https://bblunt.com) | `zenoti_bblunt` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Beebrazilian](https://beebrazilian.zenoti.com) | `zenoti_beebrazilian` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Bergamotmassage](https://bergamotmassage.zenoti.com) | `zenoti_bergamotmassage` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [BIOV8 Clinic Australia](https://biov8.com.au) | `biov8_clinic_australia` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Birdsbarbershop](https://birdsbarbershop.zenoti.com) | `zenoti_birdsbarbershop` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Boardroomsalon](https://boardroomsalon.zenoti.com) | `zenoti_boardroomsalon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Bodyandbeauty](https://bodyandbeauty.zenoti.com) | `zenoti_bodyandbeauty` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Bodysense](https://bodysense.zenoti.com) | `zenoti_bodysense` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Boheme](https://boheme.zenoti.com) | `zenoti_boheme` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Botabota](https://botabota.zenoti.com) | `zenoti_botabota` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Camelotspa](https://camelotspa.zenoti.com) | `zenoti_camelotspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [CareConnect](https://care-connect.pl) | `careconnect` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Cdcare](https://cdcare.app) | `cdcare` | Firebase sign-in | Signs in with |  |
+| [Cliqueorganic](https://cliqueorganic.zenoti.com) | `zenoti_cliqueorganic` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Clovrlifespa](https://clovrlifespa.zenoti.com) | `zenoti_clovrlifespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Collagespa](https://collagespa.zenoti.com) | `zenoti_collagespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [CorePower Yoga](https://corepoweryoga.com) | `zenoti_corepoweryoga` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Craigscuts](https://craigscuts.zenoti.com) | `zenoti_craigscuts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Dalaspa](https://dalaspa.zenoti.com) | `zenoti_dalaspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Dermallaser](https://dermallaser.zenoti.com) | `zenoti_dermallaser` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Doctonica](https://doctonica.com) | `doctonica` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Doctorfeelgood](https://doctorfeelgood.zenoti.com) | `zenoti_doctorfeelgood` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Douglasj](https://douglasj.zenoti.com) | `zenoti_douglasj` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Drogal](https://drogal.com.br) | `drogal` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Eccosalon](https://eccosalon.zenoti.com) | `zenoti_eccosalon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Eitrlounge](https://eitrlounge.zenoti.com) | `zenoti_eitrlounge` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Elumalaser](https://elumalaser.zenoti.com) | `zenoti_elumalaser` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Envisalons](https://envisalons.zenoti.com) | `zenoti_envisalons` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Essensualsindias](https://essensualsindias.zenoti.com) | `zenoti_essensualsindias` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [European Wax Center](https://waxcenter.com) | `european_wax_center` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Evergreenfactor](https://evergreenfactor.zenoti.com) | `zenoti_evergreenfactor` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Evolvegrooming](https://evolvegrooming.zenoti.com) | `zenoti_evolvegrooming` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Excentrichair](https://excentrichair.zenoti.com) | `zenoti_excentrichair` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [FaceGym](https://facegym.com) | `zenoti_facegymus` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Fantastic Sams](https://fantasticsams.com) | `zenoti_fantasticsams` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Farmácia Indiana](https://farmaciaindiana.com.br) | `farmaciaindiana` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Femometer](https://femometer.com) | `femometer` | Sign-in step | User id, Server |  |
 | [Finch](https://finchcare.com) | `finch` | Firebase sign-in | Signs in with |  |
 | [FitOn](https://fitonapp.com) | `fiton` | Sign-in step | Registered or not; then username, picture, city, birthday, gender and FitOn ID | needs `FITON_TOKEN` for the profile |
 | [FitOn Health (Peerfit)](https://fitonhealth.com) | `fitonhealth` | Sign-in step | Employer sponsor ID |  |
+| [Fizzfacialbar](https://fizzfacialbar.zenoti.com) | `zenoti_fizzfacialbar` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Flawlessreflect](https://flawlessreflect.zenoti.com) | `zenoti_flawlessreflect` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Forex Fundamentals](https://forexfundamentals.com) | `forex_fundamentals` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Form AI](https://tryformai.app) | `formai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Hand & Stone](https://handandstone.com) | `handandstone` | Sign-in step | Zenoti password, Suspended |  |
+| [Frenchies Modern Nail Care](https://frenchies.com) | `zenoti_frenchies` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Futurahair](https://futurahair.zenoti.com) | `zenoti_futurahair` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Fuzz Wax Bar](https://fuzzwaxbar.com) | `zenoti_fuzzwaxbar` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Fxstudios](https://fxstudios.zenoti.com) | `zenoti_fxstudios` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Gene Juarez Salons & Spas](https://genejuarez.com) | `zenoti_genejuarez` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Genesis](https://genesis.zenoti.com) | `zenoti_genesis` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Gentcuts](https://gentcuts.zenoti.com) | `zenoti_gentcuts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Glaminatorbeauty](https://glaminatorbeauty.zenoti.com) | `zenoti_glaminatorbeauty` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Goathaircuts](https://goathaircuts.zenoti.com) | `zenoti_goathaircuts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Grandsalon](https://grandsalon.zenoti.com) | `zenoti_grandsalon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Hair Cuttery](https://haircuttery.com) | `zenoti_haircuttery` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Hammamspa](https://hammamspa.zenoti.com) | `zenoti_hammamspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Hammer & Nails](https://hammerandnailsgrooming.com) | `zenoti_hammerandnails` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Hand & Stone](https://handandstone.com) | `handandstone` | Sign-in step | Account, Zenoti password, Suspended |  |
+| [Hand & Stone (Canada)](https://handandstone.ca) | `zenoti_handandstoneca` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Ibw](https://ibw.zenoti.com) | `zenoti_ibw` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Indiglomedspa](https://indiglomedspa.zenoti.com) | `zenoti_indiglomedspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Infinitywellness](https://infinitywellness.zenoti.com) | `zenoti_infinitywellness` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Inkaspa](https://inkaspa.zenoti.com) | `zenoti_inkaspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Interdental](https://lojainterdental.com.br) | `interdental` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Isaac](https://isaac.zenoti.com) | `zenoti_isaac` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [iYoni](https://iyoni.pl) | `iyoni` | Firebase sign-in | Signs in with |  |
 | [Joyful Health](https://joyfulhealth.com) | `joyful_health` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Kurvesbrowbar](https://kurvesbrowbar.zenoti.com) | `zenoti_kurvesbrowbar` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Laderma](https://laderma.zenoti.com) | `zenoti_laderma` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Lakme Salon](https://lakmesalon.in) | `zenoti_lakme` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Lemondropsalon](https://lemondropsalon.zenoti.com) | `zenoti_lemondropsalon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Libresse Brasil](https://libresse.com.br) | `libresse_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Livehydrationspa](https://livehydrationspa.zenoti.com) | `zenoti_livehydrationspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Lookwell](https://lookwell.zenoti.com) | `zenoti_lookwell` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Luminaskin](https://luminaskin.zenoti.com) | `zenoti_luminaskin` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Luxelaser](https://luxelaser.zenoti.com) | `zenoti_luxelaser` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [MapMyWalk](https://mapmywalk.com) | `mapmywalk` | Code (sign-in step) | Registered or not; with the session: username, name, picture, place, join date, last active | Under Armour's MapMy apps; with your MapMy session, the account's profile; needs Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile |
+| [Massage Heights](https://massageheights.com) | `zenoti_massageheights` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Massagematters](https://massagematters.zenoti.com) | `zenoti_massagematters` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Medemo](https://medemo.zenoti.com) | `zenoti_medemo` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Medicinal na Web](https://medicinalnaweb.com.br) | `medicinalnaweb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Medisearch](https://medisearch.io) | `medisearch` | Firebase sign-in | Signs in with |  |
+| [Mekobfill](https://mekobfill.zenoti.com) | `zenoti_mekobfill` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [MGM Resorts Spa](https://mgmresorts.com) | `zenoti_mgmresorts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Mifarma](https://mifarma.com.pe) | `mifarma` | Firebase sign-in | Signs in with |  |
+| [Motherhood](https://motherhood.zenoti.com) | `zenoti_motherhood` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Mrnaturalz](https://mrnaturalz.zenoti.com) | `zenoti_mrnaturalz` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Mughaircuts](https://mughaircuts.zenoti.com) | `zenoti_mughaircuts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Myoka](https://myoka.zenoti.com) | `zenoti_myoka` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Naturaspa](https://naturaspa.zenoti.com) | `zenoti_naturaspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Nbar](https://nbar.zenoti.com) | `zenoti_nbar` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Nerolisalonspa](https://nerolisalonspa.zenoti.com) | `zenoti_nerolisalonspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Newyouspas](https://newyouspas.zenoti.com) | `zenoti_newyouspas` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Ngents](https://ngents.zenoti.com) | `zenoti_ngents` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Number76](https://number76.com) | `zenoti_number76sg` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Options](https://options.zenoti.com) | `zenoti_options` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [ORIKI](https://orikigroup.com) | `zenoti_oriki` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Ottalaus](https://ottalaus.zenoti.com) | `zenoti_ottalaus` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Pague Menos](https://paguemenos.com.br) | `paguemenos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Paloma](https://paloma.zenoti.com) | `zenoti_paloma` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Pausestudio](https://pausestudio.zenoti.com) | `zenoti_pausestudio` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Period Tracker](https://period-tracker.com) | `periodtracker` | Sign-up form | Registered or not |  |
+| [Pinkparlourid](https://pinkparlourid.zenoti.com) | `zenoti_pinkparlourid` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Planetfitnessmx](https://planetfitnessmx.zenoti.com) | `zenoti_planetfitnessmx` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Pratpartners](https://pratpartners.zenoti.com) | `zenoti_pratpartners` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Preço Popular](https://precopopular.com.br) | `precopopular` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Qtis AI Skincare Pilot](https://qtis.ai) | `qtis_ai_skincare_pilot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Radiancewoodbury](https://radiancewoodbury.zenoti.com) | `zenoti_radiancewoodbury` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Reach](https://reach.zenoti.com) | `zenoti_reach` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Regalgrooming](https://regalgrooming.zenoti.com) | `zenoti_regalgrooming` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Remedy](https://remedy.zenoti.com) | `zenoti_remedy` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Replenishiv](https://replenishiv.zenoti.com) | `zenoti_replenishiv` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Rescuespa](https://rescuespa.zenoti.com) | `zenoti_rescuespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Rocketgoal](https://rocketgoal.io) | `rocketgoal` | Firebase sign-in | Signs in with |  |
+| [Rush Hair & Beauty](https://rush.co.uk) | `zenoti_rushsalons` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sabaithaispa](https://sabaithaispa.zenoti.com) | `zenoti_sabaithaispa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sakoonthespa](https://sakoonthespa.zenoti.com) | `zenoti_sakoonthespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Salonvenere](https://salonvenere.zenoti.com) | `zenoti_salonvenere` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Scandinave Spa](https://scandinave.com) | `zenoti_scandinave` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Shinemassagespa](https://shinemassagespa.zenoti.com) | `zenoti_shinemassagespa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sisters](https://sisters.zenoti.com) | `zenoti_sisters` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Skinrenewal](https://skinrenewal.zenoti.com) | `zenoti_skinrenewal` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Skinspirit](https://skinspirit.zenoti.com) | `zenoti_skinspirit` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Sleep Cycle](https://sleepcycle.com) | `sleepcycle` | Sign-in step | Registered or not |  |
+| [Slimstudioatl](https://slimstudioatl.zenoti.com) | `zenoti_slimstudioatl` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [SmileGeni 3D](https://smilegeni.com.au) | `smilegeni` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Soakbathhouse](https://soakbathhouse.zenoti.com) | `zenoti_soakbathhouse` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [SobrietyHub](https://sobrietyhub.app) | `sobrietyhub` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Socialbarber](https://socialbarber.zenoti.com) | `zenoti_socialbarber` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sorbet](https://sorbet.co.za) | `zenoti_sorbetgroup` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Spautopia](https://spautopia.zenoti.com) | `zenoti_spautopia` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Spotlessclinics](https://spotlessclinics.zenoti.com) | `zenoti_spotlessclinics` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sso](https://sso.zenoti.com) | `zenoti_sso` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Straticaderm](https://straticaderm.zenoti.com) | `zenoti_straticaderm` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Stromspa](https://stromspa.zenoti.com) | `zenoti_stromspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Sugaring](https://sugaring.zenoti.com) | `zenoti_sugaring` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Summitmedical](https://summitmedical.zenoti.com) | `zenoti_summitmedical` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Svgroup](https://svgroup.zenoti.com) | `zenoti_svgroup` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [TENA Brasil](https://tena.com.br) | `tena_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [the Birches Health Platform](https://bircheshealth.com) | `the_birches_health_platform` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Thebanya](https://thebanya.ap.zenoti.com) | `zenoti_thebanya_ap` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Thebarbers](https://thebarbers.zenoti.com) | `zenoti_thebarbers` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Thefacialworks](https://thefacialworks.zenoti.com) | `zenoti_thefacialworks` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Thekidzklinik](https://thekidzklinik.zenoti.com) | `zenoti_thekidzklinik` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Themandaraspa](https://themandaraspa.zenoti.com) | `zenoti_themandaraspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Themansalon](https://themansalon.zenoti.com) | `zenoti_themansalon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Theparlourroom](https://theparlourroom.ap.zenoti.com) | `zenoti_theparlourroom_ap` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Theskinboutique](https://theskinboutique.zenoti.com) | `zenoti_theskinboutique` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Theskinclique](https://theskinclique.zenoti.com) | `zenoti_theskinclique` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Tlb](https://tlb.zenoti.com) | `zenoti_tlb` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Tnmedicalspa](https://tnmedicalspa.zenoti.com) | `zenoti_tnmedicalspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Toni&Guy Australia](https://toniandguy.com.au) | `zenoti_toniandguyau` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Toni&Guy Sri Lanka](https://toniandguy.lk) | `zenoti_toniandguysl` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Top Doctors ES](https://topdoctors.es) | `topdoctorses` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Top Doctors UK](https://topdoctors.co.uk) | `topdoctorsuk` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Topdoctors](https://topdoctors.com.co) | `topdoctors` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Tuneup](https://tuneup.zenoti.com) | `zenoti_tuneup` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Ultracuts](https://ultracuts.zenoti.com) | `zenoti_ultracuts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Uni K Wax](https://unikwax.com) | `zenoti_unikwax` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Uniqlaser](https://uniqlaser.zenoti.com) | `zenoti_uniqlaser` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Urbannirvanaus](https://urbannirvanaus.zenoti.com) | `zenoti_urbannirvanaus` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Urbanretreat](https://urbanretreat.zenoti.com) | `zenoti_urbanretreat` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Vagaro](https://vagaro.com) | `vagaro` | Code (sign-up form) | Name, phone, city, picture, user ID | The Vagaro account behind an address (salons, spas, fitness bookings): its booking page's customer lookup returns the name, cell, city and photo, no session |
+| [Vanmichael](https://vanmichael.zenoti.com) | `zenoti_vanmichael` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Viomedspa](https://viomedspa.zenoti.com) | `zenoti_viomedspa` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Vivaskinclinics](https://vivaskinclinics.zenoti.com) | `zenoti_vivaskinclinics` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [VLCC Qatar](https://vlccwellness.com) | `zenoti_vlccqatar` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Waxing The City](https://waxingthecity.com) | `zenoti_waxingthecity` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Waxon](https://waxon.zenoti.com) | `zenoti_waxon` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Winklaserstudio](https://winklaserstudio.zenoti.com) | `zenoti_winklaserstudio` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Zenest](https://zenest.zenoti.com) | `zenoti_zenest` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 
 ### Learning (39)
 
@@ -290,7 +448,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Academia.edu](https://academia.edu) | `academia` | Sign-in step | Name | The homepage's own "has account" check (returns the account's first name); sends nothing |
 | [Alison](https://alison.com) | `alison` | Sign-up form | Registered or not |  |
-| [ALLEN](https://allen.in) | `allen` | Sign-in step | Registered or not |  |
+| [ALLEN](https://allen.in) | `allen` | Sign-in step | Phone (masked) |  |
 | [Annaabi.ee](https://annaabi.ee) | `annaabi` | Sign-up form | Registered or not |  |
 | [Anywhere Learning](https://anywherelearning.co) | `anywhere_learning` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Aparsclassroom](https://aparsclassroom.com) | `aparsclassroom` | Firebase sign-in | Signs in with |  |
@@ -328,20 +486,22 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Treehouse](https://teamtreehouse.com) | `treehouse` | Sign-up form | Registered or not |  |
 | [YMHC Education](https://ymhc.ngo) | `ymhc_education` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Music (8)
+### Music (10)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [BeatStars](https://beatstars.com) | `beatstars` | Sign-in step | Username, Picture, link to the account | The sign-in page's "is this identifier taken?" question, with the producer's username and picture |
 | [Deezer](https://deezer.com) | `deezer` | Sign-up form | Registered or not |  |
 | [DI.FM](https://di.fm) | `difm` | Firebase sign-in | Signs in with |  |
 | [JioSaavn](https://jiosaavn.com) | `jiosaavn` | Sign-up form | Registered or not |  |
 | [Mixcloud](https://mixcloud.com) | `mixcloud` | Sign-up form | Registered or not |  |
 | [Pandora](https://pandora.com) | `pandora` | Code (sign-up form) | Registered or not | Asked through Pandora's app API: its website lets only browsers in |
 | [Radios](https://radios.com.br) | `radios` | Firebase sign-in | Signs in with |  |
+| [SiriusXM](https://siriusxm.com) | `siriusxm` | Code (sign-in step) | Masked recovery email and phone, how the account signs in | SiriusXM's sign-in identifier step on the open edge gateway (care.siriusxm.com is behind Imperva, this isn't): an anonymous session, then identities/status for the address. US accounts. The OTP it can send is a separate call, never made |
 | [Smule](https://smule.com) | `smule` | Sign-up form | Registered or not |  |
 | [Spotify](https://spotify.com) | `spotify` | Sign-up form | Registered or not |  |
 
-### News (14)
+### News (15)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -355,6 +515,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Meduza](https://meduza.io) | `meduza` | Firebase sign-in | Signs in with |  |
 | [News24](https://news24.com) | `news24` | Firebase sign-in | Signs in with |  |
 | [Nin](https://nin.rs) | `nin` | Firebase sign-in | Signs in with |  |
+| [The New York Times](https://nytimes.com) | `nytimes` | Sign-in step | Signs in with, Linked social sign-ins | The sign-in page's first step. Codes and links are separate calls that are never made. Its bot check turns down a Referer without the page's query |
 | [The Quint](https://thequint.com) | `thequint` | Firebase sign-in | Signs in with |  |
 | [Theimpression](https://theimpression.com) | `theimpression` | Firebase sign-in | Signs in with |  |
 | [Times of India, Gaana](https://indiatimes.com) | `timesinternet` | Sign-in step | Status |  |
@@ -380,7 +541,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (394)
+### Other (396)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -497,6 +658,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [evenroad TMS](https://evenroad.co) | `evenroad_tms` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Eventbrite](https://eventbrite.com) | `eventbrite` | Sign-in step | User ID, Signs in with |  |
 | [Exp](https://exp.world) | `exp` | Firebase sign-in | Signs in with |  |
+| [Family Locator](https://family-locator.com) | `familylocator` | Sign-up form | Name, Picture | The app's pre-login "is this email in use?" check (Sygic Family Locator) |
 | [Finalroundai](https://finalroundai.com) | `finalroundai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Financialmodelingprep](https://financialmodelingprep.com) | `financialmodelingprep` | Firebase sign-in | Signs in with |  |
 | [FinTechful](https://fintechful.com) | `fintechful` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -522,6 +684,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Groot](https://hellogroot.com) | `groot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Guided](https://guided.co) | `guided` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [HABIB A. ALKHRIDAH EST.](https://alkhridah.com) | `habib_a_alkhridah_est` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Habitica](https://habitica.com) | `habitica` | Sign-up form | Registered or not |  |
 | [HAVN](https://ourhavn.com) | `havn` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Hella-Karl](https://hella-karl.horse) | `hella_karl` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Hermon](https://hermon.io) | `hermon` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -779,12 +942,13 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ハコボウズ](https://hakobozu.com) | `hakobozu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (168)
+### Shopping (196)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Agaval](https://agaval.com) | `agaval` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [AiMT](https://aimarketingtechnology.com) | `aimt` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [AJIO](https://ajio.com) | `ajio` | Sign-in step | Email (masked), Phone (masked), Social sign-in | Current login client's accountCheck only, using its notSetCookie mode. Positive and negative emails verified live without authentication, browser or proxy. OTP generation, signup and password login are separate operations and are never called. |
 | [AliExpress](https://aliexpress.com) | `aliexpress` | Code (sign-in step) | Registered or not | Whether the address has an AliExpress account (its login's next-step call) |
 | [Alza.at](https://alza.at) | `alza_at` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.cz](https://alza.cz) | `alza_cz` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
@@ -796,6 +960,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Americanas](https://americanas.com.br) | `americanas` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Amo Beleza](https://amobeleza.com.br) | `amobeleza` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Andrea](https://andrea.com) | `andrea_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Angeloni](https://angeloni.com.br) | `angeloni_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Uses the actual /eletro storefront checkout prefix. Positive and negative responses verified live. |
+| [Animale](https://animale.com.br) | `animale_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Artcurial](https://artcurial.com) | `artcurial` | Firebase sign-in | Signs in with |  |
 | [Audiomusica](https://audiomusica.com) | `audiomusica` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Auteco](https://auteco.com.co) | `auteco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -813,9 +979,15 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [C&A Brasil](https://cea.com.br) | `cea` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Calvin Klein Brasil](https://calvinklein.com.br) | `calvinklein_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Calzados Batistella](https://calzadosbatistella.com.ar) | `batistella` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Cantao](https://cantao.com.br) | `cantao_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [CaratLane](https://caratlane.com) | `caratlane` | Code (sign-in step) | Registered or not, available sign-in methods | Anonymous page bootstrap followed by one read-only userExistence query. All automatic page POSTs are blocked; no OTP, login or account creation; needs Playwright and Lightpanda (python scripts/install_lightpanda.py) |
 | [Carrefour Brasil](https://carrefour.com.br) | `carrefour_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Cartier México](https://cartier.mx) | `cartier_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Casa Ferretera](https://casaferretera.com) | `casaferretera` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [CasaTema](https://casatema.com.br) | `casatema_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Cassol](https://cassol.com.br) | `cassol` | Sign-in step | Registered or not | The checkout's "do you have an account?" question (Magento) |
+| [Center Mega](https://centermega.com.br) | `centermega_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
+| [Cetrogar](https://cetrogar.com.ar) | `cetrogar_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Chevignon](https://chevignon.com.co) | `chevignon` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Chilli Beans](https://chillibeans.com.br) | `chillibeans` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Claro Perú (tienda)](https://claro.com.pe) | `claro_pe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -823,18 +995,23 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Constance](https://constance.com.br) | `constance` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Consul](https://consul.com.br) | `consul` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Coolbox](https://coolbox.pe) | `coolbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Cris Barros](https://crisbarros.com.br) | `crisbarros_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Uses the secure checkout host linked by the store. Negative verified live; positive classification follows VTEX's API contract and has not been confirmed live for this store. |
 | [Crocs Brasil](https://crocs.com.br) | `crocs_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Deliveroo](https://deliveroo.co.uk) | `deliveroo` | Sign-in step | Sign-in methods, Identity provider hint, Magic links available, Phone hint | Android 3.303.0 check-email operation only, with analytics disabled. Positive and negative replies verified directly without authentication, browser or proxy. Login, OTP, magic-link delivery, signup and recovery operations are never called. |
 | [Diesel Brasil](https://br.diesel.com) | `diesel_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Doux Store](https://douxstore.com) | `douxstore` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Drim](https://drim.es) | `drim` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Drogaria São Paulo](https://drogariasaopaulo.com.br) | `drogariasaopaulo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Dunnes Stores](https://dunnesstores.com) | `dunnesstores` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Döhler](https://dohler.com.br) | `dohler` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Easy Argentina](https://easy.com.ar) | `easy_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
+| [Easy Chile](https://easy.cl) | `easycl_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Uses the easycl VTEX account identified by the current storefront's own assets. Its backend profile endpoint works directly where the storefront proxy returned 403. Negative verified live; positive classification follows the shared VTEX contract and remains unconfirmed live for this store. |
 | [El Balcón](https://elbalcon.com) | `elbalcon` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [El Mundo del Juguete](https://elmundodeljuguete.com.ar) | `elmundodeljuguete` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Electrolux Brasil](https://electrolux.com.br) | `electrolux_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Elektra](https://elektra.mx) | `elektra` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Elmwood Studio](https://elmwoodstudio.lk) | `elmwoodstudio` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Estilos](https://estilos.com.pe) | `estilos_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Estuardo Sánchez](https://estuardosanchez.com) | `estuardosanchez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Etsy](https://etsy.com) | `etsy` | Sign-in step | Username, Name, First name, Last name, Display name, Gender, Location, Bio, Joined, Picture, Last update, Seller, Followers |  |
 | [Euro Relógios](https://eurorelogios.com.br) | `eurorelogios` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -847,8 +1024,10 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Forli](https://forli.com.pe) | `forli` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Frávega](https://fravega.com) | `fravega` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [GA.MA Italy](https://gamaitaly.com.br) | `gamaitaly` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Gandhi](https://gandhi.com.mx) | `gandhi_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Gigatron](https://gigatron.rs) | `gigatron` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [GoWish](https://gowish.com) | `gowish` | Sign-up form | Registered or not |  |
+| [Halfords](https://halfords.com) | `halfords` | Sign-up form | Registered or not |  |
 | [Hardcore Footwear](https://hardcorefootwear.com.br) | `hardcorefootwear` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hering](https://hering.com.br) | `hering` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hinode](https://hinode.com.br) | `hinode` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -858,6 +1037,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Iviteb](https://iviteb.com) | `iviteb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [JobDealz](https://jobdealz.de) | `jobdealz` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Juleriaque](https://juleriaque.com.ar) | `juleriaque` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Jumbo](https://jumbo.com.ar) | `jumbo_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Jumbo Chile](https://jumbo.cl) | `jumbo_cl` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Koupon](https://koupon.ai) | `koupon` | Firebase sign-in | Signs in with |  |
 | [Kyte](https://kyte.site) | `kyte` | Firebase sign-in | Signs in with |  |
 | [Kärcher Brasil](https://karcher.com.br) | `karcher_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -866,6 +1047,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Leather Labs](https://leatherlabs.com) | `leatherlabs` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [LEGO Brasil](https://lego.com.br) | `lego_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Levi's Brasil](https://levi.com.br) | `levi_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Levi's Colombia](https://levi.com.co) | `levi_co` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Lidl](https://lidl.com) | `lidl_email` | Code (recovery options (send-free)) | Email/phone hints, available sign-in methods | Anonymous Lidl ID sign-in-method lookup using the German storefront; runs directly without a key or proxy and never requests a code |
 | [Liga Retrô](https://ligaretro.com.br) | `ligaretro` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Lilibag](https://lilibag.com.br) | `lilibag` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Link (Stripe)](https://link.com) | `stripe_link` | Code (sign-in step) | Account ID, masked phone and its country, default payment and its type and brand, saved payment methods, masked saved cards and shipping addresses, sign-in methods, Link balance, partner accounts | Stripe's saved-payment wallet: the masked phone, the default card's brand and how it signs in |
@@ -887,6 +1070,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Motorola Brasil](https://motorola.com.br) | `motorola_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Motorola India](https://motorola.in) | `motorola_in` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Multilaser](https://multilaser.com.br) | `multilaser` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [NaturaBuy](https://naturabuy.fr) | `naturabuy` | Sign-up form | Registered or not | French hunting, fishing and outdoor marketplace |
 | [Neeche](https://neeche.com.br) | `neeche` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Newsport](https://newsport.com.ar) | `newsport` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Oechsle](https://oechsle.pe) | `oechsle` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -896,8 +1080,10 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Olympikus](https://olympikus.com.br) | `olympikus` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [OnCity](https://oncity.com) | `oncity` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Oster Chile](https://oster.cl) | `oster_cl` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Panamericana](https://panamericana.com.co) | `panamericana_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [PC Box](https://pcbox.com) | `pcbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Pense Dentro da Caixa](https://pensedentrodacaixa.com.br) | `pensedentrodacaixa` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Pepe Ganga](https://pepeganga.com) | `pepeganga_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Perfumerías Rouge](https://perfumeriasrouge.com) | `perfumeriasrouge` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Pet Dog in Box](https://petdoginbox.com.br) | `petdoginbox` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Petite Jolie](https://petitejolie.com.br) | `petitejolie` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -906,10 +1092,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Polar Brasil](https://polar.com) | `polar_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Polishop](https://polishop.com.br) | `polishop` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Positivo Tecnologia](https://meupositivo.com.br) | `positivo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Promart](https://promart.pe) | `promart_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [PromptBase](https://promptbase.com) | `promptbase` | Firebase sign-in | Signs in with |  |
 | [Rasco](https://rasco.com.br) | `rasco` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Reserva](https://usereserva.com) | `reserva` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Ri Happy](https://rihappy.com.br) | `rihappy` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Sam's Club](https://samsclub.com) | `samsclub` | Code (sign-in step) | Masked phone and email, name, how the account signs in | Sam's Club's sign-in GetLoginOptions step (Walmart identity): the account's masked phone, masked email and name. Runs on your own connection (PerimeterX turns down the pool). The pass code it can send is a separate call, never made |
 | [Santa Lolla](https://santalolla.com.br) | `santalolla` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [ShopClub](https://shopclub.com.br) | `shopclub` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [ShopEasy](https://shopeasy.fi) | `shopeasy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -921,6 +1109,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [StoreNextDoor](https://storenextdoor.com.au) | `storenextdoor` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Telhanorte](https://telhanorte.com.br) | `telhanorte` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [TENA México](https://tena.com.mx) | `tena_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Tennis](https://tennis.com.co) | `tennis_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [TheBar Brasil](https://br.thebar.com) | `thebar_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Thomson Reuters Argentina (tienda)](https://thomsonreuters.com.ar) | `thomsonreuters_ar` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Threadless](https://threadless.com) | `threadless` | Sign-up form | Registered or not |  |
@@ -940,10 +1129,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Viasono](https://viasono.com.ar) | `viasono` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Vivara](https://vivara.com.br) | `vivara` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Vizcaya](https://vizcaya.com.br) | `vizcaya` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Vollo](https://vollo.com.br) | `vollo_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Vélez](https://velez.com.co) | `velez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Walita](https://walita.com.br) | `walita` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Walmart Costa Rica](https://walmart.co.cr) | `walmart_cr` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Walmart Guatemala](https://walmart.com.gt) | `walmart_gt` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Wayfair](https://wayfair.com) | `wayfair` | Sign-in step | Signs in with, Marketing emails | The sign-in page's first step. The sign-in link and codes are separate calls that are never made. PerimeterX or Cloudflare may turn it down without the proxy pool |
 | [WebContinental](https://webcontinental.com.br) | `webcontinental` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Wella Brasil](https://wella.com.br) | `wella_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Whering](https://whering.co.uk) | `whering` | Firebase sign-in | Signs in with |  |
@@ -952,7 +1143,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
-### Social (35)
+### Social (38)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -970,8 +1161,10 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Gravatar](https://gravatar.com) | `gravatar` | Code (sign-in step) | Username, name, picture, place, job, company, pronouns, about, links, the accounts its owner verified, join date | A public profile: name, place and the accounts its owner verified |
 | [Guppy](https://guppy.so) | `guppy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Happenstance](https://happenstance.ai) | `happenstance` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [IMVU](https://imvu.com) | `imvu` | Sign-up form | Registered or not | The registration page's email validation. An address IMVU refuses (invalid, banned) is reported as couldn't tell |
 | [Inkitt](https://inkitt.com) | `inkitt` | Firebase sign-in | Signs in with |  |
 | [Instagram](https://instagram.com) | `instagram` | Sign-up form | Registered or not |  |
+| [Libravatar](https://libravatar.org) | `libravatar` | Code (sign-in step) | Picture | A picture on the open, federated Gravatar alternative, asked without its Gravatar fallback. Picture only: no profile is public. Only the central service, not an address's own domain's avatar server |
 | [Locket](https://locket.camera) | `locket` | Sign-in step | Registered or not |  |
 | [Magic](https://magic.ly) | `magic` | Firebase sign-in | Signs in with |  |
 | [Mastodon (mastodon.social)](https://mastodon.social) | `mastodon` | Sign-up form | Registered or not |  |
@@ -989,10 +1182,11 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Snapchat (browser)](https://snapchat.com) | `snapchat_browser` | Code (sign-in step) | Registered or not, from an explicit password challenge or account-not-found response | Headless browser uses the email login field and Snapchat's own CAPTCHA flow. Stops before password/OTP actions. Shares the browser setting and queue with Phone accounts; enable in Settings → Phone accounts. The separate Bitmoji email check is also available; needs SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN |
 | [Tandem](https://tandem.net) | `tandem` | Firebase sign-in | Signs in with |  |
 | [Tumblr](https://tumblr.com) | `tumblr` | Sign-up form | Registered or not |  |
+| [Wireclub](https://wireclub.com) | `wireclub` | Sign-in step | Name, Picture | The login page's preview of the account being signed in to |
 | [WordPress.com](https://wordpress.com) | `wordpress` | Sign-in step | Registered or not |  |
 | [X (Twitter)](https://x.com) | `twitter` | Sign-up form | Registered or not |  |
 
-### Sport (22)
+### Sport (23)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1002,6 +1196,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [coaching-marina](https://marinayagunova.ru) | `coaching_marina` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Decathlon Brasil](https://decathlon.com.br) | `decathlon_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Fcbinside](https://fcbinside.de) | `fcbinside` | Firebase sign-in | Signs in with |  |
+| [GolfNow](https://golfnow.com) | `golfnow` | Sign-up form | Registered or not | Current native email availability check, with both outcomes verified directly and through two configured proxies. False means already registered; true means available. The page and validation share a fresh anonymous HTTP session; no browser is required. |
 | [Kathleen Grace Fitness](https://kathleengracefitness.com) | `kathleen_grace_fitness` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Komoot](https://komoot.com) | `komoot` | Sign-in step | Registered or not |  |
 | [Linemate](https://linemate.io) | `linemate` | Firebase sign-in | Signs in with |  |
@@ -1018,6 +1213,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Tarmacs](https://tarmacs.app) | `tarmacs` | Firebase sign-in | Signs in with |  |
 | [The Coaching Masters](https://thecoachingmasters.com) | `the_coaching_masters` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [TheSportster](https://thesportster.com) | `thesportster` | Sign-up form | Registered or not |  |
+
+### Sports (1)
+
+| Site | ID | Asks | Returns | Note |
+|---|---|---|---|---|
+| [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
 ### Tech (198)
 
@@ -1250,16 +1451,19 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (83)
+### Work (88)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Airtable](https://airtable.com) | `airtable` | Sign-in step | Registered or not |  |
+| [Any.do](https://any.do) | `anydo` | Sign-in step | Registered or not | The identifier step only. Login, sign-up and the password e-mail are separate calls that are never made |
 | [Appzi](https://appzi.io) | `appzi` | Firebase sign-in | Signs in with |  |
 | [ArchplanAI](https://plancraftdaily.co.uk) | `archplanai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Asana](https://asana.com) | `asana` | Sign-in step | Signs in with | The login page's first step. The login email and the sign-up are separate calls that are never made |
 | [Ask AI](https://askaichat.app) | `askaichat` | Firebase sign-in | Signs in with |  |
 | [AutoRadar.BG](https://autoradar.bg) | `autoradar` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Avada (Shopify apps)](https://avada.io) | `avada` | Firebase sign-in | Signs in with |  |
+| [Bdjobs (email user ID)](https://bdjobs.com) | `bdjobs_email` | Sign-up form | Registered or not | Checks email used as the user ID; accounts using a phone or another user ID may not be found. Signup field validation only; the login username endpoint can send an OTP and is never called. |
 | [Beautiful.ai](https://beautiful.ai) | `beautifulai` | Firebase sign-in | Signs in with |  |
 | [Billo](https://billo.app) | `billo` | Firebase sign-in | Signs in with |  |
 | [Box](https://box.com) | `box` | Sign-up form | Registered or not |  |
@@ -1293,6 +1497,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Introdb](https://introdb.app) | `introdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Jack & Jill](https://jackandjill.ai) | `jackandjill` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Jamku](https://jamku.app) | `jamku` | Firebase sign-in | Signs in with |  |
+| [JioMeet](https://jiomeetpro.jio.com) | `jiomeet` | Sign-in step | Registered or not | Current official web client's isOTTUser identifier step. Its success path proceeds to password or SSO; USERNOTFOUND is explicit absence. Positive and negative email responses verified directly without auth, proxy or browser. OTP, signup, login, SSO and recovery calls are separate and are never made. |
+| [Jotform](https://jotform.com) | `jotform_email` | Sign-up form | Registered or not | Only the signup page's email eligibility check; no registration or email-delivery action. |
 | [Kandideeri.ee](https://kandideeri.ee) | `kandideeri` | Sign-up form | Registered or not |  |
 | [Kommodo](https://kommodo.ai) | `kommodo` | Firebase sign-in | Signs in with |  |
 | [Lawdie](https://lawdie.ai) | `lawdie` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

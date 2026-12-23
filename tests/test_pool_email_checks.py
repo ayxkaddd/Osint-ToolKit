@@ -130,7 +130,8 @@ def test_samsclub_reads_the_login_options_hints():
                          "Signs in with": ["password", "phone code", "email code"]}
     assert asyncio.run(email_accounts.samsclub("nobody@gmail.com", mk(free))).status == email_accounts.NOT_REGISTERED
     # the warm-up GET runs before the GraphQL POST
-    client = mk(reg); asyncio.run(email_accounts.samsclub("jane@gmail.com", client))
+    client = mk(reg)
+    asyncio.run(email_accounts.samsclub("jane@gmail.com", client))
     assert client.asked[0]["method"] == "GET" and client.asked[1]["method"] == "POST"
 
 
