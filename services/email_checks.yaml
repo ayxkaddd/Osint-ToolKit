@@ -10382,3 +10382,139 @@ checks:
     not_registered: {body: '"true"'}
     known: [test@hotmail.com]
 
+  # Added 2026-12-23, most of them reached through the operator's proxy sessions
+  - id: nytimes
+    name: The New York Times
+    site: nytimes.com
+    category: news
+    method: signin
+    tokens:
+      auth: {url: "https://myaccount.nytimes.com/auth/enter-email", unescape: true, pattern: '(?:&quot;|")auth_?[tT]oken(?:&quot;|"):\s*(?:&quot;|")(.+?)(?:&quot;|")'}
+    request:
+      method: POST
+      url: https://myaccount.nytimes.com/svc/lire_ui/authorize-email/check
+      json: {email: "{email}", auth_token: "{auth}", form_view: enterEmail}
+      headers: {Accept: application/json, Origin: "https://myaccount.nytimes.com", Referer: "https://myaccount.nytimes.com/auth/enter-email?response_type=cookie&client_id=lgcl&redirect_uri=https%3A%2F%2Fwww.nytimes.com%2F", req-details: "[[it:lui]]"}
+    registered: {status: 200, json: data.further_action, in: [show-login, show-login-with-password-only, show-new-regilite, show-welcome-back, show-locked-account]}
+    not_registered: {status: 200, json: data.further_action, equals: show-register}
+    details: {Signs in with: "data.further_action|methods", Linked social sign-ins: data.ssoMethodsCount}
+    known: [test@example.com]
+    note: The sign-in page's first step. Codes and links are separate calls that are never made. Its bot check turns down a Referer without the page's query
+  # Asana: the login page's first step says "login" or "signup" with the ways in
+  - id: asana
+    name: Asana
+    site: asana.com
+    category: work
+    method: signin
+    tokens:
+      xsrf: {url: "https://app.asana.com/-/login", pattern: '(?:&quot;|")xsrfToken(?:&quot;|"):(?:&quot;|")(.+?)(?:&quot;|")'}
+    request:
+      method: POST
+      url: https://app.asana.com/-/web_login_options
+      form: {e: "{email}", xsrf_token: "{xsrf}"}
+      headers: {Accept: application/json, Origin: "https://app.asana.com", Referer: "https://app.asana.com/-/login"}
+    registered: {status: 200, json: option, equals: login}
+    not_registered: {status: 200, json: option, equals: signup}
+    reason: login_error
+    details: {Signs in with: ["supported_flows[].type|methods", "supported_flows[].providerId|methods"]}
+    known: [support@asana.com]
+    note: The login page's first step. The login email and the sign-up are separate calls that are never made
+  - id: habitica
+    name: Habitica
+    site: habitica.com
+    category: other
+    method: signup
+    request:
+      method: POST
+      url: https://habitica.com/api/v4/user/auth/check-email
+      json: {email: "{email}"}
+      headers: {Accept: application/json, x-client: habitica-web, Origin: "https://habitica.com", Referer: "https://habitica.com/register"}
+    registered: {status: 200, json: data.error, contains: already in use}
+    not_registered: {status: 200, json: data.valid, equals: true}
+    reason: data.error
+    known: [test@gmail.com]
+  - id: halfords
+    name: Halfords
+    site: halfords.com
+    category: shopping
+    method: signup
+    tokens:
+      csrf: {url: "https://www.halfords.com/register", pattern: '<input(?=[^>]*name="csrf_token")(?=[^>]*value="([^"]+)")[^>]*>'}
+    request:
+      method: GET
+      url: https://www.halfords.com/on/demandware.store/Sites-halfords-uk-Site/en_GB/Account-FetchLoginModalByEmail
+      query: {email: "{email}", csrf_token: "{csrf}"}
+      headers: {Accept: application/json, X-Requested-With: XMLHttpRequest, Referer: "https://www.halfords.com/register"}
+    registered: {status: 200, json: accountExists, equals: true}
+    not_registered: {status: 200, json: accountExists, equals: false}
+    known: [test@gmail.com]
+    cannot_create: The registration page's "account already exists" lookup as the address is typed; the registration itself (Account-SubmitRegistration) is never called.
+  - id: naturabuy
+    name: NaturaBuy
+    site: naturabuy.fr
+    category: shopping
+    method: signup
+    tokens:
+      guard: {url: "https://www.naturabuy.fr/register.php", pattern: '<input(?=[^>]*name="guard")(?=[^>]*value="([^"]+)")[^>]*>'}
+    request:
+      method: POST
+      url: https://www.naturabuy.fr/ajax/front/register/Register.php
+      form: {action: checkValue, jsref: email, jsvalue: "{email}", registerMode: full, guard: "{guard}"}
+      headers: {Accept: application/json, X-Requested-With: XMLHttpRequest, Referer: "https://www.naturabuy.fr/register.php"}
+    registered: {status: 200, json: free, equals: false}
+    not_registered: {status: 200, json: free, equals: true}
+    known: [test@gmail.com]
+    cannot_create: Only the page's checkValue action for the email field, sent as it is typed; the registration is another endpoint (includes/ajax/register.php) that is never called.
+    note: French hunting, fishing and outdoor marketplace
+  # A Magento store's own guest-checkout question
+  - id: cassol
+    name: Cassol
+    site: cassol.com.br
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://www.cassol.com.br/rest/V1/customers/isEmailAvailable
+      json: {customerEmail: "{email}"}
+      headers: {Accept: application/json, Origin: "https://www.cassol.com.br", Referer: "https://www.cassol.com.br/"}
+    registered: {status: 200, body: "false"}
+    not_registered: {status: 200, body: "true"}
+    known: [teste@gmail.com]
+    note: The checkout's "do you have an account?" question (Magento)
+  - id: screener
+    name: Screener
+    site: screener.in
+    category: finance
+    method: signup
+    tokens:
+      page:
+        url: https://www.screener.in/register/
+        patterns:
+          csrf: 'name="csrfmiddlewaretoken" value="([^"]+)"'
+          token: 'name="token" value="([^"]+)"'
+    request:
+      method: POST
+      url: https://www.screener.in/register/
+      form: {csrfmiddlewaretoken: "{csrf}", token: "{token}", next: "", email: "{email}", email2: "{email}", password: ""}
+      headers: {Origin: "https://www.screener.in", Referer: "https://www.screener.in/register/"}
+    registered: {status: 200, contains: User account with this Email already exists}
+    not_registered: {status: 200, contains: id_password_error}
+    known: [test@gmail.com]
+    cannot_create: The form goes with an empty password, which it requires, so it is always refused.
+  - id: wayfair
+    name: Wayfair
+    site: wayfair.com
+    category: shopping
+    method: signin
+    before:
+      - {url: "https://www.wayfair.com/v/account/authentication/login"}
+    request:
+      method: POST
+      url: https://www.wayfair.com/api/auth/v1/customers/lookup
+      json: {email: "{email}", page: login}
+      headers: {Accept: application/json, Origin: "https://www.wayfair.com", Referer: "https://www.wayfair.com/v/account/authentication/login"}
+    registered: {status: 200, json: "enrolledAuthFactors[0].name", exists: true}
+    not_registered: {status: 200, json: step, equals: create}
+    details: {Signs in with: "enrolledAuthFactors[].name|methods", Marketing emails: consent.hasOptedInToMarketing}
+    known: [test@gmail.com]
+    note: The sign-in page's first step. The sign-in link and codes are separate calls that are never made. PerimeterX or Cloudflare may turn it down without the proxy pool

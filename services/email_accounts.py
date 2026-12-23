@@ -289,7 +289,9 @@ METHODS = {"password": "password", "emailLink": "email link", "email_link": "ema
            "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
            "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code",
            "magic_x_token": "Yandex app (QR)", "magic_x_token_with_pictures": "", "sms_code": "SMS code",
-           "magic_link": "email link"}
+           "magic_link": "email link", "google": "Google", "microsoft": "Microsoft", "saml_sso": "SSO (SAML)",
+           "oauth_sso": "", "show-login": "password", "show-login-with-password-only": "password",
+           "show-new-regilite": "email only (no password set)"}
 # a site's stand-in picture for an account without one (Adobe's /default/, Etsy's default_avatar.png)
 STOCK_PICTURE = re.compile(r"default|placeholder|blank|no[-_]?avatar|anonymous", re.I)
 
@@ -298,7 +300,7 @@ def _method(name: Any) -> Optional[str]:
     name = str(name)
     if name.startswith("reset_password"):
         return None
-    if name.startswith("oauth_"):
+    if name.startswith("oauth_") and name not in METHODS:
         return name[6:].replace("_", " ").title()
     return METHODS.get(name, name)
 
@@ -309,6 +311,8 @@ def _detail(data: Any, path: Any, text: str = "") -> Any:
     and a last name); ``re:<pattern>``: the first group of a pattern in the answer's text."""
     if isinstance(path, list):
         parts = [_detail(data, p, text) for p in path]
+        if all(str(p).endswith("|methods") for p in path):     # sign-in methods kept in two places
+            return list(dict.fromkeys(m for p in parts for m in p or [])) or None
         return " ".join(str(p).strip() for p in parts if isinstance(p, (str, int)) and str(p).strip()) or None
     path, _, how = str(path).partition("|")
     if path.startswith("re:"):

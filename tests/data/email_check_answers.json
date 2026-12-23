@@ -24336,5 +24336,172 @@
     }
    }
   ]
+ },
+ "nytimes": {
+  "registered": [
+   200,
+   {
+    "meta": {
+     "contract": "1.0"
+    },
+    "data": {
+     "action": "authorize-email",
+     "redirect_uri": "",
+     "further_action": "show-login",
+     "ssoMethodsCount": 0
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "meta": {
+     "contract": "1.0"
+    },
+    "data": {
+     "action": "authorize-email",
+     "redirect_uri": "",
+     "further_action": "show-register"
+    }
+   }
+  ]
+ },
+ "asana": {
+  "registered": [
+   200,
+   {
+    "option": "login",
+    "supported_flows": [
+     {
+      "type": "oauth_sso",
+      "providerId": "google"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "option": "signup",
+    "supported_flows": [
+     {
+      "type": "password"
+     },
+     {
+      "type": "oauth_sso",
+      "providerId": "google"
+     },
+     {
+      "type": "oauth_sso",
+      "providerId": "microsoft"
+     }
+    ]
+   }
+  ]
+ },
+ "habitica": {
+  "registered": [
+   200,
+   {
+    "success": true,
+    "data": {
+     "valid": false,
+     "error": "This email address is already in use. You can try logging in or use a different email to register."
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "data": {
+     "valid": true
+    }
+   }
+  ]
+ },
+ "halfords": {
+  "registered": [
+   200,
+   {
+    "action": "Account-FetchLoginModalByEmail",
+    "accountExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "action": "Account-FetchLoginModalByEmail",
+    "accountExists": false
+   }
+  ]
+ },
+ "naturabuy": {
+  "registered": [
+   200,
+   {
+    "free": false,
+    "noconfirm": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "free": true
+   }
+  ]
+ },
+ "cassol": {
+  "registered": [
+   200,
+   "false"
+  ],
+  "not_registered": [
+   200,
+   "true"
+  ]
+ },
+ "screener": {
+  "registered": [
+   200,
+   "<ul class=\"errorlist\" id=\"id_email_error\"><li>User account with this Email already exists.</li></ul><ul class=\"errorlist\" id=\"id_password_error\"><li>This field is required.</li></ul>"
+  ],
+  "not_registered": [
+   200,
+   "<ul class=\"errorlist\" id=\"id_password_error\"><li>This field is required.</li></ul>"
+  ]
+ },
+ "wayfair": {
+  "registered": [
+   200,
+   {
+    "enrolledAuthFactors": [
+     {
+      "name": "email"
+     },
+     {
+      "name": "password"
+     },
+     {
+      "name": "reset_password"
+     },
+     {
+      "name": "magic_link"
+     }
+    ],
+    "consent": {
+     "hasAcceptedTerms": true,
+     "hasOptedInToMarketing": true
+    },
+    "step": "view"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "preferredAuthFactor": "email",
+    "step": "create"
+   }
+  ]
  }
 }
