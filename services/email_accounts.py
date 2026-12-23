@@ -2526,6 +2526,125 @@ async def google(email: str, http: BrowserClient) -> Answer:
     return Answer(NOT_REGISTERED)
 
 
+# SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
+# throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
+# (an email or a phone): a known account comes back with its masked recovery email and phone and how it
+# signs in, an unknown one is 404. The code it can send is a separate call (the OTP step), never made.
+# care.siriusxm.com is behind Imperva, but this runs on the open edge gateway (api.edge-gateway...).
+# Sam's Club sign-in "login options" (Walmart's identity GraphQL): typing an address and pressing
+# Continue asks GetLoginOptions, which names how the account signs in and shows its masked phone,
+# masked email and first/last name before any factor is chosen. A warm-up GET picks up the site's
+# bot cookies; the pass code it can send is a later, separate call, never made. identity.samsclub.com
+# is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
+# connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
+SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
+SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
+SAMS_LOGIN = ("https://identity.samsclub.com/account/login?client_id=" + SAMS_CLIENT +
+              "&redirect_uri=https%3A%2F%2Fwww.samsclub.com%2Faccount%2FverifyToken"
+              "&scope=openid+email+offline_access&tenant_id=gj9b60&state=%2F")
+SAMS_QUERY = (
+    'query GetLoginOptions($input:UserOptionsInput!){getLoginOptions(input:$input){loginOptions{...LoginOption'
+    'sFragment}ssoOptions{...SsoOptionsFragment}canUseEmailOTP phoneCollectionRequired consentCollectionRequir'
+    'ed authCode countrySwitchState errors{...LoginOptionsErrorFragment}}}fragment SsoOptionsFragment on SsoOp'
+    'tionsResult{clientId callbackUrl scope state nonce challenge prompt wasConsentCaptured}fragment LoginOpti'
+    'onsFragment on LoginOptions{loginId loginIdType emailId phoneNumber{number countryCode isoCountryCode}can'
+    'UsePassword canUsePhoneOTP canUseEmailOTP loginPhoneLastFour maskedPhoneNumberDetails{loginPhoneLastFour '
+    'countryCode isoCountryCode}loginMaskedEmailId signInPreference loginPreference lastLoginPreference hasRem'
+    'ainingFactors secondFactor isPhoneConnected otherAccountsWithPhone hasPasskeyOnProfile accountDomain resi'
+    'dencyRegion{residencyCountryCode residencyRegionCode}isIdentityMergeRequired consentRequired requiresToke'
+    'nBasedPasswordSetup supportedOtpChannels restrictionReason prefillData{birthDate maskedBirthDate emailId '
+    'firstName lastName}}fragment LoginOptionsErrorFragment on IdentityLoginOptionsError{code message version}'
+)
+SAMS_HEADERS = {"Accept": "application/json", "Content-Type": "application/json",
+                "Origin": "https://identity.samsclub.com", "Referer": SAMS_LOGIN, "tenant-id": "gj9b60",
+                "x-o-bu": "SAMS-US", "x-o-mart": "B2C", "x-o-platform": "rweb", "x-o-segment": "oaoh",
+                "x-o-ccm": "server", "x-apollo-operation-name": "GetLoginOptions",
+                "x-o-gql-query": "query GetLoginOptions", "WM_MP": "true", "WM_PAGE_URL": SAMS_LOGIN}
+
+
+async def samsclub(email: str, http: BrowserClient) -> Answer:
+    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
+    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent."""
+    await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+    variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
+        "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
+        "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
+    r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
+                           headers=SAMS_HEADERS)
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "Sam's Club") from None
+    options = (((data or {}).get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
+    if r.status_code != 200 or not isinstance(data, dict) or ("data" not in data):
+        raise _unexpected(r, "Sam's Club")
+    if not isinstance(options, dict) or options.get("loginPreference") == "CREATE_BLOCK" \
+            or options.get("signInPreference") == "CREATE":
+        return Answer(NOT_REGISTERED)
+    ways = (["password"] if options.get("canUsePassword") else []) \
+        + (["phone code"] if options.get("canUsePhoneOTP") else []) \
+        + (["email code"] if options.get("canUseEmailOTP") else []) \
+        + (["passkey"] if options.get("hasPasskeyOnProfile") else [])
+    last4 = options.get("loginPhoneLastFour") or (options.get("maskedPhoneNumberDetails") or {}).get("loginPhoneLastFour")
+    prefill = options.get("prefillData") if isinstance(options.get("prefillData"), dict) else {}
+    name = " ".join(str(prefill.get(k) or "").strip() for k in ("firstName", "lastName")).strip()
+    details = {"Name": name or None, "Phone (masked)": ("\u2022\u2022\u2022\u2022 " + str(last4)) if last4 else None,
+               "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+SXM_GATEWAY = "https://api.edge-gateway.siriusxm.com"
+SXM_HEADERS = {"x-sxm-platform": "browser", "x-sxm-tenant": "sxm", "x-sxm-clock": "[0,2]",
+               "Accept": "application/json; charset=utf-8", "Origin": "https://www.siriusxm.com",
+               "Referer": "https://www.siriusxm.com/"}
+SXM_DEVICE = {"devicePlatform": "web-desktop", "grantVersion": "v2", "deviceAttributes": {"browser": {
+    "app": "web-commerce", "appVersion": "1.0", "browser": "Chrome", "browserVersion": "131.0.0.0",
+    "userAgent": "Mozilla/5.0"}}}
+
+
+async def _sxm_token(http: BrowserClient) -> str:
+    """An anonymous SiriusXM session token: register a device (no auth), then open an anonymous
+    session with the device grant. Neither call carries or creates a person's account."""
+    dev = await http.request("POST", f"{SXM_GATEWAY}/device/v1/devices", json=SXM_DEVICE,
+                             headers={**SXM_HEADERS, "Content-Type": "application/json; charset=UTF-8"})
+    grant = json.loads(dev.content).get("grant") if dev.content.strip()[:1] == b"{" else None
+    if not grant:
+        raise _unexpected(dev, "SiriusXM")
+    anon = await http.request("POST", f"{SXM_GATEWAY}/session/v1/sessions/anonymous",
+                              headers={**SXM_HEADERS, "Authorization": f"Bearer {grant}"})
+    token = json.loads(anon.content).get("accessToken") if anon.content.strip()[:1] == b"{" else None
+    if not token:
+        raise _unexpected(anon, "SiriusXM")
+    return str(token)
+
+
+async def siriusxm_status(handle: str, http: BrowserClient) -> Answer:
+    """Whether a SiriusXM account signs in with this handle (email or phone), with the masked
+    recovery email and phone and how it signs in. Used by Email accounts and Phone accounts."""
+    token = await _sxm_token(http)
+    r = await http.request("GET", f"{SXM_GATEWAY}/identity/v1/identities/status?handle={quote(handle.strip())}",
+                           headers={**SXM_HEADERS, "Authorization": f"Bearer {token}"})
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "SiriusXM") from None
+    if r.status_code == 404 and str((data or {}).get("code", "")).endswith("identityDoesNotExist"):
+        return Answer(NOT_REGISTERED)
+    if r.status_code != 200 or not isinstance(data, dict) or not data.get("identityId"):
+        raise _unexpected(r, "SiriusXM")
+    options = data.get("contactOptions") if isinstance(data.get("contactOptions"), list) else []
+    masked = {str(o.get("type")): str(o.get("maskedValue") or "") for o in options if isinstance(o, dict)}
+    ways = (["password"] if data.get("hasPassword") else []) + (["passkey"] if data.get("hasPasskey") else []) \
+        + (["email code"] if masked.get("EMAIL") else []) + (["phone code"] if masked.get("PHONE") else [])
+    details = {"Email (masked)": masked.get("EMAIL"), "Phone (masked)": masked.get("PHONE"),
+               "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def siriusxm(email: str, http: BrowserClient) -> Answer:
+    return await siriusxm_status(email, http)
+
+
 YAHOO_DOMAINS = {"yahoo.com": mailbox_service.check_yahoo, "aol.com": mailbox_service.check_aol}
 
 
@@ -2872,6 +2991,16 @@ CODE_CHECKS = [
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
+    Check("samsclub", "Sam's Club", "samsclub.com", "shopping", "signin", samsclub, direct=True, self_test=False,
+          returns="Masked phone and email, name, how the account signs in",
+          note="Sam's Club's sign-in GetLoginOptions step (Walmart identity): the account's masked phone, "
+               "masked email and name. Runs on your own connection (PerimeterX turns down the pool). "
+               "The pass code it can send is a separate call, never made"),
+    Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
+          returns="Masked recovery email and phone, how the account signs in",
+          note="SiriusXM's sign-in identifier step on the open edge gateway (care.siriusxm.com is behind "
+               "Imperva, this isn't): an anonymous session, then identities/status for the address. US accounts. "
+               "The OTP it can send is a separate call, never made"),
     Check("yahoo", "Yahoo / AOL", "yahoo.com", "email", "signup", yahoo, steps=True, self_test=False,
           returns="Registered or not",
           note="Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check"),

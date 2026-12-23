@@ -161,6 +161,15 @@ async def microsoft(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def siriusxm(e164: str, http: BrowserClient) -> Answer:
+    """SiriusXM's sign-in identifier step with the number (email_accounts.siriusxm_status): a US
+    account's masked recovery email and phone and how it signs in, or not registered. SiriusXM is a
+    North American service, so a number from elsewhere is skipped, never called "not registered"."""
+    if phonenumbers.region_code_for_number(phonenumbers.parse(e164, None)) not in ("US", "CA"):
+        return Answer(SKIPPED, "SiriusXM is a US and Canada service")
+    return await email_accounts.siriusxm_status(e164, http)
+
+
 async def aliexpress(e164: str, http: BrowserClient) -> Answer:
     """AliExpress's login "next step" (email_accounts.aliexpress) with the number as the passport:
     log in (an account) or register (none). The code it sends an account is a separate call."""
@@ -378,6 +387,10 @@ CODE_CHECKS = [
           returns="The sign-in address when Microsoft shows it (masked or not), how the account signs in",
           note="A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's "
                "identifier step, every prompt off"),
+    Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
+          returns="Masked recovery email and phone, how the account signs in",
+          note="SiriusXM's sign-in identifier step with the number, on the open edge gateway: an anonymous "
+               "session, then identities/status. The OTP it can send is a separate call, never made"),
 ]
 
 

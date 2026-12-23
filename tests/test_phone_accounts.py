@@ -366,3 +366,21 @@ def test_the_phone_modules_doc_lists_every_check():
     for check in phone_accounts.all_checks():
         assert f"`{check.id}`" in made
     assert all(c.returns for c in phone_accounts.CODE_CHECKS)
+
+
+def test_siriusxm_by_number_skips_outside_north_america_and_reads_hints():
+    from tests.test_email_accounts import FakeClient, _response
+    [check] = phone_accounts.find_checks(["siriusxm"])
+    # a UK number is skipped, never "not registered"
+    assert asyncio.run(check.run("+447700900123", FakeClient(lambda *a: _response(200, {})))).status == SKIPPED
+
+    def route(method, url, asked, form):
+        if "/device/v1/devices" in url:
+            return _response(200, {"grant": "DEVGRANT"})
+        if "/sessions/anonymous" in url:
+            return _response(200, {"accessToken": "ANON"})
+        return _response(200, {"identityId": "i1", "hasPassword": False, "hasPasskey": False,
+                               "contactOptions": [{"type": "PHONE", "maskedValue": "***-***-6426"}]})
+    answer = asyncio.run(check.run("+12025550143", FakeClient(route)))
+    assert answer.status == REGISTERED and answer.details["Phone (masked)"] == "***-***-6426"
+    assert answer.details["Signs in with"] == ["phone code"]
