@@ -24503,5 +24503,47 @@
     "step": "create"
    }
   ]
+ },
+ "wireclub": {
+  "registered": [
+   200,
+   {
+    "DisplayName": "Guest",
+    "NanoThumbnail": "https://static.wireclub.com/images/AAAA/MjEsMjEsNzAtNA2"
+   }
+  ],
+  "not_registered": [
+   404,
+   "No account exists with that name."
+  ]
+ },
+ "familylocator": {
+  "registered": [
+   200,
+   [
+    {
+     "call": "UserCheckEmail",
+     "data": {
+      "Status": "Error",
+      "ErrorCode": 5,
+      "Error": "This email address is already in use",
+      "Name": "Alex Example",
+      "ImageUrl": "https://api.family-locator.com/images/avatar.png"
+     }
+    }
+   ]
+  ],
+  "not_registered": [
+   200,
+   [
+    {
+     "call": "UserCheckEmail",
+     "data": {
+      "Status": "OK",
+      "PendingFamilyInvitation": false
+     }
+    }
+   ]
+  ]
  }
 }

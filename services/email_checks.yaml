@@ -10518,3 +10518,40 @@ checks:
     details: {Signs in with: "enrolledAuthFactors[].name|methods", Marketing emails: consent.hasOptedInToMarketing}
     known: [test@gmail.com]
     note: The sign-in page's first step. The sign-in link and codes are separate calls that are never made. PerimeterX or Cloudflare may turn it down without the proxy pool
+  # The login page asks for the account's preview as soon as a name or an address is typed, before
+  # any password: its display name and picture. Nothing is sent to the owner
+  - id: wireclub
+    name: Wireclub
+    site: wireclub.com
+    category: social
+    method: signin
+    before:
+      - {url: "https://www.wireclub.com/account/login"}
+    request:
+      url: https://www.wireclub.com/account/preview?name={email}
+      headers: {Accept: application/json, X-Requested-With: XMLHttpRequest, x-api: "true", Referer: "https://www.wireclub.com/account/login"}
+    registered: {status: 200, json: DisplayName, exists: true}
+    not_registered: {status: 404, contains: No account exists with that name}
+    details: {Name: DisplayName, Picture: NanoThumbnail}
+    known: [test@gmail.com]
+    note: The login page's preview of the account being signed in to
+  # Sygic Family Locator's welcome screen asks "is this email in use?" before login or sign-up
+  # (api.family-locator.com/json/UserCheckEmail). An in-use address comes back with the account
+  # holder's name and avatar; the code and sign-up are separate calls, never made. Nothing is sent
+  - id: familylocator
+    name: Family Locator
+    site: family-locator.com
+    category: other
+    method: signup
+    request:
+      method: POST
+      url: https://api.family-locator.com/json/UserCheckEmail
+      json: {Email: "{email}"}
+      headers: {Content-Type: application/json, Accept: application/json, User-Agent: "Family 5.15.6 (Android)"}
+    registered: {status: 200, json: "[0].data.Error", contains: already in use}
+    not_registered: {status: 200, json: "[0].data.Status", equals: OK}
+    details: {Name: "[0].data.Name", Picture: "[0].data.ImageUrl"}
+    known: [test@gmail.com]
+    cannot_create: UserCheckEmail only reports whether the address is in use; sign-up and the login code are separate calls never made.
+    note: The app's pre-login "is this email in use?" check (Sygic Family Locator)
+
