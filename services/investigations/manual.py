@@ -1,7 +1,6 @@
 """Results added by hand: text, identifiers, a link and files."""
 import hashlib
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -10,6 +9,7 @@ from uuid import UUID, uuid4
 from services.entities import (ENTITY_TYPES, Entity, detect, extract_entities,
                                make_entity, type_label)
 from services.events import parse_date
+from utils.files import replace_file
 from .constants import MANUAL_FILES_MAX, MANUAL_FILE_MAX_UPLOAD, MANUAL_FILE_NAME, MANUAL_FILE_TEXT_MAX, MANUAL_SERVICE, MANUAL_TEXT_EXTS, MANUAL_TEXT_MAX
 from .storage import _STORE_LOCK, _read_json
 
@@ -165,7 +165,7 @@ class ManualResultsMixin:
                 directory.mkdir(parents=True, exist_ok=True)
                 tmp = directory / f"{item['stored']}.tmp"
                 tmp.write_bytes(content)
-                os.replace(tmp, directory / item["stored"])
+                replace_file(tmp, directory / item["stored"])
                 stored.append(item)
 
             result = {

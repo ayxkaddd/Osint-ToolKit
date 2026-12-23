@@ -290,3 +290,106 @@ def test_reindex_restores_missing_profile_names_without_rerunning_lookup(store):
     graph = store.get_graph(inv)
     account = next(n for n in graph["nodes"] if n["id"].startswith("c:account:alpha:"))
     assert [chip["id"] for chip in account["chips"]] == ["e:name:Jane Doe"]
+
+
+def _account(store, inv, username):
+    """A saved lookup that has both identifiers and a card."""
+    return store.save_investigation_result(inv, "username", "lookup_username", {"kwargs": {"username": username}}, {
+        "username": username, "results": [{
+            "site_name": "GitHub", "url": f"https://github.com/{username}", "category": "coding",
+            "profile_data": {"email": f"{username}.held@gmail.com"}}]})
+
+
+def _denied(code=5):
+    error = PermissionError(13, "Access is denied")
+    error.winerror = code
+    return error
+
+
+def _refuse(monkeypatch, name, times=None, error=None):
+    """os.replace() refused for the file called ``name``, as Windows does while it is open."""
+    from utils import files
+    real, refused = files.os.replace, []
+
+    def replace(source, target):
+        if str(target).endswith(name) and (times is None or len(refused) < times):
+            refused.append(str(target))
+            raise error or _denied()
+        real(source, target)
+    monkeypatch.setattr(files.os, "replace", replace)
+    monkeypatch.setattr(files.time, "sleep", lambda s: None)
+    return refused
+
+
+def test_a_file_held_open_on_windows_is_replaced_when_it_is_let_go(store, monkeypatch):
+    refused = _refuse(monkeypatch, "entities.json", times=3)
+    inv = _case(store, results=1)
+    assert len(refused) == 3
+    assert "owner.name0@gmail.com" in {e["value"] for e in store.get_entities(inv)}
+    assert not store._reindex_marker(inv).exists()
+
+
+def test_a_real_permission_problem_is_not_retried(tmp_path, monkeypatch):
+    from utils.files import replace_file
+    (tmp_path / "new").write_text("x", encoding="utf-8")
+    refused = _refuse(monkeypatch, "old", error=PermissionError(13, "Permission denied"))
+    with pytest.raises(PermissionError):
+        replace_file(tmp_path / "new", tmp_path / "old")
+    assert len(refused) == 1
+
+
+def test_files_are_not_read_during_a_rename(tmp_path, monkeypatch):
+    import threading
+    from utils import files
+    (tmp_path / "f").write_bytes(b"old")
+    (tmp_path / "f.tmp").write_bytes(b"new")
+    real, read = files.os.replace, []
+
+    def replace(source, target):
+        reader = threading.Thread(target=lambda: read.append(files.read_file(tmp_path / "f")))
+        reader.start()
+        reader.join(0.05)
+        assert not read         # waits its turn
+        real(source, target)
+        readers.append(reader)
+    readers = []
+    monkeypatch.setattr(files.os, "replace", replace)
+    files.replace_file(tmp_path / "f.tmp", tmp_path / "f")
+    readers[0].join(5)
+    assert read == [b"new"]
+
+
+@pytest.mark.parametrize("held", ["index.json", "entities.json", "cards.json"])
+def test_a_result_saved_without_its_identifiers_gets_them_with_the_next_save(store, monkeypatch, held):
+    inv = _case(store, results=1)
+    key = next(e["key"] for e in store.get_entities(inv) if e["value"] == "owner.name0@gmail.com")
+    store.set_entity_triage(inv, key, "confirmed", "his")
+    with monkeypatch.context() as m:
+        _refuse(m, held)
+        saved = _account(store, inv, "jdoe")
+        assert saved and store.get_result(inv, saved)       # the lookup itself is kept
+        assert store._reindex_marker(inv).exists()
+    store.save_investigation_result(inv, "whois", "lookup", {"domain": "next.test"}, {"email": "next.one@gmail.com"})
+    found = {e["value"]: e for e in store.get_entities(inv)}
+    assert {"jdoe.held@gmail.com", "next.one@gmail.com"} <= set(found)
+    assert found["owner.name0@gmail.com"]["status"] == "confirmed"
+    assert len(store.get_investigation_results(inv)) == 3 and saved in store._load_cards(inv)
+    assert not store._reindex_marker(inv).exists()
+
+
+def test_results_that_lost_their_identifiers_before_are_found_once_at_start(store):
+    """Cases saved by a version that gave up on the first refusal, which left no mark."""
+    from services.investigations import storage
+    from services.investigation_service import InvestigationService
+    inv = _case(store, results=2)
+    lost = _account(store, inv, "jdoe")
+    entities = store._load_entities(inv)
+    store._drop_entity_sources(entities, {lost})
+    store._save_entities(inv, entities)
+    store._update_cards(inv, removed=[lost])
+    before = len(store.get_entities(inv))
+    (store.results_dir / ".missed_saves_checked").unlink()
+    storage._MIGRATED_DIRS.discard(str(store.results_dir.resolve()))
+    again = InvestigationService(results_dir=str(store.results_dir))
+    assert len(again.get_entities(inv)) > before and lost in again._load_cards(inv)
+    assert (store.results_dir / ".missed_saves_checked").exists()

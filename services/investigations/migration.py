@@ -40,6 +40,10 @@ class MigrationMixin:
                 self._rebuild_indexes_if_needed()
             except Exception:
                 logger.exception("Index rebuild failed")
+            try:
+                self._finish_missed_saves()
+            except Exception:
+                logger.exception("Adding missed identifiers and cards failed")
             _MIGRATED_DIRS.add(key)
 
     def _repair_legacy_records(self) -> None:

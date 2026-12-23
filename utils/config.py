@@ -5,6 +5,8 @@ from typing import Optional
 
 from dotenv import dotenv_values, load_dotenv
 
+from utils.files import replace_file
+
 ENV_PATH = Path(".env")
 
 _lock = threading.Lock()
@@ -71,7 +73,7 @@ def update_env(values: dict[str, Optional[str]]) -> None:
 
     tmp = ENV_PATH.with_suffix(".tmp")
     tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-    os.replace(tmp, ENV_PATH)
+    replace_file(tmp, ENV_PATH)
 
     for key, value in values.items():
         if value is None:
