@@ -132,3 +132,26 @@ def test_samsclub_reads_the_login_options_hints():
     # the warm-up GET runs before the GraphQL POST
     client = mk(reg); asyncio.run(email_accounts.samsclub("jane@gmail.com", client))
     assert client.asked[0]["method"] == "GET" and client.asked[1]["method"] == "POST"
+
+
+def test_samsclub_retries_a_perimeterx_block_then_gives_up(monkeypatch):
+    from tests.test_email_accounts import FakeClient, _response
+    async def no_pause(seconds):
+        return None
+    monkeypatch.setattr(email_accounts, "_pause", no_pause)
+    px = {"appId": "PXsLC3j22K", "redirectUrl": "/blocked"}
+    calls = {"n": 0}
+    reg = {"data": {"getLoginOptions": {"loginOptions": {"canUsePassword": True, "signInPreference": "CHOICE",
+           "loginPreference": "CHOICE", "loginPhoneLastFour": "7810"}, "errors": []}}}
+
+    def route(method, url, asked, form):
+        if "graphql" not in url:
+            return _response(200, "<html></html>")
+        calls["n"] += 1
+        return _response(412, px) if calls["n"] == 1 else _response(200, reg)   # blocked once, then ok
+    a = asyncio.run(email_accounts.samsclub("jane@gmail.com", FakeClient(route)))
+    assert a.status == email_accounts.REGISTERED and calls["n"] == 2
+
+    blocked = asyncio.run(email_accounts._ask(email_accounts.find_checks(["samsclub"])[0], "jane@gmail.com",
+              FakeClient(lambda m, u, *a: _response(200, "<html></html>") if "graphql" not in u else _response(412, px))))
+    assert blocked.status == email_accounts.ERROR and "bot check" in blocked.reason

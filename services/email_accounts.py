@@ -2538,6 +2538,7 @@ async def google(email: str, http: BrowserClient) -> Answer:
 # is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
 # connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
 SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
+SAMS_TRIES = 3
 SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
 SAMS_LOGIN = ("https://identity.samsclub.com/account/login?client_id=" + SAMS_CLIENT +
               "&redirect_uri=https%3A%2F%2Fwww.samsclub.com%2Faccount%2FverifyToken"
@@ -2562,15 +2563,32 @@ SAMS_HEADERS = {"Accept": "application/json", "Content-Type": "application/json"
                 "x-o-gql-query": "query GetLoginOptions", "WM_MP": "true", "WM_PAGE_URL": SAMS_LOGIN}
 
 
+def _sams_blocked(r: BrowserResponse) -> bool:
+    """A PerimeterX interstitial in place of the answer (status or the px JSON body)."""
+    if r.status_code in (403, 412, 429):
+        return True
+    head = r.content[:400].lower()
+    return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
+
+
 async def samsclub(email: str, http: BrowserClient) -> Answer:
     """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
-    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent."""
-    await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
+    PerimeterX fronts the site, so each try warms up the page first and a block is retried."""
     variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
         "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
         "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
-    r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
-                           headers=SAMS_HEADERS)
+    r = None
+    for attempt in range(SAMS_TRIES):
+        await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+        r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
+                               headers=SAMS_HEADERS)
+        if not _sams_blocked(r):
+            break
+        if attempt < SAMS_TRIES - 1:
+            await _pause(1.5 * (attempt + 1))
+    else:
+        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again")
     try:
         data = json.loads(r.content)
     except ValueError:
