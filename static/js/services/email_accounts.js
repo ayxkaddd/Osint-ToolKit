@@ -52,7 +52,6 @@ function emailAccountsData() {
         if (result.status === 'registered') data.accounts.push(result);
         else (data.checks[result.status] = data.checks[result.status] || []).push(result);
     });
-    data.accounts.sort((a, b) => String(a.name).localeCompare(String(b.name)));
     return data;
 }
 
@@ -62,11 +61,15 @@ function showEmailAccounts() {
         [...emailAccountsEls.result.querySelectorAll('details[data-keep-open][open]')].map((d) => d.dataset.keepOpen)
     );
     const running = emailAccounts.running || emailAccounts.following;
+    // the layout chosen on this page, kept while answers come in
+    const shown = emailAccountsEls.result.querySelector('[data-accounts]')?.dataset || {};
     replaceKeepingImages(
         emailAccountsEls.result,
         renderEmailAccounts(emailAccountsData(), {
             retry: !emailAccounts.following,
             running,
+            view: shown.view,
+            category: shown.category,
             total: emailAccounts.total,
             breachesPending: running && emailAccounts.breachesPending,
         })
@@ -74,6 +77,7 @@ function showEmailAccounts() {
     emailAccountsEls.result
         .querySelectorAll('details[data-keep-open]')
         .forEach((d) => open.has(d.dataset.keepOpen) && (d.open = true));
+    masonryPackAll(emailAccountsEls.result);
 }
 
 let emailAccountsQueued = false;

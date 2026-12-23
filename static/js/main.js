@@ -70,6 +70,7 @@ import { externalSitesHtml, sharedCache, watchEarlierLookups } from './lib/ident
 import { openImageViewer } from './lib/image_viewer.js';
 import { LOOKUP_EXAMPLES_HINT, phoneSuggestionsHtml, setupLinkHtml } from './lib/lookup_box.js';
 import { faIcon } from './lib/icons.js';
+import { hintFitsEmail, hintFitsPhone, mergePhoneHints } from './lib/hints.js';
 import { countryCode, countryFlag, countryText } from './lib/flags.js';
 
 window.escapeHtml = escapeHtml;
@@ -82,6 +83,9 @@ window.pageData = pageData;
 window.keepLoadedImages = keepLoadedImages;
 window.replaceKeepingImages = replaceKeepingImages;
 window.faIcon = faIcon;
+window.mergePhoneHints = mergePhoneHints;
+window.hintFitsPhone = hintFitsPhone;
+window.hintFitsEmail = hintFitsEmail;
 window.countryCode = countryCode;
 window.countryFlag = countryFlag;
 window.countryText = countryText;

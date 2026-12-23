@@ -1237,8 +1237,10 @@ function emailAccountCard(a) {
     // the account's own picture, with the site's icon on its corner; else the site's icon
     const avatar = picture
         ? `<div class="relative shrink-0" data-fallback-wrap>
-            <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" data-fallback-site="${escapeAttr(a.site || '')}" data-placeholder-size="w-11 h-11 rounded-full shrink-0" class="w-11 h-11 rounded-full object-cover bg-gray-800">
-            <span class="absolute -bottom-1 -right-1">${mailboxIcon(a.name, `x@${a.site}`, 'w-5 h-5')}</span>
+            <button type="button" class="username-avatar-preview-btn" data-image-view="${escapeAttr(picture)}" data-image-title="${escapeAttr(a.name)}" data-image-note="Profile picture" title="Preview profile picture">
+                <img src="${escapeAttr(picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-error="imageLoadFailed" data-fallback-site="${escapeAttr(a.site || '')}" data-placeholder-size="w-11 h-11 rounded-full shrink-0" class="w-11 h-11 rounded-full object-cover bg-gray-800">
+            </button>
+            <span class="absolute -bottom-1 -right-1 pointer-events-none">${mailboxIcon(a.name, `x@${a.site}`, 'w-5 h-5')}</span>
         </div>`
         : mailboxIcon(a.name, `x@${a.site}`, 'w-9 h-9');
     const title = name ? emailAccountValue('Name', name) : escapeHtml(a.name);
@@ -1248,7 +1250,7 @@ function emailAccountCard(a) {
     ]
         .filter(Boolean)
         .join(' <span class="text-gray-600">·</span> ');
-    return `<div class="card !p-4 min-w-0 break-inside-avoid mb-3">
+    return `<div class="card !p-4 min-w-0">
         <div class="flex items-center gap-3">
             ${avatar}
             <div class="min-w-0 flex-1">
@@ -1272,6 +1274,191 @@ function emailAccountCard(a) {
                 : ''
         }
     </div>`;
+}
+
+// What the accounts say about the person, on top as in username search (oiSummaryHtml): names,
+// usernames, pictures, places, and the hints sites give of a phone or another address. Phone
+// hints that can only be one number are put together (lib/hints.js).
+const ACCOUNT_PHONES = ['Phone', 'Phones', 'Phone (masked)', 'Phone hint'];
+const ACCOUNT_EMAILS = [
+    'Email',
+    'Other emails',
+    'Other addresses',
+    'Sign-in addresses',
+    'Sign-in name',
+    'Email (masked)',
+    'Email hint',
+];
+
+function accountsOverview(data) {
+    const cards = [];
+    const phones = [];
+    const emailHints = [];
+    const rows = { nameHints: [], work: [], person: [], money: [], addresses: [], links: [] };
+    (data.accounts || []).forEach((a) => {
+        const d = a.details || {};
+        const values = (...labels) =>
+            labels
+                .flatMap((label) => d[label] ?? [])
+                .filter((v) => ['string', 'number'].includes(typeof v) && String(v).trim())
+                .map((v) => String(v).trim());
+        const add = (row, list) => list.forEach((value) => row.push({ module: a.name, value }));
+        const also = (fields) => cards.push({ module: a.name, ...fields });
+        const place = values('Location', 'Place')[0] || values('City', 'State', 'Country').join(', ');
+        also({
+            picture: values('Picture')[0],
+            location: place,
+            created: values('Joined')[0],
+            last_seen: values('Last seen', 'Last sign-in', 'Last used')[0],
+        });
+        const names = [
+            ...values('Name', 'Display name', 'Other names', 'Names on commits'),
+            values('First name', 'Last name').join(' '),
+        ];
+        // once per site, however many of its fields say it
+        const once = (list) => [...new Map(list.filter(Boolean).map((v) => [v.toLowerCase(), v])).values()];
+        once(names)
+            .filter((name) => !name.includes('@'))
+            .forEach((name) => also({ name }));
+        once(values('Username', 'Other usernames'))
+            .filter((username) => !username.includes('@'))
+            .forEach((username) => also({ username }));
+        once(values(...ACCOUNT_EMAILS))
+            .filter((email) => email.includes('@') && !(data.email && hintFitsEmail(email, data.email)))
+            .forEach((email) => (/[*•●…]/.test(email) ? add(emailHints, [email]) : also({ email })));
+        [...values(...ACCOUNT_PHONES), ...values('Phone ends in').map((end) => `*${end}`)]
+            .filter((phone) => !phone.includes('@') && !(data.phone && hintFitsPhone(phone, data.phone)))
+            .forEach((text) => phones.push({ text, source: a.name }));
+        add(rows.nameHints, values('Name (masked)'));
+        add(rows.work, values('Company', 'Organisation', 'Works at', 'Job', 'Occupation'));
+        ['Birthday', 'Age', 'Gender', 'Pronouns'].forEach((label) =>
+            add(
+                rows.person,
+                values(label).map((v) => `${label}: ${v}`)
+            )
+        );
+        add(rows.money, values('Default payment', 'Saved cards', 'Card numbers (masked)'));
+        add(rows.addresses, values('Address cities (masked)', 'Address states'));
+        (Array.isArray(d['Verified accounts']) ? d['Verified accounts'] : []).forEach(
+            (v) => v?.url && rows.links.push({ module: a.name, value: v.url, service: v.service })
+        );
+    });
+    const tags = (icon, label, list) =>
+        oiSummaryRow(
+            icon,
+            label,
+            oiTally(list, (e) => e.value),
+            oiTag
+        );
+    return oiSummaryHtml(cards, {
+        timeline: false,
+        phones: oiSummaryRow('phone', 'Phones', mergePhoneHints(phones), phoneHintHtml, 5),
+        more: [
+            tags('user', 'Name hints', rows.nameHints),
+            tags('envelope', 'Email hints', emailHints),
+            tags('briefcase', 'Work', rows.work),
+            tags('id-card', 'Person', rows.person),
+            tags('location-dot', 'Address hints', rows.addresses),
+            tags('credit-card', 'Payment', rows.money),
+            oiSummaryRow(
+                'link',
+                'Linked',
+                oiTally(rows.links, (e) => e.value),
+                (e) => `<span class="text-sm min-w-0 break-all">${webLink(e.value)}</span>`
+            ),
+        ].join(''),
+    });
+}
+
+// One number: what is known of it, how much, and which site showed which part
+function phoneHintHtml(number) {
+    const from = number.parts
+        .map((p) => `${number.parts.length > 1 ? `${p.text} ` : ''}${p.sources.join(', ')}`.trim())
+        .join(' · ');
+    return `<div class="w-full min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        ${number.full ? pivotText('phone', number.text) : `<span class="font-mono text-gray-100">${escapeHtml(number.text)}</span>`}
+        ${number.length && !number.full ? `<span class="text-xs text-gray-400">${number.known} of ${number.length} digits</span>` : ''}
+        ${number.parts.length > 1 ? `<span class="tag" title="These agree on every digit they both show">merged from ${number.parts.length} hints</span>` : ''}
+        <span class="text-xs text-gray-500 min-w-0 truncate" title="${escapeAttr(from)}">${escapeHtml(from)}</span>
+    </div>`;
+}
+
+// The accounts flat or by category, as on the username search page. The choice is remembered;
+// `category` shows only that one (its pill was pressed).
+const ACCOUNTS_VIEW_KEY = 'accounts_view';
+
+function accountsView() {
+    try {
+        return localStorage.getItem(ACCOUNTS_VIEW_KEY) === 'grouped' ? 'grouped' : 'flat';
+    } catch {
+        return 'flat';
+    }
+}
+
+// entries: [{category, html}] in the order they are shown
+function accountsLayout(entries, view, category = '') {
+    const cards = (list) =>
+        list
+            .map(
+                (e) =>
+                    `<div data-masonry-item data-account-index="${e.index}" data-account-category="${escapeAttr(e.category)}">${e.html}</div>`
+            )
+            .join('');
+    if (view !== 'grouped') return `<div class="username-masonry" data-masonry-pack>${cards(entries)}</div>`;
+    const present = Object.keys(EMAIL_ACCOUNT_CATEGORIES).filter((key) => entries.some((e) => e.category === key));
+    return `<div class="username-grouped">${present
+        .map((key) => {
+            const list = entries.filter((e) => e.category === key);
+            return `<section class="username-category-section${category && category !== key ? ' hidden' : ''}">
+                <div class="username-category-heading"><h2 class="!normal-case">${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])}</h2><span>${list.length}</span></div>
+                <div class="username-category-results" data-masonry-pack>${cards(list)}</div>
+            </section>`;
+        })
+        .join('')}</div>`;
+}
+
+function accountsControls(entries, view, category) {
+    const button = (key, icon, label) =>
+        `<button type="button" class="${view === key ? 'active' : ''}" aria-pressed="${view === key}" data-click="accountsShow" data-args="${clickArgs(key, '')}"><i class="fas ${icon}"></i><span>${label}</span></button>`;
+    const present = Object.keys(EMAIL_ACCOUNT_CATEGORIES).filter((key) => entries.some((e) => e.category === key));
+    return `<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div class="flex flex-wrap gap-2 min-w-0 flex-1">${present
+            .map((key) => {
+                const on = view === 'grouped' && category === key;
+                return `<button type="button" class="username-category-pill${on ? ' !border-purple-500' : ''}" aria-pressed="${on}" data-click="accountsShow" data-args="${clickArgs('grouped', on ? '' : key)}">
+                    <span>${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])}</span><strong>${entries.filter((e) => e.category === key).length}</strong></button>`;
+            })
+            .join('')}</div>
+        <div class="username-segmented shrink-0" role="group" aria-label="Result layout">${button('flat', 'fa-border-all', 'Flat')}${button('grouped', 'fa-layer-group', 'Grouped')}</div>
+    </div>`;
+}
+
+function accountsBody(entries, view, category) {
+    return accountsControls(entries, view, category) + accountsLayout(entries, view, category);
+}
+
+// Another layout for the accounts on screen: the same cards, put elsewhere
+function accountsShow(view, category) {
+    const root = this.closest('[data-accounts]');
+    if (!root) return;
+    if (!category) {
+        try {
+            localStorage.setItem(ACCOUNTS_VIEW_KEY, view);
+        } catch {
+            // Storage blocked: only this view changes
+        }
+    }
+    root.dataset.view = view;
+    root.dataset.category = category;
+    const entries = [...root.querySelectorAll('[data-account-index]')]
+        .map((el) => ({
+            index: Number(el.dataset.accountIndex),
+            category: el.dataset.accountCategory,
+            html: el.innerHTML,
+        }))
+        .sort((a, b) => a.index - b.index);
+    replaceKeepingImages(root, accountsBody(entries, view, category));
+    masonryPackAll(root);
 }
 
 // Sites as a wall of icons, each named on hover (the ones that said no)
@@ -1367,41 +1554,40 @@ function renderEmailAccounts(data, opts = {}) {
         opts.running && total
             ? `<div class="h-1 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-purple-500 transition-all" style="width:${Math.min(100, Math.round((answered / total) * 100))}%"></div></div>`
             : '';
-    // grouped by category, the ones with a profile first within each
-    const groups = new Map();
-    [...data.accounts]
-        .sort((a, b) => emailAccountRich(b) - emailAccountRich(a) || String(a.name).localeCompare(String(b.name)))
-        .forEach((a) => {
-            const key = EMAIL_ACCOUNT_CATEGORIES[a.category] ? a.category : 'other';
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(a);
-        });
-    const order = Object.keys(EMAIL_ACCOUNT_CATEGORIES);
-    const accounts = [...groups]
-        .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-        .map(
-            ([key, list]) => `<section>
-                <h3 class="text-xs uppercase tracking-wide text-gray-500 mb-2">${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])} <span class="text-gray-600">${list.length}</span></h3>
-                <div class="columns-1 sm:columns-2 lg:columns-3 gap-3">${list.map(emailAccountCard).join('')}</div>
-            </section>`
-        )
-        .join('');
-    const count = (n, label, cls) =>
-        `<span><b class="${cls}">${n}</b> <span class="text-gray-400">${label}</span></span>`;
+    // The ones with a profile first; while answers come in, in the order they came, so that
+    // the cards on screen stay where they are
+    const found = opts.running
+        ? data.accounts
+        : [...data.accounts].sort(
+              (a, b) => emailAccountRich(b) - emailAccountRich(a) || String(a.name).localeCompare(String(b.name))
+          );
+    const entries = found.map((a, index) => ({
+        index,
+        category: EMAIL_ACCOUNT_CATEGORIES[a.category] ? a.category : 'other',
+        html: emailAccountCard(a),
+    }));
+    const view = opts.view || accountsView();
+    const category = entries.some((e) => e.category === opts.category) ? opts.category : '';
+    const stat = (label, value, title = '') =>
+        `<div class="username-stat"><span title="${escapeAttr(title)}">${label}</span><strong>${value}</strong></div>`;
     return `<div class="space-y-5">
-        <div class="space-y-2">
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <div>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm mb-3">
                 <span class="font-mono text-white">${data.email ? pivotText('email', data.email) : data.phone ? pivotText('phone', data.phone) : ''}</span>
-                ${count(data.accounts.length, 'registered', data.accounts.length ? 'text-emerald-400' : 'text-white')}
-                ${count(failed.length, "couldn't tell", failed.length ? 'text-amber-300' : 'text-white')}
-                ${count(missing.length, 'not registered', 'text-white')}
                 <span class="text-gray-500 ml-auto">${opts.running ? `asked ${answered} of ${total}` : stats.duration != null ? `${escapeHtml(stats.duration)}s` : ''}</span>
+            </div>
+            <div class="username-status-row">
+                ${stat('Registered', data.accounts.length)}
+                ${stat('With profile data', data.accounts.filter(emailAccountRich).length)}
+                ${stat("Couldn't tell", failed.length, "Sites that blocked the request, limited it or didn't answer")}
+                ${stat('Not registered', missing.length)}
             </div>
             ${progress}
         </div>
+        ${accountsOverview(data)}
         ${
-            data.accounts.length
-                ? `<div class="space-y-5">${accounts}</div>`
+            entries.length
+                ? `<div data-accounts data-view="${escapeAttr(view)}" data-category="${escapeAttr(category)}">${accountsBody(entries, view, category)}</div>`
                 : opts.running
                   ? ''
                   : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
@@ -2620,4 +2806,4 @@ async function oathnetDownload(url, filename) {
     }
 }
 
-registerActions({ imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });
+registerActions({ accountsShow, imageLoadFailed, oathnetFiles, oathnetFile, oathnetDownload, oathnetImageFailed });
