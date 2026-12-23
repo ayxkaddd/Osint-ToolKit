@@ -258,5 +258,66 @@
     }
    }
   ]
+ },
+ "ajio_phone": {
+  "registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": true,
+    "resetPasswordFirstLogin": false,
+    "maskedEmailId": "x",
+    "maskedMobileNumber": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": false,
+    "resetPasswordFirstLogin": false
+   }
+  ],
+  "_provenance": "Recorded with zero-filled native phone test identifiers in separate fresh clients, not valid +91 phone numbers. Valid-number live confirmation remains pending; these fixtures verify the source-observed accountCheck schema."
+ },
+ "advanceautoparts_phone": {
+  "registered": [
+   200,
+   {
+    "used": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "used": false
+   }
+  ],
+  "_provenance": {
+   "registered": "Synthetic source-contract fixture for the native phoneExists used boolean; positive live response not confirmed.",
+   "not_registered": "Recorded directly from the native anonymous API through a configured proxy with a reserved US fictional number."
+  }
+ },
+ "ruangguru_phone": {
+  "registered": [
+   200,
+   {
+    "status": "success",
+    "data": {
+     "identifierType": "phonenumber_identifier",
+     "isVerified": true,
+     "isProfileComplete": true
+    }
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorCode": 99404,
+    "message": "Error Not Found",
+    "detail": "errors.cellphonenumber user not found"
+   }
+  ],
+  "_provenance": "Live reserved-number negative; positive is synthetic from the current native phonenumber_identifier response schema, not a live phone account."
  }
 }

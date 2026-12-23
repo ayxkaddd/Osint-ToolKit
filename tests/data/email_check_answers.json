@@ -1,5 +1,5 @@
 {
- "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "_note": "Replies recorded when each check was added (December 2026), pruned to classifier fields. Generic throwaway addresses only. Entries with _provenance explicitly mark synthetic provider-contract positives whose live positive remains unconfirmed.",
  "kahoot": {
   "registered": [
    200,
@@ -23724,6 +23724,616 @@
     "ActualUserName": "",
     "hasZenotiCreds": false,
     "IsAccountSuspended": false
+   }
+  ]
+ },
+ "animale_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cantao_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "casatema_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "jumbo_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "panamericana_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "pepeganga_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tennis_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "jotform_email": {
+  "registered": [
+   400,
+   {
+    "success": false,
+    "error": "This email address is already associated with a Jotform account. Please log in."
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "message": true
+   }
+  ]
+ },
+ "centermega_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cetrogar_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "crisbarros_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "easy_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "estilos_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "gandhi_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "promart_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "vollo_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bdjobs_email": {
+  "registered": [
+   200,
+   {
+    "event": {
+     "eventType": 2,
+     "eventId": 5006,
+     "eventData": [
+      {
+       "key": "message",
+       "value": "This User ID is not available, try another one."
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "event": {
+     "eventType": 1,
+     "eventId": 5005,
+     "eventData": [
+      {
+       "key": "message",
+       "value": "User Not Exist You Can Create Account For This User"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "angeloni_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "typingcom": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "teacher_id": 57654411,
+     "login_type": "username"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "message": "validations.username_does_not_exists",
+    "errors": {
+     "username": [
+      "validations.username_does_not_exists"
+     ]
+    }
+   }
+  ],
+  "multiple_accounts": [
+   422,
+   {
+    "message": "login type selection required",
+    "users": [
+     {
+      "teacher_id": 50671220
+     }
+    ]
+   }
+  ]
+ },
+ "swingu": {
+  "registered": [
+   422,
+   {
+    "errors": {
+     "email": [
+      "The email has already been taken."
+     ],
+     "firstName": [
+      "The first name field is required."
+     ],
+     "lastName": [
+      "The last name field is required."
+     ],
+     "password": [
+      "The password field is required."
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": {
+     "firstName": [
+      "The first name field is required."
+     ],
+     "lastName": [
+      "The last name field is required."
+     ],
+     "password": [
+      "The password field is required."
+     ]
+    }
+   }
+  ]
+ },
+ "deliveroo": {
+  "registered": [
+   200,
+   {
+    "registered": true,
+    "identity_providers": [
+     "x"
+    ],
+    "magic_links": true
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "registered": false,
+    "identity_providers": [],
+    "magic_links": false
+   }
+  ]
+ },
+ "fotor_email": {
+  "registered": [
+   200,
+   {
+    "code": "1",
+    "status": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "code": "0",
+    "status": true
+   }
+  ]
+ },
+ "easycl_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ],
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; positive live response remains unconfirmed for this store.",
+   "not_registered": "Recorded live from Easy Chile own easycl VTEX backend on 2026-12-21."
+  }
+ },
+ "ajio": {
+  "registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": true,
+    "resetPasswordFirstLogin": false,
+    "maskedEmailId": "x",
+    "maskedMobileNumber": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": false,
+    "resetPasswordFirstLogin": false
+   }
+  ]
+ },
+ "jiomeet": {
+  "registered": [
+   200,
+   {
+    "isOTT": true
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "customCode": 404,
+    "message": "USERNOTFOUND",
+    "errors": "User doesn't exist. Please signup"
+   }
+  ]
+ },
+ "ruangguru_email": {
+  "registered": [
+   200,
+   {
+    "status": "success",
+    "data": {
+     "identifierType": "email_identifier",
+     "isVerified": true,
+     "isProfileComplete": true
+    }
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "errorCode": 60100,
+    "message": "Email not registered",
+    "detail": "errors.email not registered"
+   }
+  ]
+ },
+ "golfnow": {
+  "registered": [
+   200,
+   false
+  ],
+  "not_registered": [
+   200,
+   true
+  ]
+ },
+ "seznam": {
+  "registered": [
+   200,
+   {
+    "available": false,
+    "message": "ok"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "available": true,
+    "message": "ok",
+    "isRegDomain": true
+   }
+  ]
+ },
+ "imvu": {
+  "registered": [
+   200,
+   "msg_email_exists"
+  ],
+  "not_registered": [
+   200,
+   "\"valid\":true"
+  ]
+ },
+ "beatstars": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "identifierAvailable": {
+      "available": false
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "identifierAvailable": {
+      "available": true
+     }
+    }
    }
   ]
  }

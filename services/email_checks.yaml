@@ -67,6 +67,8 @@
 #                                          a CAPTCHA first, so only forums without one on registration
 #   profile: url                           the account's page: {email} and the like, {a.b} from the JSON answer
 #   enrich: name                           then the account's profile by code (ENRICHERS in email_accounts.py)
+#   domains: [seznam.cz, ...]              for a site that only knows its own addresses: any other address is
+#                                          skipped, and the self-test uses an address at the first domain
 #   cannot_create: why                     required for a request to a register, sign-up, create or
 #                                          join endpoint: why it can't make an account (no username,
 #                                          a password the site refuses...). A sign-up that went through
@@ -91,6 +93,362 @@
 # copyright Kaif) and holehe; each was tried live and written again here.
 
 checks:
+  - id: golfnow
+    name: GolfNow
+    site: golfnow.com
+    category: sport
+    method: signup
+    tokens:
+      csrf:
+        url: https://www.golfnow.com/account/create
+        pattern: '<input(?=[^>]*name="__RequestVerificationToken")(?=[^>]*value="([^"]+)")[^>]*>'
+        unescape: true
+    request:
+      method: POST
+      url: https://www.golfnow.com/account/check-email
+      form: {email: "{lower}", __RequestVerificationToken: "{csrf}"}
+      headers: {Accept: application/json, Origin: "https://www.golfnow.com", Referer: "https://www.golfnow.com/account/create"}
+    registered: {status: 200, body: "false"}
+    not_registered: {status: 200, body: "true"}
+    known: [test@gmail.com]
+    cannot_create: Only the native jQuery remote email validator is submitted with the page antiforgery token. The account-create form and its required name and password fields are never submitted.
+    note: Current native email availability check, with both outcomes verified directly and through two configured proxies. False means already registered; true means available. The page and validation share a fresh anonymous HTTP session; no browser is required.
+  - id: ruangguru_email
+    name: Ruangguru
+    site: ruangguru.com
+    category: education
+    method: signin
+    tokens:
+      config:
+        url: https://account.ruangguru.com/login?client_id=app-ruangguru
+        patterns:
+          client_id: '"runtimeConfig":\{[^<]*?"clientID":"([^"\\]+)"'
+          client_secret: '"runtimeConfig":\{[^<]*?"clientSecret":"([^"\\]+)"'
+      guest_token:
+        method: POST
+        url: https://gw.ruangguru.com/api/v3/auth/token
+        body: {clientId: "{client_id}", clientSecret: "{client_secret}", role: student}
+        headers: {Accept: application/json, Origin: "https://account.ruangguru.com", Referer: "https://account.ruangguru.com/"}
+        json: data[0].token
+    request:
+      method: GET
+      url: https://gw.ruangguru.com/proxy/api/v3/user/basic-info-by-identifier
+      query: {identifier: "{email}", eventType: registerLogin}
+      headers: {Accept: application/json, authorization: "{guest_token}", tenantName: ruangguru, Referer: "https://account.ruangguru.com/"}
+    registered:
+      status: 200
+      all:
+        - {json: status, equals: success}
+        - {json: data.identifierType, equals: email_identifier}
+        - {json: data.isVerified, in: [true, false]}
+        - {json: data.isProfileComplete, in: [true, false]}
+    not_registered:
+      status: 400
+      all:
+        - {json: errorCode, equals: 60100}
+        - {json: message, equals: Email not registered}
+        - {json: detail, equals: errors.email not registered}
+    cannot_create: The identifier GET only reads basic-info-by-identifier; registerLogin is its lookup context. Guest-token bootstrap contains no target identifier. No registration, OTP or authentication is submitted.
+    details:
+      Verified: data.isVerified
+      Profile complete: data.isProfileComplete
+    known: [test@gmail.com]
+    note: Both email outcomes verified live. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation.
+  - id: jiomeet
+    name: JioMeet
+    site: jiomeetpro.jio.com
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://jiomeetpro.jio.com/api/isottuser
+      json: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://jiomeetpro.jio.com", Referer: "https://jiomeetpro.jio.com/login"}
+    registered: {status: 200, json: isOTT, in: [true, false]}
+    not_registered:
+      status: 404
+      all:
+        - {json: customCode, equals: 404}
+        - {json: message, equals: USERNOTFOUND}
+        - {json: errors, equals: "User doesn't exist. Please signup"}
+    known: [test@gmail.com]
+    note: Current official web client's isOTTUser identifier step. Its success path proceeds to password or SSO; USERNOTFOUND is explicit absence. Positive and negative email responses verified directly without auth, proxy or browser. OTP, signup, login, SSO and recovery calls are separate and are never made.
+  - id: ajio
+    name: AJIO
+    site: ajio.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://www.ajio.com/api/auth/accountCheck
+      json: {emailId: "{email}", notSetCookie: true}
+      headers: {Accept: application/json, Origin: "https://www.ajio.com", Referer: "https://www.ajio.com/login"}
+    registered:
+      status: 200
+      all:
+        - {json: success, equals: true}
+        - {json: captchaInputRequired, equals: false}
+    not_registered:
+      status: 200
+      all:
+        - {json: success, equals: false}
+        - {json: captchaInputRequired, equals: false}
+        - {json: resetPasswordFirstLogin, equals: false}
+        - {json: maskedEmailId, exists: false}
+        - {json: maskedMobileNumber, exists: false}
+    unclear:
+      - {status: 200, json: captchaInputRequired, equals: true, say: "AJIO requires a CAPTCHA before it can answer"}
+    details:
+      Email (masked): maskedEmailId
+      Phone (masked): maskedMobileNumber
+      Social sign-in: socialLogin
+    known: [test@gmail.com]
+    note: Current login client's accountCheck only, using its notSetCookie mode. Positive and negative emails verified live without authentication, browser or proxy. OTP generation, signup and password login are separate operations and are never called.
+  - id: easycl_email
+    name: Easy Chile
+    site: easy.cl
+    category: shopping
+    vtex: easycl.vtexcommercestable.com.br
+    self_test: false
+    note: Uses the easycl VTEX account identified by the current storefront's own assets. Its backend profile endpoint works directly where the storefront proxy returned 403. Negative verified live; positive classification follows the shared VTEX contract and remains unconfirmed live for this store.
+  - id: fotor_email
+    name: Fotor
+    site: fotor.com
+    category: creativity
+    method: signup
+    request:
+      method: POST
+      url: https://www.fotor.com/api/user/emailcheck
+      form: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://www.fotor.com", Referer: "https://www.fotor.com/"}
+    registered:
+      status: 200
+      all:
+        - {json: code, equals: "1"}
+        - {json: status, equals: false}
+    not_registered:
+      status: 200
+      all:
+        - {json: code, equals: "0"}
+        - {json: status, equals: true}
+    known: [test@gmail.com, test@test.com]
+    note: Current production account bundle's emailcheck field validator. Positive and negative verified live without a browser, token or proxy. Login, registration and password-recovery delivery are separate operations and are never called.
+  - id: deliveroo
+    name: Deliveroo
+    site: deliveroo.co.uk
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://co-m.deliveroo.com/consumer/accounts/check-email
+      json: {email_address: "{email}", skip_analytics_events: true}
+      headers:
+        Accept: application/json
+        Accept-Language: en-GB
+        X-Roo-App-Version: 3.303.0
+        X-Roo-Platform: android
+        X-Roo-Country: uk
+        X-Roo-Device-Type: android
+    registered: {status: 200, json: registered, equals: true}
+    not_registered:
+      status: 404
+      all:
+        - {json: registered, equals: false}
+        - {json: identity_providers, empty: true}
+        - {json: magic_links, equals: false}
+    details:
+      Sign-in methods: identity_providers
+      Identity provider hint: identity_provider_hint
+      Magic links available: magic_links
+      Phone hint: phone
+    known: [test@gmail.com, test@test.com]
+    note: Android 3.303.0 check-email operation only, with analytics disabled. Positive and negative replies verified directly without authentication, browser or proxy. Login, OTP, magic-link delivery, signup and recovery operations are never called.
+  - id: swingu
+    name: SwingU
+    site: swingu.com
+    category: sports
+    method: signup
+    self_test: false
+    tokens:
+      signup:
+        url: https://auth.swingu.com/register
+        patterns:
+          csrf: 'name="_token"[^>]*value="([^"]+)"'
+          empty_field: 'name="(dob_[A-Za-z0-9]+)"'
+          valid_from: 'name="valid_from"[^>]*value="([^"]+)"'
+    wait: 4
+    request:
+      method: POST
+      url: https://auth.swingu.com/register
+      form: {_token: "{csrf}", "{empty_field}": "", valid_from: "{valid_from}", email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://auth.swingu.com", Referer: "https://auth.swingu.com/register"}
+    registered:
+      status: 422
+      all:
+        - {json: errors.email, contains: "The email has already been taken."}
+        - {json: errors.firstName, contains: "The first name field is required."}
+        - {json: errors.lastName, contains: "The last name field is required."}
+        - {json: errors.password, contains: "The password field is required."}
+    not_registered:
+      status: 422
+      all:
+        - {json: errors.email, exists: false}
+        - {json: errors.firstName, contains: "The first name field is required."}
+        - {json: errors.lastName, contains: "The last name field is required."}
+        - {json: errors.password, contains: "The password field is required."}
+    known: [test@gmail.com, test@test.com]
+    cannot_create: The required first name, last name and password are all omitted. Both outcomes require the server to reject all three missing fields; only email uniqueness differs.
+    note: Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live.
+  - id: typingcom
+    name: Typing.com (teachers)
+    site: typing.com
+    category: education
+    method: signin
+    request:
+      method: POST
+      url: https://api.typing.com/teachers/auth/find
+      json: {username: "{email}"}
+      headers: {Origin: "https://teachers.typing.com", Referer: "https://teachers.typing.com/"}
+    registered:
+      - status: 200
+        all:
+          - {json: data.teacher_id, gt: 0}
+          - {json: data.login_type, in: [username, google, microsoft, clever, clever_library, classlink, rapididentity]}
+      - status: 422
+        all:
+          - {json: message, equals: "login type selection required"}
+          - {json: "users[0].teacher_id", gt: 0}
+    not_registered:
+      status: 422
+      all:
+        - {json: message, equals: validations.username_does_not_exists}
+        - {json: errors.username, contains: validations.username_does_not_exists}
+    known: [test@gmail.com, test@test.com]
+    note: Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request.
+  - id: bdjobs_email
+    name: Bdjobs (email user ID)
+    site: bdjobs.com
+    category: work
+    method: signup
+    request:
+      method: GET
+      url: https://accountsubsystem.bdjobs.com/api/CreateAccountV1/CheckDuplicateUserV1
+      query: {Email: "{email}", UserName: "{email}"}
+      headers: {Origin: "https://mybdjobs.bdjobs.com", Referer: "https://mybdjobs.bdjobs.com/"}
+    registered:
+      status: 200
+      all:
+        - {json: event.eventType, equals: 2}
+        - {json: event.eventId, equals: 5006}
+        - {json: "event.eventData[key=message].value", equals: "This User ID is not available, try another one."}
+    not_registered:
+      status: 200
+      all:
+        - {json: event.eventType, equals: 1}
+        - {json: event.eventId, equals: 5005}
+        - {json: "event.eventData[key=message].value", equals: "User Not Exist You Can Create Account For This User"}
+    known: [test@gmail.com]
+    cannot_create: Only the read-only CheckDuplicateUserV1 GET is used, with no signup, password, login or OTP request.
+    note: Checks email used as the user ID; accounts using a phone or another user ID may not be found. Signup field validation only; the login username endpoint can send an OTP and is never called.
+  - id: angeloni_email
+    name: Angeloni
+    site: angeloni.com.br
+    category: shopping
+    vtex: www.angeloni.com.br/eletro
+    known: [teste@teste.com]
+    note: Uses the actual /eletro storefront checkout prefix. Positive and negative responses verified live.
+  - id: jotform_email
+    name: Jotform
+    site: jotform.com
+    category: work
+    method: signup
+    direct: true
+    request:
+      method: POST
+      url: https://www.jotform.com/server.php
+      form: {action: isEmailEligibleForRegister, email: "{email}"}
+      headers: {Origin: "https://www.jotform.com", Referer: "https://www.jotform.com/signup/"}
+    registered:
+      status: 400
+      all:
+        - {json: success, equals: false}
+        - {json: error, contains: "This email address is already associated with a Jotform account."}
+    not_registered:
+      status: 200
+      all:
+        - {json: success, equals: true}
+        - {json: message, equals: true}
+    known: [test@gmail.com]
+    note: Only the signup page's email eligibility check; no registration or email-delivery action.
+  # Requested additions (2026-12-21): positive and negative responses confirmed
+  # directly. VTEX's checkout profile GET sends nothing and creates no account.
+  - {id: animale_email, name: Animale, site: animale.com.br, category: shopping, vtex: www.animale.com.br, direct: true, known: [teste@teste.com]}
+  - {id: cantao_email, name: Cantao, site: cantao.com.br, category: shopping, vtex: www.cantao.com.br, direct: true, known: [teste@teste.com]}
+  - {id: casatema_email, name: CasaTema, site: casatema.com.br, category: shopping, vtex: www.casatema.com.br, direct: true, known: [teste@teste.com]}
+  - {id: jumbo_email, name: Jumbo, site: jumbo.com.ar, category: shopping, vtex: www.jumbo.com.ar, direct: true, known: [test@test.com]}
+  - {id: panamericana_email, name: Panamericana, site: panamericana.com.co, category: shopping, vtex: www.panamericana.com.co, direct: true, known: [test@test.com]}
+  - {id: pepeganga_email, name: Pepe Ganga, site: pepeganga.com, category: shopping, vtex: www.pepeganga.com, direct: true, known: [test@test.com]}
+  - {id: tennis_email, name: Tennis, site: tennis.com.co, category: shopping, vtex: www.tennis.com.co, direct: true, known: [test@test.com]}
+  # These endpoints were exercised directly and match VTEX's profile contract.
+  # No registered throwaway was found: don't automatically self-test an invented
+  # positive. A returned profile is a match; the standard explicit empty schema
+  # is the only negative. All other replies remain unknown.
+  - id: centermega_email
+    name: Center Mega
+    site: centermega.com.br
+    category: shopping
+    vtex: www.centermega.com.br
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: cetrogar_email
+    name: Cetrogar
+    site: cetrogar.com.ar
+    category: shopping
+    vtex: www.cetrogar.com.ar
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: crisbarros_email
+    name: Cris Barros
+    site: crisbarros.com.br
+    category: shopping
+    vtex: secure.crisbarros.com.br
+    self_test: false
+    note: Uses the secure checkout host linked by the store. Negative verified live; positive classification follows VTEX's API contract and has not been confirmed live for this store.
+  - id: easy_email
+    name: Easy Argentina
+    site: easy.com.ar
+    category: shopping
+    vtex: www.easy.com.ar
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: estilos_email
+    name: Estilos
+    site: estilos.com.pe
+    category: shopping
+    vtex: www.estilos.com.pe
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: gandhi_email
+    name: Gandhi
+    site: gandhi.com.mx
+    category: shopping
+    vtex: www.gandhi.com.mx
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: promart_email
+    name: Promart
+    site: promart.pe
+    category: shopping
+    vtex: www.promart.pe
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
+  - id: vollo_email
+    name: Vollo
+    site: vollo.com.br
+    category: shopping
+    vtex: www.vollo.com.br
+    self_test: false
+    note: Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store.
   # The current Archive signup input uses op=check. Account creation is a
   # different operation, and is never submitted. A server-issued CSRF token
   # and its cookie are obtained together first.
@@ -7856,6 +8214,59 @@ checks:
     registered: {json: result.exists, equals: 1}
     not_registered: {json: result.exists, equals: 0}
     known: [test@gmail.com]
+  # Seznam.cz's mailbox sign-up asks "is this address free?" per full address; it only knows its own domains
+  - id: seznam
+    name: Seznam Email
+    site: seznam.cz
+    category: email
+    method: signup
+    domains: [seznam.cz, email.cz, post.cz]
+    request:
+      method: GET
+      url: "https://login.szn.cz/api/v1/username-check/{email}"
+      headers: {Accept: application/json, Referer: "https://registrace.seznam.cz/"}
+    registered: {status: 200, all: [{json: available, equals: false}, {json: message, equals: ok}]}
+    not_registered: {status: 200, all: [{json: available, equals: true}, {json: isRegDomain, equals: true}]}
+    known: [test@seznam.cz]
+    cannot_create: Only the registration form's own username availability question is asked; no registration form is sent.
+    note: Whether a seznam.cz, email.cz or post.cz mailbox exists, from the mailbox sign-up's username check. Other domains are skipped
+  # IMVU: the registration page's own email validation (welcome.min.js RegistrationManager.validate); nothing is created
+  - id: imvu
+    name: IMVU
+    site: imvu.com
+    category: social
+    method: signup
+    request:
+      method: POST
+      url: https://api.imvu.com/validate_account
+      json: {email_address: "{email}"}
+      headers: {Accept: application/json, Origin: "https://secure.imvu.com", Referer: "https://secure.imvu.com/"}
+    registered: {status: 200, contains: msg_email_exists}
+    not_registered: {status: 200, contains: '"valid":true'}
+    known: [test@gmail.com]
+    cannot_create: validate_account only validates the registration form's email field, as the page does while typing; the registration itself is a separate call that is never made.
+    note: The registration page's email validation. An address IMVU refuses (invalid, banned) is reported as couldn't tell
+  # BeatStars: oauth.beatstars.com's sign-in first step ("identifierAvailable", a read-only GraphQL query)
+  - id: beatstars
+    name: BeatStars
+    site: beatstars.com
+    category: music
+    method: signin
+    request:
+      method: POST
+      url: https://core.prod.beatstars.net/auth/graphql
+      json:
+        operationName: identifierAvailable
+        variables: {identifier: "{email}"}
+        query: "query identifierAvailable($identifier: String!) { identifierAvailable(identifier: $identifier) { available profileDetails { email username artwork { url } } } }"
+      headers: {Accept: application/json, Origin: "https://oauth.beatstars.com", Referer: "https://oauth.beatstars.com/"}
+    registered: {status: 200, json: data.identifierAvailable.available, equals: false}
+    not_registered: {status: 200, json: data.identifierAvailable.available, equals: true}
+    details: {Username: data.identifierAvailable.profileDetails.username, Picture: data.identifierAvailable.profileDetails.artwork.url}
+    profile: "https://www.beatstars.com/{data.identifierAvailable.profileDetails.username}"
+    known: [test@gmail.com]
+    cannot_create: A read-only GraphQL query that the sign-in and sign-up pages send when an address is typed. No sign-up or login mutation is sent.
+    note: The sign-in page's "is this identifier taken?" question, with the producer's username and picture
   - id: hercul
     name: Hercul
     site: hercul.hr

@@ -22,6 +22,94 @@
 # Firebase phone sign-in always sends a code: never used.
 
 checks:
+  - id: ruangguru_phone
+    name: Ruangguru
+    site: ruangguru.com
+    category: education
+    method: signin
+    tokens:
+      config:
+        url: https://account.ruangguru.com/login?client_id=app-ruangguru
+        patterns:
+          client_id: '"runtimeConfig":\{[^<]*?"clientID":"([^"\\]+)"'
+          client_secret: '"runtimeConfig":\{[^<]*?"clientSecret":"([^"\\]+)"'
+      guest_token:
+        method: POST
+        url: https://gw.ruangguru.com/api/v3/auth/token
+        body: {clientId: "{client_id}", clientSecret: "{client_secret}", role: student}
+        headers: {Accept: application/json, Origin: "https://account.ruangguru.com", Referer: "https://account.ruangguru.com/"}
+        json: data[0].token
+    request:
+      method: GET
+      url: https://gw.ruangguru.com/proxy/api/v3/user/basic-info-by-identifier
+      query: {identifier: "{digits}", eventType: registerLogin}
+      headers: {Accept: application/json, authorization: "{guest_token}", tenantName: ruangguru, Referer: "https://account.ruangguru.com/"}
+    registered:
+      status: 200
+      all:
+        - {json: status, equals: success}
+        - {json: data.identifierType, equals: phonenumber_identifier}
+        - {json: data.isVerified, in: [true, false]}
+        - {json: data.isProfileComplete, in: [true, false]}
+    not_registered:
+      status: 404
+      all:
+        - {json: errorCode, equals: 99404}
+        - {json: message, equals: Error Not Found}
+        - {json: detail, equals: errors.cellphonenumber user not found}
+    cannot_create: The identifier GET only reads basic-info-by-identifier; registerLogin is its lookup context. Guest-token bootstrap contains no target identifier. No registration, OTP or authentication is submitted.
+    details:
+      Verified: data.isVerified
+      Profile complete: data.isProfileComplete
+    self_test: false
+    note: Live reserved-phone negatives verified; the positive fixture follows the current phone identifier source schema and is not live-confirmed. Automatic self-tests disabled. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation.
+  - id: advanceautoparts_phone
+    name: Advance Auto Parts
+    site: advanceautoparts.com
+    category: shopping
+    method: signin
+    countries: [US, CA]
+    self_test: false
+    request:
+      method: GET
+      url: https://shop.advanceautoparts.com/capi/v58/accounts/phoneExists
+      query: {phoneNumber: "{nsn}"}
+      headers: {Accept: application/json, aap-b2c-sdk-version: 58.0.0, Referer: "https://shop.advanceautoparts.com/"}
+    registered: {status: 200, json: used, equals: true}
+    not_registered: {status: 200, json: used, equals: false}
+    note: Native client checkAccountExistsByPhone GET only, with ten-digit North American numbers and the public SDK-version header. Live negatives verified through a configured proxy and Lightpanda; ordinary proxy HTTP also works, so no browser is needed at runtime. Live positive remains unconfirmed; its fixture is a source-contract test. The separate identity/email flows can require OTP and are never called.
+  - id: ajio_phone
+    name: AJIO
+    site: ajio.com
+    category: shopping
+    method: signin
+    countries: [IN]
+    self_test: false
+    request:
+      method: POST
+      url: https://www.ajio.com/api/auth/accountCheck
+      json: {mobileNumber: "{nsn}", notSetCookie: true}
+      headers: {Accept: application/json, Origin: "https://www.ajio.com", Referer: "https://www.ajio.com/login"}
+    registered:
+      status: 200
+      all:
+        - {json: success, equals: true}
+        - {json: captchaInputRequired, equals: false}
+    not_registered:
+      status: 200
+      all:
+        - {json: success, equals: false}
+        - {json: captchaInputRequired, equals: false}
+        - {json: resetPasswordFirstLogin, equals: false}
+        - {json: maskedEmailId, exists: false}
+        - {json: maskedMobileNumber, exists: false}
+    unclear:
+      - {status: 200, json: captchaInputRequired, equals: true, say: "AJIO requires a CAPTCHA before it can answer"}
+    details:
+      Email (masked): maskedEmailId
+      Phone (masked): maskedMobileNumber
+      Social sign-in: socialLogin
+    note: India-only ten-digit accountCheck from the current login client, with notSetCookie enabled. Native phone test identifiers were queried in fresh anonymous clients; testing a valid registered +91 number remains pending. No OTP, signup, password or recovery operation is called; automatic self-tests are disabled.
   # Zenoti's public booking sites obtain an anonymous API token before the guest's
   # identifier lookup. CheckUserName only reads; SendOtp, SignIn and Register are
   # separate calls, never made. MatchedWith=2 is a phone match (1 is an email or

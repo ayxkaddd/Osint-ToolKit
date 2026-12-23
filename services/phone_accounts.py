@@ -167,6 +167,11 @@ async def aliexpress(e164: str, http: BrowserClient) -> Answer:
     return await email_accounts.aliexpress(e164, http)
 
 
+async def caratlane(e164: str, http: BrowserClient) -> Answer:
+    from services.caratlane_accounts import phone_lookup
+    return await phone_lookup(e164, http)
+
+
 def _seen(status: Any) -> Optional[str]:
     """A Telegram user's last seen, as their privacy lets others see it."""
     name = type(status).__name__ if status is not None else ""
@@ -297,6 +302,12 @@ async def samsung(e164: str, http: BrowserClient) -> Answer:
 
 
 CODE_CHECKS = [
+    Check("caratlane_phone", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
+          direct=True, self_test=False, timeout=75,
+          returns="Registered or not, available sign-in methods",
+          needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
+          note="Anonymous page bootstrap and one userExistence query, with separate national "
+               "number and country code. All automatic page POSTs are blocked; no OTP or login"),
     Check("snapchat", "Snapchat", "snapchat.com", "social", "signin", snapchat_accounts.lookup,
           direct=True, self_test=False, timeout=90.0,
           returns="Registered or not, from an explicit password challenge or account-not-found response",

@@ -155,6 +155,19 @@ def _path(data: Any, path: str) -> Any:
     return data
 
 
+def _json_equal(value: Any, expected: Any) -> bool:
+    """JSON booleans are distinct from numbers, including inside arrays and objects."""
+    if isinstance(value, bool) or isinstance(expected, bool):
+        return value is expected
+    if isinstance(value, list) and isinstance(expected, list):
+        return len(value) == len(expected) and all(
+            _json_equal(item, wanted) for item, wanted in zip(value, expected, strict=True))
+    if isinstance(value, dict) and isinstance(expected, dict):
+        return value.keys() == expected.keys() and all(
+            _json_equal(value[key], expected[key]) for key in value)
+    return value == expected
+
+
 def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> bool:
     """Every part of one condition set holds for the answer."""
     if "all" in condition and not all(isinstance(c, dict) and _holds(c, response, data) for c in condition["all"]):
@@ -170,9 +183,9 @@ def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> b
         if data is None:
             return False        # not a JSON answer (a bot check's page): no JSON condition holds
         value = _path(data, condition["json"])
-        if "equals" in condition and value != condition["equals"]:
+        if "equals" in condition and not _json_equal(value, condition["equals"]):
             return False
-        if "in" in condition and value not in condition["in"]:
+        if "in" in condition and not any(_json_equal(value, wanted) for wanted in condition["in"]):
             return False
         for op, holds in (("gt", lambda a, b: a > b), ("lt", lambda a, b: a < b)):
             if op in condition and not (isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -556,6 +569,11 @@ def _wait_out(provider: Optional[str]) -> None:
                          f"try again in {max(1, round(left / 60))} min")
 
 
+def own_domains(spec: dict[str, Any]) -> list[str]:
+    """The domains a check is limited to (``domains:``), a site that only knows its own addresses."""
+    return sorted({str(d).lower().lstrip("@") for d in spec.get("domains") or []})
+
+
 def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] = _values) -> Check:
     """A check from its YAML entry; ``values_of``: what its request can use for the value asked
     (an address's here, a phone number's in services/phone_accounts.py)."""
@@ -661,6 +679,15 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
         if isinstance(said, str) and said.strip():
             raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^>]+>", "", said).strip()[:200])
         raise _unexpected(response, spec["name"])
+
+    domains = own_domains(spec)
+    if domains:
+        asked = run
+
+        async def run(email: str, http: BrowserClient) -> Answer:
+            if email.rsplit("@", 1)[-1].lower() not in domains:
+                return Answer(SKIPPED, "Only for addresses at " + ", ".join(domains))
+            return await asked(email, http)
 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
@@ -1241,6 +1268,24 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
                "Joined": _as_date(p.get("registration_date")), "Links": links, "Verified accounts": accounts}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
                   url=profile or None)
+
+
+async def libravatar(email: str, http: BrowserClient) -> Answer:
+    """A picture on Libravatar (the open, federated Gravatar), found by the address's hash. With
+    ``d=404`` the service answers the picture itself, or sends the asker on to its Gravatar
+    proxy: that redirect is not followed, so a Gravatar picture is never mistaken for a Libravatar one."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    base = f"https://seccdn.libravatar.org/avatar/{digest}"
+    response = await http.get(f"{base}?d=404&s=64")
+    kind = str(response.headers.get("content-type") or "").lower()
+    if response.status_code == 200 and kind.startswith("image/"):
+        return Answer(REGISTERED, details={"Picture": f"{base}?s=200"})
+    where = str(response.headers.get("location") or "")
+    if response.status_code in (301, 302, 303, 307, 308) and "/gravatarproxy/" in where:
+        return Answer(NOT_REGISTERED)
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "Libravatar")
 
 
 async def _github_get(http: BrowserClient, path: str, headers: dict[str, str]) -> Any:
@@ -2664,7 +2709,28 @@ async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
     return await lookup_email(email, http)
 
 
+async def lidl_email(email: str, http: BrowserClient) -> Answer:
+    from services.lidl_accounts import email_lookup
+    return await email_lookup(email, http)
+
+
+async def caratlane(email: str, http: BrowserClient) -> Answer:
+    from services.caratlane_accounts import lookup
+    return await lookup(email, http)
+
+
 CODE_CHECKS = [
+    Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
+          direct=True, self_test=False, timeout=75,
+          returns="Registered or not, available sign-in methods",
+          needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
+          note="Anonymous page bootstrap followed by one read-only userExistence query. "
+               "All automatic page POSTs are blocked; no OTP, login or account creation"),
+    Check("lidl_email", "Lidl", "lidl.com", "shopping", "recovery_options", lidl_email,
+          direct=True, steps=True, self_test=False, follow_redirects=False,
+          returns="Email/phone hints, available sign-in methods",
+          note="Anonymous Lidl ID sign-in-method lookup using the German storefront; "
+               "runs directly without a key or proxy and never requests a code"),
     Check("snapchat_browser", "Snapchat (browser)", "snapchat.com", "social", "signin", snapchat_browser,
           direct=True, self_test=False, timeout=90.0,
           returns="Registered or not, from an explicit password challenge or account-not-found response",
@@ -2702,6 +2768,12 @@ CODE_CHECKS = [
           returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
                   "owner verified, join date",
           note="A public profile: name, place and the accounts its owner verified"),
+    Check("libravatar", "Libravatar", "libravatar.org", "social", "signin", libravatar,
+          steps=True, follow_redirects=False,
+          returns="Picture",
+          note="A picture on the open, federated Gravatar alternative, asked without its Gravatar fallback. "
+               "Picture only: no profile is public. Only the central service, not an address's own domain's "
+               "avatar server"),
     Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
           returns="Username, picture, profile (name, company, place, bio, website, X, public email, "
                   "repositories, followers, join date), names on commits, repositories committed to, other "
@@ -2919,7 +2991,8 @@ async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
 async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check (also saved)."""
     SELF_TESTING.set(True)      # this task's own context: no lookups with the operator's sessions
-    fake = await _ask(check, made_up_address(), http)
+    at = own_domains(check.spec or {})[:1] or ["gmail.com"]
+    fake = await _ask(check, made_up_address().split("@")[0] + "@" + at[0], http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
     known = None
@@ -3167,7 +3240,9 @@ async def record(ids: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for check in [c for c in find_checks(ids) if c.spec]:
         row: dict[str, Any] = {}
-        for label, address in ((REGISTERED, (check.known or ["test@gmail.com"])[0]), (NOT_REGISTERED, made_up_address())):
+        at = own_domains(check.spec)[:1] or ["gmail.com"]
+        for label, address in ((REGISTERED, (check.known or [f"test@{at[0]}"])[0]),
+                               (NOT_REGISTERED, made_up_address().split("@")[0] + "@" + at[0])):
             seen: list[BrowserResponse] = []
             async with BrowserClient(timeout=15, sticky=True) as http:
                 asked = http.request
@@ -3223,7 +3298,9 @@ def docs() -> str:
             asks = f"Code ({ASKS.get(c.method, c.method).lower()})"
         if needs:
             sessions.append(f"- **{c.name}** (`{c.id}`): {needs}")
-        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "") if x)
+        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "",
+                                     "only addresses at " + ", ".join(own_domains(spec)) if own_domains(spec) else "")
+                         if x)
         rows.setdefault(c.category, []).append(
             f"| [{_cell(c.name)}](https://{c.site}) | `{c.id}` | {asks} | {_cell(returns)} | {_cell(note)} |")
     out = [
