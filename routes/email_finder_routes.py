@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/stream")
-@save_investigation(service_name="email_finder", method_name="find_emails", stream_reducer=reduce_email_finder)
+@save_investigation(service_name="email_finder", method_name="find_emails", stream_reducer=reduce_email_finder,
+                    retryable=True)
 async def find_emails(
     username: str = Query(..., min_length=1, max_length=100, description="The name before the @"),
     providers: Optional[list[str]] = Query(None, description="Only these providers (ids or names): a re-check"),

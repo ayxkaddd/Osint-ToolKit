@@ -15,7 +15,8 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/stream")
-@save_investigation(service_name="email_accounts", method_name="check_email", stream_reducer=reduce_email_accounts)
+@save_investigation(service_name="email_accounts", method_name="check_email", stream_reducer=reduce_email_accounts,
+                    retryable=True)
 async def check_email(
     email: str = Query(..., min_length=3, max_length=254),
     checks: Optional[list[str]] = Query(None, description="Only these checks (ids): a re-check"),

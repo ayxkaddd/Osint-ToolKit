@@ -13,8 +13,16 @@ const emailFinderEls = {
 };
 
 // The lookup on screen: every answer so far by address (a re-check replaces one), the
-// Yandex profile, and the stream still open
-const emailFinder = { username: '', results: new Map(), yandex: null, running: false, source: null, stats: {} };
+// Yandex profile, the stream still open, and the saved result (savedResult) a retry adds to
+const emailFinder = {
+    username: '',
+    results: new Map(),
+    yandex: null,
+    running: false,
+    source: null,
+    saved: null,
+    stats: {},
+};
 let emailFinderStatus = null;
 
 async function loadEmailFinderStatus() {
@@ -90,13 +98,17 @@ function runEmailFinder(providers = null) {
         emailFinder.results = new Map();
         emailFinder.yandex = null;
         emailFinder.stats = {};
+        emailFinder.saved = null;
     }
     const session = emailFinderEls.session.checked && !emailFinderEls.session.disabled;
     const only = (providers || []).map((name) => `&providers=${encodeURIComponent(name)}`).join('');
     const source = new EventSource(
-        `/api/email-finder/stream?username=${encodeURIComponent(username)}${session ? '&yandex_session=true' : ''}${only}`
+        `/api/email-finder/stream?username=${encodeURIComponent(username)}${session ? '&yandex_session=true' : ''}${only}${savedResult.retryQuery(emailFinder.saved)}`
     );
     emailFinder.source = source;
+    savedResult.listen(source, (saved) => {
+        if (emailFinder.source === source) emailFinder.saved = saved;
+    });
     emailFinder.running = true;
     emailFinderEls.submit.disabled = true;
     queueEmailFinder();
@@ -129,7 +141,9 @@ function runEmailFinder(providers = null) {
         if (emailFinder.source !== source) return source.close();
         const data = event.data || {};
         if (event.event_type === 'mailbox_result') {
-            emailFinder.results.set(data.email, data);
+            // a provider with several domains is asked about all of them again: an answer stands
+            const before = emailFinder.results.get(data.email)?.status;
+            if (data.status !== 'error' || !before || before === 'error') emailFinder.results.set(data.email, data);
             queueEmailFinder();
         } else if (event.event_type === 'yandex_profile') {
             emailFinder.yandex = data;
@@ -175,7 +189,7 @@ async function emailFinderAllowGmail() {
 
 registerActions({ emailFinderRetry, emailFinderAllowGmail });
 
-window.loadResultIntoView = (data) => {
+window.loadResultIntoView = (data, record) => {
     if (!data || typeof data !== 'object') return;
     emailFinder.source?.close();
     emailFinder.source = null;
@@ -183,6 +197,7 @@ window.loadResultIntoView = (data) => {
     emailFinder.username = data.username || '';
     emailFinder.yandex = data.yandex || null;
     emailFinder.stats = data.stats || {};
+    emailFinder.saved = savedResult.fromRecord(record);
     emailFinder.results = new Map();
     // A saved lookup keeps the other answers by provider and domain only
     (data.mailboxes || []).forEach((box) => emailFinder.results.set(box.email, box));

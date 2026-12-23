@@ -6,6 +6,7 @@ from typing import Any, Optional
 from uuid import UUID
 
 from services.entities import extract_entities
+from .retries import MERGERS, better_run
 from .constants import CHANGES_MAX_PATHS, CHANGES_MAX_VALUES, INDEX_VERSION, MANUAL_SERVICE, SERVICE_RENAMES, TRIAGE_STATUSES
 from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz_atomic, logger
 from .summaries import _leaf_values, _path_label, find_target, summarize
@@ -40,6 +41,37 @@ class ResultsMixin:
         from services import share_link_auto
         share_link_auto.after_save(investigation_id, saved_id, child_id, service_name, partial)
         return saved_id
+
+    def save_retry(self, investigation_id: UUID, retry_of: str, service_name: str, method_name: str,
+                   parameters: dict[str, Any], result: Any, partial: bool = False,
+                   whole: bool = False) -> Optional[str]:
+        """Put a retry's answers into the result it retried (see retries.py) and return its id;
+        None when that isn't possible (deleted meanwhile, another lookup): save it as its own then.
+        ``whole``: the lookup was run again from the start, not only what couldn't tell."""
+        service_name = SERVICE_RENAMES.get(service_name, service_name)
+        with _STORE_LOCK:
+            record = self.get_result(investigation_id, retry_of) if _valid_id(retry_of) else None
+            if not record or (record.get("service_name"), record.get("method_name")) != (service_name, method_name):
+                return None
+            old = record.get("result")
+            if whole:
+                if record.get("parameters") != parameters:
+                    return None
+                if better_run(old, record.get("partial", False), result, partial):
+                    record.update(result=result, partial=partial)
+            else:
+                merge = MERGERS.get(service_name)
+                merged = merge(old, result) if merge and isinstance(old, dict) and isinstance(result, dict) else None
+                if merged is None:
+                    return None
+                record["result"] = merged
+            # the lookup keeps its place and time; when its answers were last added to
+            record["retried_at"] = datetime.now().isoformat()
+            self._write_result(investigation_id, record)
+            self._touch(investigation_id)
+        from services import share_link_auto
+        share_link_auto.after_save(investigation_id, retry_of, None, service_name, record.get("partial", False))
+        return retry_of
 
     def _store_result(self, investigation_id, service_name, method_name, parameters, result,
                       result_id, parent_result_id, partial) -> tuple[str, Optional[str]]:

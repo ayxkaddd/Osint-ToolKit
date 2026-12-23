@@ -40,6 +40,7 @@ const emailAccounts = {
     running: false,
     following: false, // a lookup still running in the background (a job), followed through its saved result
     source: null,
+    saved: null, // the saved result on screen (savedResult), which a retry adds to
     stats: {},
     total: 0,
 };
@@ -285,12 +286,16 @@ function runEmailAccounts(checks = null) {
         emailAccounts.breaches = null;
         emailAccounts.breachesPending = false;
         emailAccounts.stats = {};
+        emailAccounts.saved = null;
     }
     const only = (checks || []).map((id) => `&checks=${encodeURIComponent(id)}`).join('');
     const source = new EventSource(
-        `${accountsPage.api}/stream?${accountsPage.param}=${encodeURIComponent(subject)}${only}`
+        `${accountsPage.api}/stream?${accountsPage.param}=${encodeURIComponent(subject)}${only}${savedResult.retryQuery(emailAccounts.saved)}`
     );
     emailAccounts.source = source;
+    savedResult.listen(source, (saved) => {
+        if (emailAccounts.source === source) emailAccounts.saved = saved;
+    });
     emailAccounts.running = true;
     emailAccountsEls.submit.disabled = true;
     queueEmailAccounts();
@@ -427,6 +432,7 @@ window.loadResultIntoView = (data, record) => {
     emailAccounts.breachesPending = emailAccounts.following && accountsPage.param === 'email' && !data.breaches;
     emailAccounts.subject = data[accountsPage.param] || '';
     emailAccounts.stats = data.stats || {};
+    emailAccounts.saved = savedResult.fromRecord(record);
     emailAccounts.leftOut = data.left_out || [];
     emailAccounts.breaches = data.breaches || null;
     emailAccounts.results = new Map();

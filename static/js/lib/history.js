@@ -169,6 +169,21 @@ async function prefillSavedQuery(record) {
     if (input && !input.value.trim()) input.value = target;
 }
 
+// Which saved result a page shows, so its "Retry" adds to it instead of making another one
+// (utils/investigation_decorator.py). The server names it first in the stream; a saved result
+// opened on the page brings its record.
+export const savedResult = {
+    listen(source, keep) {
+        source.addEventListener('saved_result', (message) => keep(JSON.parse(message.data).data));
+    },
+    fromRecord: (record) =>
+        record?.result_id ? { result_id: record.result_id, investigation_id: record.investigation_id } : null,
+    retryQuery: (saved) =>
+        saved?.result_id
+            ? `&retry_of=${encodeURIComponent(saved.result_id)}&investigation_id=${encodeURIComponent(saved.investigation_id)}`
+            : '',
+};
+
 export async function loadResult(resultId, investigationId = currentInvestigationId, following = false) {
     if (!investigationId || typeof window.loadResultIntoView !== 'function') return;
     if (!following) stopFollowingResult();

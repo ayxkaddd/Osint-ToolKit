@@ -30,6 +30,7 @@ class JobRequest(BaseModel):
     type: str
     value: str
     parent_result_id: Optional[str] = None
+    rerun_of: Optional[str] = None   # the result of the failed run this repeats
 
 
 class TriageRequest(BaseModel):
@@ -126,7 +127,7 @@ async def start_job(body: JobRequest, request: Request):
         job = job_manager.submit(module.id, entity.type, entity.value, str(current),
                                  base_url=f"http://{host}:{port}",
                                  auth_cookie=request.cookies.get("access_token", ""),
-                                 parent_result_id=body.parent_result_id)
+                                 parent_result_id=body.parent_result_id, rerun_of=body.rerun_of)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"job": job.public()}

@@ -154,7 +154,7 @@ def reduce_username_search(events: list[Any]) -> dict[str, Any]:
     web_mentions: list[dict[str, Any]] = []
     mailboxes: list[dict[str, Any]] = []
     mailbox_checks: dict[str, Any] = {}
-    checked = 0
+    checked = errors = 0
     latest_total = None
     clues: dict[str, list[dict[str, Any]]] = {}              # account url -> its clues
     actions: dict[str, tuple[str, Optional[str]]] = {}       # clue (casefolded) -> what was done with it
@@ -175,6 +175,7 @@ def reduce_username_search(events: list[Any]) -> dict[str, Any]:
             counts = per_name.setdefault(str(data.get("searched") or username or "").casefold(), {"found": 0, "checked": 0})
             counts["checked"] += 1
             counts["found"] += data.get("status") == "found"
+            errors += data.get("status") not in ("found", "not_found")
             if data.get("status") == "found":
                 entry = {k: v for k, v in data.items() if k not in ("progress", "error_message")}
                 found[entry.get("url") or entry.get("site_name")] = entry
@@ -216,7 +217,7 @@ def reduce_username_search(events: list[Any]) -> dict[str, Any]:
             "total": latest_total or (total_sites if total_sites is not None else completed.get("total_checked")),
             "checked": completed.get("total_checked", checked),
             "found": len(results),
-            "errors": completed.get("total_errors"),
+            "errors": completed.get("total_errors", errors),
             "duration": completed.get("search_time_seconds"),
             "completed": bool(completed),
         },

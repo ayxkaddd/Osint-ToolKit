@@ -26,6 +26,7 @@ logger = logging.getLogger("username_routes")
     service_name="username",
     method_name="lookup_username",
     stream_reducer=reduce_username_search,
+    retryable=True,
 )
 async def stream_search_sse(
     username: str = Query(..., min_length=1, max_length=100, description="Username to search"),

@@ -253,7 +253,9 @@ lookupEls.jobs.addEventListener('click', async (e) => {
     const job = startedJobs.find((j) => j.id === retry.dataset.jobRetry);
     if (!job) return;
     retry.disabled = true;
-    const again = await startJob(job.module_id, job.entity_type, job.value, job.parent_result_id);
+    const again = await startJob(job.module_id, job.entity_type, job.value, job.parent_result_id, {
+        rerunOf: job.result_id,
+    });
     if (!again) {
         retry.disabled = false;
         return;

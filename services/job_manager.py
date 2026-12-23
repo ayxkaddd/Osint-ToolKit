@@ -64,7 +64,8 @@ class JobManager:
         return self._per_module[module.id]
 
     def submit(self, module_id: str, entity_type: str, value: str, investigation_id: str,
-               base_url: str, auth_cookie: str, parent_result_id: Optional[str] = None) -> Job:
+               base_url: str, auth_cookie: str, parent_result_id: Optional[str] = None,
+               rerun_of: Optional[str] = None) -> Job:
         module = MODULES_BY_ID.get(module_id)
         if module is None:
             raise ValueError(f"Unknown module {module_id}")
@@ -77,7 +78,7 @@ class JobManager:
                   entity_type=entity_type, value=value, investigation_id=investigation_id,
                   parent_result_id=parent_result_id, module_page=module.page)
         self._keep(job)
-        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie))
+        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie, rerun_of))
         return job
 
     def _keep(self, job: Job) -> None:
@@ -131,12 +132,15 @@ class JobManager:
         task.cancel()
         return True
 
-    async def _run(self, job: Job, module: Module, base_url: str, auth_cookie: str) -> None:
+    async def _run(self, job: Job, module: Module, base_url: str, auth_cookie: str,
+                   rerun_of: Optional[str] = None) -> None:
         spec = module.accepts[job.entity_type]
         request_args = spec.build(job.value)
         headers = {"X-Investigation-ID": job.investigation_id}
         if job.parent_result_id:
             headers["X-Parent-Result-ID"] = job.parent_result_id
+        elif rerun_of:
+            headers["X-Rerun-Of"] = rerun_of
         global_sem = self._global or asyncio.Semaphore(MAX_RUNNING)  # created in submit()
         try:
             async with global_sem, self._sem(module):

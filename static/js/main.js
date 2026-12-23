@@ -41,6 +41,7 @@ import {
     fetchServiceHistory,
     getModules,
     loadResult,
+    savedResult,
     moduleBadges,
     showResultSelector,
     showSavedResultFallback,
@@ -107,6 +108,7 @@ window.selectInvestigation = selectInvestigation;
 window.clearCurrentInvestigation = clearCurrentInvestigation;
 window.showSavedResultFallback = showSavedResultFallback;
 window.loadResult = loadResult;
+window.savedResult = savedResult;
 window.showResultSelector = showResultSelector;
 window.checkExistingResults = checkExistingResults;
 window.fetchServiceHistory = fetchServiceHistory;

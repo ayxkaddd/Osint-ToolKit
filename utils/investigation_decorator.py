@@ -18,6 +18,13 @@ Usage::
   otherwise the current investigation. Nothing is saved when there is none.
 * ``parent_result_id`` (query param or ``X-Parent-Result-ID`` header) attaches
   the result to an earlier one, so follow-up lookups stay grouped.
+* A retry goes into the result it retried instead of making another one
+  (services/investigations/retries.py): ``retry_of`` (query param) when only what
+  couldn't tell is asked again, ``X-Rerun-Of`` (header) when a failed background
+  lookup is run again from the start. With a parent, the parent rules apply instead.
+* An EventSource can't read headers: with ``retryable=True`` the stream starts with a
+  named event, ``saved_result`` ({result_id, investigation_id}), which ``onmessage``
+  doesn't get, so the page can name the result to retry.
 * ``service_name`` may be a function of the route's arguments (plugins save under
   their own id).
 * The response carries ``X-Investigation-Result-ID`` so the client can group
@@ -32,6 +39,7 @@ import enum
 import inspect
 import json
 import logging
+import threading
 import time
 from datetime import datetime
 from functools import wraps
@@ -61,6 +69,7 @@ _SECRET_RESULT_KEYS = {"api_key", "apikey", "apiKey", "access_token", "auth_toke
 
 # Streams being recorded: (investigation id, result id) -> chunks so far and how to reduce them
 _LIVE: dict[tuple[str, str], dict[str, Any]] = {}
+_LIVE_LOCK = threading.Lock()   # a retry handed to a stream that is just being saved
 # A stream whose body never started is never finished: forget it after this long
 _LIVE_MAX_AGE = 6 * 3600
 
@@ -139,6 +148,19 @@ def _resolve_parent(request: Optional[Request], kwargs: dict) -> Optional[str]:
     return parent
 
 
+def _resolve_retry(request: Optional[Request], inv_id, parent_id: Optional[str]) -> tuple[Optional[str], bool]:
+    """(the result this lookup is a retry of, whether all of it is run again)."""
+    if request is None or parent_id or inv_id is None:
+        return None, False
+    retry_of = _clean_id(request.query_params.get("retry_of"))
+    whole = not retry_of
+    retry_of = retry_of or _clean_id(request.headers.get("X-Rerun-Of"))
+    if not retry_of:
+        return None, False
+    known = (str(inv_id), retry_of) in _LIVE or investigation_service.get_result(inv_id, retry_of) is not None
+    return (retry_of, whole) if known else (None, False)
+
+
 def _response_payload(result: Any) -> Any:
     if isinstance(result, Response):
         body = getattr(result, "body", b"") or b""
@@ -149,8 +171,21 @@ def _response_payload(result: Any) -> Any:
     return _to_serializable(result)
 
 
-def _save(inv_id, service_name, method_name, parameters, stored, result_id, parent_id, partial=False) -> Optional[str]:
+def _save(inv_id, service_name, method_name, parameters, stored, result_id, parent_id, partial=False,
+          retry: tuple[Optional[str], bool] = (None, False)) -> Optional[str]:
     try:
+        retry_of, whole = retry
+        if retry_of:
+            again = {"service_name": service_name, "method_name": method_name, "parameters": parameters,
+                     "result": _to_serializable(stored, strip_secrets=True), "partial": partial, "whole": whole}
+            with _LIVE_LOCK:
+                live = _LIVE.get((str(inv_id), retry_of))
+                if live is not None:   # its search still runs: added once that is saved
+                    live["retries"].append((again, result_id))
+                    return retry_of
+            saved = investigation_service.save_retry(inv_id, retry_of, **again)
+            if saved:
+                return saved
         return investigation_service.save_investigation_result(
             investigation_id=inv_id,
             service_name=service_name,
@@ -164,6 +199,15 @@ def _save(inv_id, service_name, method_name, parameters, stored, result_id, pare
     except Exception:
         logger.exception("Failed to save investigation result for %s.%s", service_name, method_name)
         return None
+
+
+def _finish_live(live_key: tuple[str, str], inv_id) -> None:
+    """The stream is saved: forget it, and add the retries that finished before it did."""
+    with _LIVE_LOCK:
+        live = _LIVE.pop(live_key, None)
+    for again, result_id in (live or {}).get("retries", []):
+        _save(inv_id, again["service_name"], again["method_name"], again["parameters"], again["result"],
+              result_id, None, partial=again["partial"], retry=(live_key[1], again["whole"]))
 
 
 def live_result(investigation_id, result_id: str) -> Optional[dict[str, Any]]:
@@ -186,15 +230,18 @@ def live_result(investigation_id, result_id: str) -> Optional[dict[str, Any]]:
 
 
 def _tee_stream(response: StreamingResponse, on_complete: Callable[[str, bool], None],
-                chunks: Optional[list] = None) -> None:
+                chunks: Optional[list] = None, first: Optional[str] = None) -> None:
     """Pass every chunk through to the client while keeping a copy for saving
-    (in ``chunks`` when given, so live_result can read it meanwhile)."""
+    (in ``chunks`` when given, so live_result can read it meanwhile). ``first`` is sent
+    before the stream and not kept."""
     original = response.body_iterator
     chunks = [] if chunks is None else chunks
 
     async def tee():
         completed = False
         try:
+            if first:
+                yield first
             async for chunk in original:
                 chunks.append(chunk if isinstance(chunk, (bytes, bytearray)) else str(chunk).encode("utf-8"))
                 yield chunk
@@ -225,11 +272,13 @@ def save_investigation(
     store: Optional[Callable[[Any], Any]] = None,
     stream_reducer: Optional[Callable[[list], Any]] = None,
     skip_if: Optional[Callable[[Any], bool]] = None,
+    retryable: bool = False,
 ):
     """Save the decorated route's output to the active investigation (see module doc).
 
     ``skip_if(result)`` returning True suppresses saving (e.g. empty lookups); for
-    streams it gets the reduced result.
+    streams it gets the reduced result. ``retryable``: the page can retry a part of
+    the lookup (see module doc); needs a merger in services/investigations/retries.py.
     """
 
     def decorator(func: Callable) -> Callable:
@@ -268,18 +317,20 @@ def save_investigation(
             parameters = _sanitize_params(args, kwargs)
             service = service_name(kwargs) if callable(service_name) else service_name
             result_id = _new_result_id()
-            header_id = parent_id or result_id
+            retry = _resolve_retry(request, inv_id, parent_id)
+            header_id = parent_id or retry[0] or result_id
 
             if isinstance(result, StreamingResponse):
                 media_type = result.media_type or result.headers.get("content-type")
                 chunks: list = []
                 live_key = (str(inv_id), result_id)
-                if not parent_id:   # a follow-up is opened through its parent, which is saved
+                # a follow-up or a retry is opened through the result it belongs to
+                if not parent_id and not retry[0]:
                     now = time.time()
                     for key in [k for k, v in _LIVE.items() if now - v["started"] > _LIVE_MAX_AGE]:
                         _LIVE.pop(key, None)
                     _LIVE[live_key] = {"chunks": chunks, "media_type": media_type, "reducer": stream_reducer,
-                                       "started": now, "record": {
+                                       "retries": [], "started": now, "record": {
                                            "result_id": result_id, "investigation_id": str(inv_id),
                                            "service_name": service, "method_name": used_method_name,
                                            "parameters": parameters, "partial": True, "running": True,
@@ -294,12 +345,15 @@ def save_investigation(
                         if skip_if is not None and skip_if(stored):
                             return
                         _save(inv_id, service, used_method_name, parameters, stored,
-                              result_id, parent_id, partial=not completed)
+                              result_id, parent_id, partial=not completed, retry=retry)
                     finally:
                         # Saved first, so the result never seems to vanish in between
-                        _LIVE.pop(live_key, None)
+                        _finish_live(live_key, inv_id)
 
-                _tee_stream(result, on_complete, chunks)
+                named = json.dumps({"event_type": "saved_result",
+                                    "data": {"result_id": header_id, "investigation_id": str(inv_id)}})
+                _tee_stream(result, on_complete, chunks,
+                            f"event: saved_result\ndata: {named}\n\n" if retryable else None)
                 result.headers[RESULT_ID_HEADER] = header_id
                 return result, None
 
@@ -309,7 +363,7 @@ def save_investigation(
             stored = store(payload) if store else payload
             if skip_if is not None and skip_if(stored):
                 return result, None
-            return result, (service, parameters, stored, result_id, parent_id)
+            return result, (service, parameters, stored, result_id, parent_id, retry)
 
         @wraps(func)
         async def async_wrapper(*args, **kwargs):
@@ -323,9 +377,9 @@ def save_investigation(
 
             result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id)
             if pending:
-                service, parameters, stored, result_id, parent_id = pending
+                service, parameters, stored, result_id, parent_id, retry = pending
                 saved_id = await asyncio.to_thread(
-                    _save, inv_id, service, used_method_name, parameters, stored, result_id, parent_id
+                    _save, inv_id, service, used_method_name, parameters, stored, result_id, parent_id, retry=retry
                 )
                 if saved_id:
                     target = result if isinstance(result, Response) else response
@@ -345,8 +399,9 @@ def save_investigation(
 
             result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id)
             if pending:
-                service, parameters, stored, result_id, parent_id = pending
-                saved_id = _save(inv_id, service, used_method_name, parameters, stored, result_id, parent_id)
+                service, parameters, stored, result_id, parent_id, retry = pending
+                saved_id = _save(inv_id, service, used_method_name, parameters, stored, result_id, parent_id,
+                                 retry=retry)
                 if saved_id:
                     target = result if isinstance(result, Response) else response
                     if target is not None:

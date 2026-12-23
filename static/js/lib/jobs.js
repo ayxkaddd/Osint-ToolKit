@@ -8,13 +8,20 @@ let jobPollTimer = null;
 
 let jobStatusSeen = null; // job id -> status (null until the first fetch)
 
-// quiet: no notice or tray refresh of its own (several started together say it once)
-export async function startJob(moduleId, type, value, parentResultId = null, { quiet = false } = {}) {
+// quiet: no notice or tray refresh of its own (several started together say it once);
+// rerunOf: the result of the failed run this repeats, which it takes the place of
+export async function startJob(moduleId, type, value, parentResultId = null, { quiet = false, rerunOf = null } = {}) {
     try {
         const response = await fetch('/api/jobs', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ module: moduleId, type, value, parent_result_id: parentResultId }),
+            body: JSON.stringify({
+                module: moduleId,
+                type,
+                value,
+                parent_result_id: parentResultId,
+                rerun_of: rerunOf,
+            }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);

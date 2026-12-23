@@ -257,7 +257,7 @@ def test_the_route_streams_and_saves(client, investigation, monkeypatch):
     response = client.get("/api/email-finder/stream", params={"username": "ivan", "investigation_id": investigation})
     assert response.headers["content-type"].startswith("text/event-stream")
     events = [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
-    assert [e["event_type"] for e in events] == ["started", "mailbox_result", "completed"]
+    assert [e["event_type"] for e in events] == ["saved_result", "started", "mailbox_result", "completed"]
     saved = [r for r in client.get(f"/api/investigations/{investigation}/results").json()["results"]
              if r["service_name"] == "email_finder"]
     assert len(saved) == 1 and saved[0]["method_name"] == "find_emails"

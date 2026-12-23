@@ -140,7 +140,9 @@ class OSINTSearch {
 
     addMailboxResult(result) {
         if (!this.mailboxes?.active) return;
-        // A re-check (Gmail once allowed) replaces the earlier answer for that address
+        // A re-check (Gmail once allowed) replaces the earlier answer for that address; an error doesn't
+        const before = this.mailboxes.results.find((r) => r.email === result.email);
+        if (result.status === 'error' && before && before.status !== 'error') return;
         this.mailboxes.results = this.mailboxes.results.filter((r) => r.email !== result.email);
         this.mailboxes.results.push(result);
         this.queueMailboxes();
@@ -164,9 +166,12 @@ class OSINTSearch {
         this.queueMailboxes();
         const query = providers.map((name) => `&mailbox_providers=${encodeURIComponent(name)}`).join('');
         const source = new EventSource(
-            `/api/username/search/stream?username=${encodeURIComponent(this.lastUsername)}${query}`
+            `/api/username/search/stream?username=${encodeURIComponent(this.lastUsername)}${query}${savedResult.retryQuery(this.saved)}`
         );
         this.mailboxRetry = source;
+        savedResult.listen(source, (saved) => {
+            if (this.mailboxRetry === source) this.saved = saved;
+        });
         const finish = (problem) => {
             source.close();
             if (this.mailboxRetry !== source) return; // a new search took over
@@ -461,6 +466,7 @@ class OSINTSearch {
         } else {
             this.resetResults();
             this.rootUsername = username;
+            this.saved = null; // the saved result (savedResult) a retry adds to
         }
         this.lastUsername = username;
         this.erroredSites = [];
@@ -481,9 +487,13 @@ class OSINTSearch {
         // Deep search: a re-check keeps what the search it repeats had (its sites may be deep ones)
         if (!retrySites) this.lastDeep = Boolean(this.elements.deepSearch?.checked);
         const deep = this.lastDeep ? '&deep=true' : '';
-        const url = `/api/username/search/stream?username=${encodeURIComponent(username)}&include_duckduckgo=false&extract_profile=true${mailboxes ? '&check_mailboxes=true' : ''}${follow ? '&follow_clues=true' : ''}${deep}${only}`;
+        const url = `/api/username/search/stream?username=${encodeURIComponent(username)}&include_duckduckgo=false&extract_profile=true${mailboxes ? '&check_mailboxes=true' : ''}${follow ? '&follow_clues=true' : ''}${deep}${only}${savedResult.retryQuery(this.saved)}`;
 
-        this.eventSource = new EventSource(url);
+        const source = new EventSource(url);
+        this.eventSource = source;
+        savedResult.listen(source, (saved) => {
+            if (this.eventSource === source) this.saved = saved;
+        });
 
         this.eventSource.onmessage = (event) => {
             try {
@@ -2523,13 +2533,14 @@ class OSINTSearch {
 document.addEventListener('DOMContentLoaded', () => {
     window.osintSearch = new OSINTSearch();
 
-    window.loadResultIntoView = function (data) {
+    window.loadResultIntoView = function (data, record) {
         if (!window.osintSearch) return;
 
         const search = window.osintSearch;
         search.resetResults();
         search.lastUsername = data.username || '';
         search.rootUsername = data.username || '';
+        search.saved = savedResult.fromRecord(record);
         // Email providers checked with this search: found addresses, and the others by domain
         if (data.mailboxes || data.mailbox_checks) {
             search.resetMailboxes(true);
