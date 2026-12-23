@@ -69,12 +69,25 @@ async def stream_oi_sandbox(
 
 @router.get("/icon/{domain}")
 async def site_icon(domain: str):
-    """A site's favicon for result cards (cached under media/site_icons)."""
-    icon = await site_icon_service.get_icon(domain)
+    """A site's favicon for result cards (cached under media/site_icons). Answers at once: one
+    not cached yet is a 404 while it downloads, and the page asks /icons when it's ready."""
+    icon, pending = site_icon_service.icon_now(domain)
+    if pending:
+        raise HTTPException(status_code=404, detail="Downloading", headers={"Cache-Control": "no-store"})
     if not icon:
         raise HTTPException(status_code=404, detail="No icon")
     path, media_type = icon
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=604800"})
+
+
+@router.get("/icons")
+async def site_icons(domains: str = Query(..., max_length=8000)) -> dict[str, str]:
+    """ready / pending / missing for each of the comma-separated domains."""
+    states = {}
+    for domain in domains.split(",")[:100]:
+        icon, pending = site_icon_service.icon_now(domain)
+        states[domain] = "ready" if icon else "pending" if pending else "missing"
+    return states
 
 
 @router.get("/credits")

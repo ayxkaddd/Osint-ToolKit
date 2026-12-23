@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from utils.files import read_file, replace_file
 from utils.json_codec import dumps_index, loads
 
 
@@ -52,8 +53,7 @@ def _read_json(path: Path, default, rebuild=None):
     copied aside first, then ``rebuild()`` makes its data again from what it was made
     of (the result files, the case folders), or ``default`` stands in for it."""
     try:
-        with open(path, "rb") as f:
-            return loads(f.read())
+        return loads(read_file(path))
     except FileNotFoundError:
         return default
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -93,7 +93,7 @@ def _write_json_atomic(path: Path, data, compact: bool = False, index: bool = Fa
         # On disk before the rename: otherwise a power cut can leave an empty file
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _fsync_dir(path.parent)
 
 
@@ -106,7 +106,7 @@ def _write_gz_atomic(path: Path, data) -> int:
             f.write(raw)
         out.flush()
         os.fsync(out.fileno())
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _fsync_dir(path.parent)
     return path.stat().st_size
 
@@ -119,8 +119,7 @@ def _file_version(path: Path) -> tuple[int, int, int]:
 
 def _read_gz(path: Path):
     try:
-        with gzip.open(path, 'rb') as f:
-            return loads(f.read())
+        return loads(gzip.decompress(read_file(path)))
     except (FileNotFoundError, OSError, json.JSONDecodeError):
         return None
 

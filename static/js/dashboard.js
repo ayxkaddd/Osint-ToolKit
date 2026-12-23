@@ -1,17 +1,5 @@
 let modules = [];
 
-// Neutral icon when a favicon can't load (offline, blocked); onerror cleared so it can't loop
-const FALLBACK_FAVICON =
-    'data:image/svg+xml,' +
-    encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2">' +
-            '<path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>'
-    );
-function faviconFallback(img) {
-    img.onerror = null;
-    img.src = FALLBACK_FAVICON;
-}
-
 // The cards are drawn from the last answer right away, then corrected if the server's differs.
 // It only holds names, icons and setting labels, never setting values.
 const RESOURCES_CACHE_KEY = 'dashboard_resources';
@@ -76,7 +64,7 @@ function resourceCard(resource) {
     return `
         <a href="${escapeAttr(safeUrl(resource.url))}" target="_blank" rel="noopener noreferrer"
            class="bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-lg p-4 flex items-start gap-4 group transition-colors">
-            <img src="${escapeAttr(resourceIcon(resource))}" alt="" loading="lazy" class="w-8 h-8 rounded shrink-0" data-img-error="faviconFallback">
+            <img src="${escapeAttr(resourceIcon(resource))}" alt="" loading="lazy" class="w-8 h-8 rounded shrink-0" data-img-error="siteIconFailed">
             <div class="min-w-0 flex-grow">
                 <div class="flex items-center gap-2">
                     <h3 class="font-semibold text-white truncate">${escapeHtml(resource.name)}</h3>
@@ -337,5 +325,3 @@ function sortModulesByReadiness() {
     heading.innerHTML = `<i class="fas fa-wrench text-xs" aria-hidden="true"></i>Needs setup <span class="font-normal text-gray-500">${blocked.length}</span>`;
     list.append(heading, ...blocked);
 }
-
-registerActions({ faviconFallback });

@@ -1,11 +1,11 @@
 """Notes, the images in them, and snapshots of results attached to notes."""
-import os
 import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
+from utils.files import replace_file
 from .constants import NOTE_IMAGE_NAME
 from .images import process_note_image
 from .storage import _STORE_LOCK, _read_gz, _read_json, _valid_id, _write_gz_atomic, _write_json_atomic
@@ -130,7 +130,7 @@ class NotesMixin:
         directory.mkdir(parents=True, exist_ok=True)
         tmp = directory / f"{name}.tmp"
         tmp.write_bytes(image)
-        os.replace(tmp, directory / name)
+        replace_file(tmp, directory / name)
         return name
 
     def get_note_image_path(self, investigation_id: UUID, name: str) -> Optional[Path]:

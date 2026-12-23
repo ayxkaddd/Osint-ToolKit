@@ -616,7 +616,7 @@ async def add_manual_result(investigation_id: UUID, request: Request) -> JSONRes
         raise HTTPException(status_code=413, detail="Too much at once (max 200 MB) - add the files in several steps")
     form = await request.form(max_files=MANUAL_FILES_MAX + 1, max_fields=20, max_part_size=MANUAL_TEXT_MAX + 64 * 1024)
     fields = {key: form.get(key) if isinstance(form.get(key), str) else ""
-              for key in ("title", "source", "url", "date", "text", "identifiers", "parent_result_id")}
+              for key in ("title", "source", "url", "date", "text", "identifiers", "parent_result_id", "type")}
     files = []
     for upload in form.getlist("files"):
         if not isinstance(upload, FormUpload) or not upload.filename:

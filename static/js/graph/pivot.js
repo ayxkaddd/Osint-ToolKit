@@ -2,7 +2,6 @@
 // assessment, note), the lookups running on it drawn as pending nodes, and the new
 // branch growing out of it when the lookup finishes. Methods of GraphView (view.js).
 import { clip, typeName } from './view.js';
-import { decorate } from './style.js';
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
@@ -31,6 +30,10 @@ export const pivoting = {
     pivotFrom(node) {
         const box = this.canvas.getBoundingClientRect();
         const at = node.renderedPosition();
+        this.pivotAt(box.left + at.x, box.top + at.y + node.renderedHeight() / 2, node.data(), node);
+    },
+
+    pivotAt(x, y, { type, value }, node) {
         let anchor = document.getElementById('graphPivotAnchor');
         if (!anchor) {
             anchor = document.createElement('span');
@@ -39,11 +42,70 @@ export const pivoting = {
             anchor.className = 'fixed w-px h-px pointer-events-none';
             document.body.appendChild(anchor);
         }
-        anchor.style.left = `${box.left + at.x}px`;
-        anchor.style.top = `${box.top + at.y + node.renderedHeight() / 2}px`;
-        window.openPivotMenu(node.data('type'), node.data('value'), anchor, {
-            parentResultId: this.parentResultFor(node),
+        anchor.style.left = `${x}px`;
+        anchor.style.top = `${y}px`;
+        // after this click is done: the page closes the pivot menu on any click outside it
+        setTimeout(() => window.openPivotMenu(type, value, anchor, { parentResultId: this.parentResultFor(node) }));
+    },
+
+    // -----------------------------------------------------------------------
+    // The identifiers on a record's card (tiles.js): looked up from there, or put on the
+    // graph as nodes of their own
+    // -----------------------------------------------------------------------
+    // The app's pivot menu under the chip, as anywhere else a chip is clicked
+    lookUpChip(node, chip) {
+        const { left, top } = this.canvas.getBoundingClientRect();
+        const zoom = this.cy.zoom();
+        const p = node.renderedPosition();
+        const d = node.data();
+        this.pivotAt(
+            left + p.x + (chip.x - d.w / 2) * zoom,
+            top + p.y + (chip.y + chip.h - d.h / 2) * zoom,
+            chip,
+            node
+        );
+    },
+
+    chipMenu(node, chip, at) {
+        window.openContextMenu(
+            at,
+            [
+                {
+                    label: 'Look up with another module…',
+                    icon: 'fa-search',
+                    onClick: () => setTimeout(() => this.lookUpChip(node, chip)),
+                },
+                { label: 'Copy', icon: 'fa-copy', onClick: () => window.copyTextToClipboard?.(chip.value) },
+                { divider: true },
+                {
+                    label: 'Put it on the graph on its own',
+                    icon: 'fa-arrow-up-right-from-square',
+                    onClick: () => this.pullOut(chip.id, node.id()),
+                },
+            ],
+            chip.label
+        );
+    },
+
+    // ``id`` out of the card ``from`` (or back on it): the server says what is a node
+    async pullOut(id, from, { record = true, back = false } = {}) {
+        this.state.change((s) => {
+            s.pulled = s.pulled.filter((x) => x !== id);
+            if (!back) s.pulled.push(id);
         });
+        if (record)
+            this.history.push({
+                undo: () => this.pullOut(id, from, { record: false, back: !back }),
+                redo: () => this.pullOut(id, from, { record: false, back }),
+            });
+        if (!(await this.state.flush())) return;
+        await this.mergeFresh({ around: this.cy.getElementById(from) });
+        const node = this.cy.getElementById(id);
+        if (!back && node.length) {
+            this.cy.$(':selected').unselect();
+            node.select();
+        }
+        if (this.panelNode === from) this.openPanel(this.cy.getElementById(from));
     },
 
     identifierItems(node) {
@@ -193,19 +255,18 @@ export const pivoting = {
             error: job.error || (job.status === 'cancelled' ? 'Cancelled' : null),
             module_name: job.module_name,
             value: job.value,
-            w: 50 + 6.2 * Math.max(title.length, progress.length),
-            h: 40,
+            head: 'Looking up',
         };
     },
 
     addPending(job) {
         const key = `${job.entity_type}:${job.value}`;
         let from = this.cy.getElementById(`e:${key}`);
-        // an account's address or id is drawn as its card
+        // an account's address or id is drawn as its card, what a record holds is on its card
         if (!from.length)
             from = this.cy
                 .nodes('[kind = "card"]')
-                .filter((n) => n.data('own')?.includes(key))
+                .filter((n) => n.data('own')?.includes(key) || n.data('holds')?.some((c) => c.id === `e:${key}`))
                 .first();
         if (!from.length) return;
         const id = `p:${job.id}`;
@@ -217,9 +278,8 @@ export const pivoting = {
             color: '#a855f7',
             ...this.pendingData(job),
         };
-        data.decor = decorate(data);
         const added = this.cy.add([
-            { group: 'nodes', data },
+            { group: 'nodes', data: this.withTile(data) },
             { group: 'edges', data: { id: `${from.id()}>${id}`, source: from.id(), target: id, kind: 'searched' } },
         ]);
         this.grow(added.nodes(), from);
@@ -246,22 +306,20 @@ export const pivoting = {
         this.relayout();
     },
 
-    // A slowly turning purple arc on running lookups
+    // The dashes round a running lookup's card move slowly (tiles.js lookOf)
     spin() {
         if (this.spinning || !motion(1)) return;
         this.spinning = true;
-        let offset = 0;
         const tick = () => {
-            const running = this.cy?.nodes('[kind = "pending"][status = "running"]');
-            if (!running?.length) {
+            if (!this.cy?.nodes('[kind = "pending"][status = "running"]').length) {
                 this.spinning = false;
                 return;
             }
-            offset = (offset + 1.5) % 400;
-            running.style('border-dash-offset', -offset);
-            requestAnimationFrame(tick);
+            this.spinOffset = ((this.spinOffset || 0) + 3) % 400;
+            this.scheduleLanes();
+            setTimeout(tick, 50);
         };
-        requestAnimationFrame(tick);
+        tick();
     },
 
     pulse(nodes) {
@@ -289,6 +347,12 @@ export const pivoting = {
                 return this.stash.has(id) || this.state.data.collapsed.includes(id) || node.data('hidden') > 0;
             };
             const fresh = [];
+            // on a record's card now (no longer among the best leads, say): not a node any more
+            const onCards = new Set(graph.nodes.flatMap((n) => (n.chips || []).map((c) => c.id)));
+            this.cy
+                .nodes('[kind = "identifier"]')
+                .filter((n) => onCards.has(n.id()) && !n.outgoers('node').length)
+                .remove();
             // what a node hangs under may have changed (its home, its rank): the tree again
             this.treeCache = null;
             for (const n of graph.nodes) {

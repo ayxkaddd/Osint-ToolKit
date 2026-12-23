@@ -7,7 +7,6 @@ import { GRID } from './layout.js';
 import { OFF } from './style.js';
 
 const THRESHOLD = 8; // screen pixels
-const PILLS = new Set(['lookup', 'pending', 'card']);
 const STORE_KEY = 'graphSnap';
 
 // The value in sorted ``values`` nearest to ``v``
@@ -26,7 +25,7 @@ function nearest(values, v) {
 }
 
 // Where a node goes when dropped at ``at``. ``anchors``: offsets from its centre that may
-// line up (its centre, and a pill's two ends); ``lines``: {x: [...], y: [...]} sorted, the
+// line up (its centre and its edges); ``lines``: {x: [...], y: [...]} sorted, the
 // places other nodes offer. Within ``threshold`` of one it lines up (``guides`` says
 // where), else it goes to the grid.
 export function snapPoint(at, anchors, lines, { threshold, grid }) {
@@ -48,8 +47,9 @@ export function snapPoint(at, anchors, lines, { threshold, grid }) {
 }
 
 const anchorsOf = (node) => {
-    const half = PILLS.has(node.data('kind')) ? node.data('w') / 2 : 0;
-    return { x: half ? [0, -half, half] : [0], y: [0] };
+    const w = node.data('w') / 2;
+    const h = node.data('h') / 2;
+    return { x: [0, -w, w], y: [0, -h, h] };
 };
 
 export const snapping = {
@@ -125,7 +125,7 @@ export const snapping = {
                 )
                     return;
                 anchorsOf(n).x.forEach((offset) => xs.push(p.x + offset));
-                ys.push(p.y);
+                anchorsOf(n).y.forEach((offset) => ys.push(p.y + offset));
             });
         xs.sort((a, b) => a - b);
         ys.sort((a, b) => a - b);

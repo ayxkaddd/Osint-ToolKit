@@ -10,6 +10,8 @@ stable across rebuilds (saved positions and hidden marks refer to them):
     c:<card key>                    a card: an account, a breach record, a registration... (the same
                                     thing found by several lookups is one card)
     f:<kind>:<hash>                 a fact two cards share (a password, an address, a birth date, a city)
+                                    (one that only one record holds is in its card, not a node: see
+                                    _keep_in_cards)
     g:<owner id>:<group key>        the children of one kind folded under a node ("Accounts · social")
     more:<group id>:<offset>        the rest of an opened group, past the first page
 
@@ -47,6 +49,9 @@ LEAD_WEIGHT = {"payment_link": 3.5, "share_link": 3, "email": 3, "phone": 3, "te
                "bssid": 1}
 LEAD_TOP = 10           # the best leads are marked on the graph
 LEAD_LIST = 15          # and listed in "What we know"
+# A lead only one record holds stays in that record's card unless it promises this much (an
+# email or a phone does, one more username or an email's domain doesn't)
+LEAD_STANDS = 3
 # One of many a lookup listed with nothing more about it (the domains on the same name servers,
 # a site's subdomains, old DNS records) is not a lead of its own: the list is
 LEAD_BULK = 25
@@ -76,6 +81,19 @@ CARD_ORDER = {"account": 0, "person": 1, "breach": 2, "registration": 3, "networ
 RELATIONS = {"account": "account", "breach": "in breach", "person": "linked", "registration": "registration",
              "network": "network", "place": "place", "mention": "mentioned", "document": "document",
              "record": "found"}
+
+# What a card shows of its facts, the most telling first; the panel has every one
+CARD_FACTS = 4
+FACT_ORDER = [re.compile(p, re.I) for p in (
+    r"\bname\b", r"location|city|country|address|region|hometown", r"birth|\bdob\b|\bage\b|gender",
+    r"phone|e-?mail|contact", r"company|employer|work|job|school|occupation|registrant|registrar|organi[sz]ation|\bisp\b",
+    r"\bbio\b|about|description|headline", r"created|joined|registered|since", r"last (seen|active|login)|expires|updated",
+    r"followers|friends|subscribers|members")]
+# Said nowhere on a card's face: IDs, links, file names, secrets (the panel shows them)
+FACT_SKIP = re.compile(r"\b(ids?|uuid|guid|hash|token|salt|password|passwd|avatar|image|picture|photo|banner|cover|icon|"
+                       r"thumbnail|url|link|href|etag|slug|locale|found by)\b|^breached$", re.I)
+FACT_NOISE = re.compile(r"https?://|(?:%[0-9a-f]{2}){2}|^\+?\d{12,}$|^[0-9a-f-]{20,}$|\.(?:jpe?g|png|gif|webp|svg)$"
+                        r"|^(?:false|no|none|null|0|unknown|n/a|-)$|^yes\b", re.I)
 
 # Facts on cards that say where someone is (the summary's places)
 PLACE_LABEL = re.compile(r"^(location|city|town|hometown|address|address street|country|region|place|locality)$", re.I)
@@ -169,12 +187,20 @@ class GraphFilters(_Strict):
     leads: bool = False
 
 
+class GraphOldPlaces(_Strict):
+    """Where the analyst's moved nodes were in an older layout (kept, never drawn)."""
+    version: Optional[int] = Field(None, ge=0, le=1000)
+    positions: dict[NodeId, tuple[float, float]] = Field(default_factory=dict, max_length=5000)
+    pinned: list[NodeId] = Field(default_factory=list, max_length=5000)
+
+
 class GraphState(_Strict):
     """graph.json. Node ids are the graph's (e:..., r:..., g:..., m:...); ids that are no
     longer in the graph are kept, so a deleted and re-run lookup comes back as it was.
     ``positions``: where each node was drawn; ``pinned``: the ones the analyst moved
     (tidying up leaves them). A view saved before ``pinned`` existed has only moved nodes
-    in ``positions``."""
+    in ``positions``. ``pulled``: identifiers the analyst took out of their record's card, as
+    nodes of their own."""
     positions: dict[NodeId, tuple[float, float]] = Field(default_factory=dict)
     pinned: Optional[list[NodeId]] = Field(None, max_length=5000)
     # the browser's layout the positions were made for; older positions are dropped once
@@ -190,6 +216,8 @@ class GraphState(_Strict):
     layout: Literal["tree", "web"] = "tree"
     # leads the analyst settled by hand: checked some other way, or not worth checking
     leads: dict[NodeId, Literal["done", "dead_end"]] = Field(default_factory=dict)
+    pulled: list[NodeId] = Field(default_factory=list, max_length=5000)
+    old_places: Optional[GraphOldPlaces] = None
 
     @field_validator("leads")
     @classmethod
@@ -293,17 +321,29 @@ class GraphMixin:
             index_version = None
         cache_key = (str(UUID(str(investigation_id))), noise)
         version = (GRAPH_VERSION, snapshot["version"], cards["version"], index_version, _SHARED_CACHE["versions"])
+        asked = self._asked_for(self.get_graph_state(investigation_id))
         with _GRAPH_LOCK:
             cached = _GRAPH_CACHE.get(cache_key)
-            if cached and cached[0] == version:
+            # (moving a node that stands on its own anyway changes nothing here)
+            if cached and cached[0] == version and asked & cached[1]["could_stay"] == cached[1]["pulled"]:
                 _GRAPH_CACHE.move_to_end(cache_key)
                 return cached[1]
-        model = self._build_graph_model(investigation_id, snapshot["raw"], cards["raw"], shared_index, noise)
+        model = self._build_graph_model(investigation_id, snapshot["raw"], cards["raw"], shared_index, noise,
+                                        asked)
         with _GRAPH_LOCK:
             _GRAPH_CACHE[cache_key] = (version, model)
             while len(_GRAPH_CACHE) > GRAPH_CACHE_MAX:
                 _GRAPH_CACHE.popitem(last=False)
         return model
+
+    @staticmethod
+    def _asked_for(state: dict[str, Any]) -> frozenset[str]:
+        """The identifiers the analyst did something with on the graph: taken out of their card,
+        moved, or linked by hand. They are nodes, whatever holds them."""
+        pinned = state.get("pinned")
+        ids = [*(state.get("pulled") or []), *(state.get("positions") or {} if pinned is None else pinned),
+               *(edge.get(end) for edge in state.get("manual_edges") or [] for end in ("source", "target"))]
+        return frozenset(i for i in ids if isinstance(i, str) and i.startswith("e:"))
 
     def _graph_lookups(self, investigation_id: UUID, raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
         """Every saved lookup (a result, or a follow-up attached to one). Running a module
@@ -352,7 +392,8 @@ class GraphMixin:
         return lookups, merged
 
     def _build_graph_model(self, investigation_id: UUID, raw: dict[str, Any], raw_cards: dict[str, Any],
-                           shared_index: dict[str, list[dict[str, Any]]], noise: bool) -> dict[str, Any]:
+                           shared_index: dict[str, list[dict[str, Any]]], noise: bool,
+                           asked: frozenset[str] = frozenset()) -> dict[str, Any]:
         here = str(investigation_id)
         lookups, merged = self._graph_lookups(investigation_id, raw)
 
@@ -411,6 +452,9 @@ class GraphMixin:
                 for field in ("subtitle", "site", "url", "picture", "category", "date"):
                     if found.get(field) and not card.get(field):
                         card[field] = found[field]
+                        # a file added by hand (read_manual), served by this case
+                        if field in ("url", "picture") and str(found[field]).startswith("file:"):
+                            card[field] = f"/api/investigations/{here}/files/{found[field][5:]}"
                 seen = {(label, value) for label, value in card["facts"]}
                 card["facts"] += [f for f in found.get("facts") or [] if (f[0], f[1]) not in seen][:max(0, 40 - len(card["facts"]))]
                 card["flags"] += [f for f in found.get("flags") or [] if f not in card["flags"]]
@@ -454,6 +498,15 @@ class GraphMixin:
         via: dict[str, str] = {}                 # identifier node -> the lookup that found it (no card did)
 
         origins: dict[str, str] = {}
+        # something added by hand is one node, not a lookup with a node under it: its record, or
+        # the identifier when that is all it is (not the domain read from an email or a link)
+        for card_id in order:
+            for lookup_id in cards[card_id]["lookups"]:
+                if lookups[lookup_id]["service"] == MANUAL_SERVICE:
+                    origins.setdefault(lookup_id, card_id)
+        for lookup_id, lookup in lookups.items():
+            if lookup["service"] == MANUAL_SERVICE and lookup["found"] and lookup_id not in origins:
+                origins[lookup_id] = node_of(min(lookup["found"], key=lambda k: k.startswith(("domain:", "ip:"))))
 
         def origin(lookup_id: str) -> str:
             """Where what a lookup found hangs: what it looked up, or, for a lookup that looked
@@ -557,12 +610,43 @@ class GraphMixin:
                  "sections": sections,
                  "must": must, "extra": extra,
                  "left_out": left_out, "views": {}}
+        self._assess_leads(model)
+        self._assess_links(model)
+        self._keep_in_cards(model, asked)
         for kids in children.values():
             kids.sort(key=lambda n: self._sibling_order(model, n))
         model["rank"] = {node: i for kids in children.values() for i, node in enumerate(kids)}
-        self._assess_leads(model)
-        self._assess_links(model)
         return model
+
+    def _keep_in_cards(self, model: dict[str, Any], asked: frozenset[str]) -> None:
+        """An identifier only one record holds, that nothing hangs under, is part of that record:
+        its card lists it (``inside``: identifier key -> card) and it is no node. Nodes are what
+        was looked up or assessed, what links records or cases, the leads that promise most, and
+        what the analyst asked for (``asked``)."""
+        extra = set(model["extra"])
+        could_stay = set()
+        for key in model["entities"]:
+            node = f"e:{key}"
+            if key in model["alias"] or node in model["must"] or node in extra or model["children"].get(node) \
+                    or not (model["parent"].get(node) or "").startswith("c:"):
+                continue
+            if key in model["lead_top"] and model["lead_info"][key][0] >= LEAD_STANDS:
+                continue
+            could_stay.add(node)
+        pulled = asked & could_stay
+        inside = {node[2:]: model["parent"][node] for node in could_stay - pulled}
+        for card_id in set(inside.values()):
+            model["children"][card_id] = [n for n in model["children"][card_id] if n[2:] not in inside
+                                          or not n.startswith("e:")]
+        model["must"] = self._with_ancestors(model["must"] | pulled, model["parent"])
+        model.update(inside=inside, could_stay=frozenset(could_stay), pulled=pulled)
+
+    @staticmethod
+    def _shown_as(model: dict[str, Any], node: str) -> str:
+        """The node that shows ``node``: an identifier that is a card, or in one, is that card."""
+        if node.startswith("e:"):
+            return model["alias"].get(node[2:]) or model["inside"].get(node[2:]) or node
+        return node
 
     # -- leads and links: what to look up next, and how much a link between records says --
 
@@ -799,7 +883,7 @@ class GraphMixin:
         for key in model["lead_order"][:min(LEAD_TOP, budget // 25)]:
             if len(must) >= budget * 3 // 4:
                 break
-            must = self._with_ancestors(must | {f"e:{key}"}, model["parent"])
+            must = self._with_ancestors(must | {self._shown_as(model, f"e:{key}")}, model["parent"])
         # then what links records or cases, with the way to it, while there is room for half the budget
         for node in model["extra"]:
             if len(must) >= budget // 2:
@@ -862,14 +946,44 @@ class GraphMixin:
         }
 
     @staticmethod
-    def _card_node(model: dict[str, Any], card_id: str, full: bool = False) -> dict[str, Any]:
+    def _face_facts(card: dict[str, Any], said: set[str]) -> list[list[str]]:
+        """The few facts a card shows: what says something about someone, not IDs, links, file
+        names or what the card says already (``said``)."""
+        ranked = []
+        for at, (label, value) in enumerate(card["facts"]):
+            text = str(value).strip()
+            if not text or FACT_SKIP.search(label) or FACT_NOISE.search(text) or text.casefold() in said:
+                continue
+            rank = next((i for i, kind in enumerate(FACT_ORDER) if kind.search(label)), len(FACT_ORDER))
+            ranked.append((rank, at, [label, text]))
+            said = said | {text.casefold()}
+        return [fact for _, _, fact in sorted(ranked, key=lambda r: r[:2])[:CARD_FACTS]]
+
+    @staticmethod
+    def _chips(model: dict[str, Any], card_id: str) -> list[dict[str, Any]]:
+        """The identifiers a card holds that are not nodes: the best leads first."""
+        keys = [k for k in model["cards"][card_id]["exposed"] if model["inside"].get(k) == card_id]
+        keys.sort(key=lambda k: -model["lead_info"].get(k, (0, []))[0])
+        chips = []
+        for key in keys[:40]:
+            entity = model["entities"][key]["entity"]
+            chips.append({"id": f"e:{key}", "type": entity.get("type"), "value": entity.get("value"),
+                          "display": entity.get("display") or entity.get("value"), "status": entity.get("status"),
+                          "lead": model["leads"].get(key), "first_seen": entity.get("first_seen")})
+        return chips
+
+    @classmethod
+    def _card_node(cls, model: dict[str, Any], card_id: str, full: bool = False) -> dict[str, Any]:
         card = model["cards"][card_id]
         lookups = model["lookups"]
+        chips = cls._chips(model, card_id)
+        said = {str(v).strip().casefold() for v in (card["title"], card.get("subtitle"), card.get("date"),
+                                                    *(c[f] for c in chips for f in ("value", "display"))) if v}
         node = {
             "id": card_id, "kind": "card", "card": card["kind"], "title": card["title"],
             "subtitle": card.get("subtitle"), "site": card.get("site"), "url": card.get("url"),
             "picture": card.get("picture"), "category": card.get("category"), "date": card.get("date"),
-            "flags": card["flags"], "facts": card["facts"] if full else card["facts"][:4],
+            "flags": card["flags"], "facts": card["facts"] if full else cls._face_facts(card, said), "chips": chips,
             "relation": card.get("relation") or RELATIONS.get(card["kind"], "found"),
             "services": list(dict.fromkeys(lookups[lid]["service"] for lid in card["lookups"])),
             "result_ids": list(dict.fromkeys(r["result_id"] for r in card["runs"])),
@@ -883,6 +997,9 @@ class GraphMixin:
         # found by two lookups, sharing a fact with another record, or holding what another holds
         node["linked"] = node["found_by"] > 1 or node["shares"] > 0 or any(
             len(model["entities"][k]["cards"]) > 1 for k in card["exposed"])
+        # results of its own that can be deleted from here (a follow-up goes with its result)
+        if card["kind"] == "document" and all(r["service"] == MANUAL_SERVICE and not r["child_id"] for r in card["runs"]):
+            node["by_hand"] = True
         if full:
             node["runs"] = sorted(card["runs"], key=lambda r: r["timestamp"] or "", reverse=True)
             node["traits"] = [{"kind": kind, "shown": shown, "id": f"f:{kind}:{ident}",
@@ -1203,11 +1320,12 @@ class GraphMixin:
 
     def reveal_graph_node(self, investigation_id: UUID, node_id: str, noise: bool = False) -> Optional[dict[str, Any]]:
         model = self._graph_model(investigation_id, noise)
-        if node_id.startswith("e:") and node_id[2:] in model["alias"]:
-            node_id = model["alias"][node_id[2:]]
-        if node_id not in model["parent"]:
+        shown = self._shown_as(model, node_id)
+        if shown not in model["parent"]:
             return None
-        return {"id": node_id, "steps": self._reveal_steps(model, node_id)}
+        # ``chip``: what was asked for is in that card
+        return {"id": shown, "steps": self._reveal_steps(model, shown),
+                "chip": node_id if node_id[2:] in model["inside"] and node_id.startswith("e:") else None}
 
     def search_graph(self, investigation_id: UUID, query: str, noise: bool = False, limit: int = 30,
                      budget: int = GRAPH_NODE_BUDGET, offset: int = 0) -> dict[str, Any]:
@@ -1232,7 +1350,10 @@ class GraphMixin:
         matches = []
         for _, _, node in found[offset:offset + limit]:
             match = self._short(model, node)
-            match["steps"] = [] if node in drawn else self._reveal_steps(model, node)
+            shown = self._shown_as(model, node)
+            if shown != node:
+                match["in"] = shown         # it is in this record's card
+            match["steps"] = [] if shown in drawn else self._reveal_steps(model, shown)
             matches.append(match)
         return {"matches": matches, "total": len(found)}
 
@@ -1356,9 +1477,7 @@ class GraphMixin:
         if node_id.startswith("more:"):
             node_id, _, at = node_id[5:].rpartition(":")
             offset = int(at) if at.isdigit() else offset
-        node_id = model["runs"].get(node_id, node_id)
-        if node_id.startswith("e:") and node_id[2:] in model["alias"]:
-            node_id = model["alias"][node_id[2:]]
+        node_id = self._shown_as(model, model["runs"].get(node_id, node_id))
 
         pinned = view["pinned"]
         groups: dict[str, dict[str, Any]] = {}
@@ -1386,9 +1505,12 @@ class GraphMixin:
             kids = model["children"].get(child, [])
             data["hidden"] = sum(1 for k in kids if k not in pinned)
             data["open"] = not data["hidden"] and bool(kids)
+            # opened lists are lists: a line each, not a card
+            if group or node_id in model["sections"]:
+                data["row"] = True
             nodes.append(data)
             shown.add(child)
-        edges = self._links(model, shown, among=set(model["parent"]))
+        edges = self._links(model, shown, among={n for n in model["parent"] if self._shown_as(model, n) == n})
         if group:
             # in a group, its members hang under it
             edges = [e for e in edges if not (e["source"] == group["owner"] and e["target"] in shown)]

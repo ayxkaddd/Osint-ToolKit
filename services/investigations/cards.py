@@ -1120,10 +1120,24 @@ def read_doxbin(result: Any, method: str, subject: list[str]) -> list[dict[str, 
             for i, row in enumerate(rows) if isinstance(row, dict)]
 
 
+# Files a browser shows as a picture
+PICTURE_EXTS = ("png", "jpg", "jpeg", "gif", "webp", "bmp")
+
+
 def read_manual(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
-    files = [f.get("name") for f in result.get("files") or [] if isinstance(f, dict)]
+    items = [f for f in result.get("files") or [] if isinstance(f, dict) and f.get("stored")]
+    files = [f.get("name") for f in items]
+    # an identifier and nothing else is no record: on the graph it stands for itself
+    typed = [v for values in (result.get("entities") or {}).values() for v in values]
+    if len(typed) == 1 and not items and not any(result.get(k) for k in ("text", "url", "data", "identifier_lines",
+                                                                         "source", "date")):
+        return []
+    # a file of the case: "file:<its stored name>" (the graph gives its address)
+    image = next((f["stored"] for f in items if f["stored"].rsplit(".", 1)[-1] in PICTURE_EXTS), None)
     return [card("document", [""], result.get("title") or "Added by hand", key=None,
-                 subtitle=_text(result.get("source"), 80) or None, url=_text(result.get("url"), 2000) or None,
+                 subtitle=_text(result.get("source"), 80) or None,
+                 url=_text(result.get("url"), 2000) or (f"file:{items[0]['stored']}" if len(items) == 1 else None),
+                 picture=f"file:{image}" if image else None,
                  date=day(result.get("date")), relation="added",
                  facts=facts_from([("Source", result.get("source")), ("Date", result.get("date")),
                                    ("Files", files), ("Text", result.get("text"))]))]

@@ -1,12 +1,13 @@
 """Saved results: the index, triage, moving between cases, and what changed since the last run."""
 import shutil
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID
 
 from services.entities import extract_entities
 from .constants import CHANGES_MAX_PATHS, CHANGES_MAX_VALUES, INDEX_VERSION, MANUAL_SERVICE, SERVICE_RENAMES, TRIAGE_STATUSES
-from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz_atomic
+from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz_atomic, logger
 from .summaries import _leaf_values, _path_label, find_target, summarize
 
 
@@ -113,9 +114,27 @@ class ResultsMixin:
         }
 
     def _write_result(self, investigation_id, record: dict[str, Any]) -> None:
-        """Write a full record and refresh its index entry and entities."""
+        """Write a full record and refresh its index entry, identifiers and cards. Once the
+        record is on disk the result is saved: when one of the files made from it can't be
+        written, the case is marked, and they are all made again by the next save or start."""
         with _STORE_LOCK:
             size = _write_gz_atomic(self._result_file(investigation_id, record["result_id"]), record)
+            marker = self._reindex_marker(investigation_id)
+            try:
+                if marker.exists():
+                    self._reindex(investigation_id)
+                    marker.unlink(missing_ok=True)
+                else:
+                    self._add_to_indexes(investigation_id, record, size)
+            except OSError:
+                logger.exception("Result %s is saved, but not yet its identifiers and cards", record["result_id"])
+                marker.touch()
+
+    def _reindex_marker(self, investigation_id) -> Path:
+        return self._inv_dir(investigation_id) / ".reindex"
+
+    def _add_to_indexes(self, investigation_id, record: dict[str, Any], size: int) -> None:
+        with _STORE_LOCK:
             index = self._load_index(investigation_id)
             index[record["result_id"]] = self._index_entry(record, size)
             self._save_index(investigation_id, index)
@@ -170,6 +189,47 @@ class ResultsMixin:
             return
         investigations = self._load_investigations()
         for inv_id in investigations:
+            self._reindex(inv_id)
+            self._reindex_marker(inv_id).unlink(missing_ok=True)
+            self._touch(inv_id, investigations)
+        version_file.write_text(str(INDEX_VERSION), encoding="utf-8")
+
+    def _finish_missed_saves(self) -> None:
+        """Results whose identifiers and cards were never written: the cases marked by
+        _write_result, and once, the ones from before it left a mark (Windows refused
+        to replace entities.json while it was being read)."""
+        checked = self.results_dir / ".missed_saves_checked"
+        look = not checked.exists()
+        for inv_id in self._load_investigations():
+            marker = self._reindex_marker(inv_id)
+            if marker.exists() or (look and self._has_missed_results(inv_id)):
+                logger.info("Adding the identifiers and cards missing from investigation %s", inv_id)
+                self._reindex(inv_id)
+                self._touch(inv_id)
+                marker.unlink(missing_ok=True)
+        if look:
+            checked.touch()
+
+    def _has_missed_results(self, investigation_id) -> bool:
+        """A result with identifiers that entities.json doesn't have it under."""
+        known = {src.get("result_id") for e in self._load_entities(investigation_id).values()
+                 for src in e.get("sources", [])}
+        folder = self._inv_dir(investigation_id) / "results"
+        for path in folder.glob("*.json.gz") if folder.exists() else []:
+            if path.name.removesuffix(".json.gz") in known:
+                continue
+            record = _read_gz(path)
+            if isinstance(record, dict) and record.get("result_id") and record["result_id"] not in known:
+                found: dict[str, Any] = {}
+                self._apply_record_entities(found, record)
+                if found:
+                    return True
+        return False
+
+    def _reindex(self, inv_id) -> None:
+        """index.json, entities.json (the marks on identifiers kept) and cards.json again
+        from the result files."""
+        with _STORE_LOCK:
             results_dir = self._inv_dir(inv_id) / "results"
             index, records = {}, []
             old_entities = self._load_entities(inv_id)
@@ -188,8 +248,6 @@ class ResultsMixin:
             self._save_entities(inv_id, entities)
             self._save_cards(inv_id, {})
             self._update_cards(inv_id, records)
-            self._touch(inv_id, investigations)
-        version_file.write_text(str(INDEX_VERSION), encoding="utf-8")
 
     def get_investigation_results(self, investigation_id: UUID) -> list[dict[str, Any]]:
         """Result summaries for an investigation, newest first (no result payloads)."""
