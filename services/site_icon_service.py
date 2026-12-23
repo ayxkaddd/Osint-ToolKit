@@ -8,12 +8,17 @@ import io
 import logging
 import os
 import re
+import ssl
 import time
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
-from PIL import Image
+from PIL import Image, ImageChops, ImageOps
+
+from utils.files import replace_file
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +45,19 @@ ICON_DOMAINS = {
     "accounts.samsung.com": "samsung.com",
 }
 
-_pending: dict = {}
+SOURCE_SECONDS = 5            # how long one source gets to answer
+FAILED_RETRY_SECONDS = 600    # before asking again when the sources couldn't be reached
+_downloads = asyncio.Semaphore(12)
+_images = ThreadPoolExecutor(max_workers=1, thread_name_prefix="site-icons")
+
+_pending: dict[str, asyncio.Task] = {}
+_failed: dict[str, float] = {}      # domain -> when its sources couldn't be reached
+
+
+@lru_cache(maxsize=1)
+def _ssl_context() -> ssl.SSLContext:
+    """One for all downloads: making it takes most of the time a client takes to make."""
+    return httpx.create_ssl_context()
 
 
 def domain_from_url(url: Optional[str]) -> Optional[str]:
@@ -85,19 +102,21 @@ def _flood_white(image: "Image.Image") -> "Image.Image":
     so a logo on a white card loses its backdrop but white inside the logo stays."""
     image = image.convert("RGBA")
     w, h = image.size
-    px = image.load()
-    stack = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)]
-    stack += [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
-    seen = set()
+    r, g, b, a = image.split()
+    white = ImageChops.darker(ImageChops.darker(r, g), b).point(lambda v: 255 if v >= NEAR_WHITE else 0)
+    clear = a.point(lambda v: 0 if v else 255)
+    # One byte a pixel, with a border of zeros around, so the fill needs no bounds checks
+    row = w + 2
+    grid = bytearray(ImageOps.expand(ImageChops.lighter(white, clear), 1, fill=0).tobytes())
+    stack = [row + x for x in range(1, w + 1)] + [h * row + x for x in range(1, w + 1)]
+    stack += [y * row + 1 for y in range(1, h + 1)] + [y * row + w for y in range(1, h + 1)]
     while stack:
-        x, y = stack.pop()
-        if (x, y) in seen or not (0 <= x < w and 0 <= y < h):
-            continue
-        seen.add((x, y))
-        r, g, b, a = px[x, y]
-        if a == 0 or (r >= NEAR_WHITE and g >= NEAR_WHITE and b >= NEAR_WHITE):
-            px[x, y] = (r, g, b, 0)
-            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        at = stack.pop()
+        if grid[at] == 255:
+            grid[at] = 1
+            stack += (at + 1, at - 1, at + row, at - row)
+    filled = Image.frombytes("L", (row, h + 2), bytes(grid)).crop((1, 1, w + 1, h + 1))
+    image.putalpha(ImageChops.subtract(a, filled.point(lambda v: 255 if v == 1 else 0)))
     return image
 
 
@@ -116,10 +135,10 @@ def _best_png(candidates: list[bytes]) -> Optional[bytes]:
             return data
         try:
             image = Image.open(io.BytesIO(data))
+            if min(image.size) < 16 or max(image.size) > MAX_SIDE:
+                continue
             image.load()
         except Exception:  # noqa: BLE001 - not a readable raster
-            continue
-        if min(image.size) < 16 or max(image.size) > MAX_SIDE:
             continue
         loaded.append(image.convert("RGBA"))
     if not loaded:
@@ -135,7 +154,7 @@ def _save(domain: str, ext: str, content: bytes) -> str:
     path = os.path.join(ICON_DIR, domain + ext)
     with open(path + ".part", "wb") as f:
         f.write(content)
-    os.replace(path + ".part", path)
+    replace_file(path + ".part", path)
     return path
 
 
@@ -145,53 +164,86 @@ def _mark_missing(domain: str) -> None:
     return None
 
 
+def _store_best(domain: str, candidates: list[bytes]) -> Optional[str]:
+    png = _best_png(candidates)
+    return _save(domain, ".png", png) if png else None
+
+
+async def _ask(client: httpx.AsyncClient, url: str) -> tuple[Optional[httpx.Response], bool]:
+    """(the answer, whether the source failed: unreachable, too slow, or refusing for now)."""
+    try:
+        response = await asyncio.wait_for(client.get(url), SOURCE_SECONDS)
+    except (httpx.HTTPError, asyncio.TimeoutError):
+        return None, True
+    return response, response.status_code == 429 or response.status_code >= 500
+
+
 async def _download(domain: str) -> Optional[str]:
     os.makedirs(ICON_DIR, exist_ok=True)
-    async with httpx.AsyncClient(timeout=8, follow_redirects=True) as client:
+    async with _downloads, httpx.AsyncClient(timeout=SOURCE_SECONDS, follow_redirects=True,
+                                             verify=_ssl_context()) as client:
         # Google decides whether the site has a favicon at all (404 = none; the sharper sources
         # would otherwise cache a generic icon for it) and is one candidate image.
-        google = None
-        try:
-            response = await client.get(GOOGLE.format(domain=domain))
-            if response.status_code == 404:
-                return _mark_missing(domain)
-            google = _usable(response)
-        except httpx.HTTPError:
-            pass
-        # Candidates in preference order (crisp first), then pick the best transparent PNG.
-        candidates = []
-        for source in CRISP:
-            try:
-                data = _usable(await client.get(source.format(domain=domain)))
-            except httpx.HTTPError:
-                continue
-            if data:
-                candidates.append(data)
-        if google:
-            candidates.append(google)
-        png = _best_png(candidates)
-        if png:
-            return _save(domain, ".png", png)
+        google, google_failed = await _ask(client, GOOGLE.format(domain=domain))
+        if google is not None and google.status_code == 404:
+            return _mark_missing(domain)
+        crisp = await asyncio.gather(*(_ask(client, source.format(domain=domain)) for source in CRISP))
+    # Candidates in preference order (crisp first), then pick the best transparent PNG.
+    answers = [response for response, _ in crisp] + [google]
+    candidates = [data for data in (_usable(r) for r in answers if r is not None) if data]
+    # Off the event loop, one at a time: clearing a background is plain Python work, and
+    # every page waits while the loop does it
+    path = await asyncio.get_running_loop().run_in_executor(_images, _store_best, domain, candidates)
+    if path:
+        return path
+    if google_failed or any(failed for _, failed in crisp):
+        _failed[domain] = time.monotonic()      # no connection, say: not the same as having no icon
+        return None
     return _mark_missing(domain)
 
 
-async def get_icon(domain: str) -> Optional[tuple[str, str]]:
-    """(path, media type) of the site's icon, or None if it has none."""
+async def _fetch(domain: str) -> Optional[str]:
+    try:
+        return await _download(domain)
+    except Exception:
+        logger.exception("Icon download failed for %s", domain)
+        _failed[domain] = time.monotonic()
+        return None
+    finally:
+        _pending.pop(domain, None)
+
+
+def _look(domain: str) -> tuple[Optional[str], Optional[asyncio.Task]]:
+    """(the cached icon's path, the download under way if there is no answer yet, started here)."""
     found = domain_from_url(domain)
     if not found:
-        return None
+        return None, None
     domain = ICON_DOMAINS.get(found, found)
     path, missing = _cached(domain)
-    if not path and not missing:
-        task = _pending.get(domain)
-        if task is None:
-            task = _pending[domain] = asyncio.ensure_future(_download(domain))
-            task.add_done_callback(lambda _: _pending.pop(domain, None))
-        try:
-            path = await asyncio.shield(task)
-        except Exception:
-            logger.exception("Icon download failed for %s", domain)
-            return None
-    if not path:
-        return None
-    return path, ICON_TYPES[os.path.splitext(path)[1]]
+    if path or missing:
+        return path, None
+    if domain not in _pending:
+        if time.monotonic() - _failed.get(domain, -FAILED_RETRY_SECONDS) < FAILED_RETRY_SECONDS:
+            return None, None
+        _pending[domain] = asyncio.ensure_future(_fetch(domain))
+    return None, _pending[domain]
+
+
+def _with_type(path: Optional[str]) -> Optional[tuple[str, str]]:
+    return (path, ICON_TYPES[os.path.splitext(path)[1]]) if path else None
+
+
+def icon_now(domain: str) -> tuple[Optional[tuple[str, str]], bool]:
+    """((path, media type) if the icon is cached, whether it is being downloaded). Never waits:
+    a browser opens six connections to the toolkit, and icons that hold them keep every page
+    and lookup waiting."""
+    path, task = _look(domain)
+    return _with_type(path), task is not None
+
+
+async def get_icon(domain: str) -> Optional[tuple[str, str]]:
+    """(path, media type) of the site's icon, or None if it has none; waits for the download."""
+    path, task = _look(domain)
+    if task is not None:
+        path = await asyncio.shield(task)
+    return _with_type(path)

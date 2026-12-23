@@ -105,3 +105,73 @@ def test_samsung_account_hosts_share_brand_icon_despite_cached_missing(tmp_path,
     assert asyncio.run(si.get_icon("accounts.samsung.com")) == icon
     assert asyncio.run(si.get_icon("samsung.com")) == icon
     assert len(calls) == fetched
+
+
+def _white_answer(url):
+    return _white_card_with_mark(48) if "google.com" in url else httpx.Response(404)
+
+
+def test_an_icon_not_cached_yet_never_holds_the_request(tmp_path, monkeypatch):
+    """Six slow icons used every connection a browser opens, and every page waited for them."""
+    monkeypatch.setattr(si, "ICON_DIR", str(tmp_path))
+    _client(monkeypatch, _white_answer)
+
+    async def run():
+        first = si.icon_now("slow-site.com")
+        task = si._pending["slow-site.com"]
+        assert si.icon_now("slow-site.com") == (None, True) and si._pending["slow-site.com"] is task
+        await task
+        return first, si.icon_now("slow-site.com")
+
+    first, later = asyncio.run(run())
+    assert first == (None, True)
+    assert later == ((str(tmp_path / "slow-site.com.png"), "image/png"), False)
+    assert not si._pending
+
+
+def test_images_are_made_off_the_event_loop(tmp_path, monkeypatch):
+    import threading
+    monkeypatch.setattr(si, "ICON_DIR", str(tmp_path))
+    _client(monkeypatch, _white_answer)
+    threads = []
+    real = si._best_png
+    monkeypatch.setattr(si, "_best_png", lambda c: (threads.append(threading.current_thread()), real(c))[1])
+    assert asyncio.run(si.get_icon("threaded-site.com"))
+    assert threads and threads[0] is not threading.main_thread()
+
+
+def test_no_connection_is_not_remembered_as_no_icon(tmp_path, monkeypatch):
+    monkeypatch.setattr(si, "ICON_DIR", str(tmp_path))
+    monkeypatch.setattr(si, "_failed", {})
+
+    online = []
+
+    def handler(url):
+        if not online:
+            raise httpx.ConnectError("offline")
+        return _white_answer(url)
+    calls = _client(monkeypatch, handler)
+    assert asyncio.run(si.get_icon("offline-site.com")) is None
+    assert not list(tmp_path.glob("*.missing"))
+    asked = len(calls)
+    assert si.icon_now("offline-site.com") == (None, False) and len(calls) == asked     # not again at once
+    si._failed["offline-site.com"] -= si.FAILED_RETRY_SECONDS + 1
+    online.append(True)
+    assert asyncio.run(si.get_icon("offline-site.com"))
+
+
+def test_the_icon_routes_say_pending_ready_or_missing(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from routes import oi_routes
+    (tmp_path / "here.com.png").write_bytes(_png(16, (0, 0, 0, 0)).content)
+    monkeypatch.setattr(si, "ICON_DIR", str(tmp_path))
+    monkeypatch.setattr(si, "icon_now", lambda d, real=si.icon_now: (None, True) if d == "coming.com" else real(d))
+    app = FastAPI()
+    app.include_router(oi_routes.router)
+    client = TestClient(app)
+    assert client.get("/api/oi/icons", params={"domains": "here.com,coming.com,not a domain"}).json() == {
+        "here.com": "ready", "coming.com": "pending", "not a domain": "missing"}
+    waiting = client.get("/api/oi/icon/coming.com")
+    assert waiting.status_code == 404 and waiting.headers["cache-control"] == "no-store"
+    assert client.get("/api/oi/icon/here.com").headers["content-type"] == "image/png"
