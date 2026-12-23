@@ -269,7 +269,12 @@ export const framing = {
         window.openContextMenu(
             button,
             [
-                { label: 'Add a node (N)', icon: 'fa-plus', onClick: () => this.nodeDialog({}) },
+                { label: 'Add: type anything (T)', icon: 'fa-plus', onClick: () => setTimeout(() => this.openAdd()) },
+                {
+                    label: 'Add with a note, a link, a picture (N)',
+                    icon: 'fa-pencil',
+                    onClick: () => this.nodeDialog({}),
+                },
                 { label: 'Link two nodes (L)', icon: 'fa-bezier-curve', onClick: () => this.startLink() },
                 { divider: true },
                 { label: 'Nodes on screen…', icon: 'fa-list', onClick: () => this.nodeList() },

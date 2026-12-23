@@ -76,6 +76,8 @@ export const leading = {
     lookUp(node, anchor = null) {
         const chip = this.leadChipOn(node);
         if (chip) return this.lookUpChip(node, chip);
+        // typed by the analyst: in the case first, so what the lookup finds hangs under it
+        if (node?.data('kind') === 'manual' && this.canAddToCase(node.id())) return this.lookUpTyped(node);
         if (node?.data('kind') !== 'identifier') {
             window.showTemporaryNotification?.('Select an identifier to look it up', 'info');
             return;
@@ -88,6 +90,19 @@ export const leading = {
                   })
                 : this.pivotFrom(node)
         );
+    },
+
+    async lookUpTyped(node) {
+        const own = this.state.data.manual_nodes.find((n) => n.id === node.id());
+        let id;
+        try {
+            id = await this.addToInvestigation(own, { ...node.position() }, own.id);
+        } catch (error) {
+            window.showTemporaryNotification?.(error.message, 'error');
+            return;
+        }
+        const added = this.cy.getElementById(id);
+        if (added.length) this.lookUp(added);
     },
 
     // The lead G went to, when it is on this record's card

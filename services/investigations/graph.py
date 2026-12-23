@@ -452,6 +452,9 @@ class GraphMixin:
                 for field in ("subtitle", "site", "url", "picture", "category", "date"):
                     if found.get(field) and not card.get(field):
                         card[field] = found[field]
+                        # a file added by hand (read_manual), served by this case
+                        if field in ("url", "picture") and str(found[field]).startswith("file:"):
+                            card[field] = f"/api/investigations/{here}/files/{found[field][5:]}"
                 seen = {(label, value) for label, value in card["facts"]}
                 card["facts"] += [f for f in found.get("facts") or [] if (f[0], f[1]) not in seen][:max(0, 40 - len(card["facts"]))]
                 card["flags"] += [f for f in found.get("flags") or [] if f not in card["flags"]]
@@ -495,6 +498,15 @@ class GraphMixin:
         via: dict[str, str] = {}                 # identifier node -> the lookup that found it (no card did)
 
         origins: dict[str, str] = {}
+        # something added by hand is one node, not a lookup with a node under it: its record, or
+        # the identifier when that is all it is (not the domain read from an email or a link)
+        for card_id in order:
+            for lookup_id in cards[card_id]["lookups"]:
+                if lookups[lookup_id]["service"] == MANUAL_SERVICE:
+                    origins.setdefault(lookup_id, card_id)
+        for lookup_id, lookup in lookups.items():
+            if lookup["service"] == MANUAL_SERVICE and lookup["found"] and lookup_id not in origins:
+                origins[lookup_id] = node_of(min(lookup["found"], key=lambda k: k.startswith(("domain:", "ip:"))))
 
         def origin(lookup_id: str) -> str:
             """Where what a lookup found hangs: what it looked up, or, for a lookup that looked
@@ -985,6 +997,9 @@ class GraphMixin:
         # found by two lookups, sharing a fact with another record, or holding what another holds
         node["linked"] = node["found_by"] > 1 or node["shares"] > 0 or any(
             len(model["entities"][k]["cards"]) > 1 for k in card["exposed"])
+        # results of its own that can be deleted from here (a follow-up goes with its result)
+        if card["kind"] == "document" and all(r["service"] == MANUAL_SERVICE and not r["child_id"] for r in card["runs"]):
+            node["by_hand"] = True
         if full:
             node["runs"] = sorted(card["runs"], key=lambda r: r["timestamp"] or "", reverse=True)
             node["traits"] = [{"kind": kind, "shown": shown, "id": f"f:{kind}:{ident}",

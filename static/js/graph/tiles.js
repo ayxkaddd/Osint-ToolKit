@@ -165,7 +165,9 @@ export function tileOf(d) {
 
     const title = titleOf(d);
     const face = d.picture && !['group', 'lookup', 'pending', 'fact'].includes(d.kind);
-    const photo = !face ? 0 : card ? 80 : d.type === 'image' ? 0 : 40;
+    // a picture that is the thing itself (added by hand) is as wide as the card
+    const large = face && (d.kind === 'manual' ? d.type === 'image' : d.card === 'document');
+    const photo = !face || large ? 0 : card ? 80 : 40;
     const thumbs = d.kind === 'group' ? (d.pictures || []).slice(0, 3) : [];
     const size = card || d.kind === 'group' ? 14 : 13;
     // as wide as it needs, up to a card's width
@@ -202,7 +204,7 @@ export function tileOf(d) {
     if (says) text(right - textWidth(says, 10.5), y + 7, says, 10.5, next ? AMBER : INK.label);
     y += 19;
 
-    if (d.kind === 'manual' && d.type === 'image' && d.picture) {
+    if (large) {
         parts.push({ t: 'picture', x: PAD, y, w: w - PAD * 2, h: 150, r: 6, url: d.picture, name });
         y += 158;
     }

@@ -625,8 +625,9 @@ def test_an_identifier_hangs_under_the_record_that_holds_it(client, investigatio
     document = next(n for n in nodes.values() if n["kind"] == "card" and n["card"] == "document")
     assert phone["home"] == document["id"] and phone["found_by"] == 2
     assert edges[("e:domain:home.test", "e:phone:+14155550123")]["cross"] is True
-    # a lookup that looked up no identifier is where its card starts
-    assert document["home"].startswith("r:") and nodes[document["home"]]["root"] is True
+    # something added by hand is one node: its record, with no lookup over it
+    assert document["home"] is None and document["root"] is True
+    assert not any(n["kind"] == "lookup" for n in nodes.values())
     assert nodes["e:domain:home.test"]["home"] is None      # typed, found by nothing
 
 
@@ -984,3 +985,59 @@ def test_places_of_an_older_layout_are_kept_with_the_view(client, investigation)
     old = {"version": 5, "positions": {f"e:username:{name}": [288, 64]}, "pinned": [f"e:username:{name}"]}
     _change_view(client, investigation, version=6, old_places=old)
     assert client.get(f"/api/investigations/{investigation}/graph/state").json()["old_places"] == old
+
+
+def _add(client, inv, files=None, **data):
+    response = client.post(f"/api/investigations/{inv}/manual", data={"title": "x", **data}, files=files or [])
+    assert response.status_code == 201, response.text
+    return response.json()["result_id"]
+
+
+def test_an_identifier_added_by_hand_is_itself_and_nothing_else(client, investigation):
+    rid = _add(client, investigation, title="Email added in the graph", identifiers="hand@solo.test")
+    _, nodes, _ = _graph(client, investigation)
+    assert {n["kind"] for n in nodes.values()} == {"identifier"}
+    assert nodes["e:email:hand@solo.test"]["root"] is True
+    # with a note it is a record that holds it; a link drawn to the lookup goes to it
+    note = _add(client, investigation, title="Seen", identifiers="hand2@solo.test", text="met at the bar")
+    client.put(f"/api/investigations/{investigation}/graph/state", json={
+        "manual_nodes": [{"id": M1, "type": "person", "label": "Jo"}],
+        "manual_edges": [{"id": "l:" + c * 32, "source": M1, "target": f"r:{r}"} for c, r in (("a", rid), ("b", note))]})
+    data, nodes, _ = _graph(client, investigation)
+    assert [e["target"] for e in data["state"]["manual_edges"]] == ["e:email:hand@solo.test", f"c:document:{note}::0"]
+    assert nodes[f"c:document:{note}::0"]["by_hand"] is True
+
+
+def test_the_type_the_analyst_picked_is_kept(client, investigation):
+    # "@..." is read as a Telegram username first
+    _add(client, investigation, identifiers="@picked_one", type="username")
+    assert set(_graph(client, investigation)[1]) == {"e:username:picked_one"}
+    # what isn't one of that type says so
+    response = client.post(f"/api/investigations/{investigation}/manual",
+                           data={"title": "x", "identifiers": "not an email", "type": "email"})
+    assert response.status_code == 400 and response.json()["detail"] == '"not an email" is not a valid email'
+
+
+def test_a_file_dropped_on_the_graph_is_a_card_with_its_picture(client, investigation):
+    from conftest import png
+    photo = _add(client, investigation, title="me.PNG", files=[("files", ("me.PNG", png((30, 20)), "image/png"))])
+    text = _add(client, investigation, title="list.txt",
+                files=[("files", ("list.txt", b"write to infile@drop.test", "text/plain"))])
+    _, nodes, _ = _graph(client, investigation)
+    # (the id the graph gives a dropped file its place by, add.js)
+    card = nodes[f"c:document:{photo}::0"]
+    assert card["title"] == "me.PNG" and card["root"] is True and card["by_hand"] is True and card["facts"] == []
+    assert card["picture"] == card["url"] and card["picture"].startswith(f"/api/investigations/{investigation}/files/")
+    assert client.get(card["picture"]).headers["content-type"] == "image/png"
+    listed = nodes[f"c:document:{text}::0"]
+    assert listed["picture"] is None and client.get(listed["url"]).content == b"write to infile@drop.test"
+    held = [c["value"] for c in listed["chips"]] + [n["value"] for n in nodes.values() if n["kind"] == "identifier"]
+    assert "infile@drop.test" in held
+
+
+def test_a_follow_up_added_by_hand_is_not_deleted_from_the_graph(client, investigation):
+    """Deleting it there would delete the whole result it is under."""
+    rid = _save(investigation, "whois", "lookup_whois", {"domain": "under.test"}, {"registrar": "Reg"})
+    _add(client, investigation, title="Note", text="looked at it", parent_result_id=rid)
+    documents = [n for n in _graph(client, investigation)[1].values() if n.get("card") == "document"]
+    assert len(documents) == 1 and "by_hand" not in documents[0]

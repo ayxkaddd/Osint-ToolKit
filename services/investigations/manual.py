@@ -8,7 +8,7 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from services.entities import (ENTITY_TYPES, Entity, detect, extract_entities,
-                               make_entity)
+                               make_entity, type_label)
 from services.events import parse_date
 from .constants import MANUAL_FILES_MAX, MANUAL_FILE_MAX_UPLOAD, MANUAL_FILE_NAME, MANUAL_FILE_TEXT_MAX, MANUAL_SERVICE, MANUAL_TEXT_EXTS, MANUAL_TEXT_MAX
 from .storage import _STORE_LOCK, _read_json
@@ -89,9 +89,11 @@ class ManualResultsMixin:
         identifiers: str = "",
         files: Optional[list[tuple[str, bytes]]] = None,
         parent_result_id: Optional[str] = None,
+        type: str = "",
     ) -> dict[str, Any]:
         """Save something found outside the toolkit (a screenshot, a page, a bot's answer)
-        as a result. Returns {"result_id", "skipped": identifier lines not recognised}."""
+        as a result. ``type``: what the identifiers are, when the analyst said so (else each
+        is recognised). Returns {"result_id", "skipped": identifier lines not recognised}."""
         title = (title or "").strip()[:200]
         if not title:
             raise ValueError("Give it a title")
@@ -117,7 +119,7 @@ class ManualResultsMixin:
             line = line.strip()
             if not line:
                 continue
-            found = detect(line)
+            found = [e for e in [make_entity(type, line, typed=True)] if e] if type else detect(line)
             if not found or found[0].type == "text":
                 no_code: list[str] = []
                 if extract_entities({"kind": "manual", "text": line}, MANUAL_SERVICE, no_code) or no_code:
@@ -127,6 +129,8 @@ class ManualResultsMixin:
                 values = entities.setdefault(found[0].type, [])
                 if found[0].value not in values:
                     values.append(found[0].value)
+            elif type:
+                raise ValueError(f'"{line[:80]}" is not a valid {type_label(type).lower()}')
             else:
                 skipped.append(line)
 

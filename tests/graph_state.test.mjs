@@ -336,3 +336,122 @@ test('a click on a card lands on the chip or the badge under it', async () => {
         cy.destroy();
     }
 });
+
+test('typed text is read as what it most likely is', async () => {
+    globalThis.window ??= {};
+    const { readings } = await import('../static/js/graph/add.js');
+    const found = (...candidates) => ({
+        candidates: candidates.map(([type, value]) => ({ type, value, key: `${type}:${value}` })),
+    });
+    const first = (text, answer) => readings(text, answer)[0];
+    assert.equal(first('a@b.test', found(['email', 'a@b.test'])).type, 'email');
+    assert.equal(first('John Smith', found(['name', 'John Smith'], ['text', 'John Smith'])).type, 'name');
+    assert.equal(first('2024-05-01', found(['username', '2024-05-01'])).type, 'event');
+    assert.equal(first('Lviv, Ukraine', found(['text', 'Lviv, Ukraine'])).type, 'location');
+    assert.equal(first('met him at the bar on Friday', found(['text', 'x'])).type, 'note');
+    // no country code: the numbers it could be are offered, with the country
+    const phone = first('067 123 45 67', {
+        candidates: [{ type: 'text', value: '067 123 45 67' }],
+        suggestions: [{ type: 'phone', value: '+380671234567', display: '+380 67 123 4567', country: 'Ukraine' }],
+    });
+    assert.deepEqual([phone.type, phone.value, phone.country], ['phone', '+380671234567', 'Ukraine']);
+    // every type of one's own can be picked, once each, also when the server didn't answer
+    for (const all of [readings('jdoe', found(['username', 'jdoe'])), readings('jdoe', null)]) {
+        const own = all.filter((r) => r.own).map((r) => r.type);
+        assert.deepEqual([...own].sort(), ['event', 'location', 'note', 'organisation', 'person']);
+    }
+    assert.deepEqual(readings('  ', null), []);
+});
+
+// The T box with only what its code touches
+async function addBox(cy, matches = []) {
+    globalThis.window ??= {};
+    Object.assign(window, {
+        ENTITY_LABELS: { email: 'Email' },
+        faIcon: (n) => n,
+        escapeHtml: String,
+        escapeAttr: String,
+    });
+    const { GraphView } = await import('../static/js/graph/view.js');
+    const shown = new Set(['hidden']);
+    const graph = Object.assign(Object.create(GraphView.prototype), {
+        cy,
+        state: new SavedView('case'),
+        history: { push() {} },
+        addBox: {
+            classList: { contains: (c) => shown.has(c), add: (c) => shown.add(c), remove: (c) => shown.delete(c) },
+        },
+        addInput: { value: '' },
+        addList: { querySelector: () => null },
+        root: { focus() {} },
+        api: async () => ({ matches }),
+        snapToGrid: (at) => at,
+        added: [],
+        went: [],
+    });
+    graph.addManualNode = (node, at) => graph.added.push({ ...node, at });
+    graph.revealNode = (id) => graph.went.push(id);
+    graph.type = (text) => {
+        shown.delete('hidden');
+        Object.assign(graph, { addAt: { x: 100, y: 50 }, addPick: 0, addPicked: false });
+        graph.addInput.value = text;
+        graph.readTyped();
+    };
+    return graph;
+}
+
+test('Enter waits for what was typed to be recognised, and adds one node there', async (t) => {
+    const cy = cyFactory({ headless: true });
+    const answer = { candidates: [{ type: 'email', value: 'a@b.test', key: 'email:a@b.test' }] };
+    t.mock.method(globalThis, 'fetch', async () => {
+        await new Promise((done) => setTimeout(done, 30));
+        return Response.json(answer);
+    });
+    const graph = await addBox(cy);
+    graph.type('a@b.test');
+    await graph.addTyped(); // at once, before the box has asked
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.deepEqual(
+        graph.added.map(({ type, label, at }) => ({ type, label, at })),
+        [{ type: 'email', label: 'a@b.test', at: { x: 100, y: 50 } }]
+    );
+    assert.match(graph.added[0].id, /^m:[0-9a-f]{32}$/);
+    assert.ok(graph.addBox.classList.contains('hidden'));
+    // closed before the answer: nothing is added
+    graph.type('a@b.test x');
+    const adding = graph.addTyped();
+    graph.closeAdd();
+    await adding;
+    assert.equal(graph.added.length, 1);
+    // longer than a label holds: the whole of it is the note
+    graph.type('word '.repeat(100));
+    await graph.addTyped();
+    assert.ok([...graph.added[1].label].length <= 200 && graph.added[1].note.length > 400);
+    cy.destroy();
+});
+
+test('an identifier the case has already is gone to, not added again', async (t) => {
+    const cy = cyFactory({ headless: true });
+    t.mock.method(globalThis, 'fetch', async () =>
+        Response.json({ candidates: [{ type: 'email', value: 'a@b.test', key: 'email:a@b.test' }] })
+    );
+    const graph = await addBox(cy, [{ id: 'e:email:a@b.test', in: 'c:1' }]);
+    graph.type('a@b.test');
+    await graph.addTyped();
+    assert.deepEqual([graph.added, graph.went], [[], ['e:email:a@b.test']]);
+    cy.destroy();
+});
+
+test('what is added never lands on a card, and several files land beside each other', async () => {
+    const data = { id: 'c:1', kind: 'card', w: 272, h: 200 };
+    const cy = cyFactory({ headless: true, elements: [{ data, position: { x: 0, y: 0 } }] });
+    const graph = await addBox(cy);
+    const size = { w: 288, h: 240 };
+    const spots = [];
+    for (let i = 0; i < 6; i++) spots.push(graph.freeSpot({ x: 10, y: 10 }, size, spots));
+    const around = (p, { w, h }) => ({ x1: p.x - w / 2, x2: p.x + w / 2, y1: p.y - h / 2, y2: p.y + h / 2 });
+    const boxes = [around({ x: 0, y: 0 }, data), ...spots.map((p) => around(p, size))];
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b))));
+    assert.deepEqual(graph.freeSpot({ x: 2000, y: 0 }), { x: 2000, y: 0 });
+    cy.destroy();
+});

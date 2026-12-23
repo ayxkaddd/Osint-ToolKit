@@ -87,7 +87,7 @@ export const acting = {
                 class="h-7 min-w-7 px-1.5 inline-flex items-center justify-center gap-1 rounded-md text-xs ${on ? 'bg-purple-900/60 text-purple-200' : 'text-gray-300 hover:text-white hover:bg-gray-800'}"><i class="${faIcon(attr(icon))} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${text ? esc(text) : ''}</button>`;
         const divider = '<span class="w-px h-4 bg-gray-800 mx-0.5"></span>';
         const parts = [];
-        if (d.kind === 'identifier')
+        if (d.kind === 'identifier' || (d.kind === 'manual' && this.canAddToCase(d.id)))
             parts.push(button('lookUp', 'search', 'Look it up with a module (Enter)', { text: 'Look up' }));
         if (d.kind === 'card' && d.url && window.safeUrl(d.url))
             parts.push(button('openPage', 'external-link', 'Open the page', { text: 'Open' }));

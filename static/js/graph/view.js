@@ -2,6 +2,7 @@
 // was looked up, the cards (accounts, breaches...) found for it and what each exposed;
 // groups opening on click, a node's panel on click, and the summary (summary.js).
 // Editing (hide, remove, add, link, undo) is in edit.js; the saved view in state.js.
+import { adding } from './add.js';
 import { CARD_KINDS, FACT_KINDS, FLAG_NAMES, MANUAL_TYPES, OFF, cardColor, stylesheet, typeColor } from './style.js';
 import { faIcon } from '../lib/icons.js';
 import { box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
@@ -121,6 +122,15 @@ export class GraphView {
                 </div>
                 <div data-search-more class="max-h-64 overflow-y-auto custom-scrollbar border-t border-gray-800 empty:border-0"></div>
             </div>
+            <div class="graph-add hidden absolute z-30 w-80 bg-gray-900 border border-gray-700 rounded-lg shadow-lg shadow-black/40 text-sm overflow-hidden">
+                <textarea rows="1" maxlength="5000" autocomplete="off" spellcheck="false" aria-label="What to add" placeholder="Email, @user, name, address, note…" class="w-full bg-transparent px-3 py-2.5 text-white placeholder-gray-500 resize-none focus:outline-none"></textarea>
+                <div data-add-list role="listbox" aria-label="What it is" class="max-h-56 overflow-y-auto custom-scrollbar border-t border-gray-800 empty:border-0"></div>
+                <div class="flex items-center justify-between px-3 py-1.5 border-t border-gray-800 text-[11px] text-gray-500">
+                    <span>Enter to add · ↑ ↓ to change the type</span>
+                    <button type="button" data-add-details class="text-gray-400 hover:text-white">More…</button>
+                </div>
+            </div>
+            <div class="graph-drop hidden absolute inset-2 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-purple-500 pointer-events-none text-sm text-white"><span class="bg-gray-900 border border-gray-800 rounded-md px-3 py-2">Drop to add it to the investigation</span></div>
             <div class="graph-filters hidden absolute top-14 left-3 z-20 w-80 max-h-[70%] overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm"></div>
             <div class="graph-legend absolute bottom-10 left-3 z-10 w-52 bg-gray-900/95 border border-gray-800 rounded-lg text-[11px] text-gray-300">
                 <button type="button" data-legend-toggle class="w-full flex items-center justify-between px-3 py-1.5 text-gray-400 hover:text-white">Legend<i class="fas fa-sort w-3.5 text-[12px] text-center" aria-hidden="true"></i></button>
@@ -144,6 +154,7 @@ export class GraphView {
         this.buildSummary();
         this.buildLanes();
         this.buildActions();
+        this.buildAdding();
         this.root.querySelectorAll('.graph-toolbar button, .graph-toolbar a').forEach((el) => {
             el.className =
                 'h-8 min-w-8 px-1.5 inline-flex items-center justify-center gap-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
@@ -260,7 +271,9 @@ export class GraphView {
         this.closePanel();
         this.state.load(graph.state);
         if (!graph.nodes.length && !this.state.data.manual_nodes.length) {
-            this.show('Nothing to draw yet: run a lookup while this investigation is selected, or add a node (N).');
+            this.show(
+                'Nothing to draw yet: run a lookup while this investigation is selected, or press T and type; files can be dropped here.'
+            );
             this.updateToolbar();
             return;
         }
@@ -589,6 +602,7 @@ export class GraphView {
             const badged = this.badgeAt(e.position);
             if (badged) this.toggle(badged, { record: true });
             else if (e.target === cy) this.closePanel();
+            this.closeAdd();
         });
         cy.on('mouseover', 'node', (e) => this.hover(e.target, e.renderedPosition));
         cy.on('mouseout', 'node', () => this.unhover());
@@ -1822,3 +1836,4 @@ Object.assign(GraphView.prototype, laning);
 Object.assign(GraphView.prototype, leading);
 Object.assign(GraphView.prototype, acting);
 Object.assign(GraphView.prototype, painting);
+Object.assign(GraphView.prototype, adding);
