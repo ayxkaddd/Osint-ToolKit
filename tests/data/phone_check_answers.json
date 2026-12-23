@@ -319,5 +319,63 @@
    }
   ],
   "_provenance": "Live reserved-number negative; positive is synthetic from the current native phonenumber_identifier response schema, not a live phone account."
+ },
+ "mewe": {
+  "registered": [
+   200,
+   {
+    "exists": true,
+    "otpPreferred": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "exists": false
+   }
+  ]
+ },
+ "allen_phone": {
+  "registered": [
+   200,
+   {
+    "status": 200,
+    "reason": "OK",
+    "data": {
+     "identities": [
+      {
+       "identity_type": "PHONE",
+       "identity_value": "12****7890"
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": 200,
+    "reason": "Invalid phone. Please try again.",
+    "data": null
+   }
+  ],
+  "_provenance": "Recorded with filler digits (1234567890, 5550100123), not valid +91 numbers."
+ },
+ "jiomeet_phone": {
+  "registered": [
+   200,
+   {
+    "isOTT": true
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "customCode": 404,
+    "message": "USERNOTFOUND",
+    "errors": "User doesn't exist. Please signup"
+   }
+  ],
+  "_provenance": "Recorded with filler digits (1234567890, 5550100123), not valid +91 numbers."
  }
 }

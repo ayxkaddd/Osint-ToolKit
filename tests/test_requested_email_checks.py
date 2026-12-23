@@ -336,6 +336,7 @@ VTEX_STORES = {
     "easycl_email": "easycl.vtexcommercestable.com.br",
     "estilos_email": "www.estilos.com.pe",
     "gandhi_email": "www.gandhi.com.mx",
+    "levi_co": "www.levi.com.co",
     "promart_email": "www.promart.pe",
     "vollo_email": "www.vollo.com.br",
 }

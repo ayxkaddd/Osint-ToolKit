@@ -2526,6 +2526,26 @@ async def google(email: str, http: BrowserClient) -> Answer:
     return Answer(NOT_REGISTERED)
 
 
+YAHOO_DOMAINS = {"yahoo.com": mailbox_service.check_yahoo, "aol.com": mailbox_service.check_aol}
+
+
+async def yahoo(email: str, http: BrowserClient) -> Answer:
+    """Email finder's question (is this ID free at the sign-up?), for Yahoo's and AOL's own addresses.
+
+    Their sign-in can't be asked instead: it answers the same for every outside address and every
+    phone number, and the page it goes on to may message the account's owner."""
+    local, _, domain = email.strip().lower().rpartition("@")
+    ask = YAHOO_DOMAINS.get(domain)
+    if not ask:
+        return Answer(SKIPPED, "Only for addresses at " + ", ".join(YAHOO_DOMAINS))
+    [result] = await ask(local, http)
+    if result.status == mailbox_service.FOUND:
+        return Answer(REGISTERED)
+    if result.status == mailbox_service.NOT_FOUND:
+        return Answer(NOT_REGISTERED)
+    return Answer(SKIPPED if result.status == mailbox_service.SKIPPED else ERROR, result.reason)
+
+
 # Upwork's sign-up page checks whether an address is already taken with its own GraphQL
 # `{ email(email){ availability } }` (the call the form makes as you type) - login-less, no
 # reCAPTCHA (that's only on the final submit). The site sits behind Cloudflare, so it goes
@@ -2852,6 +2872,9 @@ CODE_CHECKS = [
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
+    Check("yahoo", "Yahoo / AOL", "yahoo.com", "email", "signup", yahoo, steps=True, self_test=False,
+          returns="Registered or not",
+          note="Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check"),
     Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
           returns="Registered or not, Gaia ID",
           needs="The GHunt session, once allowed in Email finder",

@@ -127,7 +127,19 @@
   "registered": [
    200,
    {
-    "reason": "OK"
+    "reason": "OK",
+    "data": {
+     "identities": [
+      {
+       "identity_type": "EMAIL",
+       "identity_value": "te***t@gmail.com"
+      },
+      {
+       "identity_type": "PHONE",
+       "identity_value": "98****0000"
+      }
+     ]
+    }
    }
   ],
   "not_registered": [
@@ -24544,6 +24556,77 @@
      }
     }
    ]
+  ]
+ },
+ "jumbo_cl": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "levi_co": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-23."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "anydo": {
+  "registered": [
+   200,
+   {
+    "user_exists": true,
+    "use_captcha": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "user_exists": false,
+    "use_captcha": true
+   }
+  ]
+ },
+ "rappi": {
+  "registered": [
+   200,
+   {
+    "exists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "exists": false
+   }
   ]
  }
 }

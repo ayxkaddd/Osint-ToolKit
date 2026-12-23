@@ -4263,3 +4263,51 @@ checks:
     registered: {json: data.status, in: [VERIFIED_MOBILE, UNVERIFIED_MOBILE]}
     not_registered: {json: data.status, equals: UNREGISTERED_MOBILE}
     details: {Status: data.status}
+  # MeWe's sign-in asks whether the number has an account; the code is a later call
+  # (validation/phone/login/send) that is never made. checkPhone, tried before, says ok to every number
+  - id: mewe
+    name: MeWe
+    site: mewe.com
+    category: social
+    method: signin
+    request:
+      method: POST
+      url: https://mewe.com/api/v2/auth/check/user/phone
+      json: {countryCode: "+{cc}", phone: "{nsn}"}
+      headers: {Accept: application/json, Origin: "https://mewe.com", Referer: "https://mewe.com/login"}
+    registered: {status: 200, json: exists, equals: true}
+    not_registered: {status: 200, json: exists, equals: false}
+    known: ["+12015550123"]
+  # ALLEN's identifier step (the email check's call): the identities of the account, masked by ALLEN
+  - id: allen_phone
+    name: ALLEN
+    site: allen.in
+    category: learning
+    method: signin
+    countries: [IN]
+    self_test: false
+    request:
+      url: https://api.allen-live.in/api/v1/user/identities/{nsn}
+      query: {communicable: "true", identity_type: PHONE}
+      headers: {Accept: application/json, Origin: "https://allen.in", Referer: "https://allen.in/"}
+    registered: {status: 200, all: [{json: reason, equals: OK}, {json: data.identities, exists: true}]}
+    not_registered: {status: 200, json: reason, contains: Invalid phone}
+    details:
+      Email (masked): data.identities[identity_type=EMAIL].identity_value
+    note: ALLEN refuses some connections (403); the proxy pool gets through
+  # JioMeet's isOTTUser step with an Indian mobile (the email check's call); its page sends the code
+  # with a separate call afterwards, never made
+  - id: jiomeet_phone
+    name: JioMeet
+    site: jiomeetpro.jio.com
+    category: work
+    method: signin
+    countries: [IN]
+    self_test: false
+    request:
+      method: POST
+      url: https://jiomeetpro.jio.com/api/isottuser
+      json: {phoneNo: "{nsn}"}
+      headers: {Accept: application/json, Origin: "https://jiomeetpro.jio.com", Referer: "https://jiomeetpro.jio.com/login"}
+    registered: {status: 200, json: isOTT, in: [true, false]}
+    not_registered: {status: 404, json: message, equals: USERNOTFOUND}

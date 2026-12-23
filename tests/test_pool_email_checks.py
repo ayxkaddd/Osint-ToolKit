@@ -1,4 +1,5 @@
 """The checks added 2026-12-23: what their pages hand out, and what a found account shows."""
+import asyncio
 import json
 from pathlib import Path
 
@@ -6,6 +7,7 @@ import pytest
 
 from services import email_accounts
 from services.email_accounts import _detail
+from services.mailbox_service import MailboxResult
 
 ANSWERS = json.loads((Path(__file__).parent / "data" / "email_check_answers.json").read_text(encoding="utf-8"))
 
@@ -37,3 +39,27 @@ def test_sign_in_methods_are_in_words():
         "Signs in with": ["email", "password", "email link"], "Marketing emails": True}
     assert _details("nytimes", {"data": {"further_action": "show-new-regilite"}}) == {
         "Signs in with": ["email only (no password set)"]}
+
+
+def test_allen_shows_the_accounts_masked_phone():
+    assert _details("allen", ANSWERS["allen"]["registered"][1]) == {"Phone (masked)": "98****0000"}
+    assert _details("allen", {"reason": "OK", "data": {"identities": [{"identity_type": "EMAIL"}]}}) == {}
+
+
+@pytest.mark.parametrize("email,status,expected", [
+    ("Jane@yahoo.com", "found", email_accounts.REGISTERED),
+    ("jane@aol.com", "not_found", email_accounts.NOT_REGISTERED),
+    ("j@yahoo.com", "skipped", email_accounts.SKIPPED),
+    ("jane@gmail.com", None, email_accounts.SKIPPED),
+])
+def test_yahoo_asks_only_about_its_own_addresses(monkeypatch, email, status, expected):
+    asked = []
+
+    def finder(domain):
+        async def ask(local, http):
+            asked.append(f"{local}@{domain}")
+            return [MailboxResult("Yahoo", asked[-1], status)]
+        return ask
+    monkeypatch.setattr(email_accounts, "YAHOO_DOMAINS", {d: finder(d) for d in ("yahoo.com", "aol.com")})
+    assert asyncio.run(email_accounts.yahoo(email, None)).status == expected
+    assert asked == ([email.lower()] if status else [])

@@ -386,6 +386,8 @@ checks:
   - {id: cantao_email, name: Cantao, site: cantao.com.br, category: shopping, vtex: www.cantao.com.br, direct: true, known: [teste@teste.com]}
   - {id: casatema_email, name: CasaTema, site: casatema.com.br, category: shopping, vtex: www.casatema.com.br, direct: true, known: [teste@teste.com]}
   - {id: jumbo_email, name: Jumbo, site: jumbo.com.ar, category: shopping, vtex: www.jumbo.com.ar, direct: true, known: [test@test.com]}
+  # jumbo.cl's own shop is a Next.js front; its checkout is this VTEX account (its pages load jumbocl.vtexassets.com)
+  - {id: jumbo_cl, name: Jumbo Chile, site: jumbo.cl, category: shopping, vtex: jumbocl.vtexcommercestable.com.br, direct: true, known: [test@gmail.com]}
   - {id: panamericana_email, name: Panamericana, site: panamericana.com.co, category: shopping, vtex: www.panamericana.com.co, direct: true, known: [test@test.com]}
   - {id: pepeganga_email, name: Pepe Ganga, site: pepeganga.com, category: shopping, vtex: www.pepeganga.com, direct: true, known: [test@test.com]}
   - {id: tennis_email, name: Tennis, site: tennis.com.co, category: shopping, vtex: www.tennis.com.co, direct: true, known: [test@test.com]}
@@ -8181,6 +8183,8 @@ checks:
     not_registered:
       json: reason
       contains: Invalid email
+    details:
+      Phone (masked): data.identities[identity_type=PHONE].identity_value
     known:
     - test@gmail.com
   - id: aslbloom
@@ -10554,4 +10558,44 @@ checks:
     known: [test@gmail.com]
     cannot_create: UserCheckEmail only reports whether the address is in use; sign-up and the login code are separate calls never made.
     note: The app's pre-login "is this email in use?" check (Sygic Family Locator)
-
+  # Levi's Colombia (VTEX account lsco): the checkout's profile step. No throwaway has bought there, so
+  # the positive is VTEX's own contract, as for the other stores without one
+  - id: levi_co
+    name: Levi's Colombia
+    site: levi.com.co
+    category: shopping
+    vtex: www.levi.com.co
+    direct: true
+    self_test: false
+  # Any.do's older identifier step (the web app now asks check_email_v2, which wants a CAPTCHA). It only
+  # answers user_exists; use_captcha is about the sign-up that would follow
+  - id: anydo
+    name: Any.do
+    site: any.do
+    category: work
+    method: signin
+    request:
+      method: POST
+      url: https://sm-prod4.any.do/check_email
+      json: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://app.any.do", Referer: "https://app.any.do/"}
+    registered: {status: 200, json: user_exists, equals: true}
+    not_registered: {status: 200, json: user_exists, equals: false}
+    known: [test@gmail.com]
+    note: The identifier step only. Login, sign-up and the password e-mail are separate calls that are never made
+  # Rappi's "sign in with email" asks check-email first; the next call (login/email/application_user)
+  # starts the sign-in with a code and is never made. One account for every Rappi country
+  - id: rappi
+    name: Rappi
+    site: rappi.com
+    category: food
+    method: signin
+    request:
+      method: POST
+      url: https://services.mxgrability.rappi.com/api/web-gateway/lite/api/rocket/user/account/check-email/
+      json: {email: "{email}"}
+      headers: {Accept: application/json, X-Application-Id: lite-mobile-web/2.0.0, X-Client: lite-mobile-web, Origin: "https://www.rappi.com.mx", Referer: "https://www.rappi.com.mx/"}
+    registered: {status: 200, json: exists, equals: true}
+    not_registered: {status: 200, json: exists, equals: false}
+    known: [test@gmail.com]
+    note: Rappi answers a handful of addresses per connection, then says to wait
