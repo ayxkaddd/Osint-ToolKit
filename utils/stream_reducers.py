@@ -106,6 +106,7 @@ def reduce_email_accounts(events: list[Any], subject: str = "email") -> dict[str
     with what each said; the others by answer (the ones that couldn't tell with why).
     ``subject``: what was asked (phone for Phone accounts)."""
     out: dict[str, Any] = {subject: None, "accounts": [], "checks": {}}
+    waiting: dict[Any, dict[str, Any]] = {}
     stats: dict[str, Any] = {"completed": False}
     for event in events:
         if not isinstance(event, dict):
@@ -116,7 +117,11 @@ def reduce_email_accounts(events: list[Any], subject: str = "email") -> dict[str
             stats["sites"] = len(data.get("checks") or [])
             if data.get("left_out"):
                 out["left_out"] = data["left_out"]
+        elif kind == "site_slow":
+            # for a lookup followed while it runs; each leaves the list with its answer
+            waiting[data.get("id")] = {k: data[k] for k in ("id", "name", "site") if data.get(k)}
         elif kind == "site_result":
+            waiting.pop(data.get("id"), None)
             if data.get("status") == "registered":
                 out["accounts"].append(data)
             else:
@@ -127,6 +132,8 @@ def reduce_email_accounts(events: list[Any], subject: str = "email") -> dict[str
         elif kind == "completed":
             stats.update(duration=data.get("duration"), completed=True)
     out["accounts"].sort(key=lambda a: str(a.get("name") or "").lower())
+    if waiting:
+        out["checks"]["waiting"] = list(waiting.values())
     stats["registered"] = len(out["accounts"])
     out["stats"] = stats
     return out

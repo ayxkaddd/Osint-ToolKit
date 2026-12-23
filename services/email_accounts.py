@@ -40,7 +40,8 @@ import string
 import sys
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -67,6 +68,7 @@ HEALTH_FILE = Path("assets/email-check-health.json")
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
 CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
 MAX_PARALLEL = 96           # checks asked at once in a search: ~1,200 sites in about 30 s
+SLOW_AFTER = 32             # seconds a check runs before the page is told; most give up at CHECK_TIMEOUT
 
 # Self-test states
 OK, SAYS_YES, MISSES, BLOCKED = "ok", "says_yes", "misses", "blocked"
@@ -2993,6 +2995,19 @@ def sse(event_type: str, data: dict[str, Any]) -> str:
     return f"data: {json.dumps({'event_type': event_type, 'data': data})}\n\n"
 
 
+@contextmanager
+def tell_when_slow(check: Check, tell: Callable[[dict[str, Any]], None]) -> Iterator[None]:
+    """Calls ``tell`` once if the check is still running after SLOW_AFTER seconds, with what
+    the page says about it. Only for a check that was started, not one waiting for its turn."""
+    site = {**{k: v for k, v in check.info().items() if k in ("id", "name", "site")},
+            "after": SLOW_AFTER, "timeout": round(check.timeout)}
+    timer = asyncio.get_running_loop().call_later(SLOW_AFTER, tell, site)
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
 def _result(check: Check, answer: Answer, ms: int) -> dict[str, Any]:
     out = {**check.info(), "status": answer.status, "ms": ms}
     if answer.reason:
@@ -3005,8 +3020,8 @@ def _result(check: Check, answer: Answer, ms: int) -> dict[str, Any]:
 
 
 async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[dict[str, Any]]:
-    """Events as the sites answer: started, site_result (one per check), completed.
-    ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
+    """Events as the sites answer: started, site_result (one per check), site_slow (a check that
+    is taking long), completed. ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
     email = email.strip()
     checks = find_checks(ids)
     if not ids:                                   # an opt-in family stays out unless its toggle is on
@@ -3027,7 +3042,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         async def one(check: Check):
             async with limit:
                 began = time.monotonic()
-                answer = await _ask(check, email, direct if check.direct else http)
+                with tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
+                    answer = await _ask(check, email, direct if check.direct else http)
                 if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
                     # its self-test saw it miss a registered address: its "no" proves nothing
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
@@ -3046,8 +3062,10 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         if breaches:
             tasks.append(asyncio.create_task(exposure()))
         try:
-            for _ in tasks:
+            left = len(tasks)
+            while left:
                 kind, result = await queue.get()
+                left -= kind != "site_slow"
                 if kind == "site_result":
                     counts[result["status"]] = counts.get(result["status"], 0) + 1
                 yield {"event_type": kind, "data": result}

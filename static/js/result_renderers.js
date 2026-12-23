@@ -1395,13 +1395,13 @@ function accountsView() {
     }
 }
 
-// entries: [{category, html}] in the order they are shown
+// entries: [{index, id, category, html}] in the order they are shown
 function accountsLayout(entries, view, category = '') {
     const cards = (list) =>
         list
             .map(
                 (e) =>
-                    `<div data-masonry-item data-account-index="${e.index}" data-account-category="${escapeAttr(e.category)}">${e.html}</div>`
+                    `<div data-masonry-item data-account-id="${escapeAttr(e.id)}" data-account-index="${e.index}" data-account-category="${escapeAttr(e.category)}">${e.html}</div>`
             )
             .join('');
     if (view !== 'grouped') return `<div class="username-masonry" data-masonry-pack>${cards(entries)}</div>`;
@@ -1409,7 +1409,7 @@ function accountsLayout(entries, view, category = '') {
     return `<div class="username-grouped">${present
         .map((key) => {
             const list = entries.filter((e) => e.category === key);
-            return `<section class="username-category-section${category && category !== key ? ' hidden' : ''}">
+            return `<section data-account-section="${escapeAttr(key)}" class="username-category-section${category && category !== key ? ' hidden' : ''}">
                 <div class="username-category-heading"><h2 class="!normal-case">${escapeHtml(EMAIL_ACCOUNT_CATEGORIES[key])}</h2><span>${list.length}</span></div>
                 <div class="username-category-results" data-masonry-pack>${cards(list)}</div>
             </section>`;
@@ -1434,7 +1434,10 @@ function accountsControls(entries, view, category) {
 }
 
 function accountsBody(entries, view, category) {
-    return accountsControls(entries, view, category) + accountsLayout(entries, view, category);
+    return (
+        `<div data-accounts-controls>${accountsControls(entries, view, category)}</div>` +
+        accountsLayout(entries, view, category)
+    );
 }
 
 // Another layout for the accounts on screen: the same cards, put elsewhere
@@ -1453,6 +1456,7 @@ function accountsShow(view, category) {
     const entries = [...root.querySelectorAll('[data-account-index]')]
         .map((el) => ({
             index: Number(el.dataset.accountIndex),
+            id: el.dataset.accountId,
             category: el.dataset.accountCategory,
             html: el.innerHTML,
         }))
@@ -1554,8 +1558,7 @@ function renderEmailAccounts(data, opts = {}) {
         opts.running && total
             ? `<div class="h-1 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-purple-500 transition-all" style="width:${Math.min(100, Math.round((answered / total) * 100))}%"></div></div>`
             : '';
-    // The ones with a profile first; while answers come in, in the order they came, so that
-    // the cards on screen stay where they are
+    // The ones with a profile first; while answers come in, in the order they came
     const found = opts.running
         ? data.accounts
         : [...data.accounts].sort(
@@ -1563,6 +1566,7 @@ function renderEmailAccounts(data, opts = {}) {
           );
     const entries = found.map((a, index) => ({
         index,
+        id: a.id || a.site,
         category: EMAIL_ACCOUNT_CATEGORIES[a.category] ? a.category : 'other',
         html: emailAccountCard(a),
     }));
@@ -1570,8 +1574,12 @@ function renderEmailAccounts(data, opts = {}) {
     const category = entries.some((e) => e.category === opts.category) ? opts.category : '';
     const stat = (label, value, title = '') =>
         `<div class="username-stat"><span title="${escapeAttr(title)}">${label}</span><strong>${value}</strong></div>`;
+    // Named parts: the page redraws only the ones that changed (updateAccountParts)
+    const part = (name, html) => (html.trim() ? `<div data-part="${name}">${html}</div>` : '');
     return `<div class="space-y-5">
-        <div>
+        ${part(
+            'counts',
+            `<div>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm mb-3">
                 <span class="font-mono text-white">${data.email ? pivotText('email', data.email) : data.phone ? pivotText('phone', data.phone) : ''}</span>
                 <span class="text-gray-500 ml-auto">${opts.running ? `asked ${answered} of ${total}` : stats.duration != null ? `${escapeHtml(stats.duration)}s` : ''}</span>
@@ -1583,19 +1591,25 @@ function renderEmailAccounts(data, opts = {}) {
                 ${stat('Not registered', missing.length)}
             </div>
             ${progress}
-        </div>
-        ${accountsOverview(data)}
-        ${
-            entries.length
-                ? `<div data-accounts data-view="${escapeAttr(view)}" data-category="${escapeAttr(category)}">${accountsBody(entries, view, category)}</div>`
-                : opts.running
-                  ? ''
-                  : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
-        }
-        ${emailBreaches(data.breaches, opts.breachesPending)}
-        ${
-            failed.length && !opts.running
-                ? `<div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-3 text-sm space-y-2">
+        </div>`
+        )}
+        ${part('overview', accountsOverview(data))}
+        ${part(
+            'accounts',
+            `${
+                entries.length
+                    ? `<div data-accounts data-view="${escapeAttr(view)}" data-category="${escapeAttr(category)}">${accountsBody(entries, view, category)}</div>`
+                    : opts.running
+                      ? ''
+                      : '<p class="text-sm text-gray-500">Not registered on any of the sites that answered.</p>'
+            }`
+        )}
+        ${part('breaches', emailBreaches(data.breaches, opts.breachesPending))}
+        ${part(
+            'failed',
+            `${
+                failed.length && !opts.running
+                    ? `<div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg px-4 py-3 text-sm space-y-2">
             <div class="flex items-center justify-between gap-3 flex-wrap text-yellow-100">
                 <span>${failed.length} site${failed.length === 1 ? '' : 's'} couldn't tell (blocks, rate limits, timeouts): that isn't proof there is no account.</span>
                 ${opts.retry ? `<button type="button" data-click="emailAccountsRetry" class="px-3 py-1.5 rounded-lg bg-yellow-700/60 hover:bg-yellow-600/70 text-white shrink-0">Retry ${failed.length}</button>` : ''}
@@ -1607,22 +1621,29 @@ function renderEmailAccounts(data, opts = {}) {
                 )
                 .join('')}</div>
         </div>`
-                : ''
-        }
-        ${
-            missing.length
-                ? `<details class="text-sm" data-keep-open="not-registered"><summary class="cursor-pointer w-fit text-gray-400 hover:text-gray-200">Not registered on ${missing.length} sites</summary><div class="mt-2">${emailAccountIcons(missing)}${
-                      missing.some((e) => e.reason)
-                          ? `<div class="mt-2 space-y-0.5 text-xs text-gray-400">${missing
-                                .filter((e) => e.reason)
-                                .map((e) => `<div>${escapeHtml(e.name)}: ${escapeHtml(e.reason)}</div>`)
-                                .join('')}</div>`
-                          : ''
-                  }</div></details>`
-                : ''
-        }
-        ${skipped.length ? `<p class="text-xs text-gray-500">Not asked: ${skipped.map((e) => `${escapeHtml(e.name)} (${escapeHtml(e.reason || '')})`).join(', ')}</p>` : ''}
-        ${(data.left_out || []).length ? `<p class="text-xs text-gray-500">Left out, their self-test says yes to any address: ${data.left_out.map((e) => escapeHtml(e.name)).join(', ')}</p>` : ''}
+                    : ''
+            }`
+        )}
+        ${part(
+            'missing',
+            `${
+                missing.length
+                    ? `<details class="text-sm" data-keep-open="not-registered"><summary class="cursor-pointer w-fit text-gray-400 hover:text-gray-200">Not registered on ${missing.length} sites</summary><div class="mt-2">${emailAccountIcons(missing)}${
+                          missing.some((e) => e.reason)
+                              ? `<div class="mt-2 space-y-0.5 text-xs text-gray-400">${missing
+                                    .filter((e) => e.reason)
+                                    .map((e) => `<div>${escapeHtml(e.name)}: ${escapeHtml(e.reason)}</div>`)
+                                    .join('')}</div>`
+                              : ''
+                      }</div></details>`
+                    : ''
+            }`
+        )}
+        ${part(
+            'others',
+            `${skipped.length ? `<p class="text-xs text-gray-500">Not asked: ${skipped.map((e) => `${escapeHtml(e.name)} (${escapeHtml(e.reason || '')})`).join(', ')}</p>` : ''}
+        ${(data.left_out || []).length ? `<p class="text-xs text-gray-500">Left out, their self-test says yes to any address: ${data.left_out.map((e) => escapeHtml(e.name)).join(', ')}</p>` : ''}`
+        )}
     </div>`;
 }
 

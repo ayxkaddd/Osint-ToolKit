@@ -484,8 +484,8 @@ def checks_status() -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[dict[str, Any]]:
-    """Events as the sites answer: started, site_result (one per check), completed.
-    ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
+    """Events as the sites answer: started, site_result (one per check), site_slow (a check that
+    is taking long), completed. ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
     checks = find_checks(ids)
     if not ids:                                   # an opt-in family stays out unless its toggle is on
         checks = [c for c in checks if email_accounts.gate_ok(c)]
@@ -504,18 +504,22 @@ async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         async def one(check: Check):
             async with limit:
                 began = time.monotonic()
-                answer = await _ask(check, phone, direct if check.direct else http)
+                with email_accounts.tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
+                    answer = await _ask(check, phone, direct if check.direct else http)
                 if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed a number "
                                            "registered there, so that isn't trusted")
-                await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
+                await queue.put(("site_result", _result(check, answer, int((time.monotonic() - began) * 1000))))
 
         tasks = [asyncio.create_task(one(c)) for c in checks]
         try:
-            for _ in tasks:
-                result = await queue.get()
-                counts[result["status"]] = counts.get(result["status"], 0) + 1
-                yield {"event_type": "site_result", "data": result}
+            left = len(tasks)
+            while left:
+                kind, result = await queue.get()
+                left -= kind != "site_slow"
+                if kind == "site_result":
+                    counts[result["status"]] = counts.get(result["status"], 0) + 1
+                yield {"event_type": kind, "data": result}
         finally:
             for task in tasks:
                 task.cancel()
