@@ -23,6 +23,15 @@ async def lookup(e164: str, http: BrowserClient) -> Answer:
         raise CheckError("Lidl needs a number with a supported country")
     # Keep significant leading zeros (for example Italian fixed-line numbers).
     national = phonenumbers.national_significant_number(number)
+    return await _methods(http, email="", phone=national, region=region)
+
+
+async def email_lookup(email: str, http: BrowserClient) -> Answer:
+    """The same anonymous allowed-methods query with an email instead of a number."""
+    return await _methods(http, email=email, phone="", region="")
+
+
+async def _methods(http: BrowserClient, *, email: str, phone: str, region: str) -> Answer:
     page = await http.get(PAGE)
     if page.status_code != 200:
         raise _unexpected(page, "Lidl")
@@ -31,7 +40,7 @@ async def lookup(e164: str, http: BrowserClient) -> Answer:
     token = inputs[0].get("value") if len(inputs) == 1 else None
     if not isinstance(token, str) or not token or any(c in token for c in "\r\n\x00"):
         raise CheckError("Lidl's sign-in page changed or requires a browser challenge")
-    url = METHODS + "?" + urlencode({"email": "", "phoneNumber": national, "phoneCountryCode": region,
+    url = METHODS + "?" + urlencode({"email": email, "phoneNumber": phone, "phoneCountryCode": region,
         "getDetails": "true", "clientId": CLIENT, "countryCode": "DE"})
     response = await http.get(url, headers={"RequestVerificationToken": token, "Referer": PAGE,
                                            "Accept": "application/json"})

@@ -453,8 +453,9 @@ function oiTimeline(cards) {
 }
 
 // timeline: the accounts-and-breaches chart by year; the username search leaves it out
-// (no breaches there, and the Active row already says when the accounts were used)
-function oiSummaryHtml(cards, { timeline: withTimeline = true } = {}) {
+// (no breaches there, and the Active row already says when the accounts were used).
+// phones: this row instead of the accounts' phones as they are; more: rows after the places
+function oiSummaryHtml(cards, { timeline: withTimeline = true, phones = null, more = '' } = {}) {
     const accounts = cards.filter((c) => !c.breach && c.registered !== false);
     const photos = oiTally(accounts, (c) => {
         const url = safeUrl(c.picture);
@@ -479,12 +480,13 @@ function oiSummaryHtml(cards, { timeline: withTimeline = true } = {}) {
             oiTally(accounts, (c) => c.email),
             (e) => pivotChip('email', e.value)
         ),
-        oiSummaryRow(
-            'phone',
-            'Phones',
-            oiTally(accounts, (c) => c.phone || (c.fields || []).find((f) => /phone hint/i.test(f.label))?.value),
-            oiTag
-        ),
+        phones ??
+            oiSummaryRow(
+                'phone',
+                'Phones',
+                oiTally(accounts, (c) => c.phone || (c.fields || []).find((f) => /phone hint/i.test(f.label))?.value),
+                oiTag
+            ),
         oiSummaryRow(
             'map-pin',
             'Places',
@@ -492,6 +494,7 @@ function oiSummaryHtml(cards, { timeline: withTimeline = true } = {}) {
             oiTag,
             6
         ),
+        more,
         oiSeenRow(accounts),
     ].join('');
     const timeline = withTimeline ? oiTimeline(cards) : '';

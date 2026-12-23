@@ -143,6 +143,12 @@
           "label": "Also look up the data breaches the address is in",
           "help": "With each search, the breaches the address appears in, from XposedOrNot and LeakCheck's free public lookups: each breach's site and date, what it exposed, how its passwords were kept. Free, no key; only the address is sent to them."
         },
+        "ZENOTI_ALL_STORES": {
+          "type": "checkbox",
+          "default": "false",
+          "label": "Check every Zenoti booking site (slower)",
+          "help": "Shared by Email accounts and Phone accounts. A few large Zenoti chains (Hand & Stone, European Wax Center, Massage Heights, Hair Cuttery...) are always checked. Turn this on to also check ~120 more Zenoti booking sites: each needs its own anonymous token call, so searches get noticeably slower and use the proxy pool more. No key or session; off by default."
+        },
         "MAPMY_TOKEN": {
           "type": "password",
           "label": "MapMy session token (optional)",

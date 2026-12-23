@@ -161,10 +161,24 @@ async def microsoft(e164: str, http: BrowserClient) -> Answer:
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
 
+async def siriusxm(e164: str, http: BrowserClient) -> Answer:
+    """SiriusXM's sign-in identifier step with the number (email_accounts.siriusxm_status): a US
+    account's masked recovery email and phone and how it signs in, or not registered. SiriusXM is a
+    North American service, so a number from elsewhere is skipped, never called "not registered"."""
+    if phonenumbers.region_code_for_number(phonenumbers.parse(e164, None)) not in ("US", "CA"):
+        return Answer(SKIPPED, "SiriusXM is a US and Canada service")
+    return await email_accounts.siriusxm_status(e164, http)
+
+
 async def aliexpress(e164: str, http: BrowserClient) -> Answer:
     """AliExpress's login "next step" (email_accounts.aliexpress) with the number as the passport:
     log in (an account) or register (none). The code it sends an account is a separate call."""
     return await email_accounts.aliexpress(e164, http)
+
+
+async def caratlane(e164: str, http: BrowserClient) -> Answer:
+    from services.caratlane_accounts import phone_lookup
+    return await phone_lookup(e164, http)
 
 
 def _seen(status: Any) -> Optional[str]:
@@ -297,6 +311,12 @@ async def samsung(e164: str, http: BrowserClient) -> Answer:
 
 
 CODE_CHECKS = [
+    Check("caratlane_phone", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
+          direct=True, self_test=False, timeout=75,
+          returns="Registered or not, available sign-in methods",
+          needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
+          note="Anonymous page bootstrap and one userExistence query, with separate national "
+               "number and country code. All automatic page POSTs are blocked; no OTP or login"),
     Check("snapchat", "Snapchat", "snapchat.com", "social", "signin", snapchat_accounts.lookup,
           direct=True, self_test=False, timeout=90.0,
           returns="Registered or not, from an explicit password challenge or account-not-found response",
@@ -367,6 +387,10 @@ CODE_CHECKS = [
           returns="The sign-in address when Microsoft shows it (masked or not), how the account signs in",
           note="A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's "
                "identifier step, every prompt off"),
+    Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
+          returns="Masked recovery email and phone, how the account signs in",
+          note="SiriusXM's sign-in identifier step with the number, on the open edge gateway: an anonymous "
+               "session, then identities/status. The OTP it can send is a separate call, never made"),
 ]
 
 
@@ -436,7 +460,8 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))]
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+              and email_accounts.gate_ok(c)]
     if not checks:
         return {}
     results: dict[str, dict[str, Any]] = {}
@@ -483,9 +508,11 @@ def checks_status() -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[dict[str, Any]]:
-    """Events as the sites answer: started, site_result (one per check), completed.
-    ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
+    """Events as the sites answer: started, site_result (one per check), site_slow (a check that
+    is taking long), completed. ``phone`` in E.164 (valid_phone); ``ids``: only these checks (a re-check)."""
     checks = find_checks(ids)
+    if not ids:                                   # an opt-in family stays out unless its toggle is on
+        checks = [c for c in checks if email_accounts.gate_ok(c)]
     left_out = [c for c in checks if not health.usable(c)]
     checks = sorted((c for c in checks if health.usable(c)), key=email_accounts.slow_first)
     started = time.monotonic()
@@ -501,18 +528,22 @@ async def search(phone: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         async def one(check: Check):
             async with limit:
                 began = time.monotonic()
-                answer = await _ask(check, phone, direct if check.direct else http)
+                with email_accounts.tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
+                    answer = await _ask(check, phone, direct if check.direct else http)
                 if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed a number "
                                            "registered there, so that isn't trusted")
-                await queue.put(_result(check, answer, int((time.monotonic() - began) * 1000)))
+                await queue.put(("site_result", _result(check, answer, int((time.monotonic() - began) * 1000))))
 
         tasks = [asyncio.create_task(one(c)) for c in checks]
         try:
-            for _ in tasks:
-                result = await queue.get()
-                counts[result["status"]] = counts.get(result["status"], 0) + 1
-                yield {"event_type": "site_result", "data": result}
+            left = len(tasks)
+            while left:
+                kind, result = await queue.get()
+                left -= kind != "site_slow"
+                if kind == "site_result":
+                    counts[result["status"]] = counts.get(result["status"], 0) + 1
+                yield {"event_type": kind, "data": result}
         finally:
             for task in tasks:
                 task.cancel()

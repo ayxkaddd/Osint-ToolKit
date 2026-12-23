@@ -25,7 +25,7 @@ aiofiles>=25.1.0
 orjson>=3.10
 pillow>=12.1.0
 phonenumbers>=8.13.50
-# Snapchat phone lookup uses the site's native browser/CAPTCHA flow, before password or OTP actions.
+# Snapchat and CaratLane use anonymous browser flows before password or OTP actions.
 playwright>=1.56.0
 # Samsung's free headless browser and offline CAPTCHA audio recognition.
 patchright>=1.64.4

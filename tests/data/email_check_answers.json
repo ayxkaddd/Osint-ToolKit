@@ -1,8 +1,18 @@
 {
- "_note": "Answers each site gave when its check was added or last re-recorded (December 2026), pruned to what the check's rules read: never names, usernames or profiles. Registered ones are of throwaway addresses.",
+ "_note": "Replies recorded when each check was added (December 2026), pruned to classifier fields. Generic throwaway addresses only. Entries with _provenance explicitly mark synthetic provider-contract positives whose live positive remains unconfirmed.",
  "kahoot": {
-  "registered": [200, {"isEmailAvailable": false}],
-  "not_registered": [200, {"isEmailAvailable": true}]
+  "registered": [
+   200,
+   {
+    "isEmailAvailable": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "isEmailAvailable": true
+   }
+  ]
  },
  "21st": {
   "registered": [
@@ -82,7 +92,7 @@
  "airtable": {
   "registered": [
    200,
-   "<title>Sign in - Airtable</title> … \"query\":{\"email\":"
+   "<title>Sign in - Airtable</title> \u2026 \"query\":{\"email\":"
   ],
   "not_registered": [
    200,
@@ -117,7 +127,19 @@
   "registered": [
    200,
    {
-    "reason": "OK"
+    "reason": "OK",
+    "data": {
+     "identities": [
+      {
+       "identity_type": "EMAIL",
+       "identity_value": "te***t@gmail.com"
+      },
+      {
+       "identity_type": "PHONE",
+       "identity_value": "98****0000"
+      }
+     ]
+    }
    }
   ],
   "not_registered": [
@@ -3298,7 +3320,7 @@
  "girlslife": {
   "registered": [
    200,
-   "The email you entered is incorrect … Password is required"
+   "The email you entered is incorrect \u2026 Password is required"
   ],
   "not_registered": [
    200,
@@ -3352,7 +3374,7 @@
  "goodreads": {
   "registered": [
    200,
-   "register-mase-inlineerror … already"
+   "register-mase-inlineerror \u2026 already"
   ],
   "not_registered": [
    200,
@@ -6607,11 +6629,11 @@
  "rubygems": {
   "registered": [
    422,
-   "has already been taken … prohibited this user from being saved … Password can&#39;t be blank"
+   "has already been taken \u2026 prohibited this user from being saved \u2026 Password can&#39;t be blank"
   ],
   "not_registered": [
    422,
-   "prohibited this user from being saved … Password can&#39;t be blank"
+   "prohibited this user from being saved \u2026 Password can&#39;t be blank"
   ]
  },
  "rustlabs": {
@@ -20814,6 +20836,3796 @@
    {
     "availableAddresses": [],
     "isComplete": false
+   }
+  ]
+ },
+ "european_wax_center": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_handandstoneca": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_massageheights": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_waxingthecity": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_fantasticsams": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_haircuttery": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_lakme": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_bblunt": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_vlccqatar": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_toniandguyau": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_toniandguysl": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_eighteeneight": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_hammerandnails": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sorbetgroup": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_genejuarez": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_mgmresorts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_scandinave": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_number76sg": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_corepoweryoga": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_rushsalons": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_fuzzwaxbar": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_facegymus": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_frenchies": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_unikwax": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_absolutespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_oriki": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_1847": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_1884ssandiego": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_academy": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_agelessorlando": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_alleemassage": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_avesta_eu": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_bbd": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_beebrazilian": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_bergamotmassage": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_birdsbarbershop": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_boardroomsalon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_bodyandbeauty": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_bodysense": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_boheme": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_botabota": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_camelotspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_cliqueorganic": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_clovrlifespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_collagespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_craigscuts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_dalaspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_dermallaser": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_doctorfeelgood": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_douglasj": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_eccosalon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_eitrlounge": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_elumalaser": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_envisalons": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_essensualsindias": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_evergreenfactor": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_evolvegrooming": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_excentrichair": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_fizzfacialbar": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_flawlessreflect": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_futurahair": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_fxstudios": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_genesis": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_gentcuts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_glaminatorbeauty": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_goathaircuts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_grandsalon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_hammamspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_ibw": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_indiglomedspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_infinitywellness": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_inkaspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_isaac": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_kurvesbrowbar": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_laderma": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_lemondropsalon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_livehydrationspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_lookwell": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_luminaskin": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_luxelaser": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_massagematters": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_medemo": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_mekobfill": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_motherhood": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_mrnaturalz": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_mughaircuts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_myoka": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_naturaspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_nbar": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_nerolisalonspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_newyouspas": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_ngents": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_options": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_ottalaus": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_paloma": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_pausestudio": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_pinkparlourid": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_planetfitnessmx": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_pratpartners": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_radiancewoodbury": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_reach": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_regalgrooming": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_remedy": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_replenishiv": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_rescuespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sabaithaispa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sakoonthespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_salonvenere": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_shinemassagespa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sisters": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_skinrenewal": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_skinspirit": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_slimstudioatl": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_soakbathhouse": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_socialbarber": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_spautopia": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_spotlessclinics": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sso": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_straticaderm": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_stromspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_sugaring": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_summitmedical": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_svgroup": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_thebanya_ap": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_thebarbers": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_thefacialworks": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_thekidzklinik": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_themandaraspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_themansalon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_theparlourroom_ap": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_theskinboutique": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_theskinclique": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_tlb": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_tnmedicalspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_tuneup": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_ultracuts": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_uniqlaser": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_urbannirvanaus": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_urbanretreat": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_vanmichael": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_viomedspa": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_vivaskinclinics": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_waxon": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_winklaserstudio": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "zenoti_zenest": {
+  "registered": [
+   200,
+   {
+    "NumOfMatches": 1,
+    "ActualUserName": "test@gmail.com",
+    "hasZenotiCreds": true,
+    "IsAccountSuspended": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "NumOfMatches": 0,
+    "ActualUserName": "",
+    "hasZenotiCreds": false,
+    "IsAccountSuspended": false
+   }
+  ]
+ },
+ "animale_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cantao_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "casatema_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "jumbo_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "panamericana_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "pepeganga_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "tennis_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "jotform_email": {
+  "registered": [
+   400,
+   {
+    "success": false,
+    "error": "This email address is already associated with a Jotform account. Please log in."
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "message": true
+   }
+  ]
+ },
+ "centermega_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "cetrogar_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "crisbarros_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "easy_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "estilos_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "gandhi_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "promart_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "vollo_email": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-21."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "bdjobs_email": {
+  "registered": [
+   200,
+   {
+    "event": {
+     "eventType": 2,
+     "eventId": 5006,
+     "eventData": [
+      {
+       "key": "message",
+       "value": "This User ID is not available, try another one."
+      }
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "event": {
+     "eventType": 1,
+     "eventId": 5005,
+     "eventData": [
+      {
+       "key": "message",
+       "value": "User Not Exist You Can Create Account For This User"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "angeloni_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "typingcom": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "teacher_id": 57654411,
+     "login_type": "username"
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "message": "validations.username_does_not_exists",
+    "errors": {
+     "username": [
+      "validations.username_does_not_exists"
+     ]
+    }
+   }
+  ],
+  "multiple_accounts": [
+   422,
+   {
+    "message": "login type selection required",
+    "users": [
+     {
+      "teacher_id": 50671220
+     }
+    ]
+   }
+  ]
+ },
+ "swingu": {
+  "registered": [
+   422,
+   {
+    "errors": {
+     "email": [
+      "The email has already been taken."
+     ],
+     "firstName": [
+      "The first name field is required."
+     ],
+     "lastName": [
+      "The last name field is required."
+     ],
+     "password": [
+      "The password field is required."
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   422,
+   {
+    "errors": {
+     "firstName": [
+      "The first name field is required."
+     ],
+     "lastName": [
+      "The last name field is required."
+     ],
+     "password": [
+      "The password field is required."
+     ]
+    }
+   }
+  ]
+ },
+ "deliveroo": {
+  "registered": [
+   200,
+   {
+    "registered": true,
+    "identity_providers": [
+     "x"
+    ],
+    "magic_links": true
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "registered": false,
+    "identity_providers": [],
+    "magic_links": false
+   }
+  ]
+ },
+ "fotor_email": {
+  "registered": [
+   200,
+   {
+    "code": "1",
+    "status": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "code": "0",
+    "status": true
+   }
+  ]
+ },
+ "easycl_email": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ],
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; positive live response remains unconfirmed for this store.",
+   "not_registered": "Recorded live from Easy Chile own easycl VTEX backend on 2026-12-21."
+  }
+ },
+ "ajio": {
+  "registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": true,
+    "resetPasswordFirstLogin": false,
+    "maskedEmailId": "x",
+    "maskedMobileNumber": "x"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "captchaInputRequired": false,
+    "success": false,
+    "resetPasswordFirstLogin": false
+   }
+  ]
+ },
+ "jiomeet": {
+  "registered": [
+   200,
+   {
+    "isOTT": true
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "customCode": 404,
+    "message": "USERNOTFOUND",
+    "errors": "User doesn't exist. Please signup"
+   }
+  ]
+ },
+ "ruangguru_email": {
+  "registered": [
+   200,
+   {
+    "status": "success",
+    "data": {
+     "identifierType": "email_identifier",
+     "isVerified": true,
+     "isProfileComplete": true
+    }
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "errorCode": 60100,
+    "message": "Email not registered",
+    "detail": "errors.email not registered"
+   }
+  ]
+ },
+ "golfnow": {
+  "registered": [
+   200,
+   false
+  ],
+  "not_registered": [
+   200,
+   true
+  ]
+ },
+ "seznam": {
+  "registered": [
+   200,
+   {
+    "available": false,
+    "message": "ok"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "available": true,
+    "message": "ok",
+    "isRegDomain": true
+   }
+  ]
+ },
+ "imvu": {
+  "registered": [
+   200,
+   "msg_email_exists"
+  ],
+  "not_registered": [
+   200,
+   "\"valid\":true"
+  ]
+ },
+ "beatstars": {
+  "registered": [
+   200,
+   {
+    "data": {
+     "identifierAvailable": {
+      "available": false
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "data": {
+     "identifierAvailable": {
+      "available": true
+     }
+    }
+   }
+  ]
+ },
+ "nytimes": {
+  "registered": [
+   200,
+   {
+    "meta": {
+     "contract": "1.0"
+    },
+    "data": {
+     "action": "authorize-email",
+     "redirect_uri": "",
+     "further_action": "show-login",
+     "ssoMethodsCount": 0
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "meta": {
+     "contract": "1.0"
+    },
+    "data": {
+     "action": "authorize-email",
+     "redirect_uri": "",
+     "further_action": "show-register"
+    }
+   }
+  ]
+ },
+ "asana": {
+  "registered": [
+   200,
+   {
+    "option": "login",
+    "supported_flows": [
+     {
+      "type": "oauth_sso",
+      "providerId": "google"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "option": "signup",
+    "supported_flows": [
+     {
+      "type": "password"
+     },
+     {
+      "type": "oauth_sso",
+      "providerId": "google"
+     },
+     {
+      "type": "oauth_sso",
+      "providerId": "microsoft"
+     }
+    ]
+   }
+  ]
+ },
+ "habitica": {
+  "registered": [
+   200,
+   {
+    "success": true,
+    "data": {
+     "valid": false,
+     "error": "This email address is already in use. You can try logging in or use a different email to register."
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "data": {
+     "valid": true
+    }
+   }
+  ]
+ },
+ "halfords": {
+  "registered": [
+   200,
+   {
+    "action": "Account-FetchLoginModalByEmail",
+    "accountExists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "action": "Account-FetchLoginModalByEmail",
+    "accountExists": false
+   }
+  ]
+ },
+ "naturabuy": {
+  "registered": [
+   200,
+   {
+    "free": false,
+    "noconfirm": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "free": true
+   }
+  ]
+ },
+ "cassol": {
+  "registered": [
+   200,
+   "false"
+  ],
+  "not_registered": [
+   200,
+   "true"
+  ]
+ },
+ "screener": {
+  "registered": [
+   200,
+   "<ul class=\"errorlist\" id=\"id_email_error\"><li>User account with this Email already exists.</li></ul><ul class=\"errorlist\" id=\"id_password_error\"><li>This field is required.</li></ul>"
+  ],
+  "not_registered": [
+   200,
+   "<ul class=\"errorlist\" id=\"id_password_error\"><li>This field is required.</li></ul>"
+  ]
+ },
+ "wayfair": {
+  "registered": [
+   200,
+   {
+    "enrolledAuthFactors": [
+     {
+      "name": "email"
+     },
+     {
+      "name": "password"
+     },
+     {
+      "name": "reset_password"
+     },
+     {
+      "name": "magic_link"
+     }
+    ],
+    "consent": {
+     "hasAcceptedTerms": true,
+     "hasOptedInToMarketing": true
+    },
+    "step": "view"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "preferredAuthFactor": "email",
+    "step": "create"
+   }
+  ]
+ },
+ "wireclub": {
+  "registered": [
+   200,
+   {
+    "DisplayName": "Guest",
+    "NanoThumbnail": "https://static.wireclub.com/images/AAAA/MjEsMjEsNzAtNA2"
+   }
+  ],
+  "not_registered": [
+   404,
+   "No account exists with that name."
+  ]
+ },
+ "familylocator": {
+  "registered": [
+   200,
+   [
+    {
+     "call": "UserCheckEmail",
+     "data": {
+      "Status": "Error",
+      "ErrorCode": 5,
+      "Error": "This email address is already in use",
+      "Name": "Alex Example",
+      "ImageUrl": "https://api.family-locator.com/images/avatar.png"
+     }
+    }
+   ]
+  ],
+  "not_registered": [
+   200,
+   [
+    {
+     "call": "UserCheckEmail",
+     "data": {
+      "Status": "OK",
+      "PendingFamilyInvitation": false
+     }
+    }
+   ]
+  ]
+ },
+ "jumbo_cl": {
+  "registered": [
+   200,
+   {
+    "userProfileId": "x",
+    "availableAddresses": [
+     "x"
+    ],
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "levi_co": {
+  "_provenance": {
+   "registered": "Synthetic VTEX provider-contract fixture; live positive has not been confirmed for this store.",
+   "not_registered": "Live negative recorded from this store on 2026-12-23."
+  },
+  "registered": [
+   200,
+   {
+    "userProfileId": "contract-profile-id",
+    "isComplete": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "userProfileId": null,
+    "availableAddresses": [],
+    "isComplete": false
+   }
+  ]
+ },
+ "anydo": {
+  "registered": [
+   200,
+   {
+    "user_exists": true,
+    "use_captcha": false
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "user_exists": false,
+    "use_captcha": true
+   }
+  ]
+ },
+ "rappi": {
+  "registered": [
+   200,
+   {
+    "exists": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "exists": false
    }
   ]
  }

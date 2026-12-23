@@ -60,7 +60,7 @@ ANSWERS = {
                      "uid:support@proton.me <support@proton.me>:1665916108::"), (200, "info:1:0")),
 }
 
-# The other sites' answers, recorded live and pruned to what each check's rules read
+# Pruned recorded replies, plus provider-contract cases explicitly marked with _provenance.
 RECORDED = {k: v for k, v in json.loads((Path(__file__).parent / "data" / "email_check_answers.json")
                                         .read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
@@ -148,6 +148,9 @@ def _check(check_id):
 
 
 def _run(check, email, client):
+    domains = email_accounts.own_domains(check.spec or {})
+    if domains:
+        email = email.split("@")[0] + "@" + domains[0]     # a site that only knows its own addresses
     return asyncio.run(email_accounts._ask(check, email, client))
 
 
@@ -158,7 +161,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -175,7 +178,7 @@ def test_the_check_list_is_quiet_and_complete():
             "multimango", "nin", "rephraseai",
             "ayopramukakwarnas", "ccfolia", "crisordemparanormal", "deckmaker", "driverdb", "episodehive",
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
-            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment")   # no throwaway account
+            "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "libravatar")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact", "team", "hi", "help", "sales")
@@ -759,6 +762,24 @@ def test_gravatar_gives_the_profile_and_the_accounts_it_verified(monkeypatch):
     assert _run(_check("gravatar"), "nobody@gmail.com", client).status == NOT_REGISTERED
     # the address's SHA-256, lower-cased
     assert client.asked[0]["url"].endswith("/v3/profiles/" + hashlib.sha256(b"nobody@gmail.com").hexdigest())
+
+
+def test_libravatar_tells_its_own_picture_from_the_gravatar_it_sends_on():
+    picture = BrowserResponse(status_code=200, headers={"content-type": "image/jpeg"}, content=b"\xff\xd8")
+    answer = _run(_check("libravatar"), "Test@Test.com", FakeClient(lambda *a: picture))
+    digest = hashlib.sha256(b"test@test.com").hexdigest()
+    assert answer.status == REGISTERED and answer.details == {
+        "Picture": f"https://seccdn.libravatar.org/avatar/{digest}?s=200"}
+    # no picture of its own: it sends the asker to its Gravatar proxy, whatever Gravatar has
+    proxied = BrowserResponse(status_code=302, headers={"location": "https://seccdn.libravatar.org/gravatarproxy/" + digest +
+                                                        "?s=64&default=404", "content-type": "text/html"}, content=b"")
+    client = FakeClient(lambda *a: proxied)
+    assert _run(_check("libravatar"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    assert "d=404" in client.asked[0]["url"]
+    # anything else is "couldn't tell"
+    odd = _run(_check("libravatar"), "nobody@gmail.com", FakeClient(lambda *a: _response(200, "<html>Just a moment</html>")))
+    assert odd.status == ERROR
+    assert _run(_check("libravatar"), "nobody@gmail.com", FakeClient(lambda *a: _response(503, ""))).status == ERROR
 
 
 def _two_answers(registered_for):
@@ -2054,3 +2075,10 @@ def test_teams_personal_account_searches_teams_live_with_the_cookie_and_skype_to
     stale = FakeClient(lambda *a: _response(200, {"x@y.z": {"status": "BackendRequestFailed", "userProfiles": []}}))
     failed = _run(_check("teams"), "x@y.z", stale)
     assert failed.status == ERROR and "TEAMS_SKYPE_TOKEN" in failed.reason
+
+
+def test_a_check_for_a_sites_own_domains_skips_other_addresses():
+    def never(*a):
+        raise AssertionError("asked a site that doesn't know this address")
+    answer = asyncio.run(email_accounts._ask(_check("seznam"), "jdoe@gmail.com", FakeClient(never)))
+    assert answer.status == SKIPPED and "seznam.cz" in answer.reason

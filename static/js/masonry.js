@@ -9,6 +9,8 @@ const masonryState = new WeakMap();
 // A card's height when it was last on screen (a re-flow places it again by it)
 const masonryCardHeights = new WeakMap();
 let masonryOrder = 0;
+// What is packed: result cards, or anything else marked as one
+const MASONRY_CARDS = '.username-result-card, [data-masonry-item]';
 
 function masonryColumnCount(container) {
     const width = container && container.clientWidth;
@@ -70,7 +72,7 @@ function masonryReflowAll() {
     document.querySelectorAll('.username-masonry, .username-category-results').forEach((container) => {
         const state = masonryState.get(container);
         if (!state || state.count === masonryColumnCount(container)) return;
-        const cards = Array.from(container.querySelectorAll('.username-result-card')).sort(
+        const cards = Array.from(container.querySelectorAll(MASONRY_CARDS)).sort(
             (a, b) => Number(a.dataset.order) - Number(b.dataset.order)
         );
         masonryLayout(container, cards);
@@ -86,6 +88,6 @@ window.addEventListener('resize', () => {
 // Lays out cards that were rendered as plain HTML into [data-masonry-pack] containers
 function masonryPackAll(root = document) {
     root.querySelectorAll('[data-masonry-pack]').forEach((container) => {
-        masonryLayout(container, Array.from(container.querySelectorAll('.username-result-card')));
+        masonryLayout(container, Array.from(container.querySelectorAll(MASONRY_CARDS)));
     });
 }

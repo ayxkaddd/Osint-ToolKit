@@ -40,7 +40,8 @@ import string
 import sys
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -67,6 +68,7 @@ HEALTH_FILE = Path("assets/email-check-health.json")
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
 CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
 MAX_PARALLEL = 96           # checks asked at once in a search: ~1,200 sites in about 30 s
+SLOW_AFTER = 32             # seconds a check runs before the page is told; most give up at CHECK_TIMEOUT
 
 # Self-test states
 OK, SAYS_YES, MISSES, BLOCKED = "ok", "says_yes", "misses", "blocked"
@@ -153,6 +155,19 @@ def _path(data: Any, path: str) -> Any:
     return data
 
 
+def _json_equal(value: Any, expected: Any) -> bool:
+    """JSON booleans are distinct from numbers, including inside arrays and objects."""
+    if isinstance(value, bool) or isinstance(expected, bool):
+        return value is expected
+    if isinstance(value, list) and isinstance(expected, list):
+        return len(value) == len(expected) and all(
+            _json_equal(item, wanted) for item, wanted in zip(value, expected, strict=True))
+    if isinstance(value, dict) and isinstance(expected, dict):
+        return value.keys() == expected.keys() and all(
+            _json_equal(value[key], expected[key]) for key in value)
+    return value == expected
+
+
 def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> bool:
     """Every part of one condition set holds for the answer."""
     if "all" in condition and not all(isinstance(c, dict) and _holds(c, response, data) for c in condition["all"]):
@@ -168,9 +183,9 @@ def _holds(condition: dict[str, Any], response: BrowserResponse, data: Any) -> b
         if data is None:
             return False        # not a JSON answer (a bot check's page): no JSON condition holds
         value = _path(data, condition["json"])
-        if "equals" in condition and value != condition["equals"]:
+        if "equals" in condition and not _json_equal(value, condition["equals"]):
             return False
-        if "in" in condition and value not in condition["in"]:
+        if "in" in condition and not any(_json_equal(value, wanted) for wanted in condition["in"]):
             return False
         for op, holds in (("gt", lambda a, b: a > b), ("lt", lambda a, b: a < b)):
             if op in condition and not (isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -274,7 +289,9 @@ METHODS = {"password": "password", "emailLink": "email link", "email_link": "ema
            "twitter.com": "Twitter", "github.com": "GitHub", "microsoft.com": "Microsoft", "yahoo.com": "Yahoo",
            "playgames.google.com": "Google Play Games", "gc.apple.com": "Game Center", "otp": "one-time code",
            "magic_x_token": "Yandex app (QR)", "magic_x_token_with_pictures": "", "sms_code": "SMS code",
-           "magic_link": "email link"}
+           "magic_link": "email link", "google": "Google", "microsoft": "Microsoft", "saml_sso": "SSO (SAML)",
+           "oauth_sso": "", "show-login": "password", "show-login-with-password-only": "password",
+           "show-new-regilite": "email only (no password set)"}
 # a site's stand-in picture for an account without one (Adobe's /default/, Etsy's default_avatar.png)
 STOCK_PICTURE = re.compile(r"default|placeholder|blank|no[-_]?avatar|anonymous", re.I)
 
@@ -283,7 +300,7 @@ def _method(name: Any) -> Optional[str]:
     name = str(name)
     if name.startswith("reset_password"):
         return None
-    if name.startswith("oauth_"):
+    if name.startswith("oauth_") and name not in METHODS:
         return name[6:].replace("_", " ").title()
     return METHODS.get(name, name)
 
@@ -294,6 +311,8 @@ def _detail(data: Any, path: Any, text: str = "") -> Any:
     and a last name); ``re:<pattern>``: the first group of a pattern in the answer's text."""
     if isinstance(path, list):
         parts = [_detail(data, p, text) for p in path]
+        if all(str(p).endswith("|methods") for p in path):     # sign-in methods kept in two places
+            return list(dict.fromkeys(m for p in parts for m in p or [])) or None
         return " ".join(str(p).strip() for p in parts if isinstance(p, (str, int)) and str(p).strip()) or None
     path, _, how = str(path).partition("|")
     if path.startswith("re:"):
@@ -554,6 +573,11 @@ def _wait_out(provider: Optional[str]) -> None:
                          f"try again in {max(1, round(left / 60))} min")
 
 
+def own_domains(spec: dict[str, Any]) -> list[str]:
+    """The domains a check is limited to (``domains:``), a site that only knows its own addresses."""
+    return sorted({str(d).lower().lstrip("@") for d in spec.get("domains") or []})
+
+
 def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] = _values) -> Check:
     """A check from its YAML entry; ``values_of``: what its request can use for the value asked
     (an address's here, a phone number's in services/phone_accounts.py)."""
@@ -660,9 +684,19 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
             raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^>]+>", "", said).strip()[:200])
         raise _unexpected(response, spec["name"])
 
+    domains = own_domains(spec)
+    if domains:
+        asked = run
+
+        async def run(email: str, http: BrowserClient) -> Answer:
+            if email.rsplit("@", 1)[-1].lower() not in domains:
+                return Answer(SKIPPED, "Only for addresses at " + ", ".join(domains))
+            return await asked(email, http)
+
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
-                 direct=bool(spec.get("direct")), spec=spec, timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
+                 direct=bool(spec.get("direct")), self_test=bool(spec.get("self_test", True)), spec=spec,
+                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
 
 
 # ---------------------------------------------------------------------------
@@ -1238,6 +1272,24 @@ async def gravatar(email: str, http: BrowserClient) -> Answer:
                "Joined": _as_date(p.get("registration_date")), "Links": links, "Verified accounts": accounts}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})},
                   url=profile or None)
+
+
+async def libravatar(email: str, http: BrowserClient) -> Answer:
+    """A picture on Libravatar (the open, federated Gravatar), found by the address's hash. With
+    ``d=404`` the service answers the picture itself, or sends the asker on to its Gravatar
+    proxy: that redirect is not followed, so a Gravatar picture is never mistaken for a Libravatar one."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    base = f"https://seccdn.libravatar.org/avatar/{digest}"
+    response = await http.get(f"{base}?d=404&s=64")
+    kind = str(response.headers.get("content-type") or "").lower()
+    if response.status_code == 200 and kind.startswith("image/"):
+        return Answer(REGISTERED, details={"Picture": f"{base}?s=200"})
+    where = str(response.headers.get("location") or "")
+    if response.status_code in (301, 302, 303, 307, 308) and "/gravatarproxy/" in where:
+        return Answer(NOT_REGISTERED)
+    if response.status_code == 404:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "Libravatar")
 
 
 async def _github_get(http: BrowserClient, path: str, headers: dict[str, str]) -> Any:
@@ -2474,6 +2526,163 @@ async def google(email: str, http: BrowserClient) -> Answer:
     return Answer(NOT_REGISTERED)
 
 
+# SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
+# throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
+# (an email or a phone): a known account comes back with its masked recovery email and phone and how it
+# signs in, an unknown one is 404. The code it can send is a separate call (the OTP step), never made.
+# care.siriusxm.com is behind Imperva, but this runs on the open edge gateway (api.edge-gateway...).
+# Sam's Club sign-in "login options" (Walmart's identity GraphQL): typing an address and pressing
+# Continue asks GetLoginOptions, which names how the account signs in and shows its masked phone,
+# masked email and first/last name before any factor is chosen. A warm-up GET picks up the site's
+# bot cookies; the pass code it can send is a later, separate call, never made. identity.samsclub.com
+# is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
+# connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
+SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
+SAMS_TRIES = 3
+SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
+SAMS_LOGIN = ("https://identity.samsclub.com/account/login?client_id=" + SAMS_CLIENT +
+              "&redirect_uri=https%3A%2F%2Fwww.samsclub.com%2Faccount%2FverifyToken"
+              "&scope=openid+email+offline_access&tenant_id=gj9b60&state=%2F")
+SAMS_QUERY = (
+    'query GetLoginOptions($input:UserOptionsInput!){getLoginOptions(input:$input){loginOptions{...LoginOption'
+    'sFragment}ssoOptions{...SsoOptionsFragment}canUseEmailOTP phoneCollectionRequired consentCollectionRequir'
+    'ed authCode countrySwitchState errors{...LoginOptionsErrorFragment}}}fragment SsoOptionsFragment on SsoOp'
+    'tionsResult{clientId callbackUrl scope state nonce challenge prompt wasConsentCaptured}fragment LoginOpti'
+    'onsFragment on LoginOptions{loginId loginIdType emailId phoneNumber{number countryCode isoCountryCode}can'
+    'UsePassword canUsePhoneOTP canUseEmailOTP loginPhoneLastFour maskedPhoneNumberDetails{loginPhoneLastFour '
+    'countryCode isoCountryCode}loginMaskedEmailId signInPreference loginPreference lastLoginPreference hasRem'
+    'ainingFactors secondFactor isPhoneConnected otherAccountsWithPhone hasPasskeyOnProfile accountDomain resi'
+    'dencyRegion{residencyCountryCode residencyRegionCode}isIdentityMergeRequired consentRequired requiresToke'
+    'nBasedPasswordSetup supportedOtpChannels restrictionReason prefillData{birthDate maskedBirthDate emailId '
+    'firstName lastName}}fragment LoginOptionsErrorFragment on IdentityLoginOptionsError{code message version}'
+)
+SAMS_HEADERS = {"Accept": "application/json", "Content-Type": "application/json",
+                "Origin": "https://identity.samsclub.com", "Referer": SAMS_LOGIN, "tenant-id": "gj9b60",
+                "x-o-bu": "SAMS-US", "x-o-mart": "B2C", "x-o-platform": "rweb", "x-o-segment": "oaoh",
+                "x-o-ccm": "server", "x-apollo-operation-name": "GetLoginOptions",
+                "x-o-gql-query": "query GetLoginOptions", "WM_MP": "true", "WM_PAGE_URL": SAMS_LOGIN}
+
+
+def _sams_blocked(r: BrowserResponse) -> bool:
+    """A PerimeterX interstitial in place of the answer (status or the px JSON body)."""
+    if r.status_code in (403, 412, 429):
+        return True
+    head = r.content[:400].lower()
+    return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
+
+
+async def samsclub(email: str, http: BrowserClient) -> Answer:
+    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
+    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
+    PerimeterX fronts the site, so each try warms up the page first and a block is retried."""
+    variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
+        "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
+        "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
+    r = None
+    for attempt in range(SAMS_TRIES):
+        await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+        r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
+                               headers=SAMS_HEADERS)
+        if not _sams_blocked(r):
+            break
+        if attempt < SAMS_TRIES - 1:
+            await _pause(1.5 * (attempt + 1))
+    else:
+        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again")
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "Sam's Club") from None
+    options = (((data or {}).get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
+    if r.status_code != 200 or not isinstance(data, dict) or ("data" not in data):
+        raise _unexpected(r, "Sam's Club")
+    if not isinstance(options, dict) or options.get("loginPreference") == "CREATE_BLOCK" \
+            or options.get("signInPreference") == "CREATE":
+        return Answer(NOT_REGISTERED)
+    ways = (["password"] if options.get("canUsePassword") else []) \
+        + (["phone code"] if options.get("canUsePhoneOTP") else []) \
+        + (["email code"] if options.get("canUseEmailOTP") else []) \
+        + (["passkey"] if options.get("hasPasskeyOnProfile") else [])
+    last4 = options.get("loginPhoneLastFour") or (options.get("maskedPhoneNumberDetails") or {}).get("loginPhoneLastFour")
+    prefill = options.get("prefillData") if isinstance(options.get("prefillData"), dict) else {}
+    name = " ".join(str(prefill.get(k) or "").strip() for k in ("firstName", "lastName")).strip()
+    details = {"Name": name or None, "Phone (masked)": ("\u2022\u2022\u2022\u2022 " + str(last4)) if last4 else None,
+               "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+SXM_GATEWAY = "https://api.edge-gateway.siriusxm.com"
+SXM_HEADERS = {"x-sxm-platform": "browser", "x-sxm-tenant": "sxm", "x-sxm-clock": "[0,2]",
+               "Accept": "application/json; charset=utf-8", "Origin": "https://www.siriusxm.com",
+               "Referer": "https://www.siriusxm.com/"}
+SXM_DEVICE = {"devicePlatform": "web-desktop", "grantVersion": "v2", "deviceAttributes": {"browser": {
+    "app": "web-commerce", "appVersion": "1.0", "browser": "Chrome", "browserVersion": "131.0.0.0",
+    "userAgent": "Mozilla/5.0"}}}
+
+
+async def _sxm_token(http: BrowserClient) -> str:
+    """An anonymous SiriusXM session token: register a device (no auth), then open an anonymous
+    session with the device grant. Neither call carries or creates a person's account."""
+    dev = await http.request("POST", f"{SXM_GATEWAY}/device/v1/devices", json=SXM_DEVICE,
+                             headers={**SXM_HEADERS, "Content-Type": "application/json; charset=UTF-8"})
+    grant = json.loads(dev.content).get("grant") if dev.content.strip()[:1] == b"{" else None
+    if not grant:
+        raise _unexpected(dev, "SiriusXM")
+    anon = await http.request("POST", f"{SXM_GATEWAY}/session/v1/sessions/anonymous",
+                              headers={**SXM_HEADERS, "Authorization": f"Bearer {grant}"})
+    token = json.loads(anon.content).get("accessToken") if anon.content.strip()[:1] == b"{" else None
+    if not token:
+        raise _unexpected(anon, "SiriusXM")
+    return str(token)
+
+
+async def siriusxm_status(handle: str, http: BrowserClient) -> Answer:
+    """Whether a SiriusXM account signs in with this handle (email or phone), with the masked
+    recovery email and phone and how it signs in. Used by Email accounts and Phone accounts."""
+    token = await _sxm_token(http)
+    r = await http.request("GET", f"{SXM_GATEWAY}/identity/v1/identities/status?handle={quote(handle.strip())}",
+                           headers={**SXM_HEADERS, "Authorization": f"Bearer {token}"})
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "SiriusXM") from None
+    if r.status_code == 404 and str((data or {}).get("code", "")).endswith("identityDoesNotExist"):
+        return Answer(NOT_REGISTERED)
+    if r.status_code != 200 or not isinstance(data, dict) or not data.get("identityId"):
+        raise _unexpected(r, "SiriusXM")
+    options = data.get("contactOptions") if isinstance(data.get("contactOptions"), list) else []
+    masked = {str(o.get("type")): str(o.get("maskedValue") or "") for o in options if isinstance(o, dict)}
+    ways = (["password"] if data.get("hasPassword") else []) + (["passkey"] if data.get("hasPasskey") else []) \
+        + (["email code"] if masked.get("EMAIL") else []) + (["phone code"] if masked.get("PHONE") else [])
+    details = {"Email (masked)": masked.get("EMAIL"), "Phone (masked)": masked.get("PHONE"),
+               "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def siriusxm(email: str, http: BrowserClient) -> Answer:
+    return await siriusxm_status(email, http)
+
+
+YAHOO_DOMAINS = {"yahoo.com": mailbox_service.check_yahoo, "aol.com": mailbox_service.check_aol}
+
+
+async def yahoo(email: str, http: BrowserClient) -> Answer:
+    """Email finder's question (is this ID free at the sign-up?), for Yahoo's and AOL's own addresses.
+
+    Their sign-in can't be asked instead: it answers the same for every outside address and every
+    phone number, and the page it goes on to may message the account's owner."""
+    local, _, domain = email.strip().lower().rpartition("@")
+    ask = YAHOO_DOMAINS.get(domain)
+    if not ask:
+        return Answer(SKIPPED, "Only for addresses at " + ", ".join(YAHOO_DOMAINS))
+    [result] = await ask(local, http)
+    if result.status == mailbox_service.FOUND:
+        return Answer(REGISTERED)
+    if result.status == mailbox_service.NOT_FOUND:
+        return Answer(NOT_REGISTERED)
+    return Answer(SKIPPED if result.status == mailbox_service.SKIPPED else ERROR, result.reason)
+
+
 # Upwork's sign-up page checks whether an address is already taken with its own GraphQL
 # `{ email(email){ availability } }` (the call the form makes as you type) - login-less, no
 # reCAPTCHA (that's only on the final submit). The site sits behind Cloudflare, so it goes
@@ -2661,7 +2870,28 @@ async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
     return await lookup_email(email, http)
 
 
+async def lidl_email(email: str, http: BrowserClient) -> Answer:
+    from services.lidl_accounts import email_lookup
+    return await email_lookup(email, http)
+
+
+async def caratlane(email: str, http: BrowserClient) -> Answer:
+    from services.caratlane_accounts import lookup
+    return await lookup(email, http)
+
+
 CODE_CHECKS = [
+    Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
+          direct=True, self_test=False, timeout=75,
+          returns="Registered or not, available sign-in methods",
+          needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
+          note="Anonymous page bootstrap followed by one read-only userExistence query. "
+               "All automatic page POSTs are blocked; no OTP, login or account creation"),
+    Check("lidl_email", "Lidl", "lidl.com", "shopping", "recovery_options", lidl_email,
+          direct=True, steps=True, self_test=False, follow_redirects=False,
+          returns="Email/phone hints, available sign-in methods",
+          note="Anonymous Lidl ID sign-in-method lookup using the German storefront; "
+               "runs directly without a key or proxy and never requests a code"),
     Check("snapchat_browser", "Snapchat (browser)", "snapchat.com", "social", "signin", snapchat_browser,
           direct=True, self_test=False, timeout=90.0,
           returns="Registered or not, from an explicit password challenge or account-not-found response",
@@ -2699,6 +2929,12 @@ CODE_CHECKS = [
           returns="Username, name, picture, place, job, company, pronouns, about, links, the accounts its "
                   "owner verified, join date",
           note="A public profile: name, place and the accounts its owner verified"),
+    Check("libravatar", "Libravatar", "libravatar.org", "social", "signin", libravatar,
+          steps=True, follow_redirects=False,
+          returns="Picture",
+          note="A picture on the open, federated Gravatar alternative, asked without its Gravatar fallback. "
+               "Picture only: no profile is public. Only the central service, not an address's own domain's "
+               "avatar server"),
     Check("github", "GitHub", "github.com", "tech", "signin", github, known=["test@gmail.com"],
           returns="Username, picture, profile (name, company, place, bio, website, X, public email, "
                   "repositories, followers, join date), names on commits, repositories committed to, other "
@@ -2773,6 +3009,19 @@ CODE_CHECKS = [
           note="Any address can be a Microsoft account (Outlook, Skype, Xbox, Office); how it signs in, "
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
+    Check("samsclub", "Sam's Club", "samsclub.com", "shopping", "signin", samsclub, direct=True, self_test=False,
+          returns="Masked phone and email, name, how the account signs in",
+          note="Sam's Club's sign-in GetLoginOptions step (Walmart identity): the account's masked phone, "
+               "masked email and name. Runs on your own connection (PerimeterX turns down the pool). "
+               "The pass code it can send is a separate call, never made"),
+    Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
+          returns="Masked recovery email and phone, how the account signs in",
+          note="SiriusXM's sign-in identifier step on the open edge gateway (care.siriusxm.com is behind "
+               "Imperva, this isn't): an anonymous session, then identities/status for the address. US accounts. "
+               "The OTP it can send is a separate call, never made"),
+    Check("yahoo", "Yahoo / AOL", "yahoo.com", "email", "signup", yahoo, steps=True, self_test=False,
+          returns="Registered or not",
+          note="Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check"),
     Check("google", "Google", "google.com", "tech", "signin", google, direct=True, self_test=False,
           returns="Registered or not, Gaia ID",
           needs="The GHunt session, once allowed in Email finder",
@@ -2820,6 +3069,18 @@ def find_checks(ids: Optional[list[str]]) -> list[Check]:
         return checks
     wanted = {i.strip().lower() for i in ids}
     return [c for c in checks if c.id in wanted]
+
+
+def setting_on(key: str) -> bool:
+    """A settings checkbox read as a boolean (true/1/yes/on)."""
+    return str(get_setting(key) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def gate_ok(check: Check) -> bool:
+    """A check carrying ``gated_by: SETTING`` runs only when that checkbox is on; others always do.
+    Lets a large opt-in family (e.g. every Zenoti booking site) stay out of the default search."""
+    gate = (check.spec or {}).get("gated_by")
+    return not gate or setting_on(gate)
 
 
 # ---------------------------------------------------------------------------
@@ -2904,7 +3165,8 @@ async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
 async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
     """What the self-test says about one check (also saved)."""
     SELF_TESTING.set(True)      # this task's own context: no lookups with the operator's sessions
-    fake = await _ask(check, made_up_address(), http)
+    at = own_domains(check.spec or {})[:1] or ["gmail.com"]
+    fake = await _ask(check, made_up_address().split("@")[0] + "@" + at[0], http)
     if fake.status == SKIPPED:
         return {"status": SKIPPED, "detail": fake.reason, "at": time.time()}
     known = None
@@ -2927,7 +3189,7 @@ async def test_check(check: Check, http: BrowserClient) -> dict[str, Any]:
 
 async def self_test(ids: Optional[list[str]] = None, only_due: bool = False) -> dict[str, dict[str, Any]]:
     akamai_ok, cf_ok = akamai_solver.configured(), cloudflare_solver.configured()
-    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c))
+    checks = [c for c in find_checks(ids) if c.self_test and (not only_due or health.due(c)) and gate_ok(c)
               and (akamai_ok or not (c.spec and c.spec.get("akamai")))
               and (cf_ok or not (c.spec and c.spec.get("cloudflare")))]
     if not checks:
@@ -2980,6 +3242,19 @@ def sse(event_type: str, data: dict[str, Any]) -> str:
     return f"data: {json.dumps({'event_type': event_type, 'data': data})}\n\n"
 
 
+@contextmanager
+def tell_when_slow(check: Check, tell: Callable[[dict[str, Any]], None]) -> Iterator[None]:
+    """Calls ``tell`` once if the check is still running after SLOW_AFTER seconds, with what
+    the page says about it. Only for a check that was started, not one waiting for its turn."""
+    site = {**{k: v for k, v in check.info().items() if k in ("id", "name", "site")},
+            "after": SLOW_AFTER, "timeout": round(check.timeout)}
+    timer = asyncio.get_running_loop().call_later(SLOW_AFTER, tell, site)
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
 def _result(check: Check, answer: Answer, ms: int) -> dict[str, Any]:
     out = {**check.info(), "status": answer.status, "ms": ms}
     if answer.reason:
@@ -2992,10 +3267,12 @@ def _result(check: Check, answer: Answer, ms: int) -> dict[str, Any]:
 
 
 async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[dict[str, Any]]:
-    """Events as the sites answer: started, site_result (one per check), completed.
-    ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
+    """Events as the sites answer: started, site_result (one per check), site_slow (a check that
+    is taking long), completed. ``ids``: only these checks (a re-check of the ones that couldn't tell)."""
     email = email.strip()
     checks = find_checks(ids)
+    if not ids:                                   # an opt-in family stays out unless its toggle is on
+        checks = [c for c in checks if gate_ok(c)]
     left_out = [c for c in checks if not health.usable(c)]
     checks = sorted((c for c in checks if health.usable(c)), key=slow_first)
     breaches = not ids and email_breaches.enabled()
@@ -3012,7 +3289,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         async def one(check: Check):
             async with limit:
                 began = time.monotonic()
-                answer = await _ask(check, email, direct if check.direct else http)
+                with tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
+                    answer = await _ask(check, email, direct if check.direct else http)
                 if answer.status == NOT_REGISTERED and (health.get(check.id) or {}).get("status") == MISSES:
                     # its self-test saw it miss a registered address: its "no" proves nothing
                     answer = Answer(ERROR, "Says not registered, but its last self-test missed an address "
@@ -3031,8 +3309,10 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         if breaches:
             tasks.append(asyncio.create_task(exposure()))
         try:
-            for _ in tasks:
+            left = len(tasks)
+            while left:
                 kind, result = await queue.get()
+                left -= kind != "site_slow"
                 if kind == "site_result":
                     counts[result["status"]] = counts.get(result["status"], 0) + 1
                 yield {"event_type": kind, "data": result}
@@ -3134,7 +3414,9 @@ async def record(ids: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for check in [c for c in find_checks(ids) if c.spec]:
         row: dict[str, Any] = {}
-        for label, address in ((REGISTERED, (check.known or ["test@gmail.com"])[0]), (NOT_REGISTERED, made_up_address())):
+        at = own_domains(check.spec)[:1] or ["gmail.com"]
+        for label, address in ((REGISTERED, (check.known or [f"test@{at[0]}"])[0]),
+                               (NOT_REGISTERED, made_up_address().split("@")[0] + "@" + at[0])):
             seen: list[BrowserResponse] = []
             async with BrowserClient(timeout=15, sticky=True) as http:
                 asked = http.request
@@ -3190,7 +3472,9 @@ def docs() -> str:
             asks = f"Code ({ASKS.get(c.method, c.method).lower()})"
         if needs:
             sessions.append(f"- **{c.name}** (`{c.id}`): {needs}")
-        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "") if x)
+        note = "; ".join(x for x in (c.note, f"needs {needs}" if needs else "",
+                                     "only addresses at " + ", ".join(own_domains(spec)) if own_domains(spec) else "")
+                         if x)
         rows.setdefault(c.category, []).append(
             f"| [{_cell(c.name)}](https://{c.site}) | `{c.id}` | {asks} | {_cell(returns)} | {_cell(note)} |")
     out = [

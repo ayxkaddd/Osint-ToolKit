@@ -33,6 +33,7 @@ const emailAccountsEls = {
 const emailAccounts = {
     subject: '', // the address (or number) asked
     results: new Map(),
+    slow: new Map(), // the sites taking long: id -> {name, site, since, timeout}
     leftOut: [],
     breaches: null,
     breachesPending: false,
@@ -52,39 +53,222 @@ function emailAccountsData() {
         if (result.status === 'registered') data.accounts.push(result);
         else (data.checks[result.status] = data.checks[result.status] || []).push(result);
     });
-    data.accounts.sort((a, b) => String(a.name).localeCompare(String(b.name)));
     return data;
 }
 
-function showEmailAccounts() {
-    // a list opened by hand stays open while answers keep coming
-    const open = new Set(
-        [...emailAccountsEls.result.querySelectorAll('details[data-keep-open][open]')].map((d) => d.dataset.keepOpen)
+// Being used right now: text selected in it, or the mouse held down (a selection starting)
+let accountsPointerDown = false;
+function accountsPartInUse(element) {
+    if (accountsPointerDown) return true;
+    const selection = window.getSelection();
+    return Boolean(
+        selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(element)
     );
+}
+
+// The new look of the page, put in piece by piece: a part that says the same is left alone, one in
+// use waits (accountsHeldBack), and cards already on screen stay where they are, so reading,
+// scrolling and copying go on while sites answer.
+let accountsHeldBack = false;
+function updateAccountParts(container, html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const fresh = template.content.firstElementChild;
+    const current = container.firstElementChild;
+    const parts = [...fresh.querySelectorAll(':scope > [data-part]')];
+    parts.forEach((part) => (part.drawnFrom = part.innerHTML));
+    accountsHeldBack = false;
+    if (!current?.querySelector(':scope > [data-part]')) {
+        container.replaceChildren(fresh);
+        masonryPackAll(container);
+        return;
+    }
+    const shown = new Map([...current.querySelectorAll(':scope > [data-part]')].map((p) => [p.dataset.part, p]));
+    let before = null; // the part this one goes after
+    parts.forEach((part) => {
+        const old = shown.get(part.dataset.part);
+        shown.delete(part.dataset.part);
+        if (!old) {
+            if (before) before.after(part);
+            else current.prepend(part);
+            masonryPackAll(part);
+            before = part;
+            return;
+        }
+        before = old;
+        if (old.drawnFrom === part.drawnFrom) return;
+        const cards = [old, part].map((p) => p.querySelector('[data-accounts]'));
+        if (cards[0] && cards[1]) {
+            // its buttons were in use: the cards are in, the part is looked at again later
+            if (!updateAccountCards(...cards)) return;
+        } else if (accountsPartInUse(old)) {
+            accountsHeldBack = true;
+            return;
+        } else {
+            // a list opened by hand stays open
+            const open = [...old.querySelectorAll('details[data-keep-open][open]')].map((d) => d.dataset.keepOpen);
+            replaceKeepingImages(old, part.innerHTML);
+            old.querySelectorAll('details[data-keep-open]').forEach(
+                (d) => (d.open = open.includes(d.dataset.keepOpen))
+            );
+            masonryPackAll(old);
+        }
+        old.drawnFrom = part.drawnFrom;
+    });
+    shown.forEach((old) => {
+        if (accountsPartInUse(old)) accountsHeldBack = true;
+        else old.remove();
+    });
+}
+
+// New accounts are added after the others; the ones on screen are not touched. False when the
+// buttons over them couldn't be redrawn yet
+function updateAccountCards(root, fresh) {
+    const controls = root.querySelector('[data-accounts-controls]');
+    const inUse = accountsPartInUse(controls);
+    if (inUse) accountsHeldBack = true;
+    else controls.replaceChildren(...fresh.querySelector('[data-accounts-controls]').childNodes);
+    const shown = new Map([...root.querySelectorAll('[data-account-id]')].map((el) => [el.dataset.accountId, el]));
+    fresh.querySelectorAll('[data-account-id]').forEach((card) => {
+        const old = shown.get(card.dataset.accountId);
+        if (old) {
+            old.dataset.accountIndex = card.dataset.accountIndex;
+            return;
+        }
+        if (root.dataset.view !== 'grouped') return masonryAppend(root.querySelector('.username-masonry'), card);
+        const key = card.dataset.accountCategory;
+        const sections = [...root.querySelectorAll('[data-account-section]')];
+        let section = sections.find((s) => s.dataset.accountSection === key);
+        const made = [...fresh.querySelectorAll('[data-account-section]')];
+        const position = made.findIndex((s) => s.dataset.accountSection === key);
+        if (!section) {
+            // a category's first account: its section goes where the full page has it
+            section = made[position].cloneNode(true);
+            section.querySelector('.username-category-results').replaceChildren();
+            const later = made.slice(position + 1).map((s) => s.dataset.accountSection);
+            const next = sections.find((s) => later.includes(s.dataset.accountSection));
+            root.querySelector('.username-grouped').insertBefore(section, next || null);
+        }
+        masonryAppend(section.querySelector('.username-category-results'), card);
+        section.querySelector('.username-category-heading span').textContent =
+            section.querySelectorAll('[data-account-id]').length;
+    });
+    return !inUse;
+}
+
+function showEmailAccounts() {
     const running = emailAccounts.running || emailAccounts.following;
-    replaceKeepingImages(
+    // the layout chosen on this page, kept while answers come in
+    const shown = emailAccountsEls.result.querySelector('[data-accounts]')?.dataset || {};
+    updateAccountParts(
         emailAccountsEls.result,
         renderEmailAccounts(emailAccountsData(), {
             retry: !emailAccounts.following,
             running,
+            view: shown.view,
+            category: shown.category,
             total: emailAccounts.total,
             breachesPending: running && emailAccounts.breachesPending,
         })
     );
-    emailAccountsEls.result
-        .querySelectorAll('details[data-keep-open]')
-        .forEach((d) => open.has(d.dataset.keepOpen) && (d.open = true));
+    showSlowSites();
 }
 
+const ACCOUNTS_REDRAW_MS = 250; // sites answer many times a second
 let emailAccountsQueued = false;
 function queueEmailAccounts() {
     if (emailAccountsQueued) return;
     emailAccountsQueued = true;
-    requestAnimationFrame(() => {
+    setTimeout(() => {
         emailAccountsQueued = false;
         showEmailAccounts();
-    });
+    }, ACCOUNTS_REDRAW_MS);
 }
+
+// What waited for the selection to end is drawn then
+emailAccountsEls.result.addEventListener('pointerdown', () => (accountsPointerDown = true));
+['pointerup', 'pointercancel', 'dragend', 'blur'].forEach((name) =>
+    window.addEventListener(name, () => {
+        accountsPointerDown = false;
+        if (accountsHeldBack) queueEmailAccounts();
+    })
+);
+document.addEventListener('selectionchange', () => accountsHeldBack && queueEmailAccounts());
+
+// The sites that keep the lookup waiting (30 seconds and more: a browser, a solver), in one small
+// box in the corner: each one's icon in grey with a spinner around it, gone when it answers.
+const SLOW_SITES_SHOWN = 10;
+const SLOW_SITE_AFTER_MS = 32000; // as the server (SLOW_AFTER), for a lookup joined halfway
+let slowSitesTimer = null;
+
+function slowSitesText() {
+    const longest = [...emailAccounts.slow.values()].sort((a, b) => a.since - b.since)[0];
+    if (!longest) return '';
+    const seconds = Math.round((Date.now() - longest.since) / 1000);
+    const limit = longest.timeout ? `, gives up at ${longest.timeout} s` : '';
+    return `${longest.name || longest.id}: ${seconds} s${limit}`;
+}
+
+function showSlowSites() {
+    let box = document.getElementById('slowSites');
+    const sites = emailAccounts.running || emailAccounts.following ? [...emailAccounts.slow.values()] : [];
+    if (!sites.length) {
+        box?.remove();
+        clearInterval(slowSitesTimer);
+        slowSitesTimer = null;
+        return;
+    }
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'slowSites';
+        box.className = 'fixed bottom-4 right-4 z-40 w-72 menu p-3 text-sm slide-in';
+        box.innerHTML = `<div class="flex items-center justify-between gap-2">
+                <span data-slow-title class="text-gray-200" role="status"></span>
+                <button type="button" data-click="slowSitesFold" class="text-gray-500 hover:text-white w-6 h-6 shrink-0" title="Fold" aria-label="Fold or unfold the slow sites" aria-expanded="true"><i class="fas fa-chevron-down text-xs"></i></button>
+            </div>
+            <div data-slow-body class="mt-2 space-y-2">
+                <div data-slow-icons class="flex flex-wrap gap-2"></div>
+                <p data-slow-longest class="text-xs text-gray-400"></p>
+                <p class="text-xs text-gray-500">You can already work with what was found.</p>
+            </div>`;
+        document.body.appendChild(box);
+        slowSitesTimer = setInterval(() => {
+            box.querySelector('[data-slow-longest]').textContent = slowSitesText();
+        }, 1000);
+    }
+    box.querySelector('[data-slow-title]').textContent =
+        `Still waiting for ${sites.length} slow site${sites.length === 1 ? '' : 's'}`;
+    box.querySelector('[data-slow-longest]').textContent = slowSitesText();
+    const icons = box.querySelector('[data-slow-icons]');
+    // the ones already there keep spinning
+    const drawn = new Map([...icons.children].map((el) => [el.dataset.slow, el]));
+    sites.slice(0, SLOW_SITES_SHOWN).forEach((site) => {
+        if (drawn.delete(site.id)) return;
+        icons.insertAdjacentHTML(
+            'beforeend',
+            `<span data-slow="${escapeAttr(site.id)}" class="relative w-9 h-9 flex items-center justify-center" title="${escapeAttr(site.name || site.id)}">
+                <span class="absolute inset-0 rounded-full border-2 border-gray-700 border-t-purple-400 animate-spin"></span>
+                <span class="flex grayscale opacity-60">${mailboxIcon(site.name, `x@${site.site}`, 'w-4 h-4')}</span>
+            </span>`
+        );
+    });
+    drawn.forEach((el) => el.remove());
+    const more = sites.length - SLOW_SITES_SHOWN;
+    if (more > 0)
+        icons.insertAdjacentHTML(
+            'beforeend',
+            `<span data-slow="" class="self-center text-xs text-gray-400">+${more}</span>`
+        );
+}
+
+function slowSitesFold() {
+    const folded = document.querySelector('#slowSites [data-slow-body]').classList.toggle('hidden');
+    this.setAttribute('aria-expanded', String(!folded));
+    this.title = folded ? 'Unfold' : 'Fold';
+    this.firstElementChild.className = `fas ${folded ? 'fa-chevron-up' : 'fa-chevron-down'} text-xs`;
+}
+
+registerActions({ slowSitesFold });
 
 // checks: only these again (a re-check), keeping the other answers on screen
 function runEmailAccounts(checks = null) {
@@ -92,7 +276,9 @@ function runEmailAccounts(checks = null) {
     if (!subject || emailAccounts.running) return;
     emailAccounts.source?.close();
     emailAccounts.following = false;
+    emailAccounts.slow = new Map();
     if (!checks) {
+        emailAccountsEls.result.replaceChildren();
         emailAccounts.subject = subject;
         emailAccounts.results = new Map();
         emailAccounts.leftOut = [];
@@ -142,7 +328,11 @@ function runEmailAccounts(checks = null) {
                 emailAccounts.total = (data.checks || []).length;
                 emailAccounts.breachesPending = Boolean(data.breaches);
             }
+        } else if (event.event_type === 'site_slow') {
+            emailAccounts.slow.set(data.id, { ...data, since: Date.now() - (data.after || 0) * 1000 });
+            showSlowSites();
         } else if (event.event_type === 'site_result') {
+            emailAccounts.slow.delete(data.id);
             emailAccounts.results.set(data.id, data);
             queueEmailAccounts();
         } else if (event.event_type === 'breaches') {
@@ -222,7 +412,17 @@ window.loadResultIntoView = (data, record) => {
     emailAccounts.source?.close();
     emailAccounts.source = null;
     emailAccounts.running = false;
+    // the same lookup, followed while it runs, is updated in place; another one is drawn anew
+    if (!emailAccounts.following || emailAccounts.subject !== (data[accountsPage.param] || ''))
+        emailAccountsEls.result.replaceChildren();
     emailAccounts.following = Boolean(record?.running);
+    const waited = emailAccounts.slow;
+    emailAccounts.slow = new Map(
+        (data.checks?.waiting || []).map((site) => [
+            site.id,
+            waited.get(site.id) || { ...site, since: Date.now() - SLOW_SITE_AFTER_MS },
+        ])
+    );
     emailAccounts.total = data.stats?.sites || 0;
     emailAccounts.breachesPending = emailAccounts.following && accountsPage.param === 'email' && !data.breaches;
     emailAccounts.subject = data[accountsPage.param] || '';
@@ -231,9 +431,10 @@ window.loadResultIntoView = (data, record) => {
     emailAccounts.breaches = data.breaches || null;
     emailAccounts.results = new Map();
     (data.accounts || []).forEach((a) => emailAccounts.results.set(a.id, a));
-    Object.entries(data.checks || {}).forEach(([status, entries]) =>
-        (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }))
-    );
+    Object.entries(data.checks || {}).forEach(([status, entries]) => {
+        if (status === 'waiting') return; // no answer yet
+        (entries || []).forEach((entry) => emailAccounts.results.set(entry.id, { ...entry, status }));
+    });
     emailAccountsEls.input.value = emailAccounts.subject;
     clearPhoneAccountSuggestions();
     showEmailAccounts();
