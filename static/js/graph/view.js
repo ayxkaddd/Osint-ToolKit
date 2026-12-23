@@ -2,19 +2,9 @@
 // was looked up, the cards (accounts, breaches...) found for it and what each exposed;
 // groups opening on click, a node's panel on click, and the summary (summary.js).
 // Editing (hide, remove, add, link, undo) is in edit.js; the saved view in state.js.
-import {
-    CARD_KINDS,
-    FACT_KINDS,
-    FLAG_NAMES,
-    MANUAL_TYPES,
-    OFF,
-    cardColor,
-    decorate,
-    stylesheet,
-    typeColor,
-} from './style.js';
+import { CARD_KINDS, FACT_KINDS, FLAG_NAMES, MANUAL_TYPES, OFF, cardColor, stylesheet, typeColor } from './style.js';
 import { faIcon } from '../lib/icons.js';
-import { GRID, box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
+import { box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
 import { History, SavedView } from './state.js';
 import { editing } from './edit.js';
 import { pivoting } from './pivot.js';
@@ -25,13 +15,13 @@ import { summing } from './summary.js';
 import { laning } from './lanes.js';
 import { LEAD_NAMES, LINK_NAMES, leading } from './leads.js';
 import { acting } from './actions.js';
+import { FAR, badgeOf, painting, shortValue, tileOf } from './tiles.js';
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
 // overshoots a little and settles: children spring out of their parent
 const SPRING = 'cubic-bezier(0.34, 1.4, 0.64, 1)';
 const LABEL_MAX = 36;
-const CARD_WIDTH = 236;
 // more nodes than this moving at once are put in place without animating
 const ANIMATE_MAX = 80;
 
@@ -216,6 +206,8 @@ export class GraphView {
             if (focus) this.focusNode(focus.dataset.focusNode);
             const reveal = e.target.closest('[data-reveal-node]');
             if (reveal) this.revealNode(reveal.dataset.revealNode);
+            const pull = e.target.closest('[data-pull-out]');
+            if (pull && shown?.length) this.pullOut(pull.dataset.pullOut, shown.id());
             // the node's lead settled by hand, looked up, or left out (leads.js)
             const mark = e.target.closest('[data-lead-mark]');
             if (mark && shown?.length) this.markLead(shown.id(), mark.dataset.leadMark || null);
@@ -402,8 +394,6 @@ export class GraphView {
                     timestamp,
                     ...(label ? { label } : {}),
                     ...(card ? { card } : {}),
-                    color: card ? cardColor(card) : '#a78bfa',
-                    litColor: card ? cardColor(card) : '#a78bfa',
                 },
             });
         }
@@ -420,59 +410,71 @@ export class GraphView {
         if (node.kind === 'identifier') {
             data.picture = node.image || null;
             data.color = typeColor(node.type);
-            // a link reads better without https://www. (the full value is in the tooltip)
-            const shown = String(node.display || node.value);
-            data.label = clip(node.type === 'url' ? shown.replace(/^https?:\/\/(www\.)?/i, '') : shown);
-            data.w = data.h = node.root ? 42 : 34;
+            data.head = typeName(node.type);
+            data.shown = shortValue(node.type, node.display || node.value);
+            data.label = clip(data.shown);
             // still to look up, looked up, a dead end: as the server says, unless settled by hand
             data.lead_auto = node.lead;
             data.lead = this.leadOf(node.id, node.lead);
         } else if (node.kind === 'card') {
             data.color = cardColor(node.card);
+            data.head = [cardName(node.card), node.card === 'account' ? node.category : ''].filter(Boolean).join(' · ');
             // title, then who (the name or username on it), else when
-            const second = node.subtitle || node.date || cardName(node.card);
-            data.label = `${clip(node.title, 26)}\n${clip(second, 27)}`;
-            data.w = CARD_WIDTH;
-            data.h = 52;
-            data.textWidth = CARD_WIDTH - 50;
+            data.label = `${clip(node.title)}\n${clip(node.subtitle || node.date || cardName(node.card))}`;
+            data.holds = node.chips || [];
+            // whose it is, unless that is what it hangs under ("@jdoe" under jdoe)
+            const whose = String(node.home || '')
+                .split(':')
+                .slice(2)
+                .join(':')
+                .toLowerCase();
+            const second = String(node.subtitle || '');
+            data.second = whose && second.replace(/^@/, '').toLowerCase() === whose ? '' : second;
         } else if (node.kind === 'fact') {
             data.color = FACT_KINDS[node.fact]?.color || '#fbbf24';
-            data.label = clip(node.label, 24);
-            data.w = data.h = 30;
+            data.head = `Same ${String(node.name || 'fact').toLowerCase()} in ${node.count} records`;
+            data.label = clip(node.label, 60);
         } else if (node.kind === 'lookup') {
             data.icon = moduleOf(node.service).icon || 'terminal';
-            const title = clip(lookupTitle(node), 30);
-            const detail = [`${node.found} found`, node.rerun ? `re-run ×${node.runs.length}` : '']
-                .filter(Boolean)
-                .join(' · ');
-            data.label = `${title}\n${detail}`;
-            data.color = '#24283b';
-            data.w = 50 + 6.2 * Math.max(title.length, detail.length);
-            data.h = 40;
+            data.head = 'Lookup';
+            data.label = `${clip(lookupTitle(node))}\n${[`${node.found} found`, node.rerun ? `run ${node.runs.length} times` : ''].filter(Boolean).join(' · ')}`;
+            data.color = '#9a9db2';
         } else if (node.kind === 'manual') {
             data.color = node.color || typeColor(node.type);
-            data.label = clip(node.label);
-            data.w = data.h = 36;
+            data.head = `${typeName(node.type)} · yours`;
+            data.label = clip(node.label, 90);
             if (node.image)
                 data.picture = `/api/investigations/${encodeURIComponent(this.investigationId)}/note-images/${encodeURIComponent(node.image)}`;
         } else if (node.kind === 'group') {
             data.color = node.card ? cardColor(node.card) : typeColor(node.type || 'url');
             // what a lookup found that no card holds: which lookup (a section says what it is)
-            data.label = clip(node.key.startsWith('lookup:') ? `${lookupTitle(node)} · ${node.label}` : node.label);
+            const from = node.service ? lookupTitle(node) : '';
+            data.what = node.label;
+            data.head = from || 'List';
+            data.label = clip(node.key.startsWith('lookup:') ? `${from} · ${node.label}` : node.label);
             data.open = false;
-            data.w = data.h = 38;
         } else {
             data.color = '#4b5563';
             data.label = `+${node.count} more`;
-            data.w = data.h = 26;
         }
-        data.decor = decorate(data);
+        return this.withTile(data);
+    }
+
+    // The node's card laid out (tiles.js), and its size; the identifiers the analyst took off
+    // the graph aren't on it
+    withTile(data) {
+        if (data.kind === 'card') {
+            const s = this.state.data;
+            data.chips = (data.holds || []).filter((c) => !s.hidden.includes(c.id) && !s.removed.includes(c.id));
+        }
+        data.tile = tileOf(data);
+        data.w = data.tile.w;
+        data.h = data.tile.h;
         return data;
     }
 
     setData(node, values) {
-        node.data(values);
-        node.data('decor', decorate(node.data()));
+        node.data(this.withTile({ ...node.data(), ...values }));
     }
 
     // A node can fold when something hangs under it
@@ -489,8 +491,11 @@ export class GraphView {
         this.renderLegend();
         this.drawMinimap();
         const s = this.statsData || {};
-        const shown = this.cy.nodes('[kind = "identifier"]').not(OFF).length;
-        const cards = this.cy.nodes('[kind = "card"]').not(OFF).length;
+        let shown = this.cy.nodes('[kind = "identifier"]').not(OFF).length;
+        const records = this.cy.nodes('[kind = "card"]').not(OFF);
+        const cards = records.length;
+        // the identifiers on the cards are shown too
+        records.forEach((n) => void (shown += n.data('chips')?.length || 0));
         const text = `${shown} of ${s.identifiers ?? '?'} identifiers · ${cards} of ${s.cards ?? 0} records · ${s.lookups ?? 0} lookups${
             s.noise || s.false_positive
                 ? ` · ${(s.noise || 0) + (s.false_positive || 0)} left out (noise, false positives)`
@@ -520,7 +525,8 @@ export class GraphView {
         });
         const cy = this.cy;
 
-        // the app's grid is drawn under the graph with the lanes (lanes.js drawGrid)
+        // the dots are drawn under the graph, the nodes' cards over it (lanes.js, tiles.js)
+        this.watchTiles();
         cy.on('viewport', () => this.hideTooltip());
         // the zoom in the toolbar (text only when it changes: nothing restyled)
         const zoomText = () => {
@@ -529,12 +535,11 @@ export class GraphView {
         };
         cy.on('zoom', zoomText);
         zoomText();
-        // labels show from a size on screen (min-zoomed-font-size in style.js): zooming restyles nothing
+        // zoomed out, cards are drawn in a shorter form (tiles.js): zooming restyles nothing
         this.root.addEventListener('wheel', (e) => this.onWheel(e), { capture: true, passive: false });
         cy.on('viewport', () => this.drawMinimap(false));
         // the lanes, grids and clusters under the graph (lanes.js) follow it
         cy.on('render', () => this.syncLanes());
-        cy.on('position', 'node', () => (this.lanesDirty = true));
         cy.on('position add remove', () => this.drawMinimap());
         // nodes or links came or went: the tree is worked out again when next asked for
         cy.on('add remove', () => {
@@ -1019,22 +1024,19 @@ export class GraphView {
         if (kind === 'pending') return node.data('status') === 'failed' ? this.dismissPending(node) : undefined;
         if (kind === 'more') return this.loadMore(node, { record: true });
         if (at && this.onBadge(node, at)) return this.toggle(node, { record: true });
+        const chip = this.chipAt(node, at);
+        if (chip && !chip.more) return this.lookUpChip(node, chip);
         this.openPanel(node);
         this.keepClear(node);
     }
 
-    // The +N / − badge of a node, in the graph's coordinates (style.js decorate: ``toggle``)
+    // The +N / − badge of a node, in the graph's coordinates (tiles.js badgeOf)
     badgeBox(node) {
-        const layer = (node.data('decor') || []).find((l) => l.toggle);
-        if (!layer) return null;
-        const w = node.width();
-        const h = node.height();
-        const bw = parseFloat(layer.w);
-        const bh = parseFloat(layer.h);
-        // as Cytoscape places a background image: a percentage of the room left, then the offset
-        const x1 = node.position('x') - w / 2 + ((w - bw) * parseFloat(layer.x)) / 100 + layer.ox;
-        const y1 = node.position('y') - h / 2 + ((h - bh) * parseFloat(layer.y)) / 100 + layer.oy;
-        return { x1, y1, x2: x1 + bw, y2: y1 + bh };
+        const badge = node.data('tile') && this.cy.zoom() >= FAR ? badgeOf(node.data()) : null;
+        if (!badge) return null;
+        const x1 = node.position('x') - node.width() / 2 + badge.x;
+        const y1 = node.position('y') - node.height() / 2 + badge.y;
+        return { x1, y1, x2: x1 + badge.w, y2: y1 + badge.h };
     }
 
     onBadge(node, at) {
@@ -1056,11 +1058,17 @@ export class GraphView {
         return hit.length ? hit.first() : null;
     }
 
+    // The pointer over what a click does something else on: a badge, or a chip (lit)
     badgeCursor(node, at) {
-        const over = !!node && !!at && this.onBadge(node, at);
+        const chip = node && at ? this.chipAt(node, at) : null;
+        const over = !!chip || (!!node && !!at && this.onBadge(node, at));
         if (over !== this.overBadge) {
             this.overBadge = over;
             this.canvas.style.cursor = over ? 'pointer' : '';
+        }
+        if (this.chipOver?.id !== chip?.id) {
+            this.chipOver = chip?.id ? { id: chip.id, card: node.id() } : null;
+            this.scheduleLanes();
         }
     }
 
@@ -1319,23 +1327,18 @@ export class GraphView {
     // -----------------------------------------------------------------------
     hover(node, at) {
         // only what touches the node changes (restyling every element is slow on big graphs)
-        const color = node.data('kind') === 'lookup' ? '#a78bfa' : node.data('color');
         this.cy.batch(() => {
             node.addClass('hover');
-            node.neighborhood('node').addClass('near');
-            // the hovered node's colour on its links (litColor: their own colour stays as it is)
-            // (one call each: on an empty collection data() gives nothing to go on with)
-            const edges = node.connectedEdges();
-            edges.data('litColor', color);
-            edges.addClass('lit');
+            node.connectedEdges().addClass('lit');
         });
-        this.showTooltip(this.nodeTooltip(node.data()), at);
+        // close enough to read, a card says it all itself
+        if (this.cy.zoom() < FAR || node.data('kind') !== 'card' || node.data('row'))
+            this.showTooltip(this.nodeTooltip(node.data()), at);
     }
 
     unhover() {
         this.cy.batch(() => {
             this.cy.$('.hover').removeClass('hover');
-            this.cy.$('.near').removeClass('near');
             this.cy.$('edge.lit').not(':selected').removeClass('lit');
         });
         this.hideTooltip();
@@ -1375,6 +1378,14 @@ export class GraphView {
                 `Found by ${d.services.map((s) => moduleOf(s).name).join(', ')}${d.found_by > 1 ? ` (${d.found_by} lookups)` : ''}`,
                 'text-purple-300',
             ]);
+            if (d.chips?.length)
+                lines.push([
+                    `Holds ${d.chips
+                        .slice(0, 3)
+                        .map((c) => shortValue(c.type, c.display))
+                        .join(', ')}${d.chips.length > 3 ? ` and ${d.chips.length - 3} more` : ''}`,
+                    'text-purple-300 break-all',
+                ]);
             if (d.hidden && !d.open) lines.push([`${d.hidden} more in it · double-click to open`, 'text-gray-500']);
         } else if (d.kind === 'fact') {
             lines.push([`${d.name} in ${d.count} records`, 'text-gray-500'], [d.label, 'text-white']);
@@ -1502,18 +1513,10 @@ export class GraphView {
             kind = `${typeName(d.type)} · yours`;
             title = d.label;
         }
-        const color =
-            d.kind === 'identifier'
-                ? typeColor(d.type)
-                : d.kind === 'manual'
-                  ? d.color
-                  : d.kind === 'card'
-                    ? cardColor(d.card)
-                    : '#a78bfa';
         return `
             <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-800">
                 <div class="min-w-0">
-                    <div class="text-[11px] uppercase tracking-wider" style="color:${esc(color)}">${esc(kind)}</div>
+                    <div class="text-xs text-gray-400">${esc(kind)}</div>
                     <div class="text-white font-semibold break-all mt-0.5">${esc(title)}</div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
@@ -1577,7 +1580,7 @@ export class GraphView {
                 d.status
             ];
             const picture = d.image
-                ? `<img src="${window.escapeAttr(window.safeUrl(d.image))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-20 h-20 rounded-full object-cover border-2" style="border-color:${esc(typeColor(d.type))}">`
+                ? `<img src="${window.escapeAttr(window.safeUrl(d.image))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover">`
                 : '';
             const elsewhere = (details.elsewhere || [])
                 .map(
@@ -1626,7 +1629,7 @@ export class GraphView {
         }
         if (d.kind === 'manual') {
             const picture = d.picture
-                ? `<img src="${window.escapeAttr(d.picture)}" alt="" data-img-error="hideImage" class="w-24 h-24 rounded-full object-cover border-2" style="border-color:${esc(d.color)}">`
+                ? `<img src="${window.escapeAttr(d.picture)}" alt="" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover">`
                 : '';
             const link = d.url && window.safeUrl(d.url);
             return [
@@ -1720,7 +1723,6 @@ export class GraphView {
     // it was found
     cardPanel(details, { section, nodeRow, lookupRow }) {
         const d = details.node;
-        const color = cardColor(d.card);
         const parentResult = d.runs?.[0]?.result_id || '';
         // the chips' lookups are attached under the result the card came from
         const attach = (html) =>
@@ -1730,7 +1732,7 @@ export class GraphView {
             return chip === esc(value) ? window.pivotInText(value) : chip;
         };
         const picture = d.picture
-            ? `<img src="${window.escapeAttr(window.safeUrl(d.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-16 h-16 rounded-lg object-cover border-2 shrink-0" style="border-color:${esc(color)}">`
+            ? `<img src="${window.escapeAttr(window.safeUrl(d.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover shrink-0">`
             : '';
         const link = d.url && window.safeUrl(d.url);
         const head = `
@@ -1754,12 +1756,18 @@ export class GraphView {
                   )
                   .join('')}</dl>`
             : '';
+        // the ones on its card: they can be put on the graph on their own
+        const chipIds = new Set((d.chips || []).map((c) => c.id));
         const holds = (details.exposed || [])
             .map(
                 (x) => `
                 <div class="flex items-center gap-2 py-0.5">
                     <span class="min-w-0 flex-1">${attach(window.pivotChip(x.type, x.value, x.display))}</span>
-                    <button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph"><i class="fas fa-crosshairs w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                    ${
+                        chipIds.has(x.id)
+                            ? `<button type="button" data-pull-out="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Put it on the graph on its own" aria-label="Put it on the graph on its own"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></button>`
+                            : `<button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph" aria-label="Show it on the graph"><i class="fas fa-crosshairs w-4 text-[14px] text-center" aria-hidden="true"></i></button>`
+                    }
                 </div>`
             )
             .join('');
@@ -1813,3 +1821,4 @@ Object.assign(GraphView.prototype, summing);
 Object.assign(GraphView.prototype, laning);
 Object.assign(GraphView.prototype, leading);
 Object.assign(GraphView.prototype, acting);
+Object.assign(GraphView.prototype, painting);

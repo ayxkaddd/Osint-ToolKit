@@ -288,5 +288,5 @@ def test_reindex_restores_missing_profile_names_without_rerunning_lookup(store):
     assert entities["email:one@mail.test"]["note"] == "Keep this"
     assert entities["name:Jane Doe"]["sources"][0]["path"] == "accounts[0].details.Name"
     graph = store.get_graph(inv)
-    assert any(edge["target"] == "e:name:Jane Doe" and edge["source"].startswith("c:account:alpha:")
-               for edge in graph["edges"])
+    account = next(n for n in graph["nodes"] if n["id"].startswith("c:account:alpha:"))
+    assert [chip["id"] for chip in account["chips"]] == ["e:name:Jane Doe"]

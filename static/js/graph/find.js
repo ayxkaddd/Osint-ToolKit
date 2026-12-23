@@ -114,7 +114,15 @@ export const finding = {
                 .nodes()
                 .not(OFF)
                 .filter((n) =>
-                    [n.data('value'), n.data('display'), n.data('label'), n.data('target')].some((v) =>
+                    [
+                        n.data('value'),
+                        n.data('display'),
+                        n.data('title'),
+                        n.data('subtitle'),
+                        n.data('label'),
+                        n.data('target'),
+                        ...(n.data('chips') || []).map((c) => c.display),
+                    ].some((v) =>
                         String(v ?? '')
                             .toLowerCase()
                             .includes(needle)
@@ -169,7 +177,7 @@ export const finding = {
         if (offset && offset >= found.total) return this.searchFolded(query, 0);
         list.scrollTop = 0;
         const away = found.matches.filter((m) => {
-            const node = this.cy.getElementById(m.id);
+            const node = this.cy.getElementById(m.in || m.id);
             return !node.length || node.is(OFF);
         });
         const end = offset + found.matches.length;
@@ -188,7 +196,7 @@ export const finding = {
                        ) => `<button type="button" data-reveal="${attr(JSON.stringify(m))}" class="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-800/70">
                         <span class="w-2 h-2 ${m.kind === 'card' ? 'rounded-sm' : 'rounded-full'} shrink-0" style="background:${attr(m.kind === 'card' ? cardColor(m.card) : typeColor(m.type))}"></span>
                         <span class="flex-1 min-w-0 truncate text-gray-200">${esc(m.kind === 'card' ? [m.title, m.subtitle].filter(Boolean).join(' · ') : m.display)}</span>
-                        <span class="text-[10px] text-purple-300 shrink-0">${this.cy.getElementById(m.id).length ? 'show' : 'open'}</span></button>`
+                        <span class="text-[10px] text-purple-300 shrink-0">${this.cy.getElementById(m.in || m.id).length ? 'show' : 'open'}</span></button>`
                    )
                    .join('')}`
                 : '';
@@ -251,8 +259,10 @@ export const finding = {
 
     // Open what a match is folded in and go to it
     async reveal(match) {
-        await this.openSteps(match.id, match.steps);
-        const node = this.cy.getElementById(match.id);
+        // on a record's card: that record
+        const id = match.in || match.id;
+        await this.openSteps(id, match.steps);
+        const node = this.cy.getElementById(id);
         if (!node.length) {
             window.showTemporaryNotification?.('It could not be opened here (what it is under may be hidden)', 'error');
             return;
@@ -262,7 +272,7 @@ export const finding = {
         this.clearSearchMarks();
         this.searchHere(this.searchBox.querySelector('input').value);
         this.searchFolded(this.searchBox.querySelector('input').value);
-        this.focusNode(match.id);
+        this.focusNode(id);
         // the list was drawn again: the search keeps the keys (Esc, Enter)
         this.searchBox.querySelector('input').focus({ preventScroll: true });
     },
@@ -383,7 +393,12 @@ export const finding = {
         };
         const matches = (n) => {
             const d = n.data();
-            if (d.kind === 'card') return (byCard || f.linked || !byIdentifier) && cardMatches(d);
+            if (d.kind === 'card')
+                return (
+                    ((byCard || f.linked || !byIdentifier) && cardMatches(d)) ||
+                    // by an identifier on its card
+                    (byIdentifier && !f.linked && (d.chips || []).some(identifierMatches))
+                );
             if (d.kind === 'identifier' || d.kind === 'manual') return byIdentifier && identifierMatches(d);
             if (d.kind === 'lookup') return f.modules.includes(d.service) && dated(d.timestamp);
             if (d.kind === 'group')
@@ -435,6 +450,7 @@ export const finding = {
             if (d.kind === 'lookup') modules.set(d.service, this.lookupName(d));
             if (d.kind === 'card') {
                 kinds.set(d.card, (kinds.get(d.card) || 0) + 1);
+                for (const c of d.chips || []) types.set(c.type, (types.get(c.type) || 0) + 1);
                 for (const service of d.services || []) modules.set(service, this.lookupName({ service }));
             }
         });
@@ -593,7 +609,7 @@ export const finding = {
     onFindKey(e) {
         const key = e.key;
         const mod = e.ctrlKey || e.metaKey;
-        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return this.openSearch(), true;
+        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return (this.openSearch(), true);
         if (mod || e.altKey) return false;
         if (key.startsWith('Arrow')) {
             const direction = key.slice(5).toLowerCase();
@@ -601,9 +617,9 @@ export const finding = {
             else this.nudge(direction, e.shiftKey);
             return true;
         }
-        if (key === 'f' || key === 'F') return this.toggleFocus(), true;
-        if (key === 'p' || key === 'P') return this.showPath(), true;
-        if (key === '?') return this.showKeys(), true;
+        if (key === 'f' || key === 'F') return (this.toggleFocus(), true);
+        if (key === 'p' || key === 'P') return (this.showPath(), true);
+        if (key === '?') return (this.showKeys(), true);
         return false;
     },
 

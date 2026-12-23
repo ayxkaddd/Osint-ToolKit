@@ -1,13 +1,14 @@
-// What the tree layout draws besides nodes (layout.js ``decor``): under the graph, the
+// What the tree layout draws besides nodes (layout.js ``decor``): under the graph, the dots, the
 // lanes' headings ("Accounts · 12"), the frames of grids with the one link to each, and the
-// frames of clusters with what links their trees; over it, zoomed far out, a summary of
-// each tree ("jdoe · 34 accounts · 6 breaches"), when the nodes are too small to read.
+// frames of clusters with what links their trees; over it, the nodes' cards (tiles.js) and,
+// zoomed far out, a summary of each tree ("jdoe · 34 accounts · 6 breaches"), when the nodes are too small to read.
 // Methods of GraphView (view.js).
 import { GRID } from './layout.js';
 import { CARD_KINDS } from './style.js';
+import { FONT } from './tiles.js';
 
 // Under this zoom the trees are summed up
-const SUMMARY_ZOOM = 0.32;
+const SUMMARY_ZOOM = 0.2;
 const LANE_NAMES = {
     sections: 'Results by section',
     identifiers: 'Identifiers',
@@ -15,7 +16,7 @@ const LANE_NAMES = {
     lookups: 'Lookups',
     nothing: 'Looked up, nothing found yet',
 };
-const FONT = 'JetBrains Mono, ui-monospace, monospace';
+const LINE = '#4b4f68';
 
 export const laning = {
     buildLanes() {
@@ -25,7 +26,6 @@ export const laning = {
 
     // once per frame, whatever asked for it
     scheduleLanes() {
-        this.lanesDirty = true;
         if (this.lanesFrame) return;
         this.lanesFrame = requestAnimationFrame(() => {
             this.lanesFrame = null;
@@ -33,13 +33,9 @@ export const laning = {
         });
     },
 
-    // Drawn in the same frame as the graph (Cytoscape's "render"), so the frames and headings
-    // never lag behind the nodes; only when the view or the nodes changed since the last time
+    // Drawn in the same frame as the graph (Cytoscape's "render": something moved, changed or was
+    // restyled), so the cards never lag behind their links
     syncLanes() {
-        const drawn = this.lanesView;
-        const zoom = this.cy.zoom();
-        const pan = this.cy.pan();
-        if (drawn && !this.lanesDirty && drawn.zoom === zoom && drawn.pan.x === pan.x && drawn.pan.y === pan.y) return;
         this.drawLanes();
     },
 
@@ -57,59 +53,54 @@ export const laning = {
         return ctx;
     },
 
-    // The app's grid on three levels (every 1, 5 and 25 steps), moving and scaling with the
-    // graph; zooming out, the finest fades just as the next takes its place, so nothing jumps
+    // Dots, moving and scaling with the graph; zoomed out, every second one, then every fourth
     drawGrid(ctx, zoom, pan) {
         const w = this.under.clientWidth;
         const h = this.under.clientHeight;
-        let fine = GRID * zoom;
-        while (fine < 12) fine *= 5;
-        while (fine >= 60) fine /= 5;
-        const t = Math.min(1, (fine - 12) / 48);
-        const levels = [
-            [fine, `rgba(100, 116, 139, ${(0.11 * t).toFixed(3)})`],
-            [fine * 5, `rgba(139, 152, 179, ${(0.11 + 0.09 * t).toFixed(3)})`],
-            [fine * 25, 'rgba(139, 152, 179, 0.2)'],
-        ];
-        ctx.lineWidth = 1;
-        for (const [step, color] of levels) {
-            ctx.beginPath();
-            for (let x = ((pan.x % step) + step) % step; x < w; x += step) {
-                ctx.moveTo(Math.round(x) + 0.5, 0);
-                ctx.lineTo(Math.round(x) + 0.5, h);
-            }
-            for (let y = ((pan.y % step) + step) % step; y < h; y += step) {
-                ctx.moveTo(0, Math.round(y) + 0.5);
-                ctx.lineTo(w, Math.round(y) + 0.5);
-            }
-            ctx.strokeStyle = color;
-            ctx.stroke();
-        }
+        let step = GRID * zoom;
+        while (step < 20) step *= 2;
+        const size = zoom > 1.4 ? 2 : 1.4;
+        ctx.fillStyle = 'rgba(110, 113, 137, 0.32)';
+        for (let x = ((pan.x % step) + step) % step; x < w; x += step)
+            for (let y = ((pan.y % step) + step) % step; y < h; y += step) ctx.fillRect(x, y, size, size);
     },
 
     drawLanes() {
         if (!this.cy || !this.under) return;
         const under = this.canvasFor(this.under);
+        const over = this.canvasFor(this.over);
         const zoom = this.cy.zoom();
         const pan = this.cy.pan();
-        this.lanesView = { zoom, pan: { ...pan } };
-        this.lanesDirty = false;
         this.drawGrid(under, zoom, pan);
-        // the canvas over the graph is cleared only when something was drawn on it
-        const over = this.overDrawn || zoom < SUMMARY_ZOOM ? this.canvasFor(this.over) : null;
-        this.overDrawn = false;
-        const decor = this.decor;
-        if (!decor) return;
-        const sx = (x) => x * zoom + pan.x;
-        const sy = (y) => y * zoom + pan.y;
-        const far = zoom < SUMMARY_ZOOM;
-        // only what is on screen is drawn
         const view = {
             x1: -pan.x / zoom,
             y1: -pan.y / zoom,
             x2: (this.under.clientWidth - pan.x) / zoom,
             y2: (this.under.clientHeight - pan.y) / zoom,
         };
+        const decor = this.decor;
+        if (decor) this.drawDecor(under, { decor, zoom, pan, view });
+        // the cards, in the graph's own coordinates
+        over.save();
+        over.translate(pan.x, pan.y);
+        over.scale(zoom, zoom);
+        this.drawTiles(over, zoom, view);
+        over.restore();
+        // far out: each tree summed up over it
+        if (decor && zoom < SUMMARY_ZOOM) {
+            const to = { sx: (x) => x * zoom + pan.x, sy: (y) => y * zoom + pan.y, zoom };
+            for (const u of decor.units)
+                if (u.x2 >= view.x1 && u.x1 <= view.x2 && u.y2 >= view.y1 && u.y1 <= view.y2)
+                    this.drawSummary(over, u, to);
+        }
+    },
+
+    // The lanes, grids, buses and clusters of ``decor`` on ``under`` (the screen's, or an
+    // exported picture's)
+    drawDecor(under, { decor, zoom, pan, view }) {
+        const sx = (x) => x * zoom + pan.x;
+        const sy = (y) => y * zoom + pan.y;
+        const far = zoom < SUMMARY_ZOOM;
         const seen = (b) => b.x2 >= view.x1 && b.x1 <= view.x2 && b.y2 >= view.y1 && b.y1 <= view.y2;
         const round = (ctx, x1, y1, x2, y2, r) => {
             ctx.beginPath();
@@ -120,16 +111,16 @@ export const laning = {
         for (const c of decor.clusters) {
             if (!seen(c)) continue;
             round(under, c.x1, c.y1, c.x2, c.y2, 18);
-            under.fillStyle = 'rgba(109, 40, 217, 0.06)';
+            under.fillStyle = 'rgba(154, 157, 178, 0.03)';
             under.fill();
             under.setLineDash([8 * zoom, 6 * zoom]);
-            under.strokeStyle = c.weak ? 'rgba(251, 191, 36, 0.45)' : 'rgba(167, 139, 250, 0.45)';
+            under.strokeStyle = c.weak ? 'rgba(251, 191, 36, 0.35)' : LINE;
             under.lineWidth = Math.max(1, 1.5 * zoom);
             under.stroke();
             under.setLineDash([]);
             if (!far && c.links.length) {
                 under.font = `${Math.max(9, 11 * zoom)}px ${FONT}`;
-                under.fillStyle = c.weak ? 'rgba(251, 191, 36, 0.9)' : 'rgba(196, 181, 253, 0.9)';
+                under.fillStyle = c.weak ? 'rgba(251, 191, 36, 0.9)' : '#9a9db2';
                 under.textBaseline = 'middle';
                 under.fillText(
                     `${c.weak ? 'Only a weak link: ' : 'Linked by '}${c.links.join(', ')}`,
@@ -143,9 +134,9 @@ export const laning = {
         for (const g of decor.grids) {
             if (!seen({ ...g, x1: g.x1 - 400 })) continue;
             round(under, g.x1, g.y1, g.x2, g.y2, 12);
-            under.fillStyle = 'rgba(26, 27, 38, 0.45)';
+            under.fillStyle = 'rgba(20, 21, 31, 0.35)';
             under.fill();
-            under.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+            under.strokeStyle = '#24283b';
             under.lineWidth = Math.max(1, zoom);
             under.stroke();
             if (!g.from) continue;
@@ -153,23 +144,14 @@ export const laning = {
             if (!from.length || from.is('.is-hidden, .filtered, .unfocused')) continue;
             const p = from.position();
             const start = { x: p.x + from.width() / 2, y: p.y };
-            const row = Math.min(Math.max(p.y, g.y1 + 28), g.y2 - 28);
-            const bend = g.x1 - 16;
+            // straight to the frame's edge, level with the node where it reaches that far
+            const row = Math.min(Math.max(p.y, g.y1 + 20), Math.max(g.y1 + 20, g.y2 - 20));
             under.beginPath();
             under.moveTo(sx(start.x), sy(start.y));
-            under.lineTo(sx(bend), sy(start.y));
-            under.lineTo(sx(bend), sy(row));
             under.lineTo(sx(g.x1), sy(row));
-            under.strokeStyle = 'rgba(100, 116, 139, 0.75)';
-            under.lineWidth = Math.max(1, 1.8 * zoom);
+            under.strokeStyle = LINE;
+            under.lineWidth = Math.max(0.8, 1.2 * zoom);
             under.stroke();
-            under.beginPath();
-            under.moveTo(sx(g.x1), sy(row));
-            under.lineTo(sx(g.x1 - 7), sy(row - 4));
-            under.lineTo(sx(g.x1 - 7), sy(row + 4));
-            under.closePath();
-            under.fillStyle = 'rgba(100, 116, 139, 0.75)';
-            under.fill();
         }
 
         // branches in columns: the parent's line, along their tops, down each column, into each
@@ -178,17 +160,8 @@ export const laning = {
             points.forEach(([x, y], i) => (i ? under.lineTo(sx(x), sy(y)) : under.moveTo(sx(x), sy(y))));
             under.stroke();
         };
-        const arrow = (x, y) => {
-            under.beginPath();
-            under.moveTo(sx(x), sy(y));
-            under.lineTo(sx(x - 7), sy(y - 4));
-            under.lineTo(sx(x - 7), sy(y + 4));
-            under.closePath();
-            under.fill();
-        };
-        under.strokeStyle = 'rgba(100, 116, 139, 0.75)';
-        under.fillStyle = 'rgba(100, 116, 139, 0.75)';
-        under.lineWidth = Math.max(1, 1.8 * zoom);
+        under.strokeStyle = LINE;
+        under.lineWidth = Math.max(0.8, 1.2 * zoom);
         for (const bus of decor.buses || []) {
             const end = bus.columns[bus.columns.length - 1];
             const bottom = Math.max(...bus.columns.map((c) => c.ticks[c.ticks.length - 1]?.y ?? bus.y));
@@ -214,43 +187,29 @@ export const laning = {
                     [col.x, col.ticks[col.ticks.length - 1].y],
                 ]);
                 for (const t of col.ticks) {
-                    // to the node's edge (a circle is narrower than its label)
                     const n = t.node ? this.cy.getElementById(t.node) : null;
-                    const end = n?.length ? n.position('x') - n.width() / 2 - 3 : t.x;
+                    const end = n?.length ? n.position('x') - n.width() / 2 : t.x;
                     line([
                         [col.x, t.y],
                         [end, t.y],
                     ]);
-                    arrow(end, t.y);
                 }
             }
         }
 
         // lanes: their headings
         if (!far) {
-            const size = 11 * zoom;
+            const size = 12 * zoom;
             if (size >= 6) {
-                under.font = `600 ${size}px ${FONT}`;
+                under.font = `${size}px ${FONT}`;
                 under.textBaseline = 'middle';
                 for (const l of decor.lanes) {
                     if (!seen({ x1: l.x, x2: l.x + 300, y1: l.y - 10, y2: l.y + 10 })) continue;
                     const kind = CARD_KINDS[l.lane];
-                    under.fillStyle = kind?.color || '#94a3b8';
-                    under.globalAlpha = 0.9;
-                    under.fillText(
-                        `${(kind?.plural || LANE_NAMES[l.lane] || l.lane).toUpperCase()} · ${l.count}`,
-                        sx(l.x),
-                        sy(l.y)
-                    );
-                    under.globalAlpha = 1;
+                    under.fillStyle = '#9a9db2';
+                    under.fillText(`${kind?.plural || LANE_NAMES[l.lane] || l.lane} · ${l.count}`, sx(l.x), sy(l.y));
                 }
             }
-        }
-
-        // far out: each tree summed up over it
-        if (far && over) {
-            for (const u of decor.units) if (seen(u)) this.drawSummary(over, u, { sx, sy, zoom });
-            this.overDrawn = true;
         }
     },
 
@@ -267,7 +226,8 @@ export const laning = {
             if (d.kind === 'card') {
                 kinds.set(d.card, (kinds.get(d.card) || 0) + 1);
                 if (d.card === 'breach' && d.flags?.includes('password')) passwords += 1;
-            } else if (d.kind === 'group' && d.card) kinds.set(d.card, (kinds.get(d.card) || 0) + d.count);
+            } else if (d.kind === 'group' && d.open) continue;
+            else if (d.kind === 'group' && d.card) kinds.set(d.card, (kinds.get(d.card) || 0) + d.count);
             else if (d.kind === 'group') identifiers += d.count;
             else if (d.kind === 'identifier' && !unit.roots.includes(id)) identifiers += 1;
             if (d.kind === 'identifier' && d.lead === 'open') leads += 1;
@@ -297,7 +257,7 @@ export const laning = {
         ctx.roundRect(x, y, w, h, 10);
         ctx.fillStyle = 'rgba(15, 16, 23, 0.78)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(167, 139, 250, 0.35)';
+        ctx.strokeStyle = LINE;
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.save();
@@ -309,7 +269,7 @@ export const laning = {
         ctx.font = `600 13px ${FONT}`;
         ctx.fillText(title, x + 10, y + 8);
         ctx.font = `11px ${FONT}`;
-        ctx.fillStyle = '#c4b5fd';
+        ctx.fillStyle = '#c2c4d2';
         // as many lines as the box has room for
         let line = '';
         let at = y + 28;

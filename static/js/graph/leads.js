@@ -52,6 +52,8 @@ export const leading = {
 
     // D: a dead end, or not any more
     toggleDeadEnd(node) {
+        const chip = this.leadChipOn(node);
+        if (chip) return this.markLead(chip.id, this.state.data.leads?.[chip.id] === 'dead_end' ? null : 'dead_end');
         if (node?.data('kind') !== 'identifier') {
             window.showTemporaryNotification?.('Select an identifier to mark it a dead end', 'info');
             return;
@@ -72,6 +74,8 @@ export const leading = {
 
     // The pivot menu for an identifier: at ``anchor`` (a button), else at the node
     lookUp(node, anchor = null) {
+        const chip = this.leadChipOn(node);
+        if (chip) return this.lookUpChip(node, chip);
         if (node?.data('kind') !== 'identifier') {
             window.showTemporaryNotification?.('Select an identifier to look it up', 'info');
             return;
@@ -84,6 +88,12 @@ export const leading = {
                   })
                 : this.pivotFrom(node)
         );
+    },
+
+    // The lead G went to, when it is on this record's card
+    leadChipOn(node) {
+        if (node?.data('kind') !== 'card') return null;
+        return node.data('tile')?.chips.find((c) => c.id && c.id === this.leadAt) || null;
     },
 
     async leads() {

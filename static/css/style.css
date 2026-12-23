@@ -165,8 +165,7 @@
 /* ------------------------------------------------------------------ */
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
-/* The app's grid, as the graph draws it (graph/lanes.js drawGrid): a fine line every 32px
-   (GRID), a stronger one every 5 steps, a soft violet glow at the top, fading out
+/* The app's grid: a fine line every 32px, a stronger one every 5 steps, a soft violet glow at the top, fading out
    towards the edges. Fixed, so it is painted once, not on scroll. */
 .page-pattern {
   position: fixed;
@@ -369,7 +368,7 @@ select:focus-visible {
     }
 }
 
-/* Investigation graph: a dark blue-black; its grid is drawn on a canvas under the graph
+/* Investigation graph: a dark blue-black; its dots are drawn on a canvas under the graph
    (graph/lanes.js drawGrid): a CSS gradient grid repainted on every zoom step was the
    slowest part of zooming on a modest laptop */
 .graph-root {

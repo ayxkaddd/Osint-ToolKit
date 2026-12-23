@@ -1,7 +1,8 @@
 // Around the graph: the web layout and the switch between layouts, the legend, the
 // minimap, exports (PNG, SVG, JSON, GEXF) and the picture kept for the case report.
 // Methods of GraphView (view.js).
-import { CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, TYPE_ICONS, decorate, iconUri, typeColor } from './style.js';
+import { CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, TYPE_ICONS, iconUri } from './style.js';
+import { tileOf, tileSvg } from './tiles.js';
 import { typeName } from './view.js';
 
 const esc = (value) => window.escapeHtml(value);
@@ -9,10 +10,6 @@ const attr = (value) => window.escapeAttr(value);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
 const SNAPSHOT_DELAY = 4000;
-
-// A picture from another site can't go into an exported image (the browser forbids
-// reading a canvas that drew it), and a report says nothing about other cases
-const sameSite = (url) => !url || url.startsWith('/') || url.startsWith('data:');
 
 export const framing = {
     // -----------------------------------------------------------------------
@@ -50,8 +47,8 @@ export const framing = {
             fit: false,
             nodeDimensionsIncludeLabels: true,
             packComponents: true,
-            nodeRepulsion: () => 9000,
-            idealEdgeLength: (edge) => (edge.data('kind') === 'member' ? 70 : 110),
+            nodeRepulsion: () => 30000,
+            idealEdgeLength: (edge) => (edge.data('kind') === 'member' ? 120 : 190),
             edgeElasticity: () => 0.4,
             fixedNodeConstraint: fixed.length ? fixed : undefined,
         });
@@ -96,55 +93,40 @@ export const framing = {
                 if (d.kind === 'card') cards.set(d.card, (cards.get(d.card) || 0) + 1);
                 if (d.kind === 'fact') facts.set(d.fact, (facts.get(d.fact) || 0) + 1);
             });
-        const cardRows = [...cards.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .map(
-                ([kind, count]) => `
+        const row = (icon, label, count) => `
                 <div class="flex items-center gap-2">
-                    <span class="w-5 h-3.5 rounded border bg-gray-900 flex items-center justify-center shrink-0" style="border-color:${attr(CARD_KINDS[kind]?.color || '#9ca3af')}">
-                        <img src="${attr(iconUri(CARD_KINDS[kind]?.icon || 'file-lines', '#ffffff', 0.8))}" alt="" class="w-2.5 h-2.5"></span>
-                    <span class="flex-1 truncate">${esc(CARD_KINDS[kind]?.plural || kind)}</span><span class="text-gray-500">${count}</span>
-                </div>`
+                    <img src="${attr(iconUri(icon, '#9a9db2', 1))}" alt="" class="w-4 h-4 shrink-0">
+                    <span class="flex-1 truncate">${esc(label)}</span><span class="text-gray-500">${count}</span>
+                </div>`;
+        const most = (map) => [...map.entries()].sort((a, b) => b[1] - a[1]);
+        const cardRows = most(cards)
+            .map(([kind, count]) =>
+                row(CARD_KINDS[kind]?.icon || 'file-lines', CARD_KINDS[kind]?.plural || kind, count)
             )
             .join('');
-        const factRows = [...facts.entries()]
-            .map(
-                ([kind, count]) => `
-                <div class="flex items-center gap-2">
-                    <span class="w-3 h-3 rotate-45 border bg-gray-950 shrink-0 ml-1 mr-0.5" style="border-color:${attr(FACT_KINDS[kind]?.color || '#fbbf24')}"></span>
-                    <span class="flex-1 truncate">Shared ${esc((FACT_KINDS[kind]?.label || kind).toLowerCase())}</span><span class="text-gray-500">${count}</span>
-                </div>`
+        const factRows = most(facts)
+            .map(([kind, count]) =>
+                row(
+                    FACT_KINDS[kind]?.icon || 'link',
+                    `Shared ${(FACT_KINDS[kind]?.label || kind).toLowerCase()}`,
+                    count
+                )
             )
             .join('');
-        const rows = [...counts.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .map(
-                ([type, count]) => `
-                <div class="flex items-center gap-2">
-                    <span class="w-4 h-4 rounded-full border-2 bg-gray-900 flex items-center justify-center shrink-0" style="border-color:${attr(typeColor(type))}">
-                        <img src="${attr(iconUri(MANUAL_TYPES[type]?.icon || TYPE_ICONS[type] || 'circle', '#ffffff', 0.8))}" alt="" class="w-2.5 h-2.5"></span>
-                    <span class="flex-1 truncate">${esc(typeName(type))}</span><span class="text-gray-500">${count}</span>
-                </div>`
+        const rows = most(counts)
+            .map(([type, count]) =>
+                row(MANUAL_TYPES[type]?.icon || TYPE_ICONS[type] || 'circle', typeName(type), count)
             )
             .join('');
         const shapes = `
-            ${this.cy.nodes('[kind = "lookup"]').not(OFF).length ? '<div class="flex items-center gap-2"><span class="w-5 h-3 rounded border border-gray-700 bg-gray-950 shrink-0"></span>Lookup (on no identifier)</div>' : ''}
-            <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-gray-500 outline outline-1 outline-offset-1 outline-gray-600 shrink-0"></span>Group, folded</div>
+            <div class="flex items-center gap-2"><span class="w-4 h-3 rounded-sm bg-purple-500/30 shrink-0"></span>Click to look it up</div>
             ${
-                this.cy.nodes('[kind = "identifier"][lead = "open"]').not(OFF).length
-                    ? `<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 shrink-0"></span>Not looked up yet</div>
-                       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-dashed border-gray-400 outline outline-2 outline-offset-1 shrink-0" style="outline-color:#f59e0b"></span>Worth looking up next (G)</div>`
-                    : ''
-            }${
-                this.cy.nodes('[kind = "identifier"][lead = "dead_end"]').not(OFF).length
-                    ? '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-gray-500 opacity-50 shrink-0"></span>Dead end</div>'
+                this.cy.nodes('[kind = "identifier"][lead = "open"][?lead_top]').not(OFF).length
+                    ? '<div class="flex items-center gap-2"><span class="w-4 h-3 flex items-center justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-amber-400"></span></span>Look up next (G)</div>'
                     : ''
             }
-            <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-purple-300 shrink-0"></span>Your link</div>${
-                this.cy.edges('[kind = "clue"]').not(OFF).length
-                    ? `<div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed shrink-0" style="border-color:#fbbf24"></span>Found in a profile</div>`
-                    : ''
-            }`;
+            <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-gray-500 shrink-0"></span>Also linked here</div>
+            <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-purple-300 shrink-0"></span>Your link</div>`;
         const divider = (inner) =>
             inner ? `<div class="mt-1.5 pt-1.5 border-t border-gray-800 space-y-1">${inner}</div>` : '';
         const html =
@@ -256,10 +238,11 @@ export const framing = {
         ctx.stroke();
         nodes.forEach((n) => {
             const p = n.position();
-            ctx.fillStyle = n.data('kind') === 'lookup' ? '#4b5563' : n.data('color') || '#9ca3af';
-            ctx.beginPath();
-            ctx.arc(p.x * scale + ox, p.y * scale + oy, n.data('kind') === 'lookup' ? 1.6 : 2.2, 0, Math.PI * 2);
-            ctx.fill();
+            const d = n.data();
+            const w = Math.max(d.w * scale, 2);
+            const h = Math.max(d.h * scale, 1.5);
+            ctx.fillStyle = d.root ? '#dfe0e8' : '#6e7189';
+            ctx.fillRect(p.x * scale + ox - w / 2, p.y * scale + oy - h / 2, w, h);
         });
         return base;
     },
@@ -440,61 +423,65 @@ export const framing = {
         setTimeout(() => URL.revokeObjectURL(url), 2000);
     },
 
-    // The graph drawn for a picture: no hover or search dimming, no pictures from other
-    // sites; for the report also nothing about other cases. Put back after.
-    async asPicture(work, { forReport = false } = {}) {
-        const marks = '.hover, .near, .lit, .match, .search-dim, .pulse';
+    // The graph as a picture: links, frames and cards; no hover or search dimming, no pictures
+    // from other sites; for the report also nothing about other cases. At most ``side`` pixels
+    // each way and 40 megapixels (a tall graph made pictures too large for the browser)
+    async asPicture(wanted, side, { forReport = false } = {}) {
+        const marks = '.hover, .lit, .match, .search-dim, .pulse';
         const marked = this.cy.elements(marks).map((e) => [e, e.classes().filter((c) => marks.includes(`.${c}`))]);
-        const changed = [];
-        this.cy.batch(() => {
-            this.cy.elements(marks).removeClass(marks.replace(/[.,]/g, ' '));
-            this.cy.nodes().forEach((n) => {
-                const d = n.data();
-                const external = d.picture && !sameSite(d.picture);
-                if (external || (forReport && d.shared)) {
-                    changed.push([n, d.decor]);
-                    n.data(
-                        'decor',
-                        decorate({ ...d, picture: external ? null : d.picture, shared: forReport ? 0 : d.shared })
-                    );
-                }
-            });
-        });
+        const drawn = this.cy.elements().not(OFF);
+        const b = drawn.boundingBox();
+        const pad = 40;
+        const area = { x1: b.x1 - pad, y1: b.y1 - pad, x2: b.x2 + pad, y2: b.y2 + pad };
+        const w = area.x2 - area.x1;
+        const h = area.y2 - area.y1;
+        const scale = Math.min(wanted, side / w, side / h, Math.sqrt(40e6 / (w * h)));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0e0f16';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const pan = { x: -area.x1 * scale, y: -area.y1 * scale };
+        if (this.decor) this.drawDecor(ctx, { decor: this.decor, zoom: scale, pan, view: area });
+        // the links, as Cytoscape draws them (all of the graph: the picture starts at its corner)
+        this.cy.batch(() => this.cy.elements(marks).removeClass(marks.replace(/[.,]/g, ' ')));
         try {
-            return await work();
+            const whole = this.cy.elements().boundingBox();
+            const links = new Image();
+            links.src = this.cy.png({ full: true, scale });
+            await links.decode();
+            ctx.drawImage(links, whole.x1 * scale + pan.x, whole.y1 * scale + pan.y);
         } finally {
-            this.cy.batch(() => {
-                changed.forEach(([n, decor]) => n.data('decor', decor));
-                marked.forEach(([e, classes]) => e.addClass(classes.join(' ')));
-            });
+            this.cy.batch(() => marked.forEach(([e, classes]) => e.addClass(classes.join(' '))));
         }
-    },
-
-    // The scale for a picture of the whole graph, at most ``side`` pixels each way and
-    // 40 megapixels (Cytoscape ignores maxWidth / maxHeight for the whole graph, and a
-    // tall graph made pictures too large for the browser and the server)
-    pictureScale(wanted, side) {
-        const box = this.cy.elements().boundingBox();
-        const fit = Math.min(
-            side / Math.max(box.w, 1),
-            side / Math.max(box.h, 1),
-            Math.sqrt(40e6 / Math.max(box.w * box.h, 1))
+        ctx.save();
+        ctx.translate(pan.x, pan.y);
+        ctx.scale(scale, scale);
+        this.drawTiles(ctx, scale, null, {
+            plain: true,
+            pictures: 'own',
+            data: (n) => {
+                const d = n.data();
+                // (the same card without its "In 2 other cases")
+                return forReport && d.shared ? { ...d, tile: tileOf({ ...d, shared: 0 }) } : d;
+            },
+        });
+        ctx.restore();
+        return new Promise((resolve, reject) =>
+            canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('the picture is empty'))), 'image/png')
         );
-        return Math.min(wanted, fit);
     },
 
     async exportPng() {
         try {
-            const blob = await this.asPicture(() =>
-                this.cy.png({ output: 'blob-promise', full: true, scale: this.pictureScale(2, 12000), bg: '#000000' })
-            );
-            this.download(blob, await this.fileName('png'));
+            this.download(await this.asPicture(2, 12000), await this.fileName('png'));
         } catch (error) {
             window.showTemporaryNotification?.(`The picture could not be made (${error.message})`, 'error');
         }
     },
 
-    // A drawing of what is on screen: links, nodes with their ring and icon, labels
+    // A drawing of what is on screen: links and cards
     exportSvg() {
         const drawn = this.cy.elements().not(OFF);
         const box = drawn.boundingBox({ includeLabels: true });
@@ -512,9 +499,9 @@ export const framing = {
         const out = [];
         drawn.edges().forEach((e) => {
             const manual = e.data('kind') === 'manual';
-            const points = [e.sourceEndpoint(), ...(e.segmentPoints() || e.controlPoints() || []), e.targetEndpoint()];
+            const points = [e.sourceEndpoint(), e.targetEndpoint()];
             out.push(
-                `<polyline points="${points.map(pt).join(' ')}" fill="none" stroke="${manual ? '#c4b5fd' : '#4b5563'}" stroke-opacity="${manual ? 0.8 : 0.6}" stroke-width="${manual ? 1.5 : 1}"${manual ? ' stroke-dasharray="6 4"' : ''}/>`
+                `<polyline points="${points.map(pt).join(' ')}" fill="none" stroke="${manual ? '#c4b5fd' : '#4b4f68'}" stroke-width="${manual ? 1.5 : 1}"${manual ? ' stroke-dasharray="6 4"' : ''}/>`
             );
             if (manual && e.data('label')) {
                 const mid = e.midpoint();
@@ -526,45 +513,13 @@ export const framing = {
         drawn.nodes().forEach((n) => {
             const d = n.data();
             const p = n.position();
-            const w = n.width();
-            const h = n.height();
-            const cx = p.x - x0;
-            const cy = p.y - y0;
-            const pill = ['lookup', 'pending', 'card'].includes(d.kind);
-            const stroke =
-                d.kind === 'lookup' ? '#24283b' : d.status === 'confirmed' ? '#a855f7' : d.color || '#9ca3af';
-            // a card's text starts after its picture
-            const textX = d.kind === 'card' ? 52 : 34;
-            out.push(
-                pill
-                    ? `<rect x="${(cx - w / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="12" fill="#0f1017" stroke="${xml(stroke)}" stroke-width="1.5"/>`
-                    : `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(w / 2).toFixed(1)}" fill="${d.kind === 'group' || d.kind === 'more' ? '#0f1017' : '#1a1b26'}" stroke="${xml(stroke)}" stroke-width="2"${d.status === 'false_positive' ? ' stroke-dasharray="4 3" opacity="0.4"' : ''}/>`
-            );
-            const icon = (d.decor || [])[0];
-            if (icon?.uri?.startsWith('data:')) {
-                const size = pill ? 16 : w * 0.55;
-                const ix = pill ? cx - w / 2 + 12 - size / 2 + 8 : cx - size / 2;
-                out.push(
-                    `<image href="${xml(icon.uri)}" x="${ix.toFixed(1)}" y="${(cy - size / 2).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}"/>`
-                );
-            }
-            const lines = String(d.label || '').split('\n');
-            if (pill)
-                lines.forEach((line, i) =>
-                    out.push(
-                        `<text x="${(cx - w / 2 + textX).toFixed(1)}" y="${(cy - (lines.length - 1) * 6.5 + i * 13 + 3.5).toFixed(1)}" fill="#d1d5db" font-size="10">${xml(line)}</text>`
-                    )
-                );
-            else
-                out.push(
-                    `<text x="${cx.toFixed(1)}" y="${(cy + h / 2 + 15).toFixed(1)}" fill="#e5e7eb" font-size="11" text-anchor="middle">${xml(lines[0])}</text>`
-                );
+            out.push(tileSvg(d, p.x - d.w / 2 - x0, p.y - d.h / 2 - y0, xml));
         });
         const width = box.w + pad * 2;
         const height = box.h + pad * 2;
         const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width.toFixed(0)}" height="${height.toFixed(0)}" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" font-family="JetBrains Mono, ui-monospace, monospace">
-<rect width="100%" height="100%" fill="#000"/>
+<rect width="100%" height="100%" fill="#0e0f16"/>
 ${out.join('\n')}
 </svg>`;
         this.fileName('svg').then((name) => this.download(new Blob([svg], { type: 'image/svg+xml' }), name));
@@ -589,16 +544,7 @@ ${out.join('\n')}
         ]);
         if (look === this.snapshotLook) return;
         try {
-            const blob = await this.asPicture(
-                () =>
-                    this.cy.png({
-                        output: 'blob-promise',
-                        full: true,
-                        scale: this.pictureScale(1.5, 4000),
-                        bg: '#000000',
-                    }),
-                { forReport: true }
-            );
+            const blob = await this.asPicture(1.5, 4000, { forReport: true });
             const response = await fetch(
                 `/api/investigations/${encodeURIComponent(this.investigationId)}/graph/image`,
                 {

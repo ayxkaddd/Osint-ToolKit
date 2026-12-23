@@ -221,6 +221,7 @@ export const editing = {
                 undo: () => this.showNodes(ids, { record: false }),
                 redo: () => this.hideNodes(ids, list, { record: false }),
             });
+        this.redrawChips(ids);
         this.applyVisibility();
         this.afterVisibilityChange();
         if (record && list === 'removed')
@@ -241,11 +242,13 @@ export const editing = {
             this.history.push({
                 undo: () => {
                     this.state.change((s) => Object.assign(s, before));
+                    this.redrawChips(ids);
                     this.applyVisibility();
                     this.afterVisibilityChange();
                 },
                 redo: () => this.showNodes(ids, { record: false }),
             });
+        this.redrawChips(ids);
         const wasHidden = this.cy.elements('.is-hidden');
         this.applyVisibility();
         const back = wasHidden.filter((n) => n.isNode() && !n.hasClass('is-hidden'));
@@ -261,6 +264,14 @@ export const editing = {
                 )
             );
         back.removeStyle('opacity');
+    },
+
+    // Cards that hold one of ``ids``: with or without it now
+    redrawChips(ids) {
+        const gone = new Set(ids);
+        this.cy.nodes('[kind = "card"]').forEach((n) => {
+            if (n.data('holds')?.some((c) => gone.has(c.id))) this.setData(n, {});
+        });
     },
 
     async afterVisibilityChange() {
@@ -421,6 +432,8 @@ export const editing = {
                 ]);
             return;
         }
+        const chip = this.chipAt(node, e.position);
+        if (chip && !chip.more) return this.chipMenu(node, chip, this.pointAt(e));
         const targets = this.selectedOr(node);
         const many = targets.length > 1;
         const ids = targets.map((n) => n.id());
@@ -805,7 +818,7 @@ export const editing = {
         const node = this.cy.getElementById(id);
         if (node.length) {
             const { order } = node.data();
-            node.data({ ...this.nodeData({ ...after, kind: 'manual' }), order, pinned: true });
+            node.data({ picture: null, ...this.nodeData({ ...after, kind: 'manual' }), order, pinned: true });
         }
         if (this.panelNode === id) this.openPanel(node);
         if (record)

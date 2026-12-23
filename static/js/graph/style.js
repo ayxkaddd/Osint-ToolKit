@@ -1,6 +1,5 @@
-// The graph's look: a colour and an icon per identifier type, the badges drawn on
-// nodes, and the Cytoscape stylesheet. Labels are drawn on the canvas as text,
-// so nothing from results is ever parsed as HTML here.
+// The graph's names, colours and icons per kind of node, and the Cytoscape stylesheet: links,
+// and the nodes' sizes and opacity. The nodes themselves are drawn as cards by tiles.js.
 
 import { faName } from '../lib/icons.js';
 import { FA_ALIASES, FA_PATHS } from './fa_paths.js';
@@ -100,11 +99,8 @@ export const OFF = '.is-hidden, .filtered, .unfocused';
 
 export const typeColor = (type) => TYPE_COLORS[type] || MANUAL_TYPES[type]?.color || '#9ca3af';
 
-const PURPLE = '#a855f7';
-const AMBER = '#f59e0b';
-
 // ---------------------------------------------------------------------------
-// Icons and badges as SVG images (Cytoscape draws node images, not HTML)
+// An icon as an SVG image (the legend)
 // ---------------------------------------------------------------------------
 const uriCache = new Map();
 
@@ -131,470 +127,90 @@ export function iconUri(name, color = '#ffffff', opacity = 0.6) {
     return uriCache.get(key);
 }
 
-// A rounded pill with short text ("48", "+12", "×3")
-function pillBadge(text, fill, color = '#ffffff') {
-    const width = Math.max(16, 8 + text.length * 6.2);
-    const key = `pill:${text}:${fill}:${color}`;
-    if (!uriCache.has(key))
-        uriCache.set(
-            key,
-            svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16" viewBox="0 0 ${width} 16"><rect x="0.5" y="0.5" width="${width - 1}" height="15" rx="7.5" fill="${fill}" stroke="#000" stroke-opacity=".6"/><text x="${width / 2}" y="11.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="${color}">${text}</text></svg>`
-            )
-        );
-    return { uri: uriCache.get(key), w: width, h: 16 };
-}
-
-// "Also in N other cases": a link icon and the number
-function sharedBadge(count) {
-    const text = String(count);
-    const width = 20 + text.length * 6.2;
-    const key = `shared:${text}`;
-    if (!uriCache.has(key))
-        uriCache.set(
-            key,
-            svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16" viewBox="0 0 ${width} 16"><rect x="0.5" y="0.5" width="${width - 1}" height="15" rx="7.5" fill="#312e81" stroke="#000" stroke-opacity=".6"/>${faGlyph('link', 4, 4, 8, '#c4b5fd')}<text x="${15 + (text.length * 6.2) / 2}" y="11.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#c4b5fd">${text}</text></svg>`
-            )
-        );
-    return { uri: uriCache.get(key), w: width, h: 16 };
-}
-
-// A round badge with an icon (check, star)
-function iconBadge(name, fill, color = '#ffffff') {
-    const key = `badge:${name}:${fill}:${color}`;
-    if (!uriCache.has(key))
-        uriCache.set(
-            key,
-            svgUri(
-                `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="${fill}" stroke="#000" stroke-opacity=".6"/>${faGlyph(name, 4, 4, 8, color)}</svg>`
-            )
-        );
-    return { uri: uriCache.get(key), w: 16, h: 16 };
-}
-
-// ---------------------------------------------------------------------------
-// What a node shows: its icon (or picture) and badges, as Cytoscape's
-// parallel background-image lists. Computed when a node's data changes.
-// ---------------------------------------------------------------------------
-const CORNERS = {
-    'top-right': ['100%', '0%', 5, -5],
-    'bottom-right': ['100%', '100%', 5, 5],
-    'top-left': ['0%', '0%', -5, -5],
-    right: ['100%', '50%', 12, 0],
-};
-
-// Edges to cards and from them, by what the card is
-const EDGE_COLORS = {
-    account: '#7c6bb8',
-    person: '#b0628f',
-    breach: '#b45454',
-    registration: '#a5843a',
-    network: '#2b8796',
-};
-
-export function decorate(data) {
-    const layers = [];
-    const add = (uri, extra) =>
-        layers.push({ uri, w: '55%', h: '55%', x: '50%', y: '50%', ox: 0, oy: 0, fit: 'none', over: false, ...extra });
-    const badge = (b, corner, toggle = false) => {
-        const [x, y, ox, oy] = CORNERS[corner];
-        add(b.uri, { w: `${b.w}px`, h: `${b.h}px`, x, y, ox, oy, over: true, toggle });
-    };
-    // +N: what is folded under it, a click opens it; −: open, a click folds it (view.js onBadge)
-    const foldBadge = () => {
-        if (!data.open && data.hidden) badge(pillBadge(`+${data.hidden}`, '#6d28d9'), 'right', true);
-        else if (data.open && data.foldable) badge(pillBadge('−', '#374151'), 'right', true);
-    };
-
-    if (data.kind === 'identifier') {
-        add(iconUri(TYPE_ICONS[data.type] || 'circle'));
-        if (data.picture) add(data.picture, { w: '100%', h: '100%', fit: 'cover' });
-        if (data.status === 'confirmed') badge(iconBadge('check', PURPLE), 'top-right');
-        else if (data.status === 'important') badge(iconBadge('star', AMBER, '#1f1300'), 'top-right');
-        if (data.shared) badge(sharedBadge(data.shared), 'bottom-right');
-        // a dead end; a lead the analyst checked some other way (leads.js)
-        if (data.lead === 'dead_end') badge(iconBadge('ban', '#374151', '#d1d5db'), 'top-left');
-        else if (data.lead === 'done' && data.lead_auto === 'open')
-            badge(iconBadge('check', '#374151', '#d1d5db'), 'top-left');
-        foldBadge();
-    } else if (data.kind === 'card') {
-        // the picture (or the kind's icon) on the left, the text beside it (stylesheet)
-        const side = { w: '34px', h: '34px', x: '0%', ox: 9 };
-        add(iconUri(CARD_KINDS[data.card]?.icon || 'file-lines', data.color, 0.85), {
-            ...side,
-            w: '20px',
-            h: '20px',
-            ox: 16,
-        });
-        // 'cover' would fill the whole card: Cytoscape ignores the size with it
-        if (data.picture) add(data.picture, side);
-        if (data.flags?.includes('password')) badge(iconBadge('key', '#b91c1c'), 'top-right');
-        else if (data.flags?.length && data.card === 'breach') badge(iconBadge('shield', '#9a3412'), 'top-right');
-        if (data.found_by > 1) badge(pillBadge(`×${data.found_by}`, '#4c1d95'), 'top-left');
-        foldBadge();
-    } else if (data.kind === 'fact') {
-        add(iconUri(FACT_KINDS[data.fact]?.icon || 'link', data.color, 0.9), { w: '50%', h: '50%' });
-        badge(pillBadge(String(data.count), '#374151'), 'top-right');
-    } else if (data.kind === 'manual') {
-        add(iconUri(MANUAL_TYPES[data.type]?.icon || TYPE_ICONS[data.type] || 'circle'));
-        if (data.picture) add(data.picture, { w: '100%', h: '100%', fit: 'cover' });
-        // the analyst's own
-        badge(iconBadge('pencil', '#374151', '#e5e7eb'), 'top-left');
-    } else if (data.kind === 'lookup') {
-        add(iconUri(data.icon || 'terminal', '#c4b5fd', 0.9), { w: '16px', h: '16px', x: '0%', ox: 12 });
-        // + how many findings it hides; − when it is open and can fold
-        foldBadge();
-    } else if (data.kind === 'group') {
-        // a group of accounts shows one of their pictures
-        if (data.pictures?.length) add(data.pictures[0], { w: '100%', h: '100%', fit: 'cover' });
-        else add(iconUri(CARD_KINDS[data.card]?.icon || 'layer-group', data.color, 0.75));
-        badge(pillBadge(data.open ? '−' : String(data.count), data.open ? '#1f2937' : '#6d28d9'), 'top-right', true);
-    } else if (data.kind === 'pending') {
-        add(
-            iconUri(
-                data.status === 'failed' ? 'triangle-exclamation' : 'search',
-                data.status === 'failed' ? '#fca5a5' : '#c4b5fd',
-                0.9
-            ),
-            {
-                w: '16px',
-                h: '16px',
-                x: '0%',
-                ox: 12,
-            }
-        );
-    } else if (data.kind === 'more') {
-        add(iconUri('ellipsis', '#9ca3af', 0.8));
-    }
-    return layers;
-}
-
-const layer = (key) => (ele) => {
-    const layers = ele.data('decor') || [];
-    return layers.length ? layers.map((l) => l[key]) : key === 'uri' ? 'none' : [];
-};
-
 // ---------------------------------------------------------------------------
 // Stylesheet
 // ---------------------------------------------------------------------------
+const LINE = '#4b4f68';
+const LIT = '#c2c4d2';
+const LILAC = '#c4b5fd';
+
 export function stylesheet() {
     return [
         {
+            // a card's place and size: it is drawn on the canvas over the graph (tiles.js)
             selector: 'node',
             style: {
+                shape: 'round-rectangle',
+                'corner-radius': 9,
                 width: 'data(w)',
                 height: 'data(h)',
-                'background-color': '#1a1b26',
-                'border-width': 2,
-                'border-color': 'data(color)',
-                label: 'data(label)',
-                color: '#e5e7eb',
-                'font-family': 'JetBrains Mono, ui-monospace, monospace',
-                'font-size': 11,
-                'text-valign': 'bottom',
-                'text-margin-y': 6,
-                'text-outline-color': '#000',
-                'text-outline-width': 2,
-                'text-outline-opacity': 0.85,
-                'background-image': layer('uri'),
-                'background-width': layer('w'),
-                'background-height': layer('h'),
-                'background-position-x': layer('x'),
-                'background-position-y': layer('y'),
-                'background-offset-x': layer('ox'),
-                'background-offset-y': layer('oy'),
-                'background-fit': layer('fit'),
-                'background-clip': (ele) => (ele.data('decor') || []).map((l) => (l.over ? 'none' : 'node')),
-                'background-image-containment': (ele) =>
-                    (ele.data('decor') || []).map((l) => (l.over ? 'over' : 'inside')),
-                // badges stick out of their node: drawn whole, not cut at its edge
-                'bounds-expansion': (ele) => ((ele.data('decor') || []).some((l) => l.over) ? 18 : 0),
-                'background-image-crossorigin': 'null',
-                'background-image-smoothing': 'yes',
+                'background-opacity': 0,
+                'border-width': 0,
                 'overlay-opacity': 0,
-                // no label when it would be too small to read: a node's from about zoom 0.45
-                // (decided when drawing: zooming restyles nothing)
-                'min-zoomed-font-size': 5,
             },
         },
-        {
-            selector: 'node[kind = "lookup"]',
-            style: {
-                shape: 'round-rectangle',
-                'corner-radius': 12,
-                'background-color': '#0f1017',
-                'border-color': '#24283b',
-                'border-width': 1.5,
-                color: '#d1d5db',
-                'font-size': 10,
-                'text-valign': 'center',
-                'text-halign': 'center',
-                'text-margin-y': 0,
-                'text-margin-x': 11,
-                'text-wrap': 'wrap',
-                'text-justification': 'left',
-                'line-height': 1.35,
-                'text-outline-width': 0,
-            },
-        },
-        { selector: 'node[kind = "lookup"][?rerun]', style: { 'border-color': '#4c1d95' } },
-        // a card: a rounded box, its picture on the left, title and subtitle beside it
-        {
-            selector: 'node[kind = "card"]',
-            style: {
-                shape: 'round-rectangle',
-                'corner-radius': 10,
-                'background-color': '#151621',
-                'border-width': 1.5,
-                'border-color': 'data(color)',
-                'border-opacity': 0.75,
-                color: '#e5e7eb',
-                'font-size': 11,
-                'text-valign': 'center',
-                'text-halign': 'center',
-                'text-margin-y': 0,
-                'text-margin-x': 22,
-                'text-wrap': 'wrap',
-                'text-max-width': 'data(textWidth)',
-                'text-justification': 'left',
-                'line-height': 1.4,
-                'text-outline-width': 0,
-                // a card's title reads further out than an identifier's value (about zoom 0.3)
-                'min-zoomed-font-size': 3.5,
-            },
-        },
-        { selector: 'node[kind = "card"][card = "breach"]', style: { 'background-color': '#1d1418' } },
-        { selector: 'node[kind = "card"]:selected', style: { 'underlay-shape': 'round-rectangle' } },
-        // a fact two records share: a small diamond
-        {
-            selector: 'node[kind = "fact"]',
-            style: {
-                shape: 'diamond',
-                'background-color': '#0f1017',
-                'border-color': 'data(color)',
-                'font-size': 10,
-                color: '#e5e7eb',
-            },
-        },
-        // a lookup still running: a purple arc turning round it (pivot.js moves the dash)
-        {
-            selector: 'node[kind = "pending"]',
-            style: {
-                shape: 'round-rectangle',
-                'corner-radius': 12,
-                'background-color': '#0f1017',
-                'border-color': '#a855f7',
-                'border-width': 2,
-                'border-style': 'dashed',
-                'border-dash-pattern': [26, 70],
-                color: '#ddd6fe',
-                'font-size': 10,
-                'text-valign': 'center',
-                'text-halign': 'center',
-                'text-margin-y': 0,
-                'text-margin-x': 11,
-                'text-wrap': 'wrap',
-                'text-justification': 'left',
-                'line-height': 1.35,
-                'text-outline-width': 0,
-            },
-        },
-        {
-            selector: 'node[kind = "pending"][status = "failed"]',
-            style: { 'border-color': '#ef4444', 'border-style': 'solid', color: '#fca5a5' },
-        },
-        {
-            selector: 'node[kind = "group"]',
-            style: {
-                'background-color': '#0f1017',
-                'outline-width': 1.5,
-                'outline-color': 'data(color)',
-                'outline-offset': 3,
-                'outline-opacity': 0.4,
-                color: '#d1d5db',
-            },
-        },
-        {
-            selector: 'node[kind = "more"]',
-            style: {
-                'background-color': '#0f1017',
-                'border-color': '#4b5563',
-                'border-style': 'dashed',
-                'border-width': 1.5,
-                color: '#9ca3af',
-                'font-size': 10,
-            },
-        },
-        { selector: 'node[?root]', style: { 'border-width': 3, 'font-weight': 'bold' } },
-        { selector: 'node[status = "confirmed"]', style: { 'border-color': PURPLE, 'border-width': 3 } },
-        { selector: 'node[status = "false_positive"]', style: { opacity: 0.35, 'border-style': 'dashed' } },
-        // leads (leads.js): not looked up yet, dashed; the best of them ringed; dead ends step back
-        {
-            selector: 'node[kind = "identifier"][lead = "open"]',
-            style: { 'border-style': 'dashed', 'border-dash-pattern': [5, 3] },
-        },
-        {
-            selector: 'node[kind = "identifier"][lead = "open"][?lead_top]',
-            style: { 'outline-width': 2, 'outline-color': AMBER, 'outline-offset': 3, 'outline-opacity': 0.85 },
-        },
-        { selector: 'node[kind = "identifier"][lead = "dead_end"]', style: { opacity: 0.55 } },
-        {
-            selector: 'node.hover',
-            style: {
-                width: (ele) => ele.data('w') * 1.08,
-                height: (ele) => ele.data('h') * 1.08,
-                'z-index': 20,
-            },
-        },
-        {
-            selector: 'node:selected',
-            style: {
-                'underlay-color': PURPLE,
-                'underlay-opacity': 0.3,
-                'underlay-padding': 7,
-                'underlay-shape': 'ellipse',
-                'z-index': 30,
-            },
-        },
-        { selector: 'node[kind = "lookup"]:selected', style: { 'underlay-shape': 'round-rectangle' } },
-        {
-            selector: 'node.pulse',
-            style: { 'underlay-color': PURPLE, 'underlay-opacity': 0.45, 'underlay-padding': 12 },
-        },
+        { selector: 'node[status = "false_positive"]', style: { opacity: 0.35 } },
+        { selector: 'node[kind = "identifier"][lead = "dead_end"]', style: { opacity: 0.6 } },
+        { selector: 'node.hover, node:selected', style: { opacity: 1 } },
+        // thin straight links, with nothing written on them until the pointer is there
         {
             selector: 'edge',
             style: {
-                width: 1.8,
-                'line-color': '#64748b',
-                'line-opacity': 0.75,
-                'curve-style': 'round-taxi',
-                'taxi-direction': 'rightward',
-                'taxi-turn': '45%',
-                'taxi-radius': 14,
-                'target-arrow-shape': 'triangle',
-                'target-arrow-color': '#64748b',
-                'arrow-scale': 0.8,
-            },
-        },
-        // links to a card and from it take the card's colour
-        ...Object.entries(EDGE_COLORS).map(([kind, color]) => ({
-            selector: `edge[card = "${kind}"]`,
-            style: { 'line-color': color, 'target-arrow-color': color },
-        })),
-        {
-            selector: 'edge[kind = "fact"]',
-            style: {
-                'line-style': 'dashed',
-                'line-dash-pattern': [4, 4],
-                'line-color': '#a16207',
+                width: 1.2,
+                'line-color': LINE,
+                'curve-style': 'straight',
+                // the tree: from a card's right edge to the next one's left, in the gap between them
+                'source-endpoint': '50% 0%',
+                'target-endpoint': '-50% 0%',
                 'target-arrow-shape': 'none',
+                'overlay-opacity': 0,
             },
         },
-        // what a link says ("in breach", "named in profile"), when close enough to read it
+        // links outside the tree (an identifier in two branches), and every link of the web
         {
-            selector: 'edge[label]',
+            selector: 'edge.cross, edge.web, edge[kind = "manual"]',
+            style: { 'source-endpoint': 'outside-to-node', 'target-endpoint': 'outside-to-node' },
+        },
+        { selector: 'edge.cross', style: { 'line-style': 'dashed', 'line-dash-pattern': [5, 5] } },
+        // a link into a grid: the grid's frame has one link for all (lanes.js); shown on hover
+        { selector: 'edge.in-grid', style: { 'line-opacity': 0 } },
+        // the links of the node under the pointer, with what they say ("in breach")
+        { selector: 'edge.lit', style: { 'line-color': LIT, 'line-opacity': 1, width: 1.8 } },
+        {
+            selector: 'edge.lit[label], edge[kind = "manual"]',
             style: {
                 label: 'data(label)',
-                color: '#cbd5e1',
+                color: LIT,
                 'font-family': 'JetBrains Mono, ui-monospace, monospace',
-                'font-size': 9,
-                'text-background-color': '#0f1017',
-                'text-background-padding': 2,
+                'font-size': 10,
+                'text-background-color': '#0e0f16',
+                'text-background-padding': 3,
                 'text-background-shape': 'roundrectangle',
-                'text-background-opacity': 0.9,
-                // what a link says, only close enough to read it (about zoom 0.9)
-                'min-zoomed-font-size': 8,
-            },
-        },
-        // the web layout: straight links
-        { selector: 'edge.web', style: { 'curve-style': 'straight' } },
-        // links outside the tree (an identifier found in two branches): a plain curve
-        {
-            selector: 'edge.cross',
-            style: {
-                'curve-style': 'unbundled-bezier',
-                'line-style': 'dashed',
-                'line-dash-pattern': [6, 4],
-                width: 1.4,
-                'line-opacity': 0.6,
-            },
-        },
-        // a link into a grid: the grid's frame has one link for all (lanes.js); shown on hover
-        { selector: 'edge.in-grid', style: { 'line-opacity': 0, 'target-arrow-shape': 'none', label: '' } },
-        {
-            selector: 'edge.lit',
-            style: {
-                // (links the analyst drew and pending lookups' have no colour of their own)
-                'line-color': (e) => e.data('litColor') || '#a78bfa',
-                'target-arrow-color': (e) => e.data('litColor') || '#a78bfa',
-                'line-opacity': 1,
-                width: 2.6,
+                'text-background-opacity': 0.95,
+                'min-zoomed-font-size': 7,
             },
         },
         {
             selector: 'edge[kind = "manual"]',
             style: {
-                'curve-style': 'unbundled-bezier',
                 'line-style': 'dashed',
                 'line-dash-pattern': [6, 4],
-                'line-color': '#c4b5fd',
-                'target-arrow-color': '#c4b5fd',
-                'line-opacity': 0.75,
+                'line-color': LILAC,
+                'target-arrow-shape': 'triangle',
+                'target-arrow-color': LILAC,
+                'arrow-scale': 0.8,
+                'line-opacity': 0.8,
                 width: 1.5,
-                label: 'data(label)',
                 color: '#ddd6fe',
-                'font-family': 'JetBrains Mono, ui-monospace, monospace',
-                'font-size': 9,
-                'text-background-color': '#0f1017',
-                'text-background-padding': 2,
-                'text-background-shape': 'roundrectangle',
-                'text-rotation': 'autorotate',
-                'text-background-opacity': 0.9,
             },
-        },
-        // a username that a found profile names or links to (the search followed it)
-        {
-            selector: 'edge[kind = "clue"]',
-            style: {
-                'line-style': 'dashed',
-                'line-dash-pattern': [7, 5],
-                'line-color': '#fbbf24',
-                'target-arrow-color': '#fbbf24',
-                'line-opacity': 0.85,
-                width: 2,
-                label: 'data(label)',
-                color: '#fde68a',
-                'font-family': 'JetBrains Mono, ui-monospace, monospace',
-                'font-size': 9,
-                'text-background-color': '#0f1017',
-                'text-background-padding': 2,
-                'text-background-shape': 'roundrectangle',
-                'text-background-opacity': 0.9,
-            },
-        },
-        { selector: 'node[kind = "manual"]', style: { 'border-style': 'double', 'border-width': 3 } },
-        {
-            selector: 'node.link-from',
-            style: { 'underlay-color': '#c4b5fd', 'underlay-opacity': 0.4, 'underlay-padding': 9 },
         },
         { selector: '.is-hidden, .filtered, .unfocused', style: { display: 'none' } },
-        // search: what matches glows, the rest steps back
-        {
-            selector: 'node.match',
-            style: { 'underlay-color': '#a855f7', 'underlay-opacity': 0.45, 'underlay-padding': 9 },
-        },
+        // search: what matches is framed (tiles.js), the rest steps back
         { selector: '.search-dim', style: { opacity: 0.18 } },
         // on the way to what a filter shows, without matching it
         { selector: 'node.filter-dim', style: { opacity: 0.4 } },
         // a path between two nodes
-        { selector: 'node.on-path', style: { 'border-color': '#c4b5fd', 'border-width': 3 } },
-        {
-            selector: 'edge.on-path',
-            style: { 'line-color': '#c4b5fd', 'target-arrow-color': '#c4b5fd', 'line-opacity': 1, width: 2.5 },
-        },
+        { selector: 'edge.on-path', style: { 'line-color': LILAC, 'line-opacity': 1, width: 2.5 } },
         { selector: '.path-dim', style: { opacity: 0.15 } },
-        // the neighbours of the node under the pointer
-        { selector: 'node.near', style: { 'border-width': 3 } },
     ];
 }

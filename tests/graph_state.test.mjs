@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createRequire } from 'node:module';
 import { SavedView } from '../static/js/graph/state.js';
-import { placeNew, box, overlaps } from '../static/js/graph/layout.js';
+import { placeNew, box, overlaps, treeLayout } from '../static/js/graph/layout.js';
+import { stylesheet } from '../static/js/graph/style.js';
+import { TILE, badgeOf, countOf, fitText, textWidth, tileOf, wrapText } from '../static/js/graph/tiles.js';
 const cyFactory = createRequire(import.meta.url)('../static/vendor/cytoscape/cytoscape.min.js');
 globalThis.window = globalThis.document = { addEventListener() {}, appConfirm: async () => true };
 
@@ -188,4 +190,149 @@ test("a record's fields become nodes of their type, masked ones too, in one undo
     await step.redo();
     assert.equal(graph.cy.edges().length, 3);
     graph.cy.destroy();
+});
+
+test('a view of an older layout keeps what the analyst moved, and the places as they were', () => {
+    const state = new SavedView('case');
+    const saved = {
+        version: 5,
+        positions: { 'e:email:a@b.test': [288, 64], 'c:account:x:y': [576, -64], 'e:name:N': [1, 1] },
+        pinned: ['e:email:a@b.test', 'c:account:x:y'],
+        hidden: ['c:other'],
+        viewport: { zoom: 1, x: 0, y: 0 },
+        updated_at: 'v1',
+    };
+    state.load(structuredClone(saved));
+    assert.deepEqual(state.data.old_places, { version: 5, positions: saved.positions, pinned: saved.pinned });
+    assert.deepEqual(Object.keys(state.data.positions), saved.pinned);
+    // still to the right of, and above, the other one
+    const [email, card] = saved.pinned.map((id) => state.data.positions[id]);
+    assert.ok(card[0] > email[0] && card[1] < email[1]);
+    assert.deepEqual(state.data.pulled, ['e:email:a@b.test']);
+    assert.deepEqual(state.data.hidden, ['c:other']);
+    assert.equal(state.data.viewport, undefined);
+    assert.ok(state.outdated);
+    // saved and loaded again: carried over once
+    const again = new SavedView('case');
+    again.load({ ...structuredClone(state.data), updated_at: 'v2' });
+    assert.deepEqual(again.data.positions, state.data.positions);
+    assert.ok(!again.outdated);
+});
+
+test('text is cut and wrapped to its room', () => {
+    assert.equal(fitText('short', 10, 100), 'short');
+    assert.ok(textWidth(fitText('x'.repeat(50), 10, 100), 10) <= 100);
+    const rows = wrapText('one two three four five six seven', 10, 60, 2);
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((r) => textWidth(r, 10) <= 60) && rows[1].endsWith('…'));
+    assert.deepEqual(wrapText('', 10, 60, 2), []);
+    assert.ok(wrapText('漢'.repeat(9), 10, 5, 3).length <= 3); // room for less than a letter
+    assert.equal(countOf(3, 'IP address'), '3 IP addresses');
+    assert.equal(countOf(34, 'Accounts · social', true), '34 accounts · social');
+});
+
+test('a card is as tall as what it says, with its identifiers as chips inside it', () => {
+    const chips = Array.from({ length: 9 }, (_, i) => ({
+        id: `e:username:user${i}`,
+        type: 'username',
+        value: `user${i}`,
+    }));
+    const plain = tileOf({ kind: 'card', card: 'account', head: 'Account', title: 'GitHub' });
+    const full = tileOf({
+        kind: 'card',
+        card: 'breach',
+        head: 'Breach',
+        title: 'GitHub',
+        flags: ['password'],
+        facts: [['Bio', 'a long line '.repeat(20)]],
+        chips,
+    });
+    assert.ok(full.h > plain.h && full.w === TILE);
+    assert.equal(full.chips.length, 6);
+    assert.equal(full.chips[5].label, '4 more');
+    for (const c of full.chips) assert.ok(c.x >= 0 && c.x + c.w <= full.w && c.y + c.h <= full.h);
+    for (const p of full.parts.filter((x) => x.t === 'text')) assert.ok(p.x + textWidth(p.text, p.size) <= full.w);
+    const d = { kind: 'identifier', hidden: 12, open: false, w: 150, h: 58 };
+    assert.equal(badgeOf(d).text, '+12');
+    assert.equal(badgeOf({ ...d, hidden: 0 }), null);
+});
+
+test('in the tree no card covers another and no link of the tree runs over one', () => {
+    // a deterministic tree: cards of many heights, branches of many sizes
+    let seed = 7;
+    const random = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const nodes = [];
+    const edges = [];
+    const kinds = ['account', 'breach', 'person', 'network'];
+    const grow = (parent, depth) => {
+        const count = depth > 3 ? 0 : [0, 2, 3, 7, 14][random(5)] || (depth ? 0 : 6);
+        for (let i = 0; i < count; i++) {
+            const id = `n${nodes.length}`;
+            const card = random(3) > 0;
+            const size = { w: card ? TILE : 144 + random(120), h: 40 + random(200) };
+            nodes.push({
+                data: { id, kind: card ? 'card' : 'identifier', card: kinds[random(4)], home: parent, ...size },
+            });
+            if (parent) edges.push({ data: { id: `${parent}>${id}`, source: parent, target: id, kind: 'card' } });
+            if (nodes.length < 260) grow(id, depth + 1);
+        }
+    };
+    nodes.push({ data: { id: 'root', kind: 'identifier', root: true, w: 180, h: 58 } });
+    for (let i = 0; i < 4; i++) grow('root', 0);
+    const cy = cyFactory({ headless: true, styleEnabled: true, style: stylesheet(), elements: [...nodes, ...edges] });
+    try {
+        const { positions, parentOf, decor } = treeLayout(cy);
+        assert.equal(positions.size, nodes.length);
+        const at = new Map();
+        cy.nodes().forEach((n) => {
+            const { x, y } = positions.get(n.id());
+            const { w, h } = n.data();
+            at.set(n.id(), { x1: x - w / 2, x2: x + w / 2, y1: y - h / 2, y2: y + h / 2 });
+        });
+        const all = [...at];
+        all.forEach(([id, a], i) =>
+            all.slice(i + 1).forEach(([other, b]) => assert.ok(!overlaps(a, b), `${id} covers ${other}`))
+        );
+        const mid = (b) => (b.y1 + b.y2) / 2;
+        cy.edges().forEach((e) => {
+            if (e.hasClass('in-grid') || parentOf.get(e.target().id()) !== e.source().id()) return;
+            const s = at.get(e.source().id());
+            const t = at.get(e.target().id());
+            for (let k = 1; k < 40; k++) {
+                const x = s.x2 + ((t.x1 - s.x2) * k) / 40;
+                const y = mid(s) + ((mid(t) - mid(s)) * k) / 40;
+                const over = all.find(([, b]) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2);
+                assert.ok(!over, `${e.id()} runs over ${over?.[0]}`);
+            }
+        });
+        assert.ok(decor.grids.length > 0);
+    } finally {
+        cy.destroy();
+    }
+});
+
+test('a click on a card lands on the chip or the badge under it', async () => {
+    globalThis.window ??= {};
+    const { GraphView } = await import('../static/js/graph/view.js');
+    const data = { id: 'c:1', kind: 'card', card: 'account', head: 'Account', title: 'GitHub', hidden: 3 };
+    data.tile = tileOf({ ...data, chips: [{ id: 'e:username:alt', type: 'username', value: 'alt' }] });
+    Object.assign(data, { w: data.tile.w, h: data.tile.h });
+    const cy = cyFactory({ headless: true, styleEnabled: true, style: stylesheet(), elements: [{ data }] });
+    const view = Object.assign(Object.create(GraphView.prototype), { cy });
+    const node = cy.getElementById('c:1');
+    try {
+        node.position({ x: 500, y: -300 });
+        const [chip] = data.tile.chips;
+        const at = { x: 500 - data.w / 2 + chip.x + 3, y: -300 - data.h / 2 + chip.y + 3 };
+        assert.equal(view.chipAt(node, at).id, 'e:username:alt');
+        assert.equal(view.chipAt(node, { x: 500, y: -300 - data.h / 2 + 2 }), null);
+        const b = view.badgeBox(node);
+        assert.ok(view.onBadge(node, { x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 }));
+        assert.ok(!view.onBadge(node, at));
+        cy.zoom(0.2); // only its title is drawn: nothing to hit
+        assert.equal(view.chipAt(node, at), null);
+        assert.equal(view.badgeBox(node), null);
+    } finally {
+        cy.destroy();
+    }
 });

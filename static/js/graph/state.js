@@ -4,8 +4,11 @@
 const SAVE_DELAY = 800;
 const HISTORY_MAX = 200;
 
-// The layout positions are made for (view.js); a view saved for an older one starts afresh
-export const LAYOUT_VERSION = 5;
+// The layout positions are made for (view.js); those of an older one are carried over (carry)
+export const LAYOUT_VERSION = 6;
+// from the places of layout 5 (cards 236 x 52, 288 apart, rows 64) to this one's (272 wide,
+// taller): about the same picture, wider and taller
+const SCALE = { x: 1.2, y: 1.9 };
 
 const emptyState = () => ({
     version: LAYOUT_VERSION,
@@ -19,7 +22,30 @@ const emptyState = () => ({
     viewport: null,
     filters: null,
     layout: 'tree',
+    pulled: [],
 });
+
+// A view saved for an older layout: what the analyst moved keeps about the place it had among
+// the rest, as it was is kept in ``old_places``, and an identifier they moved stays a node of
+// its own (``pulled``) though its record's card could hold it
+function carry(data, version) {
+    const pinned = data.pinned ?? Object.keys(data.positions);
+    if (!Object.keys(data.positions).length) return;
+    data.old_places = data.old_places || {
+        ...(version ? { version } : {}),
+        positions: data.positions,
+        pinned,
+    };
+    const moved = pinned.filter((id) => data.positions[id]);
+    data.positions = Object.fromEntries(
+        moved.map((id) => {
+            const [x, y] = data.positions[id];
+            return [id, [Math.round(x * SCALE.x), Math.round(y * SCALE.y)]];
+        })
+    );
+    data.pinned = moved;
+    data.pulled = [...new Set([...data.pulled, ...moved.filter((id) => id.startsWith('e:'))])];
+}
 
 export class SavedView {
     constructor(investigationId) {
@@ -49,13 +75,12 @@ export class SavedView {
         const data = { ...emptyState(), ...(saved || {}) };
         this.revision = data.updated_at || 'new';
         delete data.updated_at;
-        // positions from an older layout mean nothing in this one (what is open, hidden,
-        // added and linked stays)
-        if ((saved || {}).version !== LAYOUT_VERSION) {
+        // (what is open, hidden, added and linked stays as it is)
+        const version = (saved || {}).version;
+        if (version !== LAYOUT_VERSION) {
             this.outdated = Object.keys(data.positions).length > 0;
-            data.positions = {};
-            data.pinned = [];
-            // and where the view was: the graph fits the screen again
+            carry(data, version);
+            // where the view was means nothing now: the graph fits the screen again
             delete data.viewport;
             data.version = LAYOUT_VERSION;
         }
