@@ -308,7 +308,8 @@
       "settings": {
         "GITFIVE_VENV_PATH": {
           "type": "text",
-          "label": "GitFive Virtual Environment Path"
+          "label": "GitFive Virtual Environment Path",
+          "help": "GitFive is a separate program. Get it with: git clone https://github.com/mxrch/GitFive, make a venv in its folder, install its requirements.txt there and run: python main.py login (not with your main GitHub account). Then put the paths here."
         },
         "GITFIVE_SCRIPT_PATH": {
           "type": "text",

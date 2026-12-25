@@ -70,6 +70,14 @@ function settingField(f) {
             <input id="${escapeAttr(id)}" name="${escapeAttr(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}" ${NO_AUTOFILL(f.type)}
                 value="${f.type === 'password' ? '' : escapeAttr(f.display || '')}" placeholder="${f.configured ? 'Enter a replacement' : 'Not set'}" class="field field-sm">`;
     }
+    const extra = f.check
+        ? `<button type="button" class="text-xs text-purple-300 hover:text-white" data-check="${escapeAttr(f.key)}">Check the key</button>`
+        : f.install === 'go'
+          ? `<button type="button" class="text-xs text-purple-300 hover:text-white" data-install="${escapeAttr(f.key)}">Install it (a few minutes)</button>`
+          : f.install === 'needs_go'
+            ? '<span class="text-xs text-gray-500">Not found. With <a href="https://go.dev/dl" target="_blank" rel="noopener noreferrer" class="text-purple-300 hover:text-white">Go</a> on this computer it can be installed from here.</span>'
+            : '';
+    if (extra) input += `<div class="mt-1 flex flex-wrap items-baseline gap-3">${extra}<span class="text-xs text-gray-400" data-outcome role="status"></span></div>`;
     return `<div data-settings-field="${escapeAttr(f.key)}">${input}${help}</div>`;
 }
 
@@ -187,6 +195,48 @@ async function load() {
         container.innerHTML = `<p class="text-red-400">Could not load settings: ${escapeHtml(error.message)}</p>`;
     }
 }
+
+// "Check the key" and "Install it", under their field
+container.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-check], [data-install]');
+    if (!button || button.disabled) return;
+    const key = button.dataset.check || button.dataset.install;
+    const input = document.getElementById(`setting_${key}`);
+    const outcome = button.parentElement.querySelector('[data-outcome]');
+    const say = (text, tone = 'text-gray-400') => {
+        outcome.className = `text-xs ${tone}`;
+        outcome.textContent = text;
+    };
+    button.disabled = true;
+    say(button.dataset.check ? 'Checking…' : 'Installing…');
+    try {
+        const response = await fetch(`/api/settings/${button.dataset.check ? 'check' : 'install-tool'}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(button.dataset.check ? { key, value: input.value } : { key }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+        if (button.dataset.check) {
+            say(
+                data.valid ? `Works${data.credits ? ` (${data.credits} left)` : ''}` : data.message,
+                data.valid ? 'text-emerald-300' : 'text-red-300'
+            );
+        } else if (data.success) {
+            // the server saved where it is
+            groups = groups.map((g) => applySaved(g, { [key]: data.path }, [key]));
+            groups.forEach((g) => g.fields.forEach((f) => f.key === key && delete f.install));
+            input.value = data.path;
+            button.remove();
+            say(data.message, 'text-emerald-300');
+            updateChanges();
+        } else say(data.message, 'text-red-300');
+    } catch (error) {
+        say(error.message, 'text-red-300');
+    } finally {
+        button.disabled = false;
+    }
+});
 
 container.addEventListener('submit', async (event) => {
     event.preventDefault();

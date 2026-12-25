@@ -233,7 +233,7 @@ class OsintFramework:
         setup_complete = setup_routes.check_setup_complete()
 
         if not setup_complete:
-            # Until setup is finished only the setup wizard (and its API) is usable
+            # Until setup is finished only the setup page (and its API) is usable
             if path == "/setup" or path.startswith("/setup/"):
                 return self._setup_gate(request)
             if self._wants_json(path):

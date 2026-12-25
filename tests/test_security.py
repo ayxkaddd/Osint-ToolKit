@@ -137,11 +137,10 @@ def setup_pending(monkeypatch):
     from routes import setup_routes
     monkeypatch.setattr(setup_routes, "check_setup_complete", lambda: False)
     monkeypatch.setattr(setup_routes, "save_env_config", lambda config: None)
-    monkeypatch.setattr(setup_routes, "save_setup_state", lambda state: None)
     return setup_routes
 
 
-ADMIN_FORM = {"email": "admin@example.com", "password": "Admin-pass1", "confirm_password": "Admin-pass1"}
+ADMIN_FORM = {"email": "admin@example.com", "password": "Admin-pass1"}
 
 
 def test_setup_from_another_computer_needs_the_token(app, setup_pending):

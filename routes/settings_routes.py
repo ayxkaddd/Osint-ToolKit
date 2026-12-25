@@ -1,9 +1,11 @@
 import json
+import shutil
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
-from services import plugin_loader
+from services import key_checks, plugin_loader, tool_setup
 from utils.config import get_setting, update_env
 
 router = APIRouter(prefix="/api/settings")
@@ -50,6 +52,44 @@ def update_settings(settings: dict[str, str]):
     return {"success": True, "updated": sorted(updates)}
 
 
+class KeyCheck(BaseModel):
+    key: str
+    value: str = ""
+
+
+@router.post("/check")
+def check_key(body: KeyCheck):
+    """Ask the service whether a key works: the one typed, else the saved one."""
+    if body.key not in key_checks.CHECKS:
+        raise HTTPException(status_code=400, detail="This setting can't be checked")
+    value = body.value.strip() or get_setting(body.key) or ""
+    if not value:
+        return {"valid": False, "message": "Enter a key first"}
+    return key_checks.check_key(body.key, value)
+
+
+class ToolInstall(BaseModel):
+    key: str
+
+
+@router.post("/install-tool")
+def install_tool(body: ToolInstall):
+    """Install a Go tool and save where it is. Takes a few minutes."""
+    if body.key not in tool_setup.GO_TOOLS:
+        raise HTTPException(status_code=400, detail="This tool can't be installed from here")
+    result = tool_setup.install_go_tool(body.key)
+    if result["success"]:
+        update_env({body.key: result["path"]})
+    return result
+
+
+def _install_offer(key: str) -> dict:
+    """``install``: "go" when Settings can install the missing tool, "needs_go" when Go is missing too."""
+    if key not in tool_setup.GO_TOOLS or not tool_setup.tool_missing(key):
+        return {}
+    return {"install": "go" if shutil.which("go") else "needs_go"}
+
+
 def _mask(value: str) -> str:
     """Never send stored secrets back: just enough to recognise which key it is."""
     if not value:
@@ -84,6 +124,8 @@ def list_settings():
                 **({"help": config["help"]} if config.get("help") else {}),
                 **({"option_help": config["option_help"]} if config.get("option_help") else {}),
                 **({"show_if": config["show_if"]} if config.get("show_if") else {}),
+                **({"check": True} if key.upper() in key_checks.CHECKS else {}),
+                **_install_offer(key.upper()),
             })
         if fields:
             out.append({"module": module.get("name"), "endpoint": module.get("endpoint"), "icon": module.get("icon"),

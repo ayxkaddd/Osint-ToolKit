@@ -85,14 +85,14 @@ def test_ip_lookup_errors_do_not_carry_keys(monkeypatch):
 
 
 def test_checking_the_whoisxml_key_spends_nothing(monkeypatch):
-    from routes import setup_routes
+    from services import key_checks
     calls = []
 
     def fake_get(url, params=None, **kw):
         calls.append((url, params))
         raise httpx.ConnectError("down " + url + "?apiKey=" + params["apiKey"], request=httpx.Request("GET", url))
 
-    monkeypatch.setattr(setup_routes.httpx, "get", fake_get)
-    answer = setup_routes.validate_whois_history_api("WX-SECRET")
+    monkeypatch.setattr(key_checks.httpx, "get", fake_get)
+    answer = key_checks.check_key("WHOIS_XML_API_KEY", "WX-SECRET")
     assert calls[0][1]["mode"] == "preview"   # "purchase" would buy a record set on every check
     assert "WX-SECRET" not in answer["message"]
