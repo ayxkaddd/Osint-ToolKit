@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from services import whois_local
 from utils.config import get_setting
 from utils.proxy_transport import make_async_client
+from utils.whois_privacy import is_network_record, is_private, without_redactions
 
 # A WHOIS server run by the toolkit's author: faster than looking domains up here,
 # but every domain is sent to it, over plain HTTP. Off unless chosen in Settings.
@@ -208,9 +209,6 @@ class WhoisService:
 # History analysis
 # ---------------------------------------------------------------------------
 
-PRIVACY_RE = re.compile(
-    r"redacted|privacy|private|protect|proxy|whoisguard|withheld|not disclosed|gdpr|masked|"
-    r"anonymi|data protected|contact the registrar|identity|on behalf of|statutory", re.I)
 CONTACT_ROLES = {
     'registrantContact': 'registrant', 'administrativeContact': 'admin',
     'technicalContact': 'tech', 'billingContact': 'billing', 'zoneContact': 'zone',
@@ -241,8 +239,10 @@ def _contact(raw: dict[str, Any]) -> Optional[dict[str, Any]]:
     contact = {k: _clean(raw.get(k)) for k in CONTACT_FIELDS}
     if not any(contact.values()):
         return None
-    identifying = [contact[k] for k in ('name', 'organization', 'email', 'telephone') if contact[k]]
-    contact['privacy'] = bool(identifying) and all(PRIVACY_RE.search(v) for v in identifying)
+    private = is_private(contact)
+    if not private:
+        contact = without_redactions(contact)
+    contact['privacy'] = private
     return contact
 
 
@@ -252,8 +252,18 @@ def _summary(contact: Optional[dict[str, Any]]) -> str:
     return ' / '.join(v for v in (contact.get('name'), contact.get('organization'), contact.get('email')) if v)
 
 
+def reanalyzed(result: dict[str, Any]) -> dict[str, Any]:
+    """A saved WHOIS history analysed again from its records, so it follows today's rules
+    whatever was saved with it."""
+    records = result.get('records')
+    if not isinstance(records, list) or not records:
+        return result
+    return {**result, 'analysis': analyze_whois_history([r for r in records if isinstance(r, dict)])}
+
+
 def analyze_whois_history(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Everyone ever listed, registrar/name server periods and a change log."""
+    records = [r for r in records if not is_network_record(r)]
     snapshots = sorted(records, key=_record_date)
     contacts: dict[tuple, dict[str, Any]] = {}
     registrars: dict[str, dict[str, str]] = {}

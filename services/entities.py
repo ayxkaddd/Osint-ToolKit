@@ -26,6 +26,8 @@ from urllib.parse import unquote, urlparse
 
 import phonenumbers
 
+from utils.whois_privacy import SERVICE_DOMAIN_RE, without_private_contacts
+
 ENTITY_TYPES = {
     "email": "Email",
     "phone": "Phone",
@@ -201,6 +203,7 @@ def norm_email(value: str, typed: bool = False) -> Optional[str]:
     local, _, domain = value.partition("@")
     if any(noise in local for noise in NOISE_EMAIL_LOCALS) or domain in NOISE_DOMAINS \
             or "redacted" in value or any(w in domain for w in ("privacy", "proxy", "whoisguard")) \
+            or SERVICE_DOMAIN_RE.search(value) \
             or domain.endswith("noreply.github.com"):
         return None
     return value
@@ -1026,6 +1029,10 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
             return path.startswith("mailboxes[") and entity.type == "domain"    # the mail provider's
     if service == "ns" and isinstance(result, list):
         result = {"domains": result}     # the domains on both name servers
+    if service == "whois" and isinstance(result, dict):
+        from services.whois_service import reanalyzed    # it imports the proxy code: only when needed
+
+        result = without_private_contacts(reanalyzed(result))    # a privacy service's phone and address are not the owner's
     plugin_result = isinstance(result, dict) and result.get("kind") == "plugin_result"
     if plugin_result:
         # card pictures and icons are never leads

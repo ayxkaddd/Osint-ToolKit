@@ -2,8 +2,16 @@
 // Pure helpers: RDAP parsing, signal extraction (WHOIS + web fingerprints) and grouping.
 
 const NsAttribution = (() => {
+    // The same patterns as utils/whois_privacy.py: keep them in step
+    const SERVICE =
+        /privacy (service|protect|guard|hero|inc\b|llc\b|ltd\b|limited|corp)|(whois|domains?|contact|registration) ?privacy|withheld for privacy (ehf|llc)|whois ?guard|domains? ?by ?proxy|privacyguardian|private (registration|by design|whois)|(domain|identity) protect(ion)? (service|ltd|llc|inc)|protected domain services|proxy (service|protection|registration)|whois ?(proxy|protect|agent)|super privacy|digital privacy corporation|perfect privacy|privacydotlink|njalla|1337 services/i;
     const REDACTED =
-        /redacted|privacy|private|withheld|not disclosed|protected|proxy|gdpr|masked|anonymi|contact the registrar|statutory|on behalf of|whoisguard/i;
+        /privacy (service|protect|guard|hero|inc\b|llc\b|ltd\b|limited|corp)|(whois|domains?|contact|registration) ?privacy|withheld for privacy (ehf|llc)|whois ?guard|domains? ?by ?proxy|privacyguardian|private (registration|by design|whois)|(domain|identity) protect(ion)? (service|ltd|llc|inc)|protected domain services|proxy (service|protection|registration)|whois ?(proxy|protect|agent)|super privacy|digital privacy corporation|perfect privacy|privacydotlink|njalla|1337 services|redacted|\bprivacy\b|withheld|not disclosed|non-public|gdpr|masked|masking|anonymi[sz]|data protected|contact the registrar|\brdds\b|contact domain holder|statutory|on behalf of|^(private( person| registrant)?|protected|not available|n\/?a|none|null|-+|anonymous|domain admin(istrator)?)$/i;
+    const SERVICE_DOMAIN =
+        /@[^@]*(privacy|whoisguard|whois-?(proxy|protect|agent)|domainsbyproxy|protecteddomainservices|anonymi[sz]|1and1-private|identity-?protect|privatewhois|proxy\.dreamhost|njal\.la)/i;
+    const DESK_EMAIL = /^[^@]*abuse[^@]*@/i;
+    // A privacy service's contact: nothing in it is the registrant's
+    const byService = (c) => [c.name, c.org].some((v) => SERVICE.test(v || ''));
 
     // ---------------- RDAP ----------------
     function vcardFields(entity) {
@@ -83,16 +91,17 @@ const NsAttribution = (() => {
                 collect(entity.entities);
             });
         collect(data.entities);
-        const real = (v) => v && !REDACTED.test(v) && !registrarValues.has(String(v).toLowerCase());
+        const real = (v) => v && !REDACTED.test(String(v).trim()) && !registrarValues.has(String(v).toLowerCase());
         // Some registrars put a contact-form URL where the email goes
-        const isEmail = (v) => /^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(String(v || ''));
+        const isEmail = (v) =>
+            /^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(String(v || '')) && !SERVICE_DOMAIN.test(v) && !DESK_EMAIL.test(v);
         out.contacts = out.contacts.map((c) => {
             const contact = {
                 ...c,
                 email: real(c.email) && isEmail(c.email) ? c.email : null,
                 phone: real(c.phone) ? c.phone : null,
             };
-            contact.redacted = !(real(c.name) || real(c.org) || contact.email);
+            contact.redacted = byService(c) || !(real(c.name) || real(c.org) || contact.email);
             if (contact.redacted) contact.phone = null; // a phone alone on a redacted record is the proxy's
             return contact;
         });
@@ -267,6 +276,6 @@ const NsAttribution = (() => {
             );
     }
 
-    return { parseRdap, buildSignals, clusters, REDACTED };
+    return { parseRdap, buildSignals, clusters, byService, REDACTED, DESK_EMAIL };
 })();
 window.NsAttribution = NsAttribution;
