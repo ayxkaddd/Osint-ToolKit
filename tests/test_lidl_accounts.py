@@ -98,7 +98,6 @@ def test_email_uses_only_the_direct_anonymous_methods_query(payload, expected):
     result = asyncio.run(email_accounts._ask(check, "jane+tag@example.com", client))
     assert result.status == expected and len(client.asked) == 2
     assert check.direct and check.steps and not check.self_test and not check.follow_redirects
-    assert not check.proxy_setting
     assert parse_qs(urlsplit(client.asked[-1]["url"]).query, keep_blank_values=True) == {
         "email": ["jane+tag@example.com"], "phoneNumber": [""], "phoneCountryCode": [""],
         "getDetails": ["true"], "clientId": [lidl.CLIENT], "countryCode": ["DE"]}

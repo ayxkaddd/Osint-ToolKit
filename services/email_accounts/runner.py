@@ -12,7 +12,6 @@ import yaml
 from services import akamai_solver, cloudflare_solver, email_breaches
 from services.mailbox_service import CheckError
 from utils.browser_client import BrowserClient, RequestError, RequestTimeout
-from utils.config import get_setting
 from utils.errors import describe
 
 from .accounts import aliexpress, exploit_in, gitlab, google, microsoft, npm, stripe_link, vagaro
@@ -292,10 +291,8 @@ health = Health()
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
     if check.steps and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
-        proxy = get_setting(check.proxy_setting) if check.proxy_setting else None
-        proxy_options = {"proxy": proxy} if proxy else {}
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
-                                 follow_redirects=check.follow_redirects, **proxy_options) as own:
+                                 follow_redirects=check.follow_redirects) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 

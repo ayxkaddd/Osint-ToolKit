@@ -53,7 +53,6 @@ const CARDS = [
     ['advanced', 'Nmap', 'network-wired', ['NMAP_PATH']],
     ['advanced', 'Akamai runtime', 'shield', ['AKAMAI_SOLVER_BIN', 'AKAMAI_RUNTIME', 'AKAMAI_SOLVER_PROXY']],
     ['advanced', 'Cloudflare runtime', 'cloudflare', ['CLOUDFLARE_SOLVER_BIN']],
-    ['proxies', 'OK.ru and Lidl', 'network-wired', ['PHONE_LOOKUP_PROXY']],
 ];
 
 // Modules that use a setting without declaring it in resources.json.

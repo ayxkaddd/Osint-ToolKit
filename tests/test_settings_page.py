@@ -88,14 +88,13 @@ const groups = buildGroups([
   {key:'VOXER_ROUTER', type:'text'}, {key:'VOXER_SESSION_KEY', type:'password', configured:true},
   {key:'AKAMAI_RUNTIME', type:'text'}]},
  {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
-  {key:'PHONE_LOOKUP_PROXY', type:'password'},
   {key:'SNAPCHAT_BROWSER_ENABLED', type:'checkbox'}, {key:'SNAPCHAT_BROWSER_BIN', type:'text'}]},
  {module:'Website contacts', endpoint:'/website', fields:[{key:'GITHUB_TOKEN', type:'password'}]},
  {module:'Something new', endpoint:'/new', fields:[{key:'NEW_API_KEY', type:'password'}, {key:'NEW_PATH', type:'text'}]}]);
 const card = (key) => groups.find(g => g.fields.some(f => f.key === key));
 const keys = (key) => card(key).fields.map(f => f.key);
-assert.deepEqual(['GITLAB_TOKEN','VOXER_ROUTER','AKAMAI_RUNTIME','PHONE_LOOKUP_PROXY','EMAIL_BREACHES','NEW_API_KEY','NEW_PATH'].map(k => card(k).section),
-  ['connections','sessions','advanced','proxies','modules','connections','advanced']);
+assert.deepEqual(['GITLAB_TOKEN','VOXER_ROUTER','AKAMAI_RUNTIME','EMAIL_BREACHES','NEW_API_KEY','NEW_PATH'].map(k => card(k).section),
+  ['connections','sessions','advanced','modules','connections','advanced']);
 assert.deepEqual(keys('VOXER_ROUTER'), ['VOXER_SESSION_KEY', 'VOXER_ROUTER']);
 assert.deepEqual(keys('SNAPCHAT_BROWSER_BIN'), ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']);
 assert.equal(card('GITHUB_TOKEN').usedBy.length, 4);

@@ -2,7 +2,6 @@
 answers its site gave when it was added (December 2026), from a fake client."""
 import asyncio
 import json
-from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -23,31 +22,6 @@ def _check(check_id):
 
 def _run(check, number, client):
     return asyncio.run(phone_accounts._ask(check, number, client))
-
-
-def test_only_okru_and_lidl_get_the_dedicated_proxy(monkeypatch):
-    configurations = []
-
-    class Session(FakeClient):
-        def __init__(self, **kwargs):
-            self.options = kwargs
-            configurations.append(kwargs)
-            super().__init__(lambda *a: None)
-
-    async def run(identifier, http):
-        return Answer(REGISTERED, details={"fixed_proxy": bool(http.options.get("proxy"))})
-
-    patch_accounts(monkeypatch, "BrowserClient", Session)
-    patch_accounts(monkeypatch, "get_setting", lambda key: "http://fixed:8080"
-                        if key == "PHONE_LOOKUP_PROXY" else None)
-    outer = Session()
-    for check_id in ("okru", "lidl", "facebook"):
-        check = replace(_check(check_id), run=run)
-        result = _run(check, "+13125550142", outer)
-        assert result.status == REGISTERED
-        assert result.details["fixed_proxy"] is (check_id in ("okru", "lidl"))
-        if check_id in ("okru", "lidl"):
-            assert configurations[-1]["proxy"] == "http://fixed:8080"
 
 
 def test_a_number_needs_its_country_code():

@@ -353,7 +353,7 @@ The Phone accounts module (`/phone-accounts`) asks 424 sites whether a phone num
 | [Flipkart](https://flipkart.com) | `flipkart` | Sign-in step | Registered or not |  |
 | [Gimme Delivery](https://gimmedelivery.com) | `gimmedelivery` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Islamic Greeting Cards](https://islamicgreetingcards.store) | `islamicgreetingcards` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
-| [Lidl](https://lidl.com) | `lidl` | Code (recovery options (send-free)) | Email/phone hints, available sign-in methods | Lidl ID sign-in-method lookup only, using the German storefront client; no code is requested. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; availability can depend on the proxy's region |
+| [Lidl](https://lidl.com) | `lidl` | Code (recovery options (send-free)) | Email/phone hints, available sign-in methods | Lidl ID sign-in-method lookup only, using the German storefront client; no code is requested. Goes through the proxy pool; availability can depend on the proxy's region |
 | [Muse](https://usemuse.app) | `usemuse` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Netlaces](https://netlaces.com) | `netlaces` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [OrthoVendor](https://orthovendors.com) | `orthovendor` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
@@ -376,7 +376,7 @@ The Phone accounts module (`/phone-accounts`) asks 424 sites whether a phone num
 | [Heckler](https://heckler.com) | `heckler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Holler](https://holler.com) | `holler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [MeWe](https://mewe.com) | `mewe` | Sign-in step | Registered or not |  |
-| [OK.ru](https://ok.ru) | `okru` | Code (recovery options (send-free)) | Masked name, phone/email hints, age, join date when available | Anonymous account search and recovery-options page only; no code or password attempt. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; a proxy is needed where OK.ru is blocked |
+| [OK.ru](https://ok.ru) | `okru` | Code (recovery options (send-free)) | Masked name, phone/email hints, age, join date when available | Anonymous account search and recovery-options page only; no code or password attempt. Goes through the proxy pool; a proxy is needed where OK.ru is blocked |
 | [Snapchat](https://snapchat.com) | `snapchat` | Code (sign-in step) | Registered or not, from an explicit password challenge or account-not-found response | Headless browser runs Snapchat's own CAPTCHA flow. Only one identifier lookup and up to two native CAPTCHA answers; final response withheld before password/OTP actions. Runs directly and serially; never automatically self-tested |
 | [State of Everything](https://stateofeverything.uk) | `stateofeverything` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Willow Stories](https://willow-stories.com) | `willowstories` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |

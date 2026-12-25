@@ -205,11 +205,6 @@
         "OSINT"
       ],
       "settings": {
-        "PHONE_LOOKUP_PROXY": {
-          "type": "password",
-          "label": "OK.ru and Lidl proxy (optional)",
-          "help": "A fixed http:// or socks5:// proxy for OK.ru and Lidl phone checks, even when the global proxy pool is off. OK.ru is blocked in Ukraine, and Lidl can deny some regions. Each lookup keeps one proxy and session. If this proxy fails, the check reports couldn't tell. Leave empty to use the usual proxy-pool setting."
-        },
         "SNAPCHAT_BROWSER_ENABLED": {
           "type": "checkbox",
           "label": "Enable Snapchat browser checks (email and phone)",
