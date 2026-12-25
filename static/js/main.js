@@ -47,6 +47,8 @@ import {
     showResultSelector,
     showSavedResultFallback,
 } from './lib/history.js';
+import { proofButton, savePageProof } from './lib/proof.js';
+import { openWatchDialog } from './lib/watch.js';
 import { jobResultLink, jobStatusHtml, refreshJobs, startJob } from './lib/jobs.js';
 import {
     TEXT_IDENTIFIER_RE,
@@ -124,6 +126,9 @@ window.jobResultLink = jobResultLink;
 window.jobStatusHtml = jobStatusHtml;
 window.refreshJobs = refreshJobs;
 window.openPivotMenu = openPivotMenu;
+window.proofButton = proofButton;
+window.savePageProof = savePageProof;
+window.openWatchDialog = openWatchDialog;
 window.getResources = getResources;
 // Answers the page already has (the Identifiers tab lists them with each identifier)
 window.primeSharedIdentifiers = (entries) => {

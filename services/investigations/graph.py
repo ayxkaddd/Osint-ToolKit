@@ -34,7 +34,7 @@ from xml.etree import ElementTree
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from services.entities import ENTITY_TYPES, NOISE_DOMAINS, NOISE_EMAIL_LOCALS, Entity, is_noise
-from .cards import CARD_KINDS, TRAIT_NAMES
+from .cards import CARD_KINDS, TRAIT_NAMES, host, site_id
 from .constants import (GRAPH_GROUPS_MAX, GRAPH_INLINE_MAX, GRAPH_NODE_BUDGET, GRAPH_TOP, GRAPH_VERSION, MANUAL_SERVICE,
                         NOTE_IMAGE_NAME)
 from .images import process_note_image
@@ -674,6 +674,17 @@ class GraphMixin:
                 node = model["parent"].get(node) if node else None
             return not info["cards"] and bool(info["found_in"]) and all(lid in bulk for lid in info["found_in"])
 
+        # a site an account or a breach is on (canva.com) is not the subject's: nothing to look up,
+        # unless a record of something else has it, another case does, or the analyst marked it
+        sites = {cid: {site_id(name) for name in (card.get("site"), host(card.get("url")), card["title"]) if name}
+                 for cid, card in cards.items() if card["kind"] in ("account", "breach")}
+        every_site = set().union(*sites.values()) if sites else set()
+
+        def only_a_site(info: dict[str, Any]) -> bool:
+            entity, name = info["entity"], site_id(info["entity"].get("value"))
+            return name in every_site and not (info["shared"] or entity.get("status") or entity.get("note")) \
+                and all(name in sites.get(cid, ()) for cid in info["cards"])
+
         leads: dict[str, str] = {}
         scored: dict[str, tuple[float, list[str]]] = {}
         for key, info in entities.items():
@@ -684,6 +695,8 @@ class GraphMixin:
                 leads[key] = "done" if model["children"].get(f"e:{key}") else "dead_end"
                 continue
             if entity.get("type") not in lookup_types or listed(key):
+                continue
+            if entity.get("type") == "domain" and only_a_site(info):
                 continue
             leads[key] = "open"
             score, why = LEAD_WEIGHT.get(entity.get("type"), 1.0), []

@@ -7,6 +7,12 @@
     <h1 class="page-title">Lookup</h1>
     <p class="page-lead">Paste an email, phone, @username, domain, IP or another ID and pick the modules to run. They work in the background and save into the current investigation.</p>
 
+    <div class="segmented mb-4" role="group" aria-label="What to look up">
+        <button type="button" data-lookup-mode="one" class="active" aria-pressed="true">One identifier</button>
+        <button type="button" data-lookup-mode="list" aria-pressed="false">A list or CSV</button>
+    </div>
+
+    <div id="singleLookup">
     <form id="lookupForm" class="flex gap-3 mb-4">
         <input id="lookupQuery" type="text" autocomplete="off" autofocus
             class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white text-lg focus:outline-none focus:border-purple-500"
@@ -15,6 +21,7 @@
     </form>
 
     <div id="lookupInvestigation" class="mb-6 text-sm"></div>
+    <div id="lookupRecipes" class="mb-6 empty:hidden"></div>
     <div id="lookupCandidates" class="space-y-6"></div>
 
     <div id="lookupRunBar" class="hidden sticky bottom-4 mt-6">
@@ -29,9 +36,27 @@
         <p id="jobTotals" role="status" class="text-sm text-gray-400 mb-3"></p>
         <div id="lookupJobs" class="space-y-2"></div>
     </div>
+    </div>
+
+    <div id="listLookup" class="hidden">
+        <form id="listForm" class="mb-6">
+            <textarea id="listText" rows="8" spellcheck="false" aria-label="The list"
+                class="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-purple-500"
+                placeholder="One per line, or a table: emails, phones, @usernames, domains, IPs. Drop a .csv or .txt here."></textarea>
+            <div class="flex items-center justify-between gap-3 mt-3">
+                <label class="btn-secondary cursor-pointer">Open a file<input type="file" id="listFile" accept=".csv,.txt,.tsv,text/plain,text/csv" class="hidden"></label>
+                <button type="submit" class="btn-primary">Read the list</button>
+            </div>
+        </form>
+        <div id="listFound"></div>
+        <div id="listResults"></div>
+    </div>
+
+    <div id="recipeRuns" class="space-y-4 mt-8 empty:hidden"></div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script defer src="{{ static_url('js/lookup.js') }}"></script>
+<script defer src="{{ static_url('js/lookup_list.js') }}"></script>
 {% endblock %}

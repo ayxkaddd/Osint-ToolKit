@@ -95,15 +95,26 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('entitySearchInput').value = identifier;
         entityState.q = identifier;
     }
-    switchTab(TAB_OF_HASH[location.hash] || 'timeline');
+    setupTablePanel();
+    switchTab(tabOfHash());
     // Back and Forward move between the tabs
     window.addEventListener('hashchange', () => {
         if (location.hash.startsWith('#result-')) return openLinkedResult();
-        switchTab(TAB_OF_HASH[location.hash] || 'timeline');
+        switchTab(tabOfHash());
     });
 });
 
-const TAB_OF_HASH = { '#identifiers': 'entities', '#events': 'events', '#graph': 'graph' };
+const TAB_OF_HASH = {
+    '#results': 'timeline',
+    '#table': 'table',
+    '#people': 'people',
+    '#map': 'map',
+    '#identifiers': 'entities',
+    '#events': 'events',
+    '#graph': 'graph',
+};
+// a link to a result is on the Results tab; a case opens on its overview
+const tabOfHash = () => (location.hash.startsWith('#result-') ? 'timeline' : TAB_OF_HASH[location.hash] || 'overview');
 const tabScroll = new Map(); // tab -> where the page was scrolled when it was left
 
 // push: a click on a tab, which Back undoes
@@ -114,24 +125,32 @@ function switchTab(name, push = false) {
         t.classList.toggle('active', t.dataset.tab === name);
         t.setAttribute('aria-selected', String(t.dataset.tab === name));
     });
-    document.getElementById('timelinePanel').classList.toggle('hidden', name !== 'timeline');
-    document.getElementById('eventsPanel').classList.toggle('hidden', name !== 'events');
-    document.getElementById('entitiesPanel').classList.toggle('hidden', name !== 'entities');
-    // the graph is outside .page: it takes the whole width under the tabs
-    document.getElementById('graphPanel').classList.toggle('hidden', name !== 'graph');
-    const hash = { entities: '#identifiers', events: '#events', graph: '#graph' }[name] || '';
+    // (the graph is outside .page: it takes the whole width under the tabs)
+    ['overview', 'timeline', 'table', 'people', 'map', 'events', 'entities', 'graph'].forEach((tab) =>
+        document.getElementById(`${tab}Panel`).classList.toggle('hidden', tab !== name)
+    );
+    const hash = Object.keys(TAB_OF_HASH).find((h) => TAB_OF_HASH[h] === name) || '';
     if (location.hash !== hash && !(name === 'timeline' && location.hash.startsWith('#result-')))
         history[push ? 'pushState' : 'replaceState'](null, '', location.pathname + location.search + hash);
     if (name !== 'graph' && current !== name && tabScroll.has(name)) window.scrollTo(0, tabScroll.get(name));
     // results are drawn once the tab is first shown (the page opened on another tab)
     if (name === 'timeline' && document.getElementById('resultsContainer').dataset.deferred) renderResults();
-    if (name === 'entities' && !entityState.loaded) loadEntities(true);
-    if (name === 'events' && !eventState.loaded) loadEvents();
+    showCaseTab(name);
     if (name === 'graph') {
         // the tabs just under the header, the graph filling the screen below them
         document.querySelector('[role="tablist"]').scrollIntoView({ block: 'start' });
         document.dispatchEvent(new CustomEvent('graph:show'));
     }
+}
+
+// Loads what a tab shows when it is first opened, or again when the case changed
+function showCaseTab(name) {
+    if (name === 'overview' && !overviewState.loaded) loadOverview();
+    if (name === 'table' && !tableState.loaded) loadTable();
+    if (name === 'people' && !peopleState.loaded) loadPeople();
+    if (name === 'map' && !mapState.loaded) loadMap();
+    if (name === 'entities' && !entityState.loaded) loadEntities(true);
+    if (name === 'events' && !eventState.loaded) loadEvents();
 }
 
 function debounce(fn, ms) {
@@ -1176,7 +1195,11 @@ async function reloadResults() {
     currentInvestigation.results_count = allResults.length;
     renderHeader(currentInvestigation);
     populateModuleFilterOptions();
-    renderResults();
+    if (!document.getElementById('timelinePanel').classList.contains('hidden')) renderResults();
+    else {
+        document.getElementById('resultsCountBadge').textContent = allResults.length;
+        document.getElementById('resultsContainer').dataset.deferred = '1';
+    }
 }
 
 registerActions({

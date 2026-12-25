@@ -5,6 +5,7 @@ import { earlierLookups, externalSitesHtml, sharedCache, sharedExclude } from '.
 import { currentInvestigationId, loadInvestigations, syncCurrentInvestigation } from './investigations.js';
 import { refreshJobs, startJob } from './jobs.js';
 import { setupLinkHtml, setupQuickLookup } from './lookup_box.js';
+import { openWatchDialog } from './watch.js';
 
 // ---------------------------------------------------------------------------
 // Pivot menu: any identifier -> look it up with another module.
@@ -95,6 +96,7 @@ export async function openPivotMenu(type, value, anchor, options = {}) {
     ${externalSitesHtml(sites, type, value)}
     <div class="px-3 py-2 border-t border-gray-700 flex justify-between text-xs">
         <button type="button" data-copy="${escapeAttr(value)}" class="text-gray-400 hover:text-white"><i class="fas fa-copy mr-1"></i>Copy</button>
+        ${investigationId && modules.length ? '<button type="button" data-pivot-watch class="text-gray-400 hover:text-white" title="Look it up again on a schedule and see only what is new"><i class="fas fa-eye mr-1"></i>Watch</button>' : ''}
         <a href="/lookup?q=${encodeURIComponent(value)}" class="text-purple-300 hover:text-white">All lookups for this →</a>
     </div>`;
     document.body.appendChild(menu);
@@ -106,6 +108,11 @@ export async function openPivotMenu(type, value, anchor, options = {}) {
     menu.style.left = `${left}px`;
 
     menu.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-pivot-watch]')) {
+            closePivotMenu();
+            openWatchDialog(type, value);
+            return;
+        }
         const run = event.target.closest('[data-pivot-run]');
         if (run) {
             run.disabled = true;

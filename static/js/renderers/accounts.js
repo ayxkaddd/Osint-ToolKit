@@ -95,7 +95,7 @@ function emailAccountCard(a) {
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="font-semibold text-white truncate">${title}</span>
-                    ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white shrink-0" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>` : ''}
+                    ${open ? `<a href="${escapeAttr(open)}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-white shrink-0" title="${escapeAttr(a.url)}"><i class="fas fa-arrow-up-right-from-square text-[10px]"></i></a>${proofButton(a.url, a.name)}` : ''}
                 </div>
                 <div class="text-xs text-gray-500 truncate">${subtitle}</div>
             </div>

@@ -37,6 +37,15 @@
         .toolbar { position: sticky; top: 0; background: #111827; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; justify-content: center; }
         .toolbar a, .toolbar button { color: #fff; background: #374151; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; text-decoration: none; }
         .toolbar .primary { background: var(--accent); }
+        .choose { position: relative; }
+        .choose summary { color: #fff; background: #374151; border-radius: 6px; padding: 6px 12px; list-style: none; }
+        .choose form { position: absolute; top: 40px; left: 0; width: 330px; background: #1f2937; border: 1px solid #4b5563; border-radius: 8px; padding: 12px 14px; text-align: left; }
+        .choose label { display: block; padding: 3px 0; cursor: pointer; }
+        .choose hr { border: 0; border-top: 1px solid #4b5563; margin: 8px 0; }
+        .choose .primary { margin-top: 8px; }
+        .summary { font-size: 15px; margin: 0; }
+        .tree { margin: 0 0 14px; break-inside: avoid; }
+        .tree svg { display: block; width: 100%; height: auto; }
         .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         .thumbs img { max-width: 220px; max-height: 160px; border: 1px solid var(--line); border-radius: 6px; }
         .hash { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--muted); word-break: break-all; }
@@ -51,6 +60,7 @@
             .toolbar { display: none; }
             details { display: block; }
             details > summary { display: none; }
+            svg rect { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
             a { color: inherit; text-decoration: none; }
         }
         @media (max-width: 700px) { .page { padding: 20px; } .stats { grid-template-columns: repeat(2, 1fr); } }
@@ -59,11 +69,18 @@
 <body>
     <div class="toolbar">
         <a href="/api/investigations/{{ investigation.investigation_id }}/view">&larr; Back to investigation</a>
-        {% if showing_all %}
-        <a href="?include=findings">Only marked findings</a>
-        {% else %}
-        <a href="?include=all">Include every result</a>
-        {% endif %}
+        <details class="choose">
+            <summary>What it has</summary>
+            <form method="get">
+                {% for id, label in sections.items() %}
+                <label><input type="checkbox" name="show" value="{{ id }}" {% if id in chosen %}checked{% endif %}> {{ label }}</label>
+                {% endfor %}
+                <hr>
+                <label><input type="radio" name="include" value="findings" {% if include != 'all' %}checked{% endif %}> Results marked confirmed or important</label>
+                <label><input type="radio" name="include" value="all" {% if include == 'all' %}checked{% endif %}> Every result</label>
+                <button class="primary">Show</button>
+            </form>
+        </details>
         <button class="primary" id="printReport">Print / save as PDF</button>
     </div>
 
@@ -85,7 +102,12 @@
             <div class="stat"><b>{{ counts.notes }}</b>notes</div>
         </div>
 
-        {% if key_entities %}
+        {% if summary %}
+        <h2>Summary</h2>
+        <p class="summary">{{ summary | join(' ') }}</p>
+        {% endif %}
+
+        {% if key_entities and 'key' in chosen %}
         <h2>Key identifiers</h2>
         <table>
             <tr><th>Type</th><th>Value</th><th>Assessment</th><th>Found in</th><th>Note</th></tr>
@@ -101,12 +123,20 @@
         </table>
         {% endif %}
 
-        {% if graph_image %}
+        {% if graph and graph.svgs %}
         <h2>Graph</h2>
+        <p class="muted">What was looked up (filled), the records found from it, and what those records hold. Red boxes are breaches.{% if graph.left_out %} {{ graph.left_out }} more are in the investigation.{% endif %}</p>
+        {% for svg in graph.svgs %}
+        <figure class="tree">{{ svg | safe }}</figure>
+        {% endfor %}
+        {% endif %}
+
+        {% if graph_image %}
+        <h2>Graph, as arranged</h2>
         <figure class="graph"><img src="{{ graph_image }}" alt="The investigation graph"><figcaption class="muted">As it was last left on the Graph tab.</figcaption></figure>
         {% endif %}
 
-        {% if searched %}
+        {% if searched and 'searched' in chosen %}
         <h2>Identifiers looked up</h2>
         <table>
             <tr><th>Type</th><th>Value</th><th>Modules</th></tr>
@@ -121,6 +151,7 @@
         {% endif %}
 
 
+        {% if 'findings' in chosen %}
         <h2>{% if showing_all %}Results{% else %}Findings{% endif %}</h2>
         {% if not findings %}<p class="muted">No lookups recorded yet.</p>{% endif %}
         {% if not showing_all %}<p class="muted">Results marked confirmed or important. <a href="?include=all">Show every result</a>.</p>{% endif %}
@@ -144,8 +175,9 @@
             {% if r.triage and r.triage.note %}<div class="note">{{ r.triage.note }}</div>{% endif %}
         </div>
         {% endfor %}
+        {% endif %}
 
-        {% if manual_items %}
+        {% if manual_items and 'manual' in chosen %}
         <h2>Added manually</h2>
         <p class="muted">Found outside the toolkit and added by hand. Files are listed with their SHA-256 hash, taken when they were added.</p>
         {% for m in manual_items %}
@@ -179,7 +211,7 @@
         {% endfor %}
         {% endif %}
 
-        {% if tracking_ids %}
+        {% if tracking_ids and 'tracking' in chosen %}
         <h2>Tracking IDs</h2>
         <p class="muted">Analytics and ads accounts found on the websites (DNS recon, NS fingerprint). One account on several sites points to one owner.</p>
         <table>
@@ -194,7 +226,7 @@
         </table>
         {% endif %}
 
-        {% if entities_by_type %}
+        {% if entities_by_type and 'identifiers' in chosen %}
         <h2>Other identifiers</h2>
         {% for label, items in entities_by_type %}
         <details>
@@ -211,7 +243,7 @@
         {% endfor %}
         {% endif %}
 
-        {% if notes %}
+        {% if notes and 'notes' in chosen %}
         <h2>Notes</h2>
         {% for n in notes %}
         <div class="finding">
@@ -221,7 +253,7 @@
         {% endfor %}
         {% endif %}
 
-        {% if events %}
+        {% if events and 'timeline' in chosen %}
         <h2>Timeline</h2>
         <p class="muted">When things happened, from the dates inside the results. Many dates from one list are one row.{% if events_total > events | length %} The first {{ events | length }} of {{ events_total }} are shown.{% endif %}</p>
         <table>
@@ -236,6 +268,7 @@
         </table>
         {% endif %}
 
+        {% if 'log' in chosen %}
         <h2>Lookup log</h2>
         <table>
             <tr><th>Time</th><th>Module</th><th>Query</th><th>Outcome</th></tr>
@@ -248,6 +281,7 @@
             </tr>
             {% endfor %}
         </table>
+        {% endif %}
 
         <footer>
             Every result lists the exact query, module and time it was run. Raw data for each result is kept in the

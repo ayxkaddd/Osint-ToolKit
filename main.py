@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 from models.auth_models import AuthDetails
 from routes import (
+    case_routes,
     cavalier_routes,
     oathnet_routes,
     face_search_routes,
@@ -120,7 +121,11 @@ async def lifespan(app: FastAPI):
     # Share links found in saved results are read on this loop (services/share_link_auto.py)
     from services import share_link_auto
     share_link_auto.bind(asyncio.get_running_loop())
+    # Identifiers looked up again on a schedule (services/watches.py)
+    from services import watches
+    watches_task = asyncio.create_task(watches.run_forever(app))
     yield
+    watches_task.cancel()
     proxy_task.cancel()
     sites_task.cancel()
     email_checks_task.cancel()
@@ -369,6 +374,7 @@ class OsintFramework:
             (email_accounts_routes.router, "Email accounts"),
             (phone_accounts_routes.router, "Phone accounts"),
             (lookup_routes.router, "Lookup & jobs"),
+            (case_routes.router, "Case views"),
             (updates_routes.router, "Updates"),
             (pages_routes.router, "Pages"),
             (investigation_routes.router, "Investigations"),

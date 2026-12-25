@@ -367,7 +367,7 @@ function webAccountCard(a) {
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 text-xs text-gray-500">
                         <span class="uppercase tracking-wider truncate">${escapeHtml(a.site)}</span>
-                        <a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="ml-auto text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-up-right-from-square"></i></a>
+                        <a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="ml-auto text-gray-500 hover:text-purple-300" title="Open the profile"><i class="fas fa-up-right-from-square"></i></a>${proofButton(a.url, a.site || a.name || '')}
                     </div>
                     ${name ? `<div class="font-semibold text-white break-words">${pivotText('name', name)}</div>` : ''}
                     <div class="mt-0.5">${handle}</div>

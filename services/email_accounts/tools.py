@@ -157,7 +157,7 @@ def docs() -> str:
         "# Email modules",
         "",
         "<!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the",
-        "     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->",
+        "     code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->",
         "",
         f"The Email accounts module (`/email-accounts`) asks {len(checks)} sites whether an address is registered "
         "there, through sign-up, sign-in, read-only recovery options or contact matching. No verification "

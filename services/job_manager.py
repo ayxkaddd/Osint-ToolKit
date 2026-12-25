@@ -23,7 +23,7 @@ from services.module_registry import MODULES_BY_ID, Module
 
 logger = logging.getLogger(__name__)
 
-MAX_JOBS_KEPT = 300
+MAX_JOBS_KEPT = 1500       # a pasted list's lookups are all listed until they are done
 MAX_RUNNING = 4
 RESULT_ID_HEADER = "x-investigation-result-id"
 
@@ -43,6 +43,7 @@ class Job:
     result_id: Optional[str] = None
     error: Optional[str] = None
     module_page: Optional[str] = None
+    batch: Optional[str] = None     # started together: a pasted list, a recipe
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
@@ -65,7 +66,8 @@ class JobManager:
 
     def submit(self, module_id: str, entity_type: str, value: str, investigation_id: str,
                base_url: str, auth_cookie: str, parent_result_id: Optional[str] = None,
-               rerun_of: Optional[str] = None) -> Job:
+               rerun_of: Optional[str] = None, batch: Optional[str] = None,
+               transport: Optional[httpx.AsyncBaseTransport] = None) -> Job:
         module = MODULES_BY_ID.get(module_id)
         if module is None:
             raise ValueError(f"Unknown module {module_id}")
@@ -76,9 +78,9 @@ class JobManager:
 
         job = Job(id=uuid.uuid4().hex[:12], module_id=module.id, module_name=module.name,
                   entity_type=entity_type, value=value, investigation_id=investigation_id,
-                  parent_result_id=parent_result_id, module_page=module.page)
+                  parent_result_id=parent_result_id, module_page=module.page, batch=batch)
         self._keep(job)
-        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie, rerun_of))
+        self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie, rerun_of, transport))
         return job
 
     def _keep(self, job: Job) -> None:
@@ -117,8 +119,16 @@ class JobManager:
             job.finished_at = datetime.now().isoformat()
             self._tasks.pop(job.id, None)
 
-    def list(self, investigation_id: Optional[str] = None, limit: int = 50) -> list[dict[str, Any]]:
-        jobs = [j for j in reversed(self.jobs.values()) if not investigation_id or j.investigation_id == investigation_id]
+    async def wait(self, job_id: str) -> Optional[Job]:
+        """The job once it is finished, however it ended."""
+        task = self._tasks.get(job_id)
+        if task is not None:
+            await asyncio.wait({task})
+        return self.jobs.get(job_id)
+
+    def list(self, investigation_id: Optional[str] = None, limit: int = 50, batch: Optional[str] = None) -> list[dict[str, Any]]:
+        jobs = [j for j in reversed(self.jobs.values()) if (not investigation_id or j.investigation_id == investigation_id)
+                and (not batch or j.batch == batch)]
         return [j.public() for j in jobs[:limit]]
 
     def get(self, job_id: str) -> Optional[Job]:
@@ -133,7 +143,7 @@ class JobManager:
         return True
 
     async def _run(self, job: Job, module: Module, base_url: str, auth_cookie: str,
-                   rerun_of: Optional[str] = None) -> None:
+                   rerun_of: Optional[str] = None, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
         spec = module.accepts[job.entity_type]
         request_args = spec.build(job.value)
         headers = {"X-Investigation-ID": job.investigation_id}
@@ -147,7 +157,7 @@ class JobManager:
                 job.status = "running"
                 job.started_at = datetime.now().isoformat()
                 async with httpx.AsyncClient(base_url=base_url, cookies={"access_token": auth_cookie},
-                                             timeout=httpx.Timeout(30, read=None)) as client:
+                                             transport=transport, timeout=httpx.Timeout(30, read=None)) as client:
                     if spec.stream:
                         await self._run_stream(client, job, spec.method, spec.path, headers, request_args)
                     else:

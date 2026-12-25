@@ -283,7 +283,7 @@ export const panelling = {
                 <div class="min-w-0 space-y-0.5">
                     ${d.subtitle ? `<div class="text-gray-200 break-words">${esc(d.subtitle)}</div>` : ''}
                     ${d.date ? `<div class="text-xs text-gray-500">${esc(d.date)}</div>` : ''}
-                    ${link ? `<a href="${window.escapeAttr(link)}" target="_blank" rel="noopener noreferrer" class="block text-xs text-purple-300 hover:text-white break-all">${esc(d.url)}</a>` : ''}
+                    ${link ? `<a href="${window.escapeAttr(link)}" target="_blank" rel="noopener noreferrer" class="block text-xs text-purple-300 hover:text-white break-all">${esc(d.url)}</a>${window.proofButton(d.url, d.name || '', parentResult)}` : ''}
                 </div>
             </div>`;
         const leaked =

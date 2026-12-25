@@ -16,6 +16,8 @@ Layout (all under ``investigation_results/``)::
         picture.webp                optional case picture (resized)
         cards.json                  {result_id: [card]}: the accounts, breaches... each result found (cards.py)
         graph.json                  the graph view: positions, hidden and removed nodes, what was added
+        people.json                 which records the analyst said are one person's, and the photos' prints
+        watches.json                what is looked up again on a schedule, and what that found
 
 A result can carry ``children``: follow-up lookups attached to it (e.g. the WHOIS
 analysis of the domains found by an NS lookup, or the stats/groups/messages
@@ -31,6 +33,9 @@ from services.investigations.migration import MigrationMixin
 from services.investigations.search import SearchMixin
 from services.investigations.graph import GraphMixin
 from services.investigations.cards import CardsMixin
+from services.investigations.findings import FindingsMixin
+from services.investigations.people import PeopleMixin
+from services.investigations.watches import WatchesMixin
 from services.investigations.transfer import TransferMixin
 # imported from here by routes and the saving decorator
 from services.investigations.constants import (  # noqa: F401
@@ -42,7 +47,8 @@ from services.investigations.images import process_note_image, process_picture  
 
 
 class InvestigationService(CaseStore, ResultsMixin, IdentifiersMixin, TimelineMixin, ManualResultsMixin, NotesMixin, MigrationMixin,
-                           SearchMixin, GraphMixin, CardsMixin, TransferMixin):
+                           SearchMixin, GraphMixin, CardsMixin, FindingsMixin, PeopleMixin,
+                           WatchesMixin, TransferMixin):
     """Everything about investigations; each area is a mixin in services/investigations/."""
 
 

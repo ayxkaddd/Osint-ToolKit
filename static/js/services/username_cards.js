@@ -168,7 +168,7 @@ Object.assign(OSINTSearch.prototype, {
                 ${
                     profileUrl
                         ? `<a href="${escapeAttr(profileUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(result.url)}">
-                    <i class="fas fa-external-link-alt"></i><span>View</span></a>`
+                    <i class="fas fa-external-link-alt"></i><span>View</span></a>${proofButton(result.url, result.siteName || '', null, '')}`
                         : '<span></span>'
                 }
                 ${
