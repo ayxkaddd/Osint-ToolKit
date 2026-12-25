@@ -23,7 +23,7 @@ RESOURCES_PATH = Path("resources.json")
 # (services.pluginkit.trust.shipped_hash; a test says the new one after an edit)
 BUNDLED = {
     "crtsh": "30318389e2ac8779399b960823b8a07d568ee463f9a450738f65c642b16af0c5",
-    "github_user": "66af752e86c6a20b46360a30df27d1a98c5e96e39a598c8b195c2f6b78edccbe",
+    "github_user": "8adcd70eeb5348a1411fb1bdadc78bb0480099c9ac265820fe6661b6f33cb8d8",
     "gravatar": "7dec917d1a77f0cc73018deacae61a1d39561b536118d0f2c6d115ccfeb8dbfb",
     "hunter_io": "518034f572ee90eb999286eb2e30d77db0f2b879bae5580e1ddadd2eaffe3a85",
 }

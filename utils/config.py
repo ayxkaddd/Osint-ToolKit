@@ -46,12 +46,18 @@ def load_env() -> None:
     load_dotenv(ENV_PATH)
 
 
+# A setting that took over from another: the old one's value counts while the new one is unset
+FORMER_NAMES = {"GITHUB_TOKEN": "GITHUB_USER_TOKEN"}     # the GitHub user plugin's own, before
+
+
 def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:
     """Read a setting from .env (fresh) falling back to the process environment."""
     value = _load().get(key)
     if value is None or value == "":
-        value = os.getenv(key, default)
-    return value
+        value = os.getenv(key)
+    if not value and key in FORMER_NAMES:
+        value = get_setting(FORMER_NAMES[key])
+    return value if value is not None else default
 
 
 def update_env(values: dict[str, Optional[str]]) -> None:

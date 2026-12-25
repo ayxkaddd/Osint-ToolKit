@@ -48,7 +48,7 @@ def test_samsung_mode_choice_explanations_conditional_fields_and_saving(client, 
                 await page.goto("http://testserver/settings#SAMSUNG_SOLVER", wait_until="domcontentloaded")
                 choice = page.locator('select[name="SAMSUNG_SOLVER"]')
                 await choice.wait_for(state="visible")
-                form = page.locator('form[data-settings-form="modules:Samsung"]')
+                form = page.locator('form[data-settings-form="advanced:Samsung"]')
                 key_row = form.locator('[data-settings-field="ANTICAPTCHA_API_KEY"]')
                 browser_row = form.locator('[data-settings-field="SAMSUNG_BROWSER_BIN"]')
                 explanation = form.locator('[data-option-help="SAMSUNG_SOLVER"]')
