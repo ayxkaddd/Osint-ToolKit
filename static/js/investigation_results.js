@@ -947,8 +947,8 @@ function removeResultsFromView(ids) {
         selectedResults.delete(id);
         delete detailCache[id];
     });
-    entityState.loaded = false;
-    eventState.loaded = false;
+    [entityState, eventState, overviewState, tableState, peopleState, mapState].forEach((s) => (s.loaded = false));
+    document.dispatchEvent(new CustomEvent('case:removed'));
     currentInvestigation.results_count = allResults.length;
     renderHeader(currentInvestigation);
     populateModuleFilterOptions();

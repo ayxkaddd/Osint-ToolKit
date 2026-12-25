@@ -198,6 +198,29 @@ def test_a_saved_page_is_kept_with_its_hashes(client, investigation, monkeypatch
     assert page["files"][0]["sha256"] in report
 
 
+def test_a_page_the_case_has_is_not_saved_again(client, investigation, monkeypatch):
+    from datetime import datetime, timezone
+    opened = []
+
+    async def capture(url):
+        opened.append(url)
+        return {"asked": url, "url": url, "title": "jdoe", "status": 200, "at": datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc),
+                "browser": "Chromium 1", "cut": False, "files": [("page.png", b"\x89PNG")]}
+    monkeypatch.setattr(page_capture, "capture", capture)
+    url = f"/api/investigations/{investigation}"
+    assert client.get(url + "/captures").json() == {"pages": []}
+    first = client.post(url + "/capture", json={"url": "https://github.com/jdoe"}).json()
+    again = client.post(url + "/capture", json={"url": "https://GitHub.com/jdoe/"}).json()
+    assert not first["already"] and again["already"] and again["result_id"] == first["result_id"] and again["saved_at"]
+    assert opened == ["https://github.com/jdoe"]
+    assert [p["result_id"] for p in client.get(url + "/captures").json()["pages"]] == [first["result_id"]]
+    # another page of the site is another page; and a deleted one can be saved again
+    client.post(url + "/capture", json={"url": "https://github.com/jdoe?tab=stars"})
+    assert client.delete(f"{url}/results/{first['result_id']}").status_code == 200
+    assert not client.post(url + "/capture", json={"url": "https://github.com/jdoe"}).json()["already"]
+    assert len(opened) == 3
+
+
 def test_a_page_that_cannot_be_opened_says_why(client, investigation):
     response = client.post(f"/api/investigations/{investigation}/capture", json={"url": "http://127.0.0.1:8000/settings"})
     assert response.status_code == 502 and "public" in response.json()["detail"]

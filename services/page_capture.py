@@ -17,11 +17,23 @@ MAX_HEIGHT = 12_000         # pixels of a page that never ends
 MAX_ARCHIVE = 25 * 1024 * 1024
 TIMEOUT = 60
 SETTLE = 2.5                # seconds for what a page draws once it is loaded
+SOURCE = "Saved page"       # the source of its result, by which saved pages are told from other files
 _one_at_a_time: dict[asyncio.AbstractEventLoop, asyncio.Semaphore] = {}
 
 
 class CaptureError(RuntimeError):
     pass
+
+
+def page_key(url: str) -> str:
+    """The same page written two ways has one key ("https://GitHub.com/jdoe/"); pageKey in lib/proof.js."""
+    try:
+        parts = urlsplit(url.strip())
+        port = f":{parts.port}" if parts.port and parts.port not in (80, 443) else ""
+    except ValueError:
+        return url.strip()
+    return f"{(parts.hostname or '').lower()}{port}{parts.path.rstrip('/')}" + (f"?{parts.query}" if parts.query else "") \
+        + (f"#{parts.fragment}" if parts.fragment else "")
 
 
 async def capture(url: str) -> dict[str, Any]:

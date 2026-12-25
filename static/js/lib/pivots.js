@@ -250,7 +250,9 @@ export function pivotField(key, value, label = null) {
 // Free text (a snippet, bio or message): escaped, with the emails and +phone numbers in it clickable.
 // known: identifiers the server found in this text [{type, value, display}] (things added by hand:
 // names, numbers written without "+"), made clickable where they are written.
-export const TEXT_IDENTIFIER_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}|\+\d[\d\s().-]{7,18}\d/g;
+// A date after a number isn't part of it ("+380671234567 2026-12-24"; PHONE_TEXT_RE in services/entities.py).
+export const TEXT_IDENTIFIER_RE =
+    /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}|\+\d(?:(?!\s+(?:(?:19|20)\d\d([-./])\d{1,2}\1\d{1,2}|\d{1,2}([-./])\d{1,2}\2(?:19|20)\d\d)(?!\d))[\d\s().-]){7,18}\d/g;
 
 export function pivotInText(text, known = []) {
     const source = String(text ?? '');

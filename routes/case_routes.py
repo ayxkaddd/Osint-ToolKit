@@ -1,6 +1,7 @@
 """The investigation page's own views (overview, table, map, people), watched identifiers, pages
 kept as proof, recipes and pasted lists."""
 import asyncio
+from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID, uuid4
 
@@ -170,10 +171,41 @@ class CaptureRequest(BaseModel):
     parent_result_id: Optional[str] = Field(None, max_length=100)
 
 
+_capturing: set[tuple[str, str]] = set()       # (investigation, page) being saved now
+
+
+def _saved_pages(investigation_id: UUID) -> list[dict]:
+    """The pages the case has, the newest capture of each last."""
+    return [{"url": item["url"], "result_id": item["result_id"], "saved_at": item.get("timestamp")}
+            for item in investigation_service.manual_items(investigation_id)
+            if item.get("source") == page_capture.SOURCE and item.get("url") and item.get("files")]
+
+
+@router.get(CASE + "/captures")
+def saved_pages(investigation_id: UUID):
+    _require_investigation(investigation_id)
+    return {"pages": _saved_pages(investigation_id)}
+
+
 @router.post(CASE + "/capture", status_code=201)
 async def capture_page(investigation_id: UUID, body: CaptureRequest):
-    """Opens a public page and saves its picture, HTML and archive in the case, with their SHA-256."""
+    """Opens a public page and saves its picture, HTML and archive in the case, with their SHA-256.
+    One the case has already is not saved again: ``already`` and where it is."""
     _require_investigation(investigation_id)
+    key = page_capture.page_key(body.url)
+    if (str(investigation_id), key) in _capturing:
+        raise HTTPException(status_code=409, detail="This page is being saved already")
+    _capturing.add((str(investigation_id), key))
+    try:
+        for page in reversed(await asyncio.to_thread(_saved_pages, investigation_id)):
+            if page_capture.page_key(page["url"]) == key:
+                return JSONResponse({**page, "already": True})
+        return await _capture(investigation_id, body)
+    finally:
+        _capturing.discard((str(investigation_id), key))
+
+
+async def _capture(investigation_id: UUID, body: CaptureRequest) -> dict:
     parent = body.parent_result_id
     if parent and await asyncio.to_thread(investigation_service.get_result, investigation_id, parent) is None:
         parent = None
@@ -190,12 +222,13 @@ async def capture_page(investigation_id: UUID, body: CaptureRequest):
     title = body.title.strip() or page["title"] or page["url"]
     try:
         saved = await asyncio.to_thread(
-            investigation_service.add_manual_result, investigation_id, title=f"Page saved: {title}"[:200], source="Saved page",
+            investigation_service.add_manual_result, investigation_id, title=f"Page saved: {title}"[:200], source=page_capture.SOURCE,
             url=body.url.strip(), date=f"{page['at']:%Y-%m-%d}", text="\n".join(line for line in lines if line), files=page["files"],
             parent_result_id=parent, read_files=False)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-    return {"result_id": saved["result_id"], "title": page["title"], "status": page["status"], "url": page["url"]}
+    return {"result_id": saved["result_id"], "title": page["title"], "status": page["status"], "url": page["url"],
+            "saved_at": datetime.now().isoformat(), "already": False}
 
 
 # ==================== RECIPES ====================
