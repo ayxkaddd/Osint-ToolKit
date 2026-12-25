@@ -124,6 +124,18 @@ async def resolve_host(host: str) -> Optional[str]:
         return None
 
 
+async def _refuse_redirect_home(asked: str, response: Any) -> None:
+    """A site that redirects to this computer or its network gets nothing read from there
+    (curl follows its redirects itself; see public_only for checking them before)."""
+    final = str(response.url or "")
+    if not response.history or urlsplit(final).hostname == urlsplit(asked).hostname:
+        return
+    try:
+        await check_public(final)
+    except NotPublic as e:
+        raise RequestError(str(e)) from None
+
+
 async def _pinned(url: str, checked: Optional[list[str]] = None) -> Optional[tuple[str, str]]:
     """("host:port", "host:port:address") for curl's RESOLVE option, so curl doesn't ask DNS itself."""
     parts = urlsplit(url)
@@ -338,5 +350,6 @@ class BrowserClient:
             if not (cut and e.code == CurlECode.WRITE_ERROR and e.response is not None):
                 raise
             response = e.response
+        await _refuse_redirect_home(url, response)
         content = bytes(body[:self._max_body]) if self._max_body else bytes(body)
         return BrowserResponse.from_curl(response, content)

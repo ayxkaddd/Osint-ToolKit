@@ -25,6 +25,7 @@ from services.dns_intel import (analyze_records, cymru_query_name, parse_crtsh,
                                 parse_cymru_asname, parse_cymru_origin)
 from utils.subprocess_runner import run_command
 from utils.config import get_setting
+from utils.public_hosts import NotPublic, check_public, httpx_deny_args, scans_private
 from utils.proxy_transport import make_async_client, cli_proxy_env
 
 logger = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ class DNSReconService:
                 self.HTTPX_PATH, '-l', subdomain_file, '-json', '-silent',
                 '-title', '-tech-detect', '-status-code', '-content-length', '-response-time',
                 '-server', '-http2', '-favicon', '-jarm', '-asn', '-cdn', '-ip',
-                '-follow-redirects', '-random-agent',
+                '-follow-redirects', '-random-agent', *httpx_deny_args(),
                 # analytics / ads IDs on each page: a shared one points to a shared owner
                 *tracker_args(ACCOUNT_TRACKERS),
             ]
@@ -428,7 +429,16 @@ class DNSReconService:
                 return {'securitytrails': securitytrails, 'virustotal': virustotal}
 
             async def ports():
-                return await self.run_nmap_scan(domain, warnings) if include_ports else None
+                if not include_ports:
+                    return None
+                target = domain
+                if not scans_private():     # and scan the address that was checked
+                    try:
+                        target = (await check_public(f"https://{domain}/"))[0]
+                    except NotPublic as e:
+                        warnings.append(f"Ports not scanned: {e} (Settings, DNS Recon, to scan your own network)")
+                        return []
+                return await self.run_nmap_scan(target, warnings)
 
             (crt_names, cert_emails), subfinder_names, dns_records, dmarc, whois_info, external_data, port_results = \
                 await asyncio.gather(

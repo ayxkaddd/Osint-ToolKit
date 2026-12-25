@@ -203,3 +203,23 @@ def test_files_reports_and_the_apps_own_requests_still_load(client, investigatio
 
 def test_an_old_browser_cant_post_from_another_site(client):
     assert client.post("/api/settings/update", json={}, headers={"origin": "https://evil.test"}).status_code == 403
+
+
+# -- DNS recon and website probes --
+
+def test_probes_leave_private_addresses_alone_unless_asked(monkeypatch):
+    args = public_hosts.httpx_deny_args()
+    assert args[0] == "-deny" and "127.0.0.0/8" in args[1] and "192.168.0.0/16" in args[1]
+    monkeypatch.setenv("SCAN_PRIVATE_NETWORKS", "true")
+    assert public_hosts.httpx_deny_args() == []
+
+
+def test_a_redirect_to_this_computer_is_read_by_no_client(servers):
+    public, private, _ = servers
+
+    async def read():
+        async with BrowserClient(timeout=5, direct=True) as client:
+            await client.get(f"http://127.0.0.2:{public}/?to=http://127.0.0.1:{private}/router")
+
+    with pytest.raises(RequestError, match="this computer"):
+        asyncio.run(read())

@@ -14,6 +14,7 @@ from typing import Any
 from collections.abc import AsyncGenerator
 
 from utils.config import get_setting
+from utils.public_hosts import httpx_deny_args
 from utils.proxy_transport import cli_proxy_env
 
 # Page IDs that are set per account: a shared one is close to proof of a shared owner.
@@ -117,7 +118,7 @@ async def fingerprint_domains(domains: list[str]) -> AsyncGenerator[dict[str, An
     cmd = [binary, "-l", list_file, "-json", "-silent", "-no-color",
            "-title", "-status-code", "-content-length", "-web-server", "-ip", "-cname", "-asn",
            "-tech-detect", "-hash", "sha256", "-favicon", "-jarm", "-tls-grab",
-           "-follow-redirects", "-random-agent", "-timeout", "12", "-retries", "1", "-threads", "40",
+           "-follow-redirects", "-random-agent", *httpx_deny_args(), "-timeout", "12", "-retries", "1", "-threads", "40",
            "-rstr", "2000000", *tracker_args()]
 
     proxy_env = cli_proxy_env()

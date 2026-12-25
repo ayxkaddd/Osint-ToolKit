@@ -10,9 +10,26 @@ from urllib.parse import urlsplit
 import httpcore
 import httpx
 
+from utils.config import get_setting
+
 
 class NotPublic(ValueError):
     pass
+
+
+PRIVATE_NETWORKS = ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+                    "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10")
+
+
+def scans_private() -> bool:
+    """SCAN_PRIVATE_NETWORKS: the operator looks into their own network."""
+    return str(get_setting("SCAN_PRIVATE_NETWORKS") or "").strip().lower() == "true"
+
+
+def httpx_deny_args() -> list[str]:
+    """For ProjectDiscovery's httpx: a looked-up domain that points (or redirects) here
+    or into the local network is not visited."""
+    return [] if scans_private() else ["-deny", ",".join(PRIVATE_NETWORKS)]
 
 
 def literal_address(host: str) -> Optional[Union[ipaddress.IPv4Address, ipaddress.IPv6Address]]:
