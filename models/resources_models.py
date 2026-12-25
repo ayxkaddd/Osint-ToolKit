@@ -8,6 +8,7 @@ class Setting(BaseModel):
 class Module(BaseModel):
     name: str
     description: str
+    short: Optional[str] = None         # the few words on its card; the description is the tooltip
     endpoint: str
     icon: str
     icon_color: str

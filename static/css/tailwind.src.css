@@ -41,6 +41,8 @@
   .tag { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 text-xs; }
   /* Dropdowns and popovers */
   .menu { @apply bg-gray-900 border border-gray-700 rounded-lg shadow-lg shadow-black/50; }
+  /* A row of the Ctrl+K search (lib/search_box.js) */
+  .search-row[aria-selected="true"] { @apply bg-gray-800 text-white; }
   .loading-line { @apply text-gray-400 mt-6; }
   .muted-note { @apply text-xs text-gray-500; }
   /* Pick one of a few modes: buttons inside, .active on the chosen one */

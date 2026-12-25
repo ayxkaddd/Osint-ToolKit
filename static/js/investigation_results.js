@@ -11,7 +11,7 @@ const resultSearchText = new WeakMap(); // summary -> {note, text}
 const detailCache = {}; // result_id -> full record
 const openCards = new Set();
 const selectedResults = new Set(); // ticked for bulk delete / move / assessment
-// Notes opened on this page (Ctrl+K) belong to this investigation, recording or not
+// Notes opened on this page (Alt+N) belong to this investigation, recording or not
 window.notesForInvestigation = investigationId;
 // Identifiers on this page are this investigation's: badges count the others (main.js)
 window.pageInvestigationId = investigationId;

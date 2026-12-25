@@ -35,6 +35,7 @@ import {
 } from './lib/investigations.js';
 import { closeContextMenu, openContextMenu } from './lib/context_menu.js';
 import './lib/header.js';
+import './lib/search_box.js';
 import {
     ENTITY_LABELS,
     checkExistingResults,

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from services.entities import browser_regions, detect, make_entity, norm_phone, phone_suggestions, type_label
 from services.investigation_service import investigation_service
+from services.investigations.constants import NOTE_REFERENCE
 from services.ip_service import IPLookupError, IPService
 from services.job_manager import job_manager
 from services.module_registry import MODULES_BY_ID, all_module_status, balances, modules_for, module_status
@@ -199,6 +200,29 @@ def entities_elsewhere(body: ElsewhereRequest):
     return {"matches": {name: found[key] for name, key in sent.items() if key in found}}
 
 
+def _service_names() -> dict[str, str]:
+    """{service results are saved under: its name}"""
+    names = {m.service: m.name for m in MODULES_BY_ID.values()}
+    # services several lookups save under (a plain WHOIS lookup isn't "WHOIS history")
+    return {**names, "whois": "WHOIS", "manual": "Added manually"}
+
+
+@router.get("/api/search")
+def search_everything(q: str = Query("", max_length=200)):
+    """The Ctrl+K box: cases, identifiers, results and notes of every investigation."""
+    return JSONResponse(investigation_service.search_everything(q, _service_names()))
+
+
+@router.get("/api/investigations/{investigation_id}/last")
+def last_lookup(investigation_id: UUID):
+    """The newest result, for the line about the case on the home page."""
+    _require_investigation(investigation_id)
+    last = investigation_service.last_lookup(investigation_id)
+    if last:
+        last["module"] = _service_names().get(last["service"]) or str(last["service"] or "").replace("_", " ").capitalize()
+    return {"last": last}
+
+
 @router.get("/api/investigations/{investigation_id}/events")
 def list_events(investigation_id: UUID):
     """Dates found inside the results (account created, domain registered, messages...)."""
@@ -291,7 +315,6 @@ async def ip_lookup(ip: str = Query(..., min_length=3, max_length=60)) -> dict:
 
 STATUS_LABELS = {"confirmed": "Confirmed", "important": "Important", "false_positive": "False positive"}
 REPORT_MAX_EVENTS = 500
-NOTE_REFERENCE = re.compile(r"!?\[\[([a-z_]+):([^\]|\n]+)(?:\|([^\]\n]*))?\]\]")
 
 
 def _event_when(date: Optional[str], precision: Optional[str]) -> str:
@@ -337,9 +360,7 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
         if entity["key"] not in key_set:
             by_type[type_label(entity["type"])].append(entity)
 
-    module_names = {m.service: m.name for m in MODULES_BY_ID.values()}
-    # services several lookups save under (a plain WHOIS lookup isn't "WHOIS history")
-    module_names.update({"whois": "WHOIS", "manual": "Added manually"})
+    module_names = _service_names()
     # references in notes ([[email:a@b.c|label]], [[result:<id>|label]]) read as their label or value
     for note in notes:
         note["content"] = NOTE_REFERENCE.sub(lambda m: m.group(3) or m.group(2), note.get("content") or "")

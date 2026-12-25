@@ -28,6 +28,7 @@ from services.investigations.timeline import TimelineMixin
 from services.investigations.manual import ManualResultsMixin
 from services.investigations.notes import NotesMixin
 from services.investigations.migration import MigrationMixin
+from services.investigations.search import SearchMixin
 from services.investigations.graph import GraphMixin
 from services.investigations.cards import CardsMixin
 from services.investigations.transfer import TransferMixin
@@ -41,7 +42,7 @@ from services.investigations.images import process_note_image, process_picture  
 
 
 class InvestigationService(CaseStore, ResultsMixin, IdentifiersMixin, TimelineMixin, ManualResultsMixin, NotesMixin, MigrationMixin,
-                           GraphMixin, CardsMixin, TransferMixin):
+                           SearchMixin, GraphMixin, CardsMixin, TransferMixin):
     """Everything about investigations; each area is a mixin in services/investigations/."""
 
 
