@@ -6,7 +6,7 @@ name = "osint-toolkit"
 version = "1.0.0"
 description = "A modern web interface for various OSINT tools and resources"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [
     { name = "ayxkaddd", email = "bladeec1ty@protonmail.com" }
@@ -54,6 +54,7 @@ Source = "https://github.com/ayxkaddd/Osint-ToolKit"
 Issues = "https://github.com/ayxkaddd/Osint-ToolKit/issues"
 
 [tool.ruff]
+# the oldest syntax linted: 3.11 (requires-python) would only ask to rewrite working aliases
 target-version = "py310"
 
 [tool.ruff.lint]

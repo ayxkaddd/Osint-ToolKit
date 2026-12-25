@@ -4,6 +4,8 @@ Installing the toolkit and setting up the modules that need a key, a tool or a l
 
 ## Installation
 
+Python 3.11 or newer (the command-line client below also runs on 3.10).
+
 1. Clone the repository:
 ```bash
 git clone https://github.com/ayxkaddd/Osint-ToolKit
