@@ -13,6 +13,7 @@ import httpx
 
 from plugins.sdk import Context, PluginError, Settings
 from services.entities import ENTITY_TYPES, detect, make_entity
+from utils.public_hosts import NotPublic, public_transport
 from .constants import EMAIL_INPUT_RE, USER_AGENT, logger
 from .manifest import RequestSpec, Scalar
 from .registry import Action, Plugin, get
@@ -78,9 +79,13 @@ def _client(plugin: Plugin, timeout: float) -> httpx.AsyncClient:
             raise PluginError(f"Blocked a request to {request.url.host}: only {', '.join(sorted(hosts))} "
                               "is allowed until the plugin is reviewed")
 
-    hooks = {"request": [same_hosts]} if plugin.kind == "yaml" and not plugin.trusted else {}
+    # An unreviewed plugin also never reaches this computer or its network, whatever
+    # name it has for it
+    guarded = plugin.kind == "yaml" and not plugin.trusted
     return httpx.AsyncClient(timeout=httpx.Timeout(timeout), follow_redirects=True,
-                             headers={"User-Agent": USER_AGENT}, event_hooks=hooks)
+                             headers={"User-Agent": USER_AGENT},
+                             event_hooks={"request": [same_hosts]} if guarded else {},
+                             transport=public_transport() if guarded else None)
 
 
 async def send_request(plugin: Plugin, value: str, kind: str, spec: RequestSpec) -> httpx.Response:
@@ -130,6 +135,8 @@ async def send_request(plugin: Plugin, value: str, kind: str, spec: RequestSpec)
     try:
         async with _client(plugin, spec.timeout) as client:
             return await client.request(spec.method, url, **kwargs)
+    except NotPublic as e:
+        raise PluginError(f"Blocked: {e}, which a plugin can't reach until it is reviewed") from None
     except httpx.TimeoutException:
         raise PluginError(f"{host} did not answer within {spec.timeout:g} s") from None
     except httpx.HTTPError as e:

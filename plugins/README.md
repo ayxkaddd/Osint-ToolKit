@@ -41,7 +41,7 @@ another source**:
 - a no-code plugin works, with a warning on its page saying where your lookups are sent;
   it may only connect to the hosts in its `plugin.yaml` (redirects included);
 - a plugin that runs code (`plugin.py`, `renderer.js`), reads another module's API key,
-  or connects to a local network address stays **off** until you review its files and
+  or connects to a local network address stays **off** until you review its files (an unreviewed no-code plugin also can't reach your computer or network through a name that points there, or a redirect) and
   enable it on the **Plugins** page (puzzle icon in the top bar). If its files change
   later, it is switched off again until you re-enable it.
 

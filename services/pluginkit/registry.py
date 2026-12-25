@@ -1,6 +1,5 @@
 """The loaded plugins: scanning plugins/, the Plugin object and its module in the registry."""
 import importlib.util
-import ipaddress
 import logging
 import time
 from dataclasses import dataclass
@@ -15,20 +14,20 @@ from pydantic import ValidationError
 from services.entities import ENTITY_TYPES
 from services.module_registry import MODULES, MODULES_BY_ID, Module, RunSpec
 from utils.config import get_setting
+from utils.public_hosts import literal_address
 from .constants import ICON_FILES, ID_RE, MASK, PLUGINS_DIR, RESERVED_IDS, RESOURCES_PATH, TRUST_FILE, _lock, logger
 from .manifest import Manifest, RequestSpec, ResponseSpec, _check_manifest, _validation_message
 from .trust import _files, _hash, _source, load_trust
 
 
 def _is_private_host(host: str) -> bool:
-    host = (host or "").lower().strip("[]")
-    if host == "localhost" or host.endswith((".local", ".localhost", ".internal", ".lan")):
+    """A host written as this computer or its network. A name that only resolves there
+    is caught when the request connects (utils/public_hosts.public_transport)."""
+    host = (host or "").lower().strip("[]").rstrip(".")
+    if host == "localhost" or host.endswith((".local", ".localhost", ".internal", ".lan", ".home.arpa")):
         return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+    address = literal_address(host)
+    return address is not None and not address.is_global
 
 
 @dataclass
