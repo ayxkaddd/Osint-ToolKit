@@ -340,7 +340,7 @@ async def check_mailde(local: str, http: BrowserClient) -> list[MailboxResult]:
             raise _unexpected(r, "mail.de")
         if str(d["available"]).lower() == "true":
             return True
-        display = re.sub(r"<[^>]+>|\s+", " ", str(d.get("display") or "")).strip()
+        display = re.sub(r"<[^<>]+>|\s+", " ", str(d.get("display") or "")).strip()
         if "gesperrt" in display.lower():
             raise CheckError("mail.de blocks the check from this IP for now - try again later")
         if not re.search(r"vergeben|bereits|nicht (mehr )?verfügbar", display, re.I):
@@ -590,7 +590,7 @@ async def check_hushmail(local: str, http: BrowserClient) -> list[MailboxResult]
         form = d.get("formValidation") if isinstance(d, dict) else None
         if r.status_code != 200 or not isinstance(form, dict):
             raise _unexpected(r, "Hushmail")
-        message = re.sub(r"<[^>]+>|\s+", " ", str(form.get("hush_username") or "")).strip()
+        message = re.sub(r"<[^<>]+>|\s+", " ", str(form.get("hush_username") or "")).strip()
         if not message:
             return False
         if "is not available" in message:

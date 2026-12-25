@@ -35,13 +35,13 @@ class MessageAnalyzer:
             re.UNICODE
         ),
         'domain': re.compile(
-            r'(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}',
+            r'(?<![a-zA-Z0-9\-])(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.){1,10}[a-zA-Z]{2,24}',
             re.UNICODE
         ),
 
         # Email addresses
         'email': re.compile(
-            r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b',
+            r'\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Z|a-z]{2,24}\b',
             re.UNICODE
         ),
 
@@ -186,7 +186,7 @@ class MessageAnalyzer:
             r'''(?x)  # verbose mode
             # Explicit age statements
             (?:(?:I'm|I\s+am|he's|she's|they're|мне|ему|ей|им)\s+)?
-            (?:about|around|почти|примерно|приблизно)?\s*
+            (?:(?:about|around|почти|примерно|приблизно)\s*)?
             (1[89]|[2-6][0-9]|70)
             \s*(?:years?\s+old|y/?o|yrs?|лет|років|годиков?|годочків|y\.?\s?o\.?)\b
             |

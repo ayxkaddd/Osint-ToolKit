@@ -186,7 +186,7 @@ def read_file(path: str, text: str, found: Owners):
     file = f"/{path}"
     if path.startswith("LICENSE"):
         for m in COPYRIGHT.finditer(text[:5000]):
-            holder = re.sub(r"\s*(?:All rights reserved|and contributors|<[^>]*>|\([^)]*\)).*$", "", m.group(1), flags=re.I)
+            holder = re.sub(r"(?<!\s)\s*(?:All rights reserved|and contributors|<[^<>]*>|\([^()]*\)).*$", "", m.group(1), flags=re.I)
             if not re.search(r"\b(?:notice|holders?|owner|the above|permission)\b", holder, re.I):
                 found.clue("Copyright holder", holder, file, "name")
         found.links(text, f"Linked in the site's {file}")

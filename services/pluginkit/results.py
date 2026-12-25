@@ -64,7 +64,7 @@ def normalize_item(obj: Union[Item, Mapping[str, Any]], plugin: Plugin) -> dict[
         for value in _flatten(values):
             if value in (None, ""):
                 continue
-            parts = [part[:500] for part in re.split(r"\s*\n\s*", _text(value).strip()) if part]
+            parts = [part[:500] for part in re.split(r"(?<!\s)\s*\n\s*", _text(value).strip()) if part]
             if etype == "domain":
                 parts = [part.removeprefix("*.") for part in parts]
             found += parts

@@ -163,7 +163,7 @@ class VkHistoryService:
     @staticmethod
     def _field_for(label: str) -> Optional[str]:
         label = LEADING_SYMBOLS_RE.sub('', label).strip().lower()
-        return FIELD_LABELS.get(label) or FIELD_LABELS.get(re.sub(r'\s*\([^)]*\)', '', label).strip())
+        return FIELD_LABELS.get(label) or FIELD_LABELS.get(re.sub(r'(?<!\s)\s*\([^()]*\)', '', label).strip())
 
     def parse_profile_entry(self, text: str) -> ProfileEntry:
         """One snapshot ("🌐 История профиля ВКонтакте 08.2023 год:" and a line per field)."""

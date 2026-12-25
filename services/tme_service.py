@@ -49,7 +49,7 @@ def _text(fragment: Optional[str]) -> Optional[str]:
     if fragment is None:
         return None
     text = re.sub(r"<br\s*/?>", "\n", fragment)
-    text = html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+    text = html.unescape(re.sub(r"<[^<>]+>", "", text)).strip()
     return text or None
 
 

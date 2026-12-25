@@ -147,8 +147,8 @@ async def pgp_keys(email: str, http: BrowserClient) -> Answer:
                 created.append(int(parts[4]))
         elif parts[0] == "uid" and len(parts) > 1:
             uid = unquote(parts[1])
-            match = re.match(r"\s*(.*?)\s*<([^>]+)>", uid)
-            name, address = (match.group(1), match.group(2).lower()) if match else (uid, "")
+            match = re.match(r"([^<]*)<([^<>]+)>", uid)
+            name, address = (match.group(1).strip(), match.group(2).lower()) if match else (uid, "")
             if name and name not in names:
                 names.append(name)
             if address and address != wanted and address not in others:
