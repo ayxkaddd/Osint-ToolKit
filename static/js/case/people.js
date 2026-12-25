@@ -142,6 +142,11 @@ function showPeople(data) {
     );
 }
 
+// said on the graph: drawn again here when it was open
+document.addEventListener('people:changed', (e) => {
+    if (e.detail?.from === 'graph' && peopleState.loaded) loadPeople();
+});
+
 registerActions({
     openPeopleList(key) {
         peopleOpen.add(key);
@@ -151,6 +156,7 @@ registerActions({
         this.disabled = true;
         try {
             showPeople(await caseRequest('people', { method: 'PUT', body: { cards, person, verdict } }));
+            document.dispatchEvent(new CustomEvent('people:changed', { detail: { from: 'tab' } }));
         } catch (error) {
             this.disabled = false;
             showTemporaryNotification(error.message, 'error');
@@ -162,6 +168,7 @@ registerActions({
         try {
             const data = await caseRequest('people/photos', { method: 'POST' });
             showPeople(data);
+            document.dispatchEvent(new CustomEvent('people:changed', { detail: { from: 'tab' } }));
             showTemporaryNotification(
                 `${data.compared} photo${data.compared === 1 ? '' : 's'} compared${data.failed ? `, ${data.failed} didn't load` : ''}`,
                 'success'

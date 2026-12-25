@@ -34,6 +34,7 @@ from xml.etree import ElementTree
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from services.entities import ENTITY_TYPES, NOISE_DOMAINS, NOISE_EMAIL_LOCALS, Entity, is_noise
+from . import evidence
 from .cards import CARD_KINDS, TRAIT_NAMES, host, site_id
 from .constants import (GRAPH_GROUPS_MAX, GRAPH_INLINE_MAX, GRAPH_NODE_BUDGET, GRAPH_TOP, GRAPH_VERSION, MANUAL_SERVICE,
                         NOTE_IMAGE_NAME)
@@ -471,6 +472,10 @@ class GraphMixin:
                                      "timestamp": found.get("timestamp")})
                 card["first"] = min(card["first"], found.get("timestamp") or card["first"])
         order = sorted(cards, key=lambda cid: (cards[cid]["first"], cid))
+        for card in cards.values():
+            if card["kind"] in ("account", "person") and not card.get("date"):
+                card["date"] = evidence.joined(card)
+        evidence.read_places(cards, order)
 
         # An identifier that is the card itself (an account's address, a Google account's
         # Gaia ID) is drawn as the card, unless it was looked up or assessed
@@ -568,6 +573,21 @@ class GraphMixin:
                                   "cards": owners}
                 parent[fact_id] = owners[0]
 
+        # and what they show parts of: phones, emails, names, bank cards (evidence.py)
+        phones, emails = (read(cards, order, entities, parent) for read in (evidence.phones, evidence.emails))
+        hinted = {**phones["facts"], **emails["facts"], **evidence.bank_cards(cards, order)}
+        fits = {**phones["fits"], **emails["fits"], **evidence.names(cards, order, entities, parent)}
+        for fact_id, fact in hinted.items():
+            facts[fact_id] = fact
+            parent[fact_id] = fact["cards"][0]
+        for fact in facts.values():
+            fact["level"], fact["why"] = evidence.weigh_fact(fact)
+        shows: dict[str, dict[str, list[str]]] = {}      # card -> the facts and identifiers it shows a part of
+        for what, rows in (("facts", {fid: f["said"] for fid, f in hinted.items()}), ("fits", fits)):
+            for node, said in rows.items():
+                for card_id in said:
+                    shows.setdefault(card_id, {"facts": [], "fits": []})[what].append(node)
+
         # a lookup's results in the sections of its page (DNS recon, NS): a node each under what it
         # looked up ("g:<owner>:section:<lookup>:<key>", folded at first), what is in it under it
         sections: dict[str, dict[str, Any]] = {}
@@ -601,11 +621,15 @@ class GraphMixin:
             elif len(info["cards"]) > 1 or info["shared"]:
                 # what links records or cases: drawn while the budget allows, the most linked first
                 extra.append(f"e:{key}")
+        # what was put together, with the accounts that show a part of it (out of their groups)
+        together = [[fid, *fact["cards"][:evidence.PHONE_CARDS_SHOWN]] for fid, fact in hinted.items()]
+        together += [[f"e:{key}", *list(said)[:evidence.PHONE_CARDS_SHOWN]] for key, said in fits.items() if key not in alias]
         must.update(node for node, owner in parent.items() if owner is None and not node.startswith("e:"))
         must = self._with_ancestors(must, parent)
         extra.sort(key=lambda n: (-len(entities[n[2:]]["cards"]), -entities[n[2:]]["shared"], n))
+        extra = list(dict.fromkeys([n for nodes in together for n in nodes] + extra))
 
-        model = {"lookups": lookups, "runs": merged, "entities": entities, "cards": cards, "facts": facts,
+        model = {"lookups": lookups, "runs": merged, "entities": entities, "cards": cards, "facts": facts, "fits": fits, "shows": shows,
                  "alias": alias, "parent": parent, "children": children, "via": via, "origins": origins,
                  "sections": sections,
                  "must": must, "extra": extra,
@@ -775,7 +799,7 @@ class GraphMixin:
                         if other != key and node not in also and node not in holders \
                                 and len(holders & set(entities[other]["cards"])) > 1:
                             also.append(node)
-                also += [fid for fid, fact in model["facts"].items() if len(holders & set(fact["cards"])) > 1]
+                also += [fid for fid, fact in model["facts"].items() if fact["level"] != "weak" and not fact.get("said") and len(holders & set(fact["cards"])) > 1]
             if also:
                 level = LINK_LEVELS[min(LINK_LEVELS.index(level) + 1, 2)]
             links[key] = {"level": level, "why": why, "also": also[:6]}
@@ -1001,7 +1025,8 @@ class GraphMixin:
             "services": list(dict.fromkeys(lookups[lid]["service"] for lid in card["lookups"])),
             "result_ids": list(dict.fromkeys(r["result_id"] for r in card["runs"])),
             "found_by": len(card["lookups"]), "exposed": len(card["exposed"]), "shares": sum(
-                1 for (kind, ident) in card["traits"] if f"f:{kind}:{ident}" in model["facts"]),
+                1 for (kind, ident) in card["traits"] if f"f:{kind}:{ident}" in model["facts"])
+            + sum(len(nodes) for nodes in model["shows"].get(card_id, {}).values()),
             "own": [model["entities"][k]["entity"].get("type") + ":" + str(model["entities"][k]["entity"].get("value"))
                     for k in card["own"]][:5],
             "first_seen": card["first"], "home": model["parent"].get(card_id), "rank": model["rank"].get(card_id, 0),
@@ -1023,8 +1048,11 @@ class GraphMixin:
     @staticmethod
     def _fact_node(model: dict[str, Any], fact_id: str) -> dict[str, Any]:
         fact = model["facts"][fact_id]
-        return {"id": fact_id, "kind": "fact", "fact": fact["kind"], "label": fact["shown"],
+        parts = {"parts": [{"card": cid, "title": model["cards"][cid]["title"], "text": text}
+                           for cid, text in fact["said"].items()]} if fact.get("said") else {}
+        return {"id": fact_id, "kind": "fact", "fact": fact["kind"], "label": fact["shown"], **parts,
                 "name": TRAIT_NAMES.get(fact["kind"], fact["kind"]), "count": len(fact["cards"]),
+                "link": fact["level"], "why": fact["why"],
                 "home": model["parent"].get(fact_id), "rank": model["rank"].get(fact_id, 0)}
 
     def _group_node(self, model: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:
@@ -1086,10 +1114,15 @@ class GraphMixin:
             edge["card"] = card["kind"]
         elif target.startswith("f:"):
             edge = _edge(source, target, "fact")
-            edge["label"] = TRAIT_NAMES.get(model["facts"][target]["kind"], "")
+            fact = model["facts"][target]
+            edge["label"] = fact.get("said", {}).get(source) or TRAIT_NAMES.get(fact["kind"], "")
+            edge["level"] = fact["level"]
         elif source.startswith("c:"):
             edge = _edge(source, target, "exposes")
             card = model["cards"][source]
+            key = target[2:]
+            if key in model["links"] and len(model["entities"][key]["cards"]) > 1:
+                edge["level"] = model["links"][key]["level"]
             if card["kind"] == "account" and model["entities"][target[2:]]["entity"].get("type") == "username":
                 edge["label"] = "named in profile"
         else:
@@ -1118,6 +1151,9 @@ class GraphMixin:
                 for card_id in info["cards"]:
                     if card_id != owner and card_id in among and key in model["cards"][card_id]["exposed"]:
                         add({**self._tree_edge(model, card_id, node), "cross": True})
+                for card_id, said in model["fits"].get(key, {}).items():
+                    if card_id != owner and card_id in among:
+                        add({**_edge(card_id, node, "fact"), "label": said, "level": evidence.weigh_fit(key, said), "cross": True})
                 # found by another lookup too, which no card of holds it: from what that one searched
                 # (not from what a section it is in hangs under: the section is the way to it)
                 held = model["sections"].get(owner, {}).get("owner")
@@ -1141,10 +1177,16 @@ class GraphMixin:
                     target = model["alias"].get(key) or f"e:{key}"
                     if target != node and target in among and parent.get(target) != node:
                         add({**self._tree_edge(model, node, target), "cross": True})
-                for kind, ident in card["traits"]:
-                    fact = f"f:{kind}:{ident}"
+                shared = [f"f:{kind}:{ident}" for kind, ident in card["traits"]]
+                shows = model["shows"].get(node, {"facts": [], "fits": []})
+                shared += shows["facts"]
+                for fact in shared:
                     if fact in among and parent.get(fact) != node:
                         add({**self._tree_edge(model, node, fact), "cross": True})
+                for key in shows["fits"]:
+                    if f"e:{key}" in among and parent.get(f"e:{key}") != node:
+                        said = model["fits"][key][node]
+                        add({**_edge(node, f"e:{key}", "fact"), "label": said, "level": evidence.weigh_fit(key, said), "cross": True})
         return list(edges.values())
 
     def get_graph(self, investigation_id: UUID, noise: Optional[bool] = None,
@@ -1265,6 +1307,8 @@ class GraphMixin:
             info = model["entities"][key]
             link = model["links"].get(key)
             return {"node": self._identifier_node(model, key),
+                    "fits": [{"id": cid, "title": model["cards"][cid]["title"], "text": text}
+                             for cid, text in model["fits"].get(key, {}).items()],
                     "link": {**link, "also": [self._short(model, n) for n in link["also"]]} if link else None,
                     "cards": [self._short(model, c) for c in info["cards"]],
                     "found_in": [self._lookup_node(model, lid) for lid in info["found_in"]],
@@ -1442,6 +1486,23 @@ class GraphMixin:
             "counts": {"identifiers": len(entities), "cards": len(cards), "lookups": len(model["lookups"]),
                        "kinds": kinds},
         }
+
+    def graph_times(self, investigation_id: UUID, noise: bool = False) -> dict[str, Any]:
+        """When things happened, for the graph's time bar: every record with a date (YYYY, YYYY-MM or
+        YYYY-MM-DD), folded ones too, and how many have none."""
+        model = self._graph_model(investigation_id, noise)
+        today = datetime.now().strftime("%Y-%m-%d")
+        events, undated = [], 0
+        for card_id, card in model["cards"].items():
+            date = evidence.when(card)
+            if not date or not "1980" <= date <= today:
+                undated += 1
+                continue
+            events.append({"id": card_id, "kind": card["kind"], "title": card["title"], "subtitle": card.get("subtitle"),
+                           "date": date, "home": model["parent"].get(card_id), "password": "password" in card["flags"],
+                           "made": card["kind"] == "account" and evidence.joined(card) == date})
+        events.sort(key=lambda e: (e["date"], e["title"].casefold(), e["id"]))
+        return {"events": events, "undated": undated}
 
     def _lead_summary(self, investigation_id: UUID, model: dict[str, Any], marks: dict) -> dict[str, Any]:
         """The leads still to look up, the best first (with why and where a lookup is attached),

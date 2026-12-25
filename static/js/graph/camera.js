@@ -10,9 +10,8 @@ export const viewing = {
         const width = this.canvas.clientWidth;
         const x1 = this.summaryOpen() ? this.summary.offsetLeft + this.summary.offsetWidth + 12 : 0;
         const x2 = this.panel.classList.contains('hidden') ? width : width - this.panel.offsetWidth;
-        return x2 - x1 < 200
-            ? { x1: 0, x2: width, y1: 0, y2: this.canvas.clientHeight }
-            : { x1, x2, y1: 0, y2: this.canvas.clientHeight };
+        const y2 = this.canvas.clientHeight - this.timesHeight();
+        return x2 - x1 < 200 ? { x1: 0, x2: width, y1: 0, y2 } : { x1, x2, y1: 0, y2 };
     },
 
     // The zoom and pan that show ``eles`` in that part, ``padding`` pixels from its edges

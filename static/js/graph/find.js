@@ -611,7 +611,7 @@ export const finding = {
     onFindKey(e) {
         const key = e.key;
         const mod = e.ctrlKey || e.metaKey;
-        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return (this.openSearch(), true);
+        if ((mod && key.toLowerCase() === 'f') || (!mod && key === '/')) return this.openSearch(), true;
         if (mod || e.altKey) return false;
         if (key.startsWith('Arrow')) {
             const direction = key.slice(5).toLowerCase();
@@ -619,15 +619,15 @@ export const finding = {
             else this.nudge(direction, e.shiftKey);
             return true;
         }
-        if (key === 'f' || key === 'F') return (this.toggleFocus(), true);
-        if (key === 'p' || key === 'P') return (this.showPath(), true);
-        if (key === '?') return (this.showKeys(), true);
+        if (key === 'f' || key === 'F') return this.toggleFocus(), true;
+        if (key === 'p' || key === 'P') return this.showPath(), true;
+        if (key === '?') return this.showKeys(), true;
         return false;
     },
 
     // Escape, most recent thing first
     leaveSomething() {
-        return this.closeSearch() || this.clearPath() || this.leaveFocus();
+        return this.closeSearch() || this.clearTimes() || this.clearPath() || this.leaveFocus();
     },
 
     // The graph moved a step that way (Shift: a bigger one), as the arrow keys scroll a page

@@ -64,7 +64,7 @@ TRAIT_LABELS = (
     ("city", re.compile(r"^(city|town|locality|hometown|город|місто)$", re.I)),
 )
 TRAIT_NAMES = {"password": "Password", "hash": "Password hash", "address": "Address", "dob": "Birth date",
-               "city": "City"}
+               "city": "City", "phone": "Phone", "email": "Email", "card": "Bank card"}
 
 # What a data class or field name says about a breach (shown as a badge)
 FLAG_PATTERNS = (

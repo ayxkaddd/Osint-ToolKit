@@ -12,12 +12,14 @@ export const panelling = {
     closePanel() {
         this.panel.classList.add('hidden');
         this.panelNode = null;
+        this.fitTimes();
     },
 
     async openPanel(node) {
         const id = node.id();
         this.panelNode = id;
         this.panel.classList.remove('hidden');
+        this.fitTimes();
         this.panel.innerHTML = this.panelFrame(node.data(), '<p class="text-sm text-gray-500">Loading…</p>');
         let details;
         if (node.data('kind') === 'manual') details = { node: node.data() };
@@ -108,6 +110,14 @@ export const panelling = {
                 </span>
             </button>`;
         };
+        // what each site shows of a phone, an email or a name
+        const partRows = (parts) =>
+            (parts || [])
+                .map(
+                    (p) =>
+                        `<div class="flex justify-between gap-3 text-xs py-0.5"><span class="text-gray-400 truncate">${esc(p.title)}</span><span class="font-mono text-gray-200 break-all">${esc(p.text)}</span></div>`
+                )
+                .join('');
         const lookupRow = (lookup) => `
             <div class="flex items-center gap-2 py-1">
                 <button type="button" data-focus-node="${window.escapeAttr(lookup.id)}" class="min-w-0 flex-1 text-left hover:text-purple-300">
@@ -139,6 +149,8 @@ export const panelling = {
                     : '',
                 this.leadBlock(d),
                 this.linkBlock(details.link, { section, nodeRow }),
+                section('Sites that show a part of it', partRows(details.fits)),
+                this.personBlock(d.id, { section, nodeRow }),
                 section('In these records', (details.cards || []).map(nodeRow).join('')),
                 section('Looked up with', (details.searched_in || []).map(lookupRow).join('')),
                 section('Found by', (details.found_in || []).map(lookupRow).join('')),
@@ -191,9 +203,20 @@ export const panelling = {
             ].join('');
         }
         if (d.kind === 'card') return this.cardPanel(details, { section, nodeRow, lookupRow });
+        const evidence = d.link
+            ? `<p class="text-xs text-gray-400"><span class="${d.link === 'weak' ? 'text-amber-300' : 'text-gray-200'}">${esc(LINK_NAMES[d.link])}.</span> ${esc(d.why || '')}</p>`
+            : '';
+        if (d.kind === 'fact' && d.parts) {
+            return [
+                evidence,
+                section('What each shows', partRows(d.parts)),
+                section('Records', (details.cards || []).map(nodeRow).join('')),
+            ].join('');
+        }
         if (d.kind === 'fact') {
             return [
-                `<p class="text-gray-300">The same ${esc(d.name.toLowerCase())} is in ${esc(d.count)} records: they may be the same person.</p>`,
+                `<p class="text-gray-300">The same ${esc(d.name.toLowerCase())} is in ${esc(d.count)} records.</p>`,
+                evidence,
                 section('Records', (details.cards || []).map(nodeRow).join('')),
             ].join('');
         }
@@ -342,6 +365,7 @@ export const panelling = {
         return [
             head,
             leaked,
+            this.personBlock(d.id, { section, nodeRow }),
             facts,
             addFields,
             section('Its identifiers', own),

@@ -18,6 +18,8 @@ import { panelling } from './panel.js';
 import { summing } from './summary.js';
 import { laning } from './lanes.js';
 import { LEAD_NAMES, LINK_NAMES, leading } from './leads.js';
+import { peopling } from './people.js';
+import { timing } from './times.js';
 import { acting } from './actions.js';
 import { FAR, badgeOf, painting, shortValue, tileOf } from './tiles.js';
 
@@ -99,6 +101,8 @@ export class GraphView {
                 <button type="button" data-graph="toggleLayout" data-layout-button title="Web layout: shared identifiers pull branches together"><i class="fas fa-share-nodes w-4 text-[14px] text-center" aria-hidden="true"></i></button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
                 <button type="button" data-graph="toggleSummary" data-summary-button title="What we know (W)"><i class="fas fa-clipboard-list w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Summary</span></button>
+                <button type="button" data-graph="togglePeople" data-people-button title="People: frame the records that are likely one person's"><i class="fas fa-users w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">People</span></button>
+                <button type="button" data-graph="toggleTimes" data-times-button title="Time: when accounts were made and breaches happened"><i class="fas fa-clock w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Time</span></button>
                 <button type="button" data-graph="openSearch" title="Search (/ or Ctrl+F)"><i class="fas fa-magnifying-glass w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Search</span></button>
                 <button type="button" data-graph="toggleFilters" data-filter-button title="Filters"><i class="fas fa-sliders w-4 text-[14px] text-center" aria-hidden="true"></i><span class="text-xs">Filters</span><span data-filter-dot class="hidden w-1.5 h-1.5 rounded-full bg-purple-400"></span></button>
                 <span class="w-px h-5 bg-gray-800 mx-1"></span>
@@ -143,6 +147,17 @@ export class GraphView {
             <div class="graph-stats absolute bottom-3 left-3 text-[11px] text-gray-500 bg-black/60 rounded px-2 py-1 pointer-events-none"></div>
             <div class="graph-tooltip hidden absolute z-20 max-w-sm pointer-events-none bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 shadow-lg shadow-black/40"></div>
             <div class="graph-message hidden absolute inset-0 flex items-center justify-center gap-3 text-sm text-gray-400 pointer-events-none"></div>
+            <section class="graph-times hidden absolute bottom-0 left-0 right-0 z-10 bg-gray-900 border-t border-gray-800 px-3 pt-1.5 pb-1 text-xs text-gray-400" aria-label="Time">
+                <div class="flex items-center gap-3 h-6">
+                    <span data-times-text class="min-w-0 truncate" aria-live="polite"></span>
+                    <button type="button" data-times-list class="hidden shrink-0 text-purple-300 hover:text-white">List them</button>
+                    <button type="button" data-times-clear class="hidden shrink-0 text-gray-400 hover:text-white">Clear</button>
+                    <button type="button" data-times-close class="ml-auto shrink-0 text-gray-500 hover:text-white" title="Close" aria-label="Close the time bar"><i class="fas fa-xmark w-4 text-[14px] text-center" aria-hidden="true"></i></button>
+                </div>
+                <canvas class="block w-full h-24 cursor-crosshair" role="img" aria-label="Records by date"></canvas>
+                <div data-times-rows class="hidden absolute bottom-full left-3 mb-2 w-96 max-h-64 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 p-2"></div>
+                <div data-times-tip class="hidden absolute bottom-full mb-1 pointer-events-none bg-gray-950 border border-gray-800 rounded-md px-2 py-1 text-gray-200 whitespace-nowrap"></div>
+            </section>
             <aside class="graph-summary hidden absolute top-14 left-3 bottom-12 z-20 w-80 overflow-y-auto custom-scrollbar bg-gray-900 border border-gray-800 rounded-lg shadow-lg shadow-black/40 text-sm" aria-label="What we know"></aside>
             <div class="graph-actions hidden absolute top-0 left-0 z-20 flex items-center gap-0.5 bg-gray-900 border border-gray-800 rounded-lg p-0.5 shadow-lg shadow-black/40" role="toolbar" aria-label="The selected node"></div>
             <aside class="graph-panel hidden absolute top-0 right-0 h-full w-full sm:w-[400px] bg-gray-900 border-l border-gray-800 shadow-lg shadow-black/40 z-30 flex flex-col" aria-label="Selected node"></aside>`;
@@ -158,6 +173,8 @@ export class GraphView {
         this.buildLanes();
         this.buildActions();
         this.buildAdding();
+        this.buildPeople();
+        this.buildTimes();
         this.root.querySelectorAll('.graph-toolbar button, .graph-toolbar a').forEach((el) => {
             el.className =
                 'h-8 min-w-8 px-1.5 inline-flex items-center justify-center gap-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
@@ -310,6 +327,8 @@ export class GraphView {
             this.moved = false;
             this.fitAll();
         }
+        this.loadPeople();
+        this.loadTimes();
         // lookups already running on this case's identifiers come in as pending nodes (pivot.js)
         window.refreshJobs?.();
     }
@@ -342,7 +361,7 @@ export class GraphView {
         }
         for (const edge of edges) {
             if (!known.has(edge.source) || !known.has(edge.target) || this.cy.getElementById(edge.id).length) continue;
-            const { id, source, target, kind, service, method, timestamp, label, card } = edge;
+            const { id, source, target, kind, service, method, timestamp, label, card, level } = edge;
             out.push({
                 group: 'edges',
                 data: {
@@ -355,6 +374,7 @@ export class GraphView {
                     timestamp,
                     ...(label ? { label } : {}),
                     ...(card ? { card } : {}),
+                    ...(level ? { level } : {}),
                 },
             });
         }
@@ -393,7 +413,9 @@ export class GraphView {
             data.second = whose && second.replace(/^@/, '').toLowerCase() === whose ? '' : second;
         } else if (node.kind === 'fact') {
             data.color = FACT_KINDS[node.fact]?.color || '#fbbf24';
-            data.head = `Same ${String(node.name || 'fact').toLowerCase()} in ${node.count} records`;
+            data.head = node.parts
+                ? `${node.name} put together from ${node.count} records`
+                : `Same ${String(node.name || 'fact').toLowerCase()} in ${node.count} records`;
             data.label = clip(node.label, 60);
         } else if (node.kind === 'lookup') {
             data.icon = moduleOf(node.service).icon || 'terminal';
@@ -449,6 +471,7 @@ export class GraphView {
 
     // The counts, the legend and the minimap; each drawn again only when what it shows changed
     updateStats() {
+        this.applyTimes();
         this.renderLegend();
         this.drawMinimap();
         const s = this.statsData || {};
@@ -1009,6 +1032,7 @@ export class GraphView {
             if (d.hidden && !d.open) lines.push([`${d.hidden} more in it · double-click to open`, 'text-gray-500']);
         } else if (d.kind === 'fact') {
             lines.push([`${d.name} in ${d.count} records`, 'text-gray-500'], [d.label, 'text-white']);
+            if (d.link) lines.push([LINK_NAMES[d.link], 'text-gray-400']);
         } else if (d.kind === 'lookup') {
             lines.push([lookupTitle(d), 'text-white']);
             if (d.target) lines.push([String(d.target), 'text-gray-300 break-all']);
@@ -1099,3 +1123,5 @@ Object.assign(GraphView.prototype, adding);
 Object.assign(GraphView.prototype, viewing);
 Object.assign(GraphView.prototype, folding);
 Object.assign(GraphView.prototype, panelling);
+Object.assign(GraphView.prototype, peopling);
+Object.assign(GraphView.prototype, timing);

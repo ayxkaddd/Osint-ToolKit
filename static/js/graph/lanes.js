@@ -78,6 +78,7 @@ export const laning = {
             x2: (this.under.clientWidth - pan.x) / zoom,
             y2: (this.under.clientHeight - pan.y) / zoom,
         };
+        this.drawPeople(under, { zoom, pan, view });
         const decor = this.decor;
         if (decor) this.drawDecor(under, { decor, zoom, pan, view });
         // the cards, in the graph's own coordinates

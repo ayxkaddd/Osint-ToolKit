@@ -371,7 +371,7 @@ class PeopleMixin:
         for r in solid:
             unit = units[r]
             order = sorted(unit.cards, key=lambda c: (KINDS.index(cards[c]["kind"]), not cards[c].get("picture"), cards[c]["title"].casefold()))
-            why = [{k: v for k, v in reasons[key].items() if k != "holders"} | {"count": len(cids)}
+            why = [{k: v for k, v in reasons[key].items() if k != "holders"} | {"key": key, "count": len(cids)}
                    for key, cids in held.get(r, {}).items() if len(cids) > 1 or reasons[key]["searched"]]
             why.sort(key=lambda w: (not w["searched"], -w["count"]))
             doubts = []

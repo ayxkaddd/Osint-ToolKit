@@ -754,6 +754,13 @@ def reveal_graph_node(investigation_id: UUID, node: str = Query(..., max_length=
     return JSONResponse(content=revealed)
 
 
+@router.get("/{investigation_id}/graph/times")
+def graph_times(investigation_id: UUID, noise: bool = False) -> JSONResponse:
+    """Every record with a date, for the time bar."""
+    _require_investigation(investigation_id)
+    return JSONResponse(content=investigation_service.graph_times(investigation_id, noise=noise))
+
+
 @router.get("/{investigation_id}/graph/summary")
 def graph_summary(investigation_id: UUID, noise: bool = False) -> JSONResponse:
     """What we know: names, photos, places, contacts, accounts and breaches, counted."""

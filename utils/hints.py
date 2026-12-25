@@ -78,6 +78,51 @@ def shared_digits(a: PhoneHint, b: PhoneHint) -> int:
     return shared
 
 
+def _combine(hints: list[PhoneHint]) -> PhoneHint:
+    all_ = PhoneHint("")
+    for hint in hints:
+        all_.length = all_.length or hint.length
+        if len(hint.prefix) > len(all_.prefix):
+            all_.prefix = hint.prefix
+        all_.cells.update(hint.cells)
+    if all_.length:
+        all_.cells.update({all_.length - 1 - i: c for i, c in enumerate(all_.prefix)})
+        all_.prefix = ""
+    size = all_.length or all_.size()
+    digits = "".join(all_.cells.get(size - 1 - i, "*") for i in range(size))
+    all_.raw = f"+{digits}" if all_.length else (f"+{all_.prefix}" if all_.prefix else "") + f"…{digits}"
+    return all_
+
+
+def merge_phone_hints(entries: list[tuple[PhoneHint, Any]], least: int = SHARED_MIN) -> list[tuple[PhoneHint, list[tuple[str, Any]]]]:
+    """[(hint, source)] -> the numbers behind them: [(what they say together, [(as written, source)])].
+    Put together when they agree on every digit both show and share at least ``least``; one that
+    fits two numbers that can't be the same stays by itself (mergePhoneHints in hints.js)."""
+    hints: dict[tuple, tuple[PhoneHint, list]] = {}
+    for hint, source in entries:
+        key = (hint.length, hint.prefix, tuple(sorted(hint.cells.items())))
+        hints.setdefault(key, (hint, []))[1].append((hint.raw, source))
+    rows = list(hints.values())
+    shared = [[shared_digits(a, b) for b, _ in rows] for a, _ in rows]
+    partners = [[j for j in range(len(rows)) if j != i and shared[i][j] >= least] for i in range(len(rows))]
+    unsure = {i for i, near in enumerate(partners) if any(shared[p][q] < 0 for p in near for q in near if p != q)}
+    out, seen = [], set()
+    for start in range(len(rows)):
+        if start in seen:
+            continue
+        seen.add(start)
+        group = [start]
+        for at in group if start not in unsure else ():
+            for other in partners[at]:
+                # agrees with every one already in, not only with the one that led to it
+                if other not in seen and other not in unsure and all(shared[g][other] >= 0 for g in group):
+                    seen.add(other)
+                    group.append(other)
+        whole = _combine([rows[i][0] for i in group]) if len(group) > 1 else rows[start][0]
+        out.append((whole, [part for i in group for part in rows[i][1]]))
+    return out
+
+
 def hint_fits_email(hint: Any, email: str) -> bool:
     pattern = ".*".join(re.escape(part) for part in re.split(r"[*•●…]+", str(hint).strip()))
     return re.fullmatch(pattern, str(email).strip(), re.I) is not None
