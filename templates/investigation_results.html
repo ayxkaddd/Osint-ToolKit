@@ -300,6 +300,9 @@
 
 {% block scripts %}
 <script type="application/json" id="investigationId">{{ investigation_id | tojson }}</script>
+<script defer src="{{ static_url('js/case/identifiers.js') }}"></script>
+<script defer src="{{ static_url('js/case/events.js') }}"></script>
+<script defer src="{{ static_url('js/case/manual.js') }}"></script>
 <script defer src="{{ static_url('js/investigation_results.js') }}"></script>
 <!-- The graph's libraries (about 1 MB) load when the Graph tab is first opened (graph/index.js) -->
 <script type="application/json" id="graphLibraries">{{ [

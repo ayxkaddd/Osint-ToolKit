@@ -4,7 +4,7 @@
 // Editing (hide, remove, add, link, undo) is in edit.js; the saved view in state.js.
 import { adding } from './add.js';
 import { CARD_KINDS, FACT_KINDS, FLAG_NAMES, MANUAL_TYPES, OFF, cardColor, stylesheet, typeColor } from './style.js';
-import { faIcon } from '../lib/icons.js';
+
 import { box, overlaps, placeNew, spanningTree, treeLayout } from './layout.js';
 import { History, SavedView } from './state.js';
 import { editing } from './edit.js';
@@ -12,6 +12,9 @@ import { pivoting } from './pivot.js';
 import { finding } from './find.js';
 import { framing } from './chrome.js';
 import { snapping } from './snap.js';
+import { viewing } from './camera.js';
+import { folding } from './folding.js';
+import { panelling } from './panel.js';
 import { summing } from './summary.js';
 import { laning } from './lanes.js';
 import { LEAD_NAMES, LINK_NAMES, leading } from './leads.js';
@@ -19,12 +22,12 @@ import { acting } from './actions.js';
 import { FAR, badgeOf, painting, shortValue, tileOf } from './tiles.js';
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
-const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
+export const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
 // overshoots a little and settles: children spring out of their parent
 const SPRING = 'cubic-bezier(0.34, 1.4, 0.64, 1)';
 const LABEL_MAX = 36;
 // more nodes than this moving at once are put in place without animating
-const ANIMATE_MAX = 80;
+export const ANIMATE_MAX = 80;
 
 export const clip = (text, max = LABEL_MAX) => {
     const s = String(text ?? '').replace(/\s+/g, ' ');
@@ -35,9 +38,9 @@ const moduleOf = (service) =>
     typeof moduleInfo === 'function' ? moduleInfo(service) : { name: service || 'Lookup', icon: 'terminal' };
 const methodName = (method) => (typeof methodLabel === 'function' ? methodLabel(method) : method || '');
 export const typeName = (type) => MANUAL_TYPES[type]?.label || (window.ENTITY_LABELS || {})[type] || type;
-const esc = (value) => window.escapeHtml(value);
+export const esc = (value) => window.escapeHtml(value);
 
-function lookupTitle(node) {
+export function lookupTitle(node) {
     const info = moduleOf(node.service);
     const method = methodName(node.method);
     const generic = !method || ['run', 'upload'].includes(node.method);
@@ -48,7 +51,7 @@ function lookupTitle(node) {
 }
 
 export const cardName = (kind) => CARD_KINDS[kind]?.label || 'Record';
-const flagText = (flags) => (flags || []).map((f) => FLAG_NAMES[f] || f).join(', ');
+export const flagText = (flags) => (flags || []).map((f) => FLAG_NAMES[f] || f).join(', ');
 
 export class GraphView {
     constructor(root, investigationId, { fullscreen = false } = {}) {
@@ -319,61 +322,6 @@ export class GraphView {
         this.stopZoom();
         const drawn = this.cy.elements().not(OFF);
         if (drawn.length) this.cy.viewport(this.fitView(drawn, 64, 1.1));
-    }
-
-    // The part of the canvas, in pixels, that no panel covers: the summary on the left,
-    // a node's panel on the right
-    viewArea() {
-        const width = this.canvas.clientWidth;
-        const x1 = this.summaryOpen() ? this.summary.offsetLeft + this.summary.offsetWidth + 12 : 0;
-        const x2 = this.panel.classList.contains('hidden') ? width : width - this.panel.offsetWidth;
-        return x2 - x1 < 200
-            ? { x1: 0, x2: width, y1: 0, y2: this.canvas.clientHeight }
-            : { x1, x2, y1: 0, y2: this.canvas.clientHeight };
-    }
-
-    // The zoom and pan that show ``eles`` in that part, ``padding`` pixels from its edges
-    fitView(eles, padding = 64, maxZoom = this.cy.maxZoom()) {
-        const b = eles.boundingBox();
-        const area = this.viewArea();
-        const w = Math.max(40, area.x2 - area.x1 - padding * 2);
-        const h = Math.max(40, area.y2 - area.y1 - padding * 2);
-        const zoom = Math.max(this.cy.minZoom(), Math.min(maxZoom, w / Math.max(b.w, 1), h / Math.max(b.h, 1)));
-        return {
-            zoom,
-            pan: {
-                x: (area.x1 + area.x2) / 2 - (b.x1 + b.w / 2) * zoom,
-                y: (area.y1 + area.y2) / 2 - (b.y1 + b.h / 2) * zoom,
-            },
-        };
-    }
-
-    // A node in the middle of that part
-    centerOn(node, { zoom = this.cy.zoom(), duration = motion(300) } = {}) {
-        this.stopZoom();
-        this.cy.stop();
-        this.moved = true;
-        const area = this.viewArea();
-        const p = node.position();
-        const pan = { x: (area.x1 + area.x2) / 2 - p.x * zoom, y: (area.y1 + area.y2) / 2 - p.y * zoom };
-        this.cy.animate({ zoom, pan }, { duration, easing: 'ease-in-out-cubic' });
-    }
-
-    // The node whose panel just opened, out from under the panel (or the summary)
-    keepClear(node) {
-        const area = this.viewArea();
-        const b = node.renderedBoundingBox({ includeLabels: true });
-        const margin = 40;
-        let dx = 0;
-        if (b.w > area.x2 - area.x1 - margin * 2) dx = (area.x1 + area.x2) / 2 - (b.x1 + b.x2) / 2;
-        else if (b.x2 > area.x2 - margin) dx = area.x2 - margin - b.x2;
-        else if (b.x1 < area.x1 + margin) dx = area.x1 + margin - b.x1;
-        if (Math.abs(dx) < 1) return;
-        this.stopZoom();
-        this.cy.stop();
-        this.moved = true;
-        const pan = this.cy.pan();
-        this.cy.animate({ pan: { x: pan.x + dx, y: pan.y } }, { duration: motion(250), easing: 'ease-in-out-cubic' });
     }
 
     // The tree over every node, shown or hidden (layout.js spanningTree), kept until nodes
@@ -654,98 +602,6 @@ export class GraphView {
         this.moved = true;
         const drawn = this.cy.elements().not(OFF);
         if (drawn.length) this.cy.animate(this.fitView(drawn), { duration: motion(300), easing: 'ease-in-out-cubic' });
-    }
-
-    zoomIn() {
-        this.zoomBy(1.4, this.center());
-    }
-
-    zoomOut() {
-        this.zoomBy(1 / 1.4, this.center());
-    }
-
-    // Smooth zoom: every wheel notch, pinch or button moves a target, and the view eases
-    // towards it a little each frame, keeping the point under the pointer where it is
-    // (Cytoscape's own wheel zoom jumps a step per notch)
-    zoomBy(factor, at) {
-        const cy = this.cy;
-        if (!cy) return;
-        this.moved = true;
-        const z = this.zooming || (this.zooming = { target: cy.zoom(), at, frame: 0, last: 0 });
-        z.target = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), z.target * factor));
-        z.at = at;
-        if (!motion(1)) {
-            cy.zoom({ level: z.target, renderedPosition: at });
-            this.zooming = null;
-            return;
-        }
-        if (z.frame) return;
-        cy.stop();
-        z.last = performance.now();
-        const step = (time) => {
-            // eased by time, not frames: settled in about 0.4 s however fast the screen draws
-            const done = 1 - Math.exp(-(time - z.last) / 90);
-            z.last = time;
-            const now = cy.zoom();
-            const next = Math.abs(z.target - now) < z.target * 0.003 ? z.target : now + (z.target - now) * done;
-            cy.zoom({ level: next, renderedPosition: z.at });
-            if (next === z.target) {
-                this.zooming = null;
-                return;
-            }
-            z.frame = requestAnimationFrame(step);
-        };
-        z.frame = requestAnimationFrame(step);
-    }
-
-    // a zoom still easing stops (fit, focus and moving to new nodes take the view over)
-    stopZoom() {
-        if (this.zooming?.frame) cancelAnimationFrame(this.zooming.frame);
-        this.zooming = null;
-    }
-
-    // Scrolling on the canvas: two fingers on a touchpad move the graph, as on a page; a
-    // pinch (the browser sends it as Ctrl + scroll), Ctrl + scroll and a mouse wheel zoom;
-    // Shift + scroll moves it sideways
-    onWheel(e) {
-        // the side panel, tray and lists scroll as usual (the selected node's bar is the graph's)
-        if (!this.cy || !e.target.closest('.graph-canvas, .graph-actions')) return;
-        e.preventDefault();
-        e.stopPropagation(); // before Cytoscape's own wheel zoom
-        const box = this.canvas.getBoundingClientRect();
-        // read before the deltas: Firefox says "lines" for a mouse wheel only when asked first
-        const mode = e.deltaMode;
-        const unit = mode === 1 ? 16 : mode === 2 ? box.height : 1; // lines, pages, pixels
-        let dx = e.deltaX * unit;
-        let dy = e.deltaY * unit;
-        const at = { x: e.clientX - box.left, y: e.clientY - box.top };
-        if (e.ctrlKey) return this.zoomBy(Math.exp(-dy * 0.012), at);
-        if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
-        if (!e.shiftKey && this.isMouseWheel(e, mode)) return this.zoomBy(Math.exp(-dy * 0.0025), at);
-        this.stopZoom();
-        this.moved = true;
-        this.cy.panBy({ x: -dx, y: -dy });
-    }
-
-    // A mouse wheel's notch, not a touchpad's scroll. Firefox gives a wheel's in lines;
-    // Chrome in pixels, in steps of 120 (wheelDelta) with nothing sideways. A touchpad's
-    // gesture is many small, uneven steps: once one is seen, the next half second is the
-    // touchpad's too (a step of 120 can happen in it)
-    isMouseWheel(e, mode) {
-        const now = performance.now();
-        if (mode === 1 || mode === 2) return true;
-        if (now - (this.touchpadAt || 0) < 500) {
-            this.touchpadAt = now;
-            return false;
-        }
-        const notch = e.wheelDeltaY;
-        const wheel =
-            !e.deltaX &&
-            (notch
-                ? Math.abs(notch) >= 120 && notch % 120 === 0
-                : Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
-        if (!wheel) this.touchpadAt = now;
-        return wheel;
     }
 
     reload() {
@@ -1086,256 +942,6 @@ export class GraphView {
         }
     }
 
-    async toggle(node, options = {}) {
-        if (node.data('busy')) return;
-        if (node.data('open') && node.outgoers('node').length) await this.fold(node, options);
-        else await this.open(node, options);
-        // its panel's Fold / +N button says what it does now
-        if (this.panelNode === node.id() && node.inside()) this.openPanel(node);
-    }
-
-    // record: remember it in the saved view and in undo; quiet: no animation or layout
-    // (several at once while the saved view is put back)
-    // prefetched: the page of graph/expand, already asked for (restoreView)
-    async open(node, { record = false, quiet = false, prefetched = null } = {}) {
-        const id = node.id();
-        let added;
-        if (this.stash.has(id)) {
-            const saved = this.stash.get(id);
-            this.stash.delete(id);
-            const ids = new Set(this.cy.nodes().map((n) => n.id()));
-            const nodes = saved.filter((e) => e.group === 'nodes' && !ids.has(e.data.id));
-            nodes.forEach((e) => ids.add(e.data.id));
-            const edges = saved.filter(
-                (e) =>
-                    e.group === 'edges' &&
-                    ids.has(e.data.source) &&
-                    ids.has(e.data.target) &&
-                    !this.cy.getElementById(e.data.id).length
-            );
-            added = this.cy.add([...nodes, ...edges]);
-        } else {
-            if (['lookup', 'identifier', 'card', 'fact'].includes(node.data('kind')) && !node.data('hidden')) return;
-            node.data('busy', true);
-            try {
-                const page = prefetched || (await this.api('graph/expand', { node: id }));
-                added = this.cy.add(this.elements(page.nodes, page.edges));
-            } catch (error) {
-                window.showTemporaryNotification?.(`Could not open it: ${error.message}`, 'error');
-                return;
-            } finally {
-                node.data('busy', false);
-            }
-        }
-        this.setData(node, { open: true, hidden: 0 });
-        this.attachManualEdges();
-        if (record) {
-            this.state.change((s) => {
-                s.collapsed = s.collapsed.filter((x) => x !== id);
-                if (!s.expanded.includes(id)) s.expanded.push(id);
-            });
-            this.history.push({ undo: () => this.foldById(id), redo: () => this.openById(id) });
-        }
-        if (quiet) return;
-        await this.grow(added.nodes(), node, null, { anchor: id });
-    }
-
-    async loadMore(more, { record = false, quiet = false, prefetched = null } = {}) {
-        if (more.data('busy')) return;
-        more.data('busy', true);
-        let page;
-        try {
-            page = prefetched || (await this.api('graph/expand', { node: more.id() }));
-        } catch (error) {
-            more.data('busy', false);
-            window.showTemporaryNotification?.(`Could not load more: ${error.message}`, 'error');
-            return;
-        }
-        const from = more.position();
-        if (more.data('of')) this.placeHints.set(more.data('of'), { ...from });
-        more.remove();
-        const added = this.cy.add(this.elements(page.nodes, page.edges));
-        this.attachManualEdges();
-        if (record) this.state.add('expanded', more.id());
-        if (quiet) return;
-        this.applyVisibility();
-        await this.grow(added.nodes(), null, from, { anchor: more.data('of') });
-    }
-
-    // New nodes start small and clear at their parent and spring out to their places.
-    // ``anchor``, ``reveal``: as relayout's (the view keeps the anchor still, then shows them)
-    async grow(nodes, parent, from = null, { anchor = parent?.id(), reveal = true } = {}) {
-        nodes.forEach((n) => {
-            // opened again: it goes back to where it was
-            if (n.data('placed')) {
-                n.scratch('_to', { ...n.position() });
-                n.data('placed', false);
-            }
-            // from the parent given, else from what links to it, else the middle of the screen
-            const origin = n.incomers('node').not(nodes).first();
-            const start = from || parent?.position() || (origin.length ? origin.position() : this.modelCenter());
-            n.position({ x: start.x, y: start.y });
-        });
-        this.applyVisibility();
-        this.refreshFoldable(this.cy.nodes());
-        this.updateStats();
-        await this.relayout({ grown: new Set(nodes.map((n) => n.id())), anchor, reveal });
-    }
-
-    // What hangs only under this node, in the tree: what folds into it. A node another
-    // branch also links to stays (with what hangs under it).
-    branch(node, parentOf = this.fullTree().parentOf) {
-        const children = new Map();
-        parentOf.forEach((parent, child) => {
-            if (!children.has(parent)) children.set(parent, []);
-            children.get(parent).push(child);
-        });
-        const under = new Set();
-        const collect = (id) =>
-            (children.get(id) || []).forEach((child) => {
-                under.add(child);
-                collect(child);
-            });
-        collect(node.id());
-        let changed = true;
-        while (changed) {
-            changed = false;
-            for (const id of [...under]) {
-                const elsewhere = this.cy
-                    .getElementById(id)
-                    .incomers('node')
-                    .some((src) => src.id() !== node.id() && !under.has(src.id()));
-                if (elsewhere) {
-                    const keep = new Set([id]);
-                    const gather = (k) => (children.get(k) || []).forEach((c) => (keep.add(c), gather(c)));
-                    gather(id);
-                    keep.forEach((k) => under.delete(k));
-                    changed = true;
-                }
-            }
-        }
-        return this.cy.nodes().filter((n) => under.has(n.id()));
-    }
-
-    async fold(node, { record = false, quiet = false } = {}) {
-        const id = node.id();
-        const folding = this.branch(node);
-        if (!folding.length) {
-            // all that is under it hangs under other nodes too: nothing would go
-            if (!quiet)
-                window.showTemporaryNotification?.(
-                    'Nothing to fold: what is under it is also under other nodes',
-                    'info'
-                );
-            return;
-        }
-        if (record) {
-            this.state.change((s) => {
-                s.expanded = s.expanded.filter((x) => x !== id);
-                if (!s.collapsed.includes(id)) s.collapsed.push(id);
-            });
-            this.history.push({ undo: () => this.openById(id), redo: () => this.foldById(id) });
-        }
-        const edges = folding.connectedEdges();
-        // what its +N badge says: the nodes right under it that fold away
-        const { parentOf } = this.fullTree();
-        const under = folding.filter((n) => parentOf.get(n.id()) === id).length;
-        this.stash.set(node.id(), [...folding.jsons(), ...edges.jsons()]);
-        node.data('busy', true);
-        const duration = quiet || folding.length > ANIMATE_MAX ? 0 : motion(220);
-        if (duration) {
-            await Promise.all(
-                folding.map((n) =>
-                    n.animation({ position: node.position() }, { duration, easing: 'ease-in-cubic' }).play().promise()
-                )
-            );
-        }
-        if (folding.some((n) => n.id() === this.panelNode)) this.closePanel();
-        this.cy.remove(folding);
-        node.data('busy', false);
-        this.setData(node, { open: false, hidden: Math.max(node.data('hidden') || 0, under) });
-        if (quiet) return;
-        this.refreshFoldable(this.cy.nodes());
-        this.updateStats();
-        await this.relayout({ anchor: id });
-    }
-
-    async openById(id) {
-        const node = this.cy.getElementById(id);
-        if (node.length && !(node.data('open') && node.outgoers('node').length)) await this.open(node);
-        this.state.change((s) => {
-            s.collapsed = s.collapsed.filter((x) => x !== id);
-            if (!s.expanded.includes(id)) s.expanded.push(id);
-        });
-    }
-
-    async foldById(id) {
-        const node = this.cy.getElementById(id);
-        if (node.length && node.data('open')) await this.fold(node);
-        this.state.change((s) => {
-            s.expanded = s.expanded.filter((x) => x !== id);
-            if (!s.collapsed.includes(id)) s.collapsed.push(id);
-        });
-    }
-
-    // Everything folded at once: one layout, and one step to undo
-    async collapseAll() {
-        const ids = await this.foldMany(
-            this.cy
-                .nodes('[kind = "lookup"], [kind = "group"], [kind = "card"], [kind = "identifier"]')
-                .filter((n) => n.data('open') && n.outgoers('node').length)
-                .map((n) => n.id())
-        );
-        if (!ids.length) return;
-        this.history.push({ undo: () => this.openMany(ids), redo: () => this.foldMany(ids) });
-        this.fit();
-    }
-
-    // Fold these quietly, the deepest first (each keeps what is folded inside it), then lay
-    // out once; the ones that folded
-    async foldMany(ids) {
-        const { parentOf } = this.fullTree();
-        const depth = (id) => {
-            let d = 0;
-            for (let at = id; parentOf.has(at); at = parentOf.get(at)) d++;
-            return d;
-        };
-        const folded = [];
-        for (const id of [...ids].sort((a, b) => depth(b) - depth(a))) {
-            const node = this.cy.getElementById(id);
-            if (!node.inside() || !node.data('open') || !node.outgoers('node').length) continue;
-            await this.fold(node, { quiet: true });
-            if (!node.data('open')) folded.push(id);
-        }
-        this.state.change((s) => {
-            s.expanded = s.expanded.filter((x) => !folded.includes(x));
-            s.collapsed = [...new Set([...s.collapsed, ...folded])];
-        });
-        this.afterFolding();
-        await this.relayout({ animate: false });
-        return folded;
-    }
-
-    // Open these again quietly, the outermost first, then lay out once
-    async openMany(ids) {
-        for (const id of [...ids].reverse()) {
-            const node = this.cy.getElementById(id);
-            if (node.length && !node.data('open')) await this.open(node, { quiet: true });
-        }
-        this.state.change((s) => {
-            s.collapsed = s.collapsed.filter((x) => !ids.includes(x));
-            s.expanded = [...new Set([...s.expanded, ...ids])];
-        });
-        this.applyVisibility();
-        this.afterFolding();
-        await this.relayout({ animate: false });
-    }
-
-    afterFolding() {
-        this.refreshFoldable(this.cy.nodes());
-        this.updateStats();
-    }
-
     // -----------------------------------------------------------------------
     // Hover: the node, its links and its neighbours stay bright
     // -----------------------------------------------------------------------
@@ -1477,353 +1083,6 @@ export class GraphView {
     hideTooltip() {
         this.tooltip.classList.add('hidden');
     }
-
-    // -----------------------------------------------------------------------
-    // Side panel
-    // -----------------------------------------------------------------------
-    closePanel() {
-        this.panel.classList.add('hidden');
-        this.panelNode = null;
-    }
-
-    async openPanel(node) {
-        const id = node.id();
-        this.panelNode = id;
-        this.panel.classList.remove('hidden');
-        this.panel.innerHTML = this.panelFrame(node.data(), '<p class="text-sm text-gray-500">Loading…</p>');
-        let details;
-        if (node.data('kind') === 'manual') details = { node: node.data() };
-        else
-            try {
-                details = await this.api('graph/node', { node: id });
-            } catch (error) {
-                details = { node: node.data(), error: error.message };
-            }
-        if (this.panelNode !== id) return;
-        this.panelDetails = details;
-        this.panel.innerHTML = this.panelFrame(details.node, this.panelBody(details));
-        this.panel.querySelector('[data-panel-retry]')?.addEventListener('click', () => this.openPanel(node));
-    }
-
-    panelFrame(d, body) {
-        let kind = '';
-        let title = '';
-        if (d.kind === 'identifier') {
-            kind = typeName(d.type);
-            title = d.display || d.value;
-        } else if (d.kind === 'lookup') {
-            kind = 'Lookup';
-            title = lookupTitle(d);
-        } else if (d.kind === 'group') {
-            kind = d.section ? `Section · ${lookupTitle(d)}` : 'Group';
-            title = d.label;
-        } else if (d.kind === 'card') {
-            kind = cardName(d.card);
-            title = d.title;
-        } else if (d.kind === 'fact') {
-            kind = `${d.name} · shared`;
-            title = d.label;
-        } else if (d.kind === 'manual') {
-            kind = `${typeName(d.type)} · yours`;
-            title = d.label;
-        }
-        return `
-            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-800">
-                <div class="min-w-0">
-                    <div class="text-xs text-gray-400">${esc(kind)}</div>
-                    <div class="text-white font-semibold break-all mt-0.5">${esc(title)}</div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    ${this.panelToggle(d)}
-                    ${d.kind === 'identifier' ? '<button type="button" data-panel-menu class="text-gray-400 hover:text-white" aria-label="More" title="Look up, assess, note"><i class="fas fa-ellipsis w-5 text-[17px] text-center" aria-hidden="true"></i></button>' : ''}
-                    <button type="button" data-panel-close class="text-gray-400 hover:text-white" aria-label="Close"><i class="fas fa-xmark w-5 text-[17px] text-center" aria-hidden="true"></i></button>
-                </div>
-            </div>
-            <div class="flex-1 overflow-y-auto custom-scrollbar px-5 py-4 space-y-5 text-sm">${body}</div>`;
-    }
-
-    // Open or fold what is under the node, from its panel
-    panelToggle(d) {
-        const node = this.cy.getElementById(d.id);
-        if (!node.length || !['identifier', 'card', 'lookup', 'group'].includes(node.data('kind'))) return '';
-        const open = node.data('open') && node.outgoers('node').length;
-        const hidden = node.data('kind') === 'group' ? node.data('count') : node.data('hidden');
-        if (!open && !hidden) return '';
-        const title = open ? 'Fold what is under it' : `Show the ${hidden} under it`;
-        return `<button type="button" data-panel-toggle class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-purple-500" title="${window.escapeAttr(title)}"><i class="${faIcon(open ? 'compress' : 'expand')} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${open ? 'Fold' : `+${esc(hidden)}`}</button>`;
-    }
-
-    panelBody(details) {
-        if (details.error)
-            return `<p class="text-red-400">Could not load the details (${esc(details.error)}).</p>
-                <button type="button" class="btn-secondary" data-panel-retry>Try again</button>`;
-        const d = details.node;
-        const section = (heading, inner) =>
-            inner
-                ? `<section><h3 class="text-[11px] uppercase tracking-wider text-gray-500 mb-2">${esc(heading)}</h3>${inner}</section>`
-                : '';
-        const resultHref = (lookup) =>
-            `/api/investigations/${encodeURIComponent(this.investigationId)}/view#result-${encodeURIComponent(lookup.result_id)}`;
-        // a card or identifier in a list: opens what it is folded in and goes to it
-        const nodeRow = (x) => {
-            const isCard = x.kind === 'card';
-            const color = isCard ? cardColor(x.card) : typeColor(x.type);
-            const icon = isCard ? CARD_KINDS[x.card]?.icon || 'file-lines' : 'circle';
-            const main = isCard ? x.title : x.display || x.value;
-            const sub = isCard ? [x.subtitle, x.date].filter(Boolean).join(' · ') : typeName(x.type);
-            return `
-            <button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="w-full flex items-center gap-2 py-1 text-left hover:text-purple-300">
-                <i class="${faIcon(window.escapeAttr(icon))} w-4 shrink-0 text-[14px] text-center" style="color:${esc(color)}" aria-hidden="true"></i>
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-gray-200">${esc(main)}${isCard && x.flags?.includes('password') ? ' <span class="text-red-300 text-xs">password</span>' : ''}</span>
-                    ${sub ? `<span class="block truncate text-xs text-gray-500">${esc(sub)}</span>` : ''}
-                </span>
-            </button>`;
-        };
-        const lookupRow = (lookup) => `
-            <div class="flex items-center gap-2 py-1">
-                <button type="button" data-focus-node="${window.escapeAttr(lookup.id)}" class="min-w-0 flex-1 text-left hover:text-purple-300">
-                    <span class="block truncate text-gray-200">${esc(lookupTitle(lookup))}${lookup.rerun ? ` <span class="text-amber-300 text-xs">×${lookup.runs.length}</span>` : ''}</span>
-                    <span class="block truncate text-xs text-gray-500">${esc(lookup.target || '')} · ${esc(window.fmtDateTime?.(lookup.timestamp) || lookup.timestamp || '')}</span>
-                </button>
-                <a href="${window.escapeAttr(resultHref(lookup))}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Open the result"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></a>
-            </div>`;
-
-        if (d.kind === 'identifier') {
-            const status = { confirmed: 'Confirmed', important: 'Important', false_positive: 'False positive' }[
-                d.status
-            ];
-            const picture = d.image
-                ? `<img src="${window.escapeAttr(window.safeUrl(d.image))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover">`
-                : '';
-            const elsewhere = (details.elsewhere || [])
-                .map(
-                    (place) =>
-                        `<a class="block py-1 text-purple-300 hover:text-white truncate" href="/api/investigations/${encodeURIComponent(place.investigation_id)}/view?identifier=${encodeURIComponent(d.value)}#identifiers">${esc(place.name)}</a>`
-                )
-                .join('');
-            return [
-                picture,
-                // the chip's lookups are attached under the result that found it, as from the node's menu
-                `<div>${window.pivotChip(d.type, d.value, d.display || d.value).replace('<button ', `<button data-pivot-parent="${window.escapeAttr(this.parentResultFor(this.cy.getElementById(d.id)) || '')}" `)}</div>`,
-                status || d.note
-                    ? `<div class="space-y-1">${status ? `<div class="text-purple-300">${esc(status)}</div>` : ''}${d.note ? `<div class="text-gray-300 whitespace-pre-line">${esc(d.note)}</div>` : ''}</div>`
-                    : '',
-                this.leadBlock(d),
-                this.linkBlock(details.link, { section, nodeRow }),
-                section('In these records', (details.cards || []).map(nodeRow).join('')),
-                section('Looked up with', (details.searched_in || []).map(lookupRow).join('')),
-                section('Found by', (details.found_in || []).map(lookupRow).join('')),
-                section('Also in other cases', elsewhere),
-                d.first_seen
-                    ? `<p class="text-xs text-gray-500">First seen ${esc(window.fmtDateTime?.(d.first_seen) || d.first_seen)}${d.last_seen && d.last_seen !== d.first_seen ? `, last seen ${esc(window.fmtDateTime?.(d.last_seen) || d.last_seen)}` : ''}</p>`
-                    : '',
-            ].join('');
-        }
-        if (d.kind === 'lookup') {
-            const runs = (d.runs || [])
-                .map(
-                    (run, i) => `
-                <div class="flex items-center justify-between gap-2 py-1">
-                    <span class="text-gray-300">${esc(window.fmtDateTime?.(run.timestamp) || run.timestamp || '')}${i === 0 ? ' <span class="text-xs text-gray-500">latest</span>' : ''}${run.partial ? ' <span class="text-xs text-amber-300">incomplete</span>' : ''}</span>
-                    <a href="${window.escapeAttr(resultHref(run))}" class="text-gray-500 hover:text-purple-300" title="Open this run"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></a>
-                </div>`
-                )
-                .join('');
-            return [
-                d.target ? `<div class="text-gray-300 break-all">${esc(d.target)}</div>` : '',
-                d.summary ? `<div class="text-gray-400">${esc(d.summary)}</div>` : '',
-                `<div class="text-gray-400">${esc(d.found)} identifiers found</div>`,
-                d.rerun
-                    ? `<p class="text-xs text-amber-300/90">Run ${esc(d.runs.length)} times on the same ${d.runs.length > 1 ? 'identifiers' : 'identifier'}: one node, with what every run found.</p>`
-                    : '',
-                section(d.rerun ? 'Runs' : 'Run', runs),
-                details.parent ? section('Follow-up of', lookupRow(details.parent)) : '',
-            ].join('');
-        }
-        if (d.kind === 'manual') {
-            const picture = d.picture
-                ? `<img src="${window.escapeAttr(d.picture)}" alt="" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover">`
-                : '';
-            const link = d.url && window.safeUrl(d.url);
-            return [
-                picture,
-                d.note ? `<div class="text-gray-300 whitespace-pre-line break-words">${esc(d.note)}</div>` : '',
-                link
-                    ? `<a href="${window.escapeAttr(link)}" target="_blank" rel="noopener noreferrer" class="block text-purple-300 hover:text-white break-all">${esc(d.url)}</a>`
-                    : '',
-                `<div class="flex flex-wrap gap-2">
-                    <button type="button" data-panel-edit class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-200"><i class="fas fa-pencil-alt mr-1.5"></i>Edit</button>
-                    ${this.canAddToCase(d.id) ? '<button type="button" data-panel-add-to-case class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 rounded-lg text-xs text-white"><i class="fas fa-plus-circle mr-1.5"></i>Add to the investigation</button>' : ''}
-                </div>`,
-                d.type in (window.ENTITY_LABELS || {}) && !this.canAddToCase(d.id)
-                    ? `<p class="text-xs text-gray-500">Masked or partial: it can't be looked up or added to the investigation as ${esc(typeName(d.type).toLowerCase())}.</p>`
-                    : '',
-                '<p class="text-xs text-gray-500">Added by you in the graph. It is only in this graph until you add it to the investigation.</p>',
-            ].join('');
-        }
-        if (d.kind === 'card') return this.cardPanel(details, { section, nodeRow, lookupRow });
-        if (d.kind === 'fact') {
-            return [
-                `<p class="text-gray-300">The same ${esc(d.name.toLowerCase())} is in ${esc(d.count)} records: they may be the same person.</p>`,
-                section('Records', (details.cards || []).map(nodeRow).join('')),
-            ].join('');
-        }
-        if (d.kind === 'group') {
-            const more =
-                d.count > (details.members || []).length
-                    ? `<p class="text-xs text-gray-500">and ${esc(d.count - details.members.length)} more</p>`
-                    : '';
-            return [
-                `<div class="text-gray-300">${esc(d.count)} ${d.card ? 'records' : 'identifiers'}${d.open ? '' : ', folded'}.</div>`,
-                details.owner ? section('Under', nodeRow(details.owner)) : '',
-                // why a group of domains is likely one owner's (the NS page's reasons)
-                section(
-                    'Why together',
-                    (d.reasons || [])
-                        .map(
-                            ([label, value]) =>
-                                `<div class="text-xs py-0.5"><span class="text-gray-400">${esc(label)}</span> <span class="text-gray-200 break-all">${esc(value)}</span></div>`
-                        )
-                        .join('')
-                ),
-                section('In it', (details.members || []).map(nodeRow).join('') + more),
-            ].join('');
-        }
-        return '';
-    }
-
-    // Where the identifier is as a lead, and what to do with it: look it up, or settle it
-    leadBlock(d) {
-        const mark = this.state.data.leads?.[d.id] || null;
-        const lead = this.leadOf(d.id, d.lead);
-        const small = (attrs, icon, text, on = false) =>
-            `<button type="button" ${attrs} class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${on ? 'border-purple-500 text-purple-200 bg-purple-900/40' : 'border-gray-800 text-gray-300 hover:text-white hover:border-purple-500'}"><i class="${faIcon(icon)} w-3.5 text-[12px] text-center" aria-hidden="true"></i>${esc(text)}</button>`;
-        const says =
-            lead === 'open'
-                ? `<span class="text-amber-300">${LEAD_NAMES.open}</span>${d.lead_why ? `<span class="text-gray-400"> · ${esc(d.lead_why)}</span>` : ''}`
-                : lead === 'dead_end'
-                  ? `<span class="text-gray-300">Dead end</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'looked up, nothing found'}</span>`
-                  : lead === 'done'
-                    ? `<span class="text-gray-300">${mark ? 'Checked' : 'Looked up'}</span><span class="text-gray-500"> · ${mark ? 'you marked it' : 'see what it found below'}</span>`
-                    : '<span class="text-gray-500">No module looks this up</span>';
-        return `
-            <div class="rounded-lg border border-gray-800 bg-gray-900 px-3 py-2 space-y-2">
-                <div class="text-xs">${says}</div>
-                <div class="flex flex-wrap gap-1.5">
-                    ${small('data-lead-lookup', 'search', 'Look up')}
-                    ${small(`data-lead-mark="${mark === 'done' ? '' : 'done'}"`, 'check-double', 'Checked', mark === 'done')}
-                    ${small(`data-lead-mark="${mark === 'dead_end' ? '' : 'dead_end'}"`, 'ban', 'Dead end', lead === 'dead_end')}
-                </div>
-            </div>`;
-    }
-
-    // How much this identifier being in several records says about them being one person's
-    linkBlock(link, { section, nodeRow }) {
-        if (!link) return '';
-        const color = { strong: 'text-emerald-300', fair: 'text-amber-300', weak: 'text-red-300' }[link.level];
-        return section(
-            'How strong a link',
-            `<div class="space-y-2">
-                <div class="${color} font-semibold">${esc(LINK_NAMES[link.level])}</div>
-                <p class="text-xs text-gray-400">${esc(link.why)}</p>
-                ${link.also?.length ? `<div><div class="text-xs text-gray-500 mb-1">The same records are also linked by</div>${link.also.map(nodeRow).join('')}</div>` : ''}
-                <button type="button" data-leave-out class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-800 text-xs text-gray-300 hover:text-white hover:border-red-500" title="Mark it a false positive: it is left out of the graph and links nothing (Ctrl+Z puts it back)"><i class="fas fa-link-slash w-3.5 text-[12px] text-center" aria-hidden="true"></i>Not the same person: leave it out</button>
-            </div>`
-        );
-    }
-
-    // A card's panel: everything the record says, what it holds (to look up further), where
-    // it was found
-    cardPanel(details, { section, nodeRow, lookupRow }) {
-        const d = details.node;
-        const parentResult = d.runs?.[0]?.result_id || '';
-        // the chips' lookups are attached under the result the card came from
-        const attach = (html) =>
-            html.replaceAll('<button ', `<button data-pivot-parent="${window.escapeAttr(parentResult)}" `);
-        const cell = (label, value) => {
-            const chip = window.pivotField(label, value);
-            return chip === esc(value) ? window.pivotInText(value) : chip;
-        };
-        const picture = d.picture
-            ? `<img src="${window.escapeAttr(window.safeUrl(d.picture))}" alt="" referrerpolicy="no-referrer" data-img-error="hideImage" class="w-24 h-24 rounded-lg object-cover shrink-0">`
-            : '';
-        const link = d.url && window.safeUrl(d.url);
-        const head = `
-            <div class="flex items-center gap-3">
-                ${picture}
-                <div class="min-w-0 space-y-0.5">
-                    ${d.subtitle ? `<div class="text-gray-200 break-words">${esc(d.subtitle)}</div>` : ''}
-                    ${d.date ? `<div class="text-xs text-gray-500">${esc(d.date)}</div>` : ''}
-                    ${link ? `<a href="${window.escapeAttr(link)}" target="_blank" rel="noopener noreferrer" class="block text-xs text-purple-300 hover:text-white break-all">${esc(d.url)}</a>` : ''}
-                </div>
-            </div>`;
-        const leaked =
-            d.card === 'breach' && d.flags.length
-                ? `<div class="flex items-center gap-2 text-red-300"><i class="fas fa-key w-4 text-[14px] text-center" aria-hidden="true"></i>Leaked: ${esc(flagText(d.flags))}</div>`
-                : '';
-        const facts = d.facts.length
-            ? `<dl class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-xs">${d.facts
-                  .map(
-                      ([label, value]) =>
-                          `<dt class="text-gray-500 break-words">${esc(label)}</dt><dd class="text-gray-200 break-words">${cell(label, value)}</dd>`
-                  )
-                  .join('')}</dl>`
-            : '';
-        // the ones on its card: they can be put on the graph on their own
-        const chipIds = new Set((d.chips || []).map((c) => c.id));
-        const holds = (details.exposed || [])
-            .map(
-                (x) => `
-                <div class="flex items-center gap-2 py-0.5">
-                    <span class="min-w-0 flex-1">${attach(window.pivotChip(x.type, x.value, x.display))}</span>
-                    ${
-                        chipIds.has(x.id)
-                            ? `<button type="button" data-pull-out="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Put it on the graph on its own" aria-label="Put it on the graph on its own"><i class="fas fa-arrow-up-right-from-square w-4 text-[14px] text-center" aria-hidden="true"></i></button>`
-                            : `<button type="button" data-reveal-node="${window.escapeAttr(x.id)}" class="text-gray-500 hover:text-purple-300 shrink-0" title="Show it on the graph" aria-label="Show it on the graph"><i class="fas fa-crosshairs w-4 text-[14px] text-center" aria-hidden="true"></i></button>`
-                    }
-                </div>`
-            )
-            .join('');
-        // the card's own identifiers (an account's address, an ID): to look up further too
-        const exposedKeys = new Set((details.exposed || []).map((x) => `${x.type}:${x.value}`));
-        const own = (details.identifiers || [])
-            .filter((x) => !exposedKeys.has(`${x.type}:${x.value}`))
-            .map((x) => `<div class="py-0.5">${attach(window.pivotChip(x.type, x.value))}</div>`)
-            .join('');
-        const shared = (d.traits || [])
-            .filter((t) => t.shared)
-            .map(
-                (t) => `
-                <button type="button" data-reveal-node="${window.escapeAttr(t.id)}" class="w-full flex items-center gap-2 py-1 text-left hover:text-purple-300">
-                    <i class="${faIcon(window.escapeAttr(FACT_KINDS[t.kind]?.icon || 'link'))} w-4 shrink-0 text-[14px] text-center" style="color:${esc(FACT_KINDS[t.kind]?.color || '#fbbf24')}" aria-hidden="true"></i>
-                    <span class="truncate text-gray-200">${esc(FACT_KINDS[t.kind]?.label || t.kind)} · ${esc(t.shown)}</span>
-                </button>`
-            )
-            .join('');
-        const elsewhere = (details.elsewhere || [])
-            .map(
-                (place) =>
-                    `<a class="block py-1 text-purple-300 hover:text-white truncate" href="/api/investigations/${encodeURIComponent(place.investigation_id)}/view#graph">${esc(place.name)}</a>`
-            )
-            .join('');
-        // its fields as nodes of their own (edit.js)
-        const addFields = this.fieldChoices(d, details).some((c) => !c.why)
-            ? '<button type="button" data-panel-add-fields class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-200"><i class="fas fa-plus mr-1.5" aria-hidden="true"></i>Add fields to the graph</button>'
-            : '';
-        return [
-            head,
-            leaked,
-            facts,
-            addFields,
-            section('Its identifiers', own),
-            section('What it holds', holds),
-            section('Shares with other records', shared),
-            section('Found for', (details.subject || []).map(nodeRow).join('')),
-            section('Found by', (details.lookups || []).map(lookupRow).join('')),
-            section('Also in other cases', elsewhere),
-        ].join('');
-    }
 }
 
 Object.assign(GraphView.prototype, editing);
@@ -1837,3 +1096,6 @@ Object.assign(GraphView.prototype, leading);
 Object.assign(GraphView.prototype, acting);
 Object.assign(GraphView.prototype, painting);
 Object.assign(GraphView.prototype, adding);
+Object.assign(GraphView.prototype, viewing);
+Object.assign(GraphView.prototype, folding);
+Object.assign(GraphView.prototype, panelling);
