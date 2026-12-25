@@ -15,8 +15,9 @@ ORIGIN = "https://account.samsung.com"
 
 
 class Route:
-    def __init__(self, path, body=None, method="POST", host="account.samsung.com"):
-        self.request = SimpleNamespace(url="https://" + host + path, method=method, post_data_json=body)
+    def __init__(self, path, body=None, method="POST", host="account.samsung.com", kind="fetch"):
+        self.request = SimpleNamespace(url="https://" + host + path, method=method, post_data_json=body,
+                                       resource_type=kind)
         self.allowed = self.aborted = False
 
     async def continue_(self):
@@ -236,6 +237,64 @@ def test_saved_proxies_never_fall_back_to_direct_and_failed_proxies_cool_down(mo
         assert set(runtime.cooldowns) == set(proxies)
         with pytest.raises(CheckError, match="cooling down"):
             await samsung.candidates(runtime)
+    asyncio.run(scenario())
+
+
+def test_dead_proxies_do_not_hold_up_a_lookup_and_the_last_good_one_goes_first(monkeypatch):
+    proxies = [f"http://proxy{i}:8080" for i in range(5)]
+    monkeypatch.setattr(samsung, "saved_proxies", lambda: proxies)
+    stopped = []
+
+    async def healthy(proxy):
+        if proxy in proxies[:2]:
+            try:
+                await asyncio.sleep(30)
+            finally:
+                stopped.append(proxy)
+        await asyncio.sleep(0.02 if proxy == proxies[4] else 0)
+        return True
+
+    monkeypatch.setattr(samsung, "_healthy", healthy)
+
+    async def scenario():
+        runtime = samsung.Runtime(last_success=proxies[4])
+        good = await asyncio.wait_for(samsung.candidates(runtime), timeout=5)
+        assert good[0] == proxies[4] and sorted(good) == proxies[2:]
+        assert sorted(stopped) == proxies[:2] and not runtime.cooldowns
+    asyncio.run(scenario())
+
+
+def test_a_lookup_gives_up_in_time_and_waiting_for_another_does_not_count(monkeypatch):
+    async def options(runtime):
+        return [None]
+
+    async def attempt(account, proxy, runtime):
+        await asyncio.sleep(0.3 if account != "stuck@example.com" else 30)
+        return Lookup(True)
+
+    monkeypatch.setattr(samsung, "candidates", options)
+    monkeypatch.setattr(samsung, "_attempt", attempt)
+    monkeypatch.setattr(samsung, "TOTAL_SECONDS", 0.5)
+
+    async def scenario():
+        both = await asyncio.gather(samsung.lookup("one@example.com"), samsung.lookup("two@example.com"))
+        assert all(answer.registered for answer in both)
+        with pytest.raises(CheckError, match="timed out; registration is unknown"):
+            await samsung.lookup("stuck@example.com")
+    asyncio.run(scenario())
+
+
+def test_samsungs_pictures_are_not_loaded_but_the_captchas_are():
+    async def scenario():
+        flow = samsung.Flow("test@example.com")
+        try:
+            for host, kind, loaded in (("account.samsung.com", "image", False), ("images.samsung.com", "font", False),
+                                       ("account.samsung.com", "script", True), ("www.recaptcha.net", "image", True)):
+                route = Route("/x", method="GET", host=host, kind=kind)
+                await flow.guard(route)
+                assert (route.allowed, route.aborted) == (loaded, not loaded)
+        finally:
+            flow.close()
     asyncio.run(scenario())
 
 

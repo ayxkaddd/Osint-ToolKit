@@ -283,7 +283,9 @@ def test_non_mobile_phone_ids_do_not_spend_credit(solved):
     assert answer.status == ERROR and "mobile" in answer.reason and not solved
 
 
-@pytest.mark.parametrize("code", ["AccountNotFound", "UserNotFound", "AccountNotExist"])
+# "BadRequest" is what Samsung actually answers for an unknown account at this step once the
+# CAPTCHA is accepted (confirmed live 2026-12-24); the rest are kept defensively.
+@pytest.mark.parametrize("code", ["BadRequest", "AccountNotFound", "UserNotFound", "AccountNotExist"])
 def test_explicit_absence_stops_without_reading_options(solved, code):
     client = client_for(account=(400, {"error": {"code": code}}))
     assert run(client).status == NOT_REGISTERED

@@ -2911,7 +2911,7 @@ CODE_CHECKS = [
           note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
                "sending a code, authentication or sign-up; never automatically self-tested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=300.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=600.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
           needs="Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha",
           note="Samsung account's identifier and masked-phone options; the selected free browser mode uses local audio solving "

@@ -356,7 +356,7 @@ CODE_CHECKS = [
           note="Phone contact sync using your FitOn session. No match is couldn't tell; contact discovery "
                "can be disabled. The owner may see the session's account suggested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=300.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=600.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
           needs="Samsung solver choice in Settings (shared with Email accounts): free headless, free headed, or paid Anti-captcha",
           note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "
