@@ -161,7 +161,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -1366,6 +1366,44 @@ def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
     # presence that wants another token: the rest still comes
     client = FakeClient(lambda m, url, b, f: _response(401, "") if "presence" in url else _response(200, found))
     assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
+
+
+def test_runtastic_signs_the_request_and_reads_exists(monkeypatch):
+    def said(method, url, body, form):
+        said.email = body["email"]
+        return _response(200, {"exists": "false" if "nobody" in body["email"] else "true"})
+    client = FakeClient(said)
+    found = _run(_check("runtastic"), "j.doe@gmail.com", client)
+    sent = client.asked[0]
+    assert sent["url"].endswith("/auth/checkUserExist.json")
+    assert sent["headers"]["X-App-Key"] == "com.runtastic.android"
+    expected = hashlib.sha1(("--com.runtastic.android--" + email_accounts.RUNTASTIC_APP_SECRET
+                             + "--" + sent["headers"]["X-Date"] + "--").encode()).hexdigest()
+    assert sent["headers"]["X-Auth-Token"] == expected    # the token signs the submitted X-Date
+    assert found.status == REGISTERED
+    assert _run(_check("runtastic"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    blocked = _run(_check("runtastic"), "a@b.test", FakeClient(lambda *a: _response(406, "")))
+    assert blocked.status == ERROR
+
+
+def test_18birdies_encrypts_the_request_and_reads_the_error_code():
+    def said(method, url, body, form):
+        sent = json.loads(email_accounts._birdies_aes(form, decrypt=True))
+        said.email = sent["email"]
+        code = 3 if "nobody" not in sent["email"] else None     # 3 = EMAIL_ALREADY_REGISTERED
+        reply = {"requestId": {"id": "x"}} if code is None else {"errorCode": code, "requestId": {"id": "x"}}
+        enc = email_accounts._birdies_aes(json.dumps(reply).encode())
+        return BrowserResponse(status_code=200, headers={"content-type": "application/binary"}, content=enc)
+    client = FakeClient(said)
+    found = _run(_check("18birdies"), "j.doe@gmail.com", client)
+    sent = client.asked[0]
+    assert sent["url"].endswith("/api/user/checkEmail")
+    assert sent["headers"]["Content-Type"] == "application/binary"
+    assert said.email == "j.doe@gmail.com"                      # the body round-trips through AES
+    assert found.status == REGISTERED
+    assert _run(_check("18birdies"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    gated = FakeClient(lambda *a: _response(400, {"reasonCode": 8, "isWholeAppNeedUpgrade": True}))
+    assert _run(_check("18birdies"), "a@b.test", gated).status == ERROR
 
 
 def _duo_jwt(sub=290380859557903):

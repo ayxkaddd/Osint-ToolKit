@@ -2880,6 +2880,83 @@ async def caratlane(email: str, http: BrowserClient) -> Answer:
     return await lookup(email, http)
 
 
+# adidas Running (formerly Runtastic): the app's own "is this e-mail already taken?" check.
+# The request is authenticated by a signed app token (SHA1 of the fixed app key, the app secret
+# read from the current APK, and the UTC timestamp), not by any user session; the answer is just
+# {"exists": "true"/"false"}. The sign-up and the verification mail are separate calls, never made.
+RUNTASTIC_APP_KEY = "com.runtastic.android"
+RUNTASTIC_APP_SECRET = "J19c543835de888c9ecbe80b59cef18ffb63f97eea63e744a29bb7668f10fff8"
+
+
+async def runtastic(email: str, http: BrowserClient) -> Answer:
+    now = time.strftime("%Y.%m.%d %H:%M:%S", time.gmtime())
+    token = hashlib.sha1(
+        f"--{RUNTASTIC_APP_KEY}--{RUNTASTIC_APP_SECRET}--{now}--".encode()).hexdigest()
+    response = await http.request(
+        "POST", "https://appws.runtastic.com/webapps/services/auth/checkUserExist.json",
+        json={"email": email},
+        headers={"X-App-Key": RUNTASTIC_APP_KEY, "X-App-Version": "14.14.0", "X-Date": now,
+                 "X-Auth-Token": token, "X-Device-Vendor": "Google", "X-Device-Name": "Pixel 7",
+                 "X-Device-Firmware": "13", "X-Locale": "en-US", "Accept": "application/json"})
+    try:
+        data = json.loads(response.text)
+    except ValueError:
+        data = None
+    exists = data.get("exists") if isinstance(data, dict) else None
+    if exists in (True, "true"):
+        return Answer(REGISTERED)
+    if exists in (False, "false"):
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "adidas Running")
+
+
+# 18Birdies (golf app, app-only): its sign-up e-mail-availability check. The app has a
+# custom RPC gateway that AES-CBC encrypts every body with a fixed "common" key and POSTs
+# it to <host>/api/<pkg path> (here /api/user/checkEmail); the reply is encrypted the same
+# way. CheckEmailResponseData.errorCode is gson-serialised by ordinal: 3 =
+# EMAIL_ALREADY_REGISTERED, absent/0 = SUCCESS (the address is free). Key, IV and the
+# request shape are read from the Android APK. The gateway rejects a body whose UserAgent
+# "version" it cannot read as "needs upgrade", so the agent header must carry it.
+BIRDIES_KEY = bytes.fromhex("9307be6af7aa53e8ab83b53cb9c5402f")
+BIRDIES_IV = b"9876543210fedcba"
+BIRDIES_VERSION = "16.46.0"
+
+
+def _birdies_aes(data: bytes, *, decrypt: bool = False) -> bytes:
+    mode = pyaes.AESModeOfOperationCBC(BIRDIES_KEY, BIRDIES_IV)
+    worker = pyaes.Decrypter(mode) if decrypt else pyaes.Encrypter(mode)   # PKCS7 either way
+    return worker.feed(data) + worker.feed()  # type: ignore[return-value]  # pyaes is untyped
+
+
+async def eighteen_birdies(email: str, http: BrowserClient) -> Answer:
+    agent = json.dumps({"version": BIRDIES_VERSION, "os": "33", "model": "Pixel 7",
+                        "language": "en", "country": "US", "timeZoneId": "America/New_York",
+                        "timeZoneOffset": -18000000}, separators=(",", ":")).encode()
+    body = json.dumps({"email": email, "createVersion": BIRDIES_VERSION},
+                      separators=(",", ":")).encode()
+    response = await http.request(
+        "POST", "https://api.18birdies.com/api/user/checkEmail", data=_birdies_aes(body),
+        headers={"Platform": "ANDROID", "UA": base64.b64encode(_birdies_aes(agent)).decode(),
+                 "HasGcm": "false", "IsBackground": "false",
+                 "Timestamp": str(int(time.time() * 1000)), "CompressMethod": "gzip",
+                 "Compressed": "false", "Content-Type": "application/binary",
+                 "User-Agent": "okhttp/4.12.0"})
+    data = None
+    if response.status_code == 200:
+        try:
+            data = json.loads(_birdies_aes(response.content, decrypt=True))
+        except Exception:      # noqa: BLE001 - bad padding or non-JSON means "couldn't tell"
+            data = None
+    if not isinstance(data, dict) or "reasonCode" in data:
+        raise _unexpected(response, "18Birdies")
+    code = data.get("errorCode")
+    if code == 3:              # EMAIL_ALREADY_REGISTERED
+        return Answer(REGISTERED)
+    if code in (None, 0):      # SUCCESS: the address is free
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "18Birdies")   # UNKNOWN (1) / EMAIL_FORMAT_ERROR (2)
+
+
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
           direct=True, self_test=False, timeout=75,
@@ -2979,6 +3056,18 @@ CODE_CHECKS = [
           needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; "
                 "not asked without the key and router",
           note="With your Voxer session: the profile behind an address, from Voxer's people search"),
+    Check("runtastic", "adidas Running", "runtastic.com", "fitness", "signup", runtastic,
+          known=["test@gmail.com"],
+          returns="Registered or not",
+          note="adidas Running (formerly Runtastic): whether an address has an account, from the app's "
+               "own sign-up availability check (checkUserExist), authenticated by a signed app token. "
+               "No code or verification mail is sent; the website has no email lookup"),
+    Check("18birdies", "18Birdies", "18birdies.com", "fitness", "signup", eighteen_birdies,
+          known=["test@gmail.com"],
+          returns="Registered or not",
+          note="18Birdies (golf app): whether an address has an account, from the app's own sign-up "
+               "e-mail-availability check (checkEmail), whose request and reply are AES-encrypted. "
+               "No code or verification mail is sent; the app-only service has no web email lookup"),
     Check("gitlab", "GitLab", "gitlab.com", "tech", "signin", gitlab, direct=True, self_test=False,
           returns="Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, "
                   "organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers",
