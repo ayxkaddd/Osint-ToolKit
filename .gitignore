@@ -1,5 +1,7 @@
 assets
 __pycache__
+.ruff_cache/
+.pytest_cache/
 reports/*.pdf
 .env
 venv/
