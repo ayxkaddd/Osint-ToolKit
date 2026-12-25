@@ -36,8 +36,8 @@ async def payment_link(link: str = Query(..., min_length=8, max_length=3000)) ->
     found = norm_payment_link(link)
     if not found:
         raise HTTPException(status_code=422, detail="Not a payment link this can read: a Stripe checkout or payment "
-                                                    "link, a SumUp payment page, revolut.me, a Lydia pot or a "
-                                                    "monobank jar")
+                                                    "link, a SumUp payment page, revolut.me, a Lydia pot, a "
+                                                    "monobank jar, or a Shop Pay or Shopify checkout")
     async with BrowserClient(timeout=20) as client:
         try:
             return await payment_links.lookup(found, client)

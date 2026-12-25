@@ -55,7 +55,8 @@ BSSID_RE = re.compile(r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
 PHONE_TEXT_RE = re.compile(r"\+\d[\d\s().-]{7,18}\d")
 # A link to pay someone that says who is paid (services/payment_links.py reads it): Stripe
 # checkout (with the #... part that holds the key) and payment links, SumUp, Revolut (a profile,
-# pocket, transfer link, money request or split bill), Lydia, a monobank jar
+# pocket, transfer link, money request or split bill), Lydia, a monobank jar, a Shop Pay
+# (Shopify) checkout, which names the store
 PAYMENT_LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:"
     r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
@@ -64,6 +65,8 @@ PAYMENT_LINK_RE = re.compile(
     r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,}|@?[A-Za-z0-9_.-]*[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]+)?)"
     r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
     r"|send\.monobank\.ua/(?:jar/)?[A-Za-z0-9]{8,12}(?![A-Za-z0-9])"
+    r"|shop\.app/checkout/\d+/cn/[A-Za-z0-9]+(?:/[^\s?#]*)?(?:\?[^\s#]*)?"
+    r"|[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/checkouts/cn/[A-Za-z0-9]+(?:/[a-z-]+)?(?:\?[^\s#]*)?"
     r")", re.I)
 # A link that says who shared it or who owns what it points to (services/share_links.py reads
 # it): a TikTok, Instagram (with its share code), Pinterest, Substack, Suno or Reddit share link,
@@ -270,7 +273,17 @@ def norm_payment_link(value: str) -> Optional[str]:
         return None
     link = re.sub(r"^(?:https?://)?(?:www\.)?", "", text, flags=re.I)
     host, _, rest = link.partition("/")
-    return f"https://{host.lower()}/{rest}"
+    host = host.lower()
+    if host == "shop.app":
+        # keep the stable part that names the store; drop tracking query and the login sub-path
+        core = re.match(r"(checkout/\d+/cn/[A-Za-z0-9]+)", rest)
+        rest = core.group(1) if core else rest
+    else:
+        # a native Shopify checkout on the store's own domain: drop the locale segment and query
+        core = re.match(r"(checkouts/cn/[A-Za-z0-9]+)", rest)
+        if core:
+            rest = core.group(1)
+    return f"https://{host}/{rest}"
 
 
 def telegram_invite(code: str) -> Optional[tuple[int, int]]:

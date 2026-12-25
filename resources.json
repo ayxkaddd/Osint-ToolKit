@@ -584,7 +584,7 @@
     },
     {
       "name": "Payment link",
-      "description": "Who a Stripe, SumUp, Revolut, Lydia or monobank jar link pays",
+      "description": "Who a Stripe, SumUp, Revolut, Lydia, monobank jar, Shop Pay or Shopify checkout link pays",
       "short": "Who a payment link pays",
       "endpoint": "/payment",
       "icon": "credit-card",

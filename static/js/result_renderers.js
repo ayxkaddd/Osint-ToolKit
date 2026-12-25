@@ -378,6 +378,15 @@ function renderPaymentLink(m) {
     // a jar or a pot shows what it collected, a link what it asks for
     const collected = m.link_type === 'jar' || m.provider === 'Lydia';
     const who = m.kind === 'person' ? 'person' : m.account_type === 'charity' ? 'charity' : 'merchant';
+    // every contact found, not only the headline one (Shop Pay reads a store's whole contact set)
+    const emails = (m.entities && m.entities.email) || (m.email ? [m.email] : []);
+    const phones = (m.entities && m.entities.phone) || (m.phone ? [m.phone] : []);
+    // Shop lists the store's contact channels; show the web/social ones here (email and phone
+    // have their own rows above)
+    const links = (m.contacts || [])
+        .filter((c) => c && c.target && /^https?:\/\//.test(c.target))
+        .map((c) => webLink(c.target, c.method || 'link'))
+        .join(' · ');
     // a Revolut account's bank details, as the page gives them to a payer who chooses a transfer
     const banks = (m.bank_accounts || [])
         .map(
@@ -404,9 +413,13 @@ function renderPaymentLink(m) {
                     <div class="text-lg font-bold text-white break-words">${m.name ? (m.kind === 'person' ? pivotText('name', m.name) : escapeHtml(m.name)) : 'No name given'}</div>
                 </div>
             </div>
-            ${webRow('Email', m.email ? pivotChip('email', m.email) : '')}
-            ${webRow('Phone', m.phone ? pivotText('phone', m.phone) : '')}
+            ${webRow('Email', emails.map((e) => pivotChip('email', e)).join(' '))}
+            ${webRow('Phone', phones.map((p) => pivotText('phone', p)).join(' '))}
             ${webRow('Website', m.website ? `${webLink(m.website)}` : '')}
+            ${webRow('Shop page', m.shop_url ? webLink(m.shop_url) : '')}
+            ${webRow('Shopify store', m.myshopify_domain ? pivotChip('domain', m.myshopify_domain) : '')}
+            ${webRow('Links', links)}
+            ${webRow('Address', escapeHtml(m.address || ''))}
             ${webRow('Country', escapeHtml(m.country || ''))}
             ${webRow('Statement descriptor', escapeHtml(m.statement_descriptor || ''))}
             ${webRow(m.link_type === 'jar' ? 'Jar' : 'Product', escapeHtml(m.product || ''))}
