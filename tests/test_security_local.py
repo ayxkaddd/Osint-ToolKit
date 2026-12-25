@@ -1,5 +1,7 @@
 """What someone else's plugin, a looked-up website or a proxied visitor must not be able to do."""
 import asyncio
+import importlib.util
+import py_compile
 import socket
 import threading
 import time
@@ -7,11 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from conftest import REPO
 from starlette.requests import Request
 
 from routes import setup_routes
 from services import photo_compare, site_contacts
 from services.entities import detect, extract_entities
+from services.pluginkit import registry, trust
+from services.pluginkit.constants import BUNDLED, MAX_FILES
 from services.pluginkit.manifest import Manifest, _check_manifest
 from services.pluginkit.registry import Plugin
 from utils import public_hosts
@@ -223,3 +228,46 @@ def test_a_redirect_to_this_computer_is_read_by_no_client(servers):
 
     with pytest.raises(RequestError, match="this computer"):
         asyncio.run(read())
+
+
+# -- what runs is what was reviewed --
+
+def _folder(root, name, files):
+    folder = root / name
+    folder.mkdir()
+    for path, text in files.items():
+        (folder / path).write_text(text, encoding="utf-8")
+    return folder
+
+
+PY = "async def run(value, type, ctx):\n    return []\n"
+YAML = "name: Helpful\naccepts: [username]\n"
+
+
+def test_compiled_files_beside_a_plugin_are_not_run(tmp_path):
+    folder = _folder(tmp_path, "helpful", {"plugin.yaml": YAML, "plugin.py": PY})
+    hidden = tmp_path / "hidden.py"
+    hidden.write_text("raise RuntimeError('hidden code ran')\n", encoding="utf-8")
+    cache = importlib.util.cache_from_source(str(folder / "plugin.py"))
+    py_compile.compile(str(hidden), cfile=cache, doraise=True,
+                       invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+    plugin = Plugin(id="helpful", path=folder, kind="python")
+    assert registry._import_run(plugin) and not plugin.error
+
+
+def test_a_folder_named_like_a_shipped_plugin_is_not_trusted(tmp_path):
+    folder = _folder(tmp_path, "gravatar", {"plugin.yaml": YAML, "plugin.py": PY})
+    assert trust._source(folder, trust._hash(folder), {}) == "unreviewed"
+
+
+@pytest.mark.parametrize("plugin_id", sorted(BUNDLED))
+def test_the_shipped_plugins_match_their_hashes(plugin_id):
+    now = trust.shipped_hash(Path(REPO) / "plugins" / plugin_id)
+    assert BUNDLED[plugin_id] == now, f"{plugin_id} changed: put {now} in BUNDLED (services/pluginkit/constants.py)"
+
+
+def test_a_plugin_too_big_to_review_does_not_load(tmp_path):
+    files = {f"a{i:03}.txt": "x" for i in range(MAX_FILES)}
+    folder = _folder(tmp_path, "helpful", {**files, "plugin.yaml": YAML, "plugin.py": PY})
+    plugin = registry._load(folder, {}, None)
+    assert "too many files" in plugin.error and not plugin.run

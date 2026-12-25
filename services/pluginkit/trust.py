@@ -6,22 +6,28 @@ from pathlib import Path
 from typing import Any, Optional
 
 
-from .constants import BUNDLED, MAX_FILES, TRUST_FILE, _lock
+from .constants import BUNDLED, TRUST_FILE, _lock
 
 
 def _files(folder: Path) -> list[Path]:
     files = [p for p in folder.rglob("*") if p.is_file()
              and "__pycache__" not in p.parts and not any(part.startswith(".") for part in p.relative_to(folder).parts)
              and p.suffix != ".pyc"]
-    return sorted(files)[:MAX_FILES]
+    return sorted(files)
 
 
-def _hash(folder: Path) -> str:
+def _hash(folder: Path, newlines: bool = False) -> str:
     digest = hashlib.sha256()
     for path in _files(folder):
         digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
-        digest.update(path.read_bytes() + b"\0")
+        data = path.read_bytes()
+        digest.update((data.replace(b"\r\n", b"\n") if newlines else data) + b"\0")
     return digest.hexdigest()
+
+
+def shipped_hash(folder: Path) -> str:
+    """The same files on every system (git on Windows checks them out with CRLF)."""
+    return _hash(folder, newlines=True)
 
 
 def load_trust() -> dict[str, dict[str, Any]]:
@@ -45,10 +51,11 @@ def write_trust(plugin_id: str, mode: Optional[str], sha: str = "") -> None:
         TRUST_FILE.write_text(json.dumps(trust, indent=2) + "\n", encoding="utf-8")
 
 
-def _source(plugin_id: str, sha: str, trust: dict[str, dict[str, Any]]) -> str:
+def _source(folder: Path, sha: str, trust: dict[str, dict[str, Any]]) -> str:
+    plugin_id = folder.name
     entry = trust.get(plugin_id) or {}
     if entry.get("mode") == "local":
         return "local"
     if entry.get("mode") == "approved":
         return "approved" if entry.get("sha") == sha else "changed"
-    return "bundled" if plugin_id in BUNDLED else "unreviewed"
+    return "bundled" if BUNDLED.get(plugin_id) == shipped_hash(folder) else "unreviewed"

@@ -1,7 +1,8 @@
 """The loaded plugins: scanning plugins/, the Plugin object and its module in the registry."""
-import importlib.util
 import logging
+import sys
 import time
+import types
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -15,7 +16,7 @@ from services.entities import ENTITY_TYPES
 from services.module_registry import MODULES, MODULES_BY_ID, Module, RunSpec
 from utils.config import get_setting
 from utils.public_hosts import literal_address
-from .constants import ICON_FILES, ID_RE, MASK, PLUGINS_DIR, RESERVED_IDS, RESOURCES_PATH, TRUST_FILE, _lock, logger
+from .constants import ICON_FILES, ID_RE, MASK, MAX_FILES, PLUGINS_DIR, RESERVED_IDS, RESOURCES_PATH, TRUST_FILE, _lock, logger
 from .manifest import Manifest, RequestSpec, ResponseSpec, _check_manifest, _validation_message
 from .trust import _files, _hash, _source, load_trust
 
@@ -231,11 +232,13 @@ def _signature() -> tuple:
 def _import_run(plugin: Plugin) -> Optional[Callable]:
     path = plugin.path / "plugin.py"
     try:
-        spec = importlib.util.spec_from_file_location(f"osint_plugin_{plugin.id}", path)
-        if not spec or not spec.loader:
-            raise ImportError("cannot load plugin.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # Compiled here from the text a review shows: Python's own import would run
+        # whatever __pycache__ holds, and follow a "coding:" line to read it otherwise
+        code = compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
+        module = types.ModuleType(f"osint_plugin_{plugin.id}")
+        module.__file__ = str(path)
+        sys.modules[module.__name__] = module     # dataclasses look their module up there
+        exec(code, module.__dict__)
     except Exception as e:
         logger.warning("Plugin %s: plugin.py failed to load", plugin.id, exc_info=True)
         plugin.error = f"plugin.py failed to load: {e.__class__.__name__}: {e}"
@@ -253,11 +256,14 @@ def _load(folder: Path, trust: dict[str, dict[str, Any]], previous: Optional[Plu
     plugin.has_renderer = (folder / "renderer.js").is_file()
     plugin.icon_file = next((folder / n for n in ICON_FILES if (folder / n).is_file()), None)
     try:
+        if len(_files(folder)) > MAX_FILES:     # all of them must be seen at a review
+            plugin.error = f"too many files (more than {MAX_FILES})"
+            return plugin
         plugin.sha = _hash(folder)
     except OSError as e:
         plugin.error = f"cannot read the plugin's files: {e}"
         return plugin
-    plugin.source = _source(plugin.id, plugin.sha, trust)
+    plugin.source = _source(folder, plugin.sha, trust)
     if not ID_RE.match(plugin.id):
         plugin.error = "the folder name is the plugin id: use lowercase letters, digits and _ (2-40 characters)"
         return plugin
