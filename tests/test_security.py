@@ -170,7 +170,7 @@ def test_setup_link_moves_the_token_into_a_cookie(app, setup_pending):
 def test_setup_from_this_computer_needs_no_token(app, setup_pending):
     from fastapi.testclient import TestClient
     for host in ("127.0.0.1", "::1"):
-        local = TestClient(app, client=(host, 5000))
+        local = TestClient(app, base_url="http://localhost", client=(host, 5000))
         assert local.get("/setup").status_code == 200
         assert local.post("/setup/admin", data=ADMIN_FORM).status_code == 200
 

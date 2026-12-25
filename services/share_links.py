@@ -105,7 +105,7 @@ class _Ask:
     async def location(self, url: str, what: str, headers: Optional[dict] = None) -> Optional[str]:
         """Where ``url`` sends a visitor, or None when it doesn't redirect."""
         if self._hops is None:
-            self._hops = self._own = BrowserClient(timeout=15, follow_redirects=False)
+            self._hops = self._own = BrowserClient(timeout=15, follow_redirects=False, public_only=True)
         try:
             response = await self._hops.get(url, headers=headers)
         except RequestError as e:
@@ -642,7 +642,7 @@ def _patch_author(text: str) -> Optional[tuple[str, str]]:
 
 async def _commit(link: str, ask: _Ask) -> dict:
     gitlab = "gitlab.com" in link
-    match = (re.search(r"gitlab\.com/((?:[^/]+/)+?[^/]+)/-/commit/([0-9a-f]{7,40})", link) if gitlab
+    match = (re.search(r"gitlab\.com/((?:[^/]{1,255}/){1,20}?[^/]{1,255})/-/commit/([0-9a-f]{7,40})", link) if gitlab
              else re.search(r"github\.com/([^/]+/[^/]+)/(?:commit|pull/\d+/commits)/([0-9a-f]{7,40})", link))
     if not match:
         raise ShareLinkError("Not a commit link")
@@ -859,7 +859,7 @@ async def _linkedin_page(link: str, ask: _Ask) -> dict:
     blocked = ShareLinkError("LinkedIn refused the request (it blocks visitors who aren't signed in): try later")
     if response.status_code in (403, 429, 999) or "authwall" in html.lower():
         raise blocked
-    ld = re.search(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.+?)</script>', html, re.S | re.I)
+    ld = re.search(r'<script[^<>]*type=["\']application/ld\+json["\'][^<>]*>(.+?)</script>', html, re.S | re.I)
     try:
         data = json.loads(ld.group(1)) if ld else {}
     except ValueError:
@@ -875,7 +875,7 @@ async def _linkedin_page(link: str, ask: _Ask) -> dict:
     title = _meta(html, "og:title")
     if not title:
         raise blocked
-    title = re.sub(r"\s*\|\s*LinkedIn\s*$", "", title)
+    title = re.sub(r"(?<!\s)\s*\|\s*LinkedIn\s*$", "", title)
     name, _, headline = title.partition(" - ")
     return {"site": "LinkedIn", "relation": "the account", "name": name.strip(), "profile_url": url,
             "avatar_url": _meta(html, "og:image"), "details": {"Headline": headline.strip() or None}}
@@ -1531,7 +1531,7 @@ async def lookup_many(links: list[str], client, hops=None) -> list[dict[str, Any
 
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1:
-        async with BrowserClient(timeout=20) as client:
+        async with BrowserClient(timeout=20, public_only=True) as client:
             for row in await lookup_many(args[1:], client):
                 print(json.dumps(row, ensure_ascii=False, indent=1))
     else:

@@ -643,7 +643,7 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
         # neither: the site's own words when it says why ("this address has delivery issues")
         said = _path(data, spec["reason"]) if spec.get("reason") else None
         if isinstance(said, str) and said.strip():
-            raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^>]+>", "", said).strip()[:200])
+            raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^<>]+>", "", said).strip()[:200])
         raise _unexpected(response, spec["name"])
 
     domains = own_domains(spec)

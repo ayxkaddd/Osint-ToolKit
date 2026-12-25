@@ -300,7 +300,7 @@ async def _whois_query(server: str, query: str, proxy: Optional[str]) -> str:
 async def _whois_server(tld: str, proxy: Optional[str]) -> Optional[str]:
     if tld not in _whois_servers:
         text = await _whois_query(IANA_WHOIS, tld, proxy)
-        match = re.search(r"^\s*(?:refer|whois):\s*(\S+)", text, re.M | re.I)
+        match = re.search(r"^[ \t]*(?:refer|whois):[ \t]*(\S+)", text, re.M | re.I)
         _whois_servers[tld] = match.group(1).lower() if match else None
     return _whois_servers[tld]
 
@@ -318,7 +318,7 @@ async def _port43(domain: str) -> tuple[str, str]:
         if not server:
             raise WhoisLookupError(f"no WHOIS or RDAP server is known for .{tld}")
         text = await _whois_query(server, QUERY_FORMATS.get(server, "{}").format(domain), proxy)
-        referral = re.search(r"^\s*Registrar WHOIS Server:\s*(\S+)", text, re.M | re.I)
+        referral = re.search(r"^[ \t]*Registrar WHOIS Server:[ \t]*(\S+)", text, re.M | re.I)
         if referral and referral.group(1).lower() not in (server, ""):
             try:
                 text += "\n" + await _whois_query(re.sub(r"^\w+://", "", referral.group(1)).strip("/"), domain, proxy)

@@ -6,3 +6,7 @@ Back to the [README](../README.md).
 - Pages only run the toolkit's own script files (a Content-Security-Policy), so a value from a result that slips past escaping can't run as a script. Plugin views use `data-click` instead of inline `onclick` (see [plugins/README.md](../plugins/README.md)).
 - A login ends after 24 hours without use (it is renewed while you use the toolkit). **Log out everywhere** (⋮ menu) also ends the sessions in other browsers and any copied login cookie.
 - Other websites can link to pages, but can't call the API or submit anything.
+- Addresses someone else chose (a looked-up site's redirects, pictures in results, saved pages, unreviewed plugins) are not followed to this computer or its network. DNS recon and the shared NS lookup skip private addresses unless **Visit private network addresses** is on.
+- Under the API, a browser can load files and reports by itself; everything else answers only the app's own requests, so a picture address in looked-up data can't start a lookup.
+- A plugin from someone else that runs code, reads any setting or connects to a local address stays off until you review it, and only what the review shows is run. An enabled Python plugin can do anything the toolkit can.
+- `.env` and the Telegram session are made readable by your account only.

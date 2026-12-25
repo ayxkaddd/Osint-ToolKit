@@ -63,14 +63,14 @@ PHONE_TEXT_RE = re.compile(
 # (Shopify) checkout, which names the store
 PAYMENT_LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:"
-    r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
-    r"|(?:buy|donate|book)\.stripe\.com/[A-Za-z0-9_]{6,}"
-    r"|pay\.sumup\.com/(?:b2c|r/s|r)/[A-Za-z0-9]{4,}"
-    r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,}|@?[A-Za-z0-9_.-]*[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]+)?)"
-    r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
+    r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]{1,4000}(?:#[A-Za-z0-9%_+/=-]{1,4000})?"
+    r"|(?:buy|donate|book)\.stripe\.com/[A-Za-z0-9_]{6,4000}"
+    r"|pay\.sumup\.com/(?:b2c|r/s|r)/[A-Za-z0-9]{4,4000}"
+    r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,4000}|@?[A-Za-z0-9_.-]{0,4000}[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]{1,4000})?)"
+    r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]{0,4000}[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]{0,4000}[A-Za-z0-9_])?"
     r"|send\.monobank\.ua/(?:jar/)?[A-Za-z0-9]{8,12}(?![A-Za-z0-9])"
-    r"|shop\.app/checkout/\d+/cn/[A-Za-z0-9]+(?:/[^\s?#]*)?(?:\?[^\s#]*)?"
-    r"|[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/checkouts/cn/[A-Za-z0-9]+(?:/[a-z-]+)?(?:\?[^\s#]*)?"
+    r"|shop\.app/checkout/\d{1,4000}/cn/[A-Za-z0-9]{1,4000}(?:/[^\s?#]{0,4000})?(?:\?[^\s#]{0,4000})?"
+    r"|(?<![a-z0-9.-])[a-z0-9][a-z0-9.-]{0,252}\.[a-z]{2,24}/checkouts/cn/[A-Za-z0-9]{1,4000}(?:/[a-z-]{1,4000})?(?:\?[^\s#]{0,4000})?"
     r")", re.I)
 # A link that says who shared it or who owns what it points to (services/share_links.py reads
 # it): a TikTok, Instagram (with its share code), Pinterest, Substack, Suno or Reddit share link,
@@ -80,48 +80,50 @@ PAYMENT_LINK_RE = re.compile(
 # Form or Bookings page, an iCloud or personal OneDrive share, a Steam quick invite, a Bluesky
 # starter pack, a Xiaohongshu link, a Loom video, a Box file. Profile links are not share links: those are read on the
 # module's page only
+# Every run is bounded and no repeat starts in the middle of a word: this reads whole pages
+# others wrote, and one long word once froze the app for minutes (tests/test_security_local.py)
 SHARE_LINK_RE = re.compile(
     r"(?:https?://)?(?:"
-    r"(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]+"
-    r"|(?:www\.|m\.)?tiktok\.com/t/[A-Za-z0-9]+"
-    r"|(?:www\.)?instagram\.com/(?:p|reels?)/[A-Za-z0-9_-]+/?\?(?:[^\s#\"'<>]*?&)?igsh(?:id)?=[A-Za-z0-9=_%-]+"
-    r"|pin\.it/[A-Za-z0-9]+"
-    r"|(?:[a-z0-9-]+\.)?substack\.com/[^\s?#\"'<>]*\?(?:[^\s#\"'<>]*?&)?r=[a-z0-9]+"
-    r"|suno\.com/s/[A-Za-z0-9]+"
-    r"|(?:www\.|old\.)?reddit\.com/r/[A-Za-z0-9_]+/s/[A-Za-z0-9]+"
-    r"|discord\.gg/[A-Za-z0-9-]{2,}|(?:www\.)?discord(?:app)?\.com/invite/[A-Za-z0-9-]{2,}"
-    r"|(?:t|telegram)\.me/(?:joinchat/|\+)[A-Za-z0-9_-]{20,}"
-    r"|(?:chatgpt\.com|chat\.openai\.com)/share/[a-f0-9-]{30,}"
-    r"|claude\.ai/share/[a-f0-9-]{30,}"
-    r"|(?:www\.)?perplexity\.ai/search/[A-Za-z0-9._-]+"
-    r"|[a-z0-9-]+-my\.sharepoint\.com/:[a-z]:/g/personal/[A-Za-z0-9_.-]+"
-    r"|docs\.google\.com/(?:document|spreadsheets|presentation|drawings|forms)/(?:u/\d+/)?d/(?!e/)[A-Za-z0-9_-]{25,}"
-    r"|drive\.google\.com/(?:file/(?:u/\d+/)?d/|drive/(?:u/\d+/)?(?:mobile/)?folders/|open\?id=)[A-Za-z0-9_-]{25,}"
-    r"|(?:script|jamboard)\.google\.com/(?:u/\d+/)?d/[A-Za-z0-9_-]{25,}"
-    r"|(?:www\.)?google\.com/maps/d/(?:u/\d+/)?[a-z]+\?(?:[^\s#\"'<>]*?&)?mid=[A-Za-z0-9_-]{25,}"
-    r"|(?:www\.)?notion\.so/[^\s?#\"'<>]*[a-f0-9]{32}|[a-z0-9-]+\.notion\.site(?:/[^\s?#\"'<>]*)?"
-    r"|github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/(?:commit|pull/\d+/commits)/[0-9a-f]{7,40}"
-    r"|gitlab\.com/(?:[A-Za-z0-9._-]+/)+-/commit/[0-9a-f]{7,40}"
+    r"(?:vm|vt)\.tiktok\.com/[A-Za-z0-9]{1,4000}"
+    r"|(?:www\.|m\.)?tiktok\.com/t/[A-Za-z0-9]{1,4000}"
+    r"|(?:www\.)?instagram\.com/(?:p|reels?)/[A-Za-z0-9_-]{1,4000}/?\?(?:[^\s#\"'<>]{0,4000}?&)?igsh(?:id)?=[A-Za-z0-9=_%-]{1,4000}"
+    r"|pin\.it/[A-Za-z0-9]{1,4000}"
+    r"|(?:(?<![a-z0-9-])[a-z0-9-]{1,63}\.)?substack\.com/[^\s?#\"'<>]{0,4000}\?(?:[^\s#\"'<>]{0,4000}?&)?r=[a-z0-9]{1,4000}"
+    r"|suno\.com/s/[A-Za-z0-9]{1,4000}"
+    r"|(?:www\.|old\.)?reddit\.com/r/[A-Za-z0-9_]{1,4000}/s/[A-Za-z0-9]{1,4000}"
+    r"|discord\.gg/[A-Za-z0-9-]{2,4000}|(?:www\.)?discord(?:app)?\.com/invite/[A-Za-z0-9-]{2,4000}"
+    r"|(?:t|telegram)\.me/(?:joinchat/|\+)[A-Za-z0-9_-]{20,4000}"
+    r"|(?:chatgpt\.com|chat\.openai\.com)/share/[a-f0-9-]{30,4000}"
+    r"|claude\.ai/share/[a-f0-9-]{30,4000}"
+    r"|(?:www\.)?perplexity\.ai/search/[A-Za-z0-9._-]{1,4000}"
+    r"|(?<![a-z0-9-])[a-z0-9-]{1,63}-my\.sharepoint\.com/:[a-z]:/g/personal/[A-Za-z0-9_.-]{1,4000}"
+    r"|docs\.google\.com/(?:document|spreadsheets|presentation|drawings|forms)/(?:u/\d{1,4000}/)?d/(?!e/)[A-Za-z0-9_-]{25,4000}"
+    r"|drive\.google\.com/(?:file/(?:u/\d{1,4000}/)?d/|drive/(?:u/\d{1,4000}/)?(?:mobile/)?folders/|open\?id=)[A-Za-z0-9_-]{25,4000}"
+    r"|(?:script|jamboard)\.google\.com/(?:u/\d{1,4000}/)?d/[A-Za-z0-9_-]{25,4000}"
+    r"|(?:www\.)?google\.com/maps/d/(?:u/\d{1,4000}/)?[a-z]{1,4000}\?(?:[^\s#\"'<>]{0,4000}?&)?mid=[A-Za-z0-9_-]{25,4000}"
+    r"|(?:www\.)?notion\.so/[^\s?#\"'<>]{0,300}[a-f0-9]{32}|(?<![a-z0-9-])[a-z0-9-]{1,63}\.notion\.site(?:/[^\s?#\"'<>]{0,4000})?"
+    r"|github\.com/[A-Za-z0-9-]{1,4000}/[A-Za-z0-9._-]{1,4000}/(?:commit|pull/\d{1,4000}/commits)/[0-9a-f]{7,40}"
+    r"|gitlab\.com/(?:[A-Za-z0-9._-]{1,255}/){1,20}-/commit/[0-9a-f]{7,40}"
     # the parameter that names the person is part of the link: the reading needs it
-    r"|(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:posts/[^\s?#\"'<>]+|feed/update/urn:li:[A-Za-z]+:\d+/?)"
-    r"\?(?:[^\s#\"'<>]*?&)?rcm=ACoAA[A-Za-z0-9_-]+"
-    r"|(?:calendar\.google\.com|(?:www\.)?google\.com)/calendar/[^\s?#\"'<>]*"
-    r"(?:\?(?:[^\s#\"'<>]*?&)?(?:eid|cid|src)=[A-Za-z0-9%._@=+-]+|/eventedit/[A-Za-z0-9_=-]{16,})"
-    r"|calendar\.google\.com/calendar/ical/[^\s/\"'<>]+(?:@|%40)[^\s/\"'<>]+/"
-    r"|teams\.microsoft\.com/l/(?:meetup-join|chat|channel|team|message)/[^\s\"'<>]+"
-    r"|forms\.(?:office\.com|microsoft\.com|cloud\.microsoft)/(?:pages/responsepage\.aspx\?(?:[^\s#\"'<>]*?&)?"
-    r"id=[A-Za-z0-9_-]{40,}|[re]/[A-Za-z0-9]{6,})"
-    r"|outlook\.(?:office365|office)\.com/(?:owa/calendar/[^\s/\"'<>]+(?:@|%40)[^\s/\"'<>]+/bookings"
-    r"|book/[^\s/\"'<>]+(?:@|%40)[^\s/?\"'<>]+|bookwithme/user/[0-9a-f]{32}(?:@|%40)[^\s/?\"'<>]+)"
-    r"|(?:www\.)?icloud\.com/(?:sharedalbum/#[AB][A-Za-z0-9]{10,}"
-    r"|(?:iclouddrive|notes|pages|numbers|keynote|freeform)/[0-9A-Za-z_-]{20,}(?:#[^\s\"'<>]*)?)"
-    r"|1drv\.ms/[a-z]/(?:s![A-Za-z0-9_-]+|c/[0-9a-f]{16}/[A-Za-z0-9_-]+)(?:\?e=[A-Za-z0-9_-]+)?"
-    r"|onedrive\.live\.com/[^\s?#\"'<>]*\?[^\s#\"'<>]*?(?:cid|resid|redeem)=[^\s#\"'<>]+"
+    r"|(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:posts/[^\s?#\"'<>]{1,4000}|feed/update/urn:li:[A-Za-z]{1,4000}:\d{1,4000}/?)"
+    r"\?(?:[^\s#\"'<>]{0,4000}?&)?rcm=ACoAA[A-Za-z0-9_-]{1,4000}"
+    r"|(?:calendar\.google\.com|(?:www\.)?google\.com)/calendar/[^\s?#\"'<>]{0,4000}"
+    r"(?:\?(?:[^\s#\"'<>]{0,4000}?&)?(?:eid|cid|src)=[A-Za-z0-9%._@=+-]{1,4000}|/eventedit/[A-Za-z0-9_=-]{16,4000})"
+    r"|calendar\.google\.com/calendar/ical/[^\s/\"'<>]{1,4000}(?:@|%40)[^\s/\"'<>]{1,4000}/"
+    r"|teams\.microsoft\.com/l/(?:meetup-join|chat|channel|team|message)/[^\s\"'<>]{1,4000}"
+    r"|forms\.(?:office\.com|microsoft\.com|cloud\.microsoft)/(?:pages/responsepage\.aspx\?(?:[^\s#\"'<>]{0,4000}?&)?"
+    r"id=[A-Za-z0-9_-]{40,4000}|[re]/[A-Za-z0-9]{6,4000})"
+    r"|outlook\.(?:office365|office)\.com/(?:owa/calendar/[^\s/\"'<>]{1,4000}(?:@|%40)[^\s/\"'<>]{1,4000}/bookings"
+    r"|book/[^\s/\"'<>]{1,4000}(?:@|%40)[^\s/?\"'<>]{1,4000}|bookwithme/user/[0-9a-f]{32}(?:@|%40)[^\s/?\"'<>]{1,4000})"
+    r"|(?:www\.)?icloud\.com/(?:sharedalbum/#[AB][A-Za-z0-9]{10,4000}"
+    r"|(?:iclouddrive|notes|pages|numbers|keynote|freeform)/[0-9A-Za-z_-]{20,4000}(?:#[^\s\"'<>]{0,4000})?)"
+    r"|1drv\.ms/[a-z]/(?:s![A-Za-z0-9_-]{1,4000}|c/[0-9a-f]{16}/[A-Za-z0-9_-]{1,4000})(?:\?e=[A-Za-z0-9_-]{1,4000})?"
+    r"|onedrive\.live\.com/[^\s?#\"'<>]{0,4000}\?[^\s#\"'<>]{0,4000}?(?:cid|resid|redeem)=[^\s#\"'<>]{1,4000}"
     r"|s\.team/p/[bcdfghjkmnpqrtvw]{1,6}-[bcdfghjkmnpqrtvw]{1,6}"
-    r"|go\.bsky\.app/[A-Za-z0-9]{5,}|bsky\.app/(?:starter-pack|start)/[^\s/\"'<>]+/[A-Za-z0-9]+"
-    r"|xhslink\.com/(?:[a-z]/)?[A-Za-z0-9]{4,}"
-    r"|(?:www\.)?xiaohongshu\.com/[^\s?#\"'<>]+\?(?:[^\s#\"'<>]*?&)?appuid=[0-9a-f]{24}[^\s#\"'<>]*"
-    r"|(?:www\.)?loom\.com/(?:share|embed)/[0-9a-f]{32}|(?:[a-z0-9-]+\.)*box\.com/s/[a-z0-9]{20,}"
+    r"|go\.bsky\.app/[A-Za-z0-9]{5,4000}|bsky\.app/(?:starter-pack|start)/[^\s/\"'<>]{1,4000}/[A-Za-z0-9]{1,4000}"
+    r"|xhslink\.com/(?:[a-z]/)?[A-Za-z0-9]{4,4000}"
+    r"|(?:www\.)?xiaohongshu\.com/[^\s?#\"'<>]{1,4000}\?(?:[^\s#\"'<>]{0,4000}?&)?appuid=[0-9a-f]{24}[^\s#\"'<>]{0,4000}"
+    r"|(?:www\.)?loom\.com/(?:share|embed)/[0-9a-f]{32}|(?:(?<![a-z0-9.-])(?:[a-z0-9-]{1,63}\.){1,5})?box\.com/s/[a-z0-9]{20,4000}"
     r")", re.I)
 # IDs that tie websites to one owner: a Stripe account, Google Analytics (the account, not
 # the property: UA-123-1 and UA-123-2 are one owner's), GA4, Tag Manager, AdSense, Meta pixel,
@@ -687,7 +689,7 @@ def _label_hint(label: str) -> Optional[str]:
     return LABEL_HINTS.get(k) or _key_hint(k.replace(" ", "_"))
 
 
-LABEL_LINE_RE = re.compile(r"^[ \t]*[-*•]?[ \t]*([^\W\d][^:：\n]{0,38}?)[ \t]*[:：][ \t]*(\S[^\n]*?)[ \t]*$", re.M)
+LABEL_LINE_RE = re.compile(r"^[ \t]*(?:[-*•][ \t]*)?([^\W\d][^:：\n]{0,38}?)[ \t]*[:：][ \t]*(\S(?:[^\n]*\S)?)[ \t\r]*$", re.M)
 # A phone number without "+": 00 380 ..., 380671234567, 067 123 45 67, 8 (916) 123-45-67
 LOOSE_PHONE_RE = re.compile(r"(?<![\w+/.:@-])\(?\d[\d \t()-]{6,20}\d(?![\w/@]|\.\d|-\d)")
 # Lines whose numbers are documents and accounts, not phones ("ИНН: 771234567890")
@@ -720,7 +722,7 @@ def without_dates(text: str) -> str:
     return NOT_PHONE_RE.sub(lambda m: ";" * len(m.group(0)), text)
 
 
-NAME_SEPARATOR_RE = re.compile(r"\s*(?:[,;|]|\s[-–—]\s)\s*")
+NAME_SEPARATOR_RE = re.compile(r"(?<!\s)(?:\s*[,;|]|\s+[-–—](?=\s))\s*")
 
 
 def _loose_phone(raw: str, labelled: bool) -> tuple[Optional[str], Optional[str]]:

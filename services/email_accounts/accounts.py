@@ -83,7 +83,7 @@ async def exploit_in(email: str, http: BrowserClient) -> Answer:
         raise _unexpected(asked, "Exploit.in")
     if answer.get("result") == "ok":
         return Answer(NOT_REGISTERED)
-    message = re.sub(r"<[^>]+>", "", str(answer.get("message") or "")).strip()
+    message = re.sub(r"<[^<>]+>", "", str(answer.get("message") or "")).strip()
     # Invision's own words for a taken address ("That email address is in use by another member")
     if answer.get("result") == "fail" and re.search(r"in use|используется", message, re.I):
         return Answer(REGISTERED)

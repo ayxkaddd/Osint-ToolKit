@@ -26,7 +26,7 @@ class PhoneHint:
 
 def parse_phone_hint(text: Any) -> Optional[PhoneHint]:
     raw = str(text if text is not None else "").strip()
-    chars = re.sub(r"\s*\(\+?[a-z\d]{1,3}\)$", "", raw, flags=re.I)
+    chars = re.sub(r"(?<!\s)\s*\(\+?[a-z\d]{1,3}\)$", "", raw, flags=re.I)
     chars = re.sub(r"[a-z]*[a-wyz][a-z]*", " ", chars, flags=re.I)
     chars = re.sub(r"\.{3}|…", "*", chars)
     chars = re.sub(r"[x•●∗]", "*", chars, flags=re.I)
@@ -36,7 +36,7 @@ def parse_phone_hint(text: Any) -> Optional[PhoneHint]:
     plus, masked = bool(re.match(r"[\s(]*\+", chars)), "*" in marks
     hint = PhoneHint(raw)
     placed = list(reversed(marks))
-    tail = list(reversed(re.search(r"[0-9]*$", marks).group()))
+    tail = list(reversed(re.search(r"(?<![0-9])[0-9]*$", marks).group()))
 
     def keep(digits):
         hint.cells.update({i: c for i, c in enumerate(digits) if c != "*"})

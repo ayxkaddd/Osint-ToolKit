@@ -11,7 +11,7 @@ from typing import Any, Optional
 from collections.abc import Iterable
 
 HOSTNAME_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}")
 
 # A token is per account: the same token on two domains means the same owner.
 VERIFICATION_PATTERNS: list[tuple[re.Pattern, str]] = [

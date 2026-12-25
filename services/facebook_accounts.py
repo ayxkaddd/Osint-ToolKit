@@ -20,7 +20,7 @@ DOCUMENT = "28496659306608697"
 
 
 def _tokens(page: str) -> tuple[str, str]:
-    script = re.search(r'<script\b[^>]*\bid=["\']__eqmc["\'][^>]*>(.*?)</script>', page, re.S)
+    script = re.search(r'<script\b[^<>]*\bid=["\']__eqmc["\'][^<>]*>(.*?)</script>', page, re.S)
     try:
         data = json.loads(script[1]) if script else {}
         lsd = data.get("l")

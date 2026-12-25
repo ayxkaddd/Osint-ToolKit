@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from services.entities import ENTITY_TYPES
-from .constants import FILTERS, KEY_RE, MAX_ITEMS, RESOURCES_PATH, TEMPLATE_RE
+from .constants import FILTERS, KEY_RE, LOGIN_KEYS, MAX_ITEMS, RESOURCES_PATH, TEMPLATE_RE
 
 if TYPE_CHECKING:
     from .registry import Plugin
@@ -200,6 +200,8 @@ def _check_manifest(plugin: "Plugin", manifest: Manifest) -> None:
     prefix = plugin.id.upper() + "_"
     builtin = builtin_setting_keys()
     for key in manifest.settings:
+        if key in LOGIN_KEYS:
+            raise ValueError(f"setting {key} is the toolkit's login and can't be read by a plugin")
         if not key.startswith(prefix) and key not in builtin:
             raise ValueError(f"setting {key} must start with {prefix} (or be the key of a built-in module)")
     request, response = _templates(manifest)

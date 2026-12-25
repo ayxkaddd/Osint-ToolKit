@@ -9,7 +9,7 @@ from .storage import _file_version, _read_json
 # What a file holds, ready to be searched, kept until the file changes: {path: (version, rows)}
 _ROWS: dict[str, tuple[Any, list]] = {}
 # A number as people write it ("+1 (415) 555-26"): its digits are searched for
-NUMBER = re.compile(r"\+?[\d\s().-]*\d[\d\s().-]*")
+NUMBER = re.compile(r"\+?[\s().-]*\d[\d\s().-]*")     # for fullmatch: one way to read it
 SNIPPET = 90
 
 

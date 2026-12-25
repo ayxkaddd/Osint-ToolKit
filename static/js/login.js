@@ -25,7 +25,8 @@ loginForm.addEventListener('submit', async (e) => {
         if (response.ok && data.success) {
             // back to the page that sent here (/?next=/investigations/...), never another site
             const next = new URLSearchParams(window.location.search).get('next') || '';
-            window.location.href = /^\/(?![\/\\])/.test(next) ? next : '/dashboard';
+            // (no spaces or control characters: browsers drop tabs, so "/<tab>/x" would be "//x")
+            window.location.href = /^\/(?!\/)[^\x00-\x20\\]*$/.test(next) ? next : '/dashboard';
             return;
         }
         showError(

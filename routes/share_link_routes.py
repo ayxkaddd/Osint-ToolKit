@@ -25,7 +25,7 @@ async def lookup_link(link: str = Query(..., min_length=6, max_length=3000)) -> 
     """Who shared one link, or owns what it points to."""
     if not share_links.site_of(link):
         raise HTTPException(status_code=422, detail="Not a link this can read: see the list on the Share link page")
-    async with BrowserClient(timeout=20) as client:
+    async with BrowserClient(timeout=20, public_only=True) as client:
         try:
             return await share_links.lookup(link, client)
         except share_links.ShareLinkError as e:
@@ -40,7 +40,7 @@ async def lookup_links(links: list[str] = Body(..., embed=True, max_length=MAX_L
     readable = [link for link in links if share_links.site_of(link)]
     if not readable:
         raise HTTPException(status_code=422, detail="None of these is a link this can read")
-    async with BrowserClient(timeout=20) as client:
+    async with BrowserClient(timeout=20, public_only=True) as client:
         results = await share_links.lookup_many(readable, client)
     return {"links": len(results), "results": results,
             **({"not_read": [link for link in links if link not in readable]} if len(readable) < len(links) else {})}

@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from services.samsung_browser import browser_binary
-from utils.public_hosts import NotPublic, check_public
+from utils.public_hosts import NotPublic, check_public, public_proxy
 
 MAX_HEIGHT = 12_000         # pixels of a page that never ends
 MAX_ARCHIVE = 25 * 1024 * 1024
@@ -55,9 +55,14 @@ async def capture(url: str) -> dict[str, Any]:
 
 async def _open(url: str, binary: str) -> dict[str, Any]:
     from playwright.async_api import Error, async_playwright
-    async with async_playwright() as playwright:
+    # Everything the page asks for goes through the proxy, which connects to the address it
+    # checked: the browser's own lookup could answer differently (DNS rebinding)
+    async with public_proxy() as proxy, async_playwright() as playwright:
         try:
-            browser = await playwright.chromium.launch(executable_path=binary, headless=True)
+            browser = await playwright.chromium.launch(
+                executable_path=binary, headless=True,
+                proxy={"server": proxy, "bypass": "<-loopback>"},      # localhost through it too
+                args=["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
         except Error as e:
             raise CaptureError("The browser didn't start") from e
         try:

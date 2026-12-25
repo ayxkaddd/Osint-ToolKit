@@ -141,7 +141,7 @@ async def _read_and_save(investigation_id: UUID, result_id: str, links: list[str
     label = links[0] if len(links) == 1 else f"{len(links)} links"
     try:
         async with job_manager.tracked(SERVICE, "share_link", label, str(investigation_id), result_id) as job:
-            async with BrowserClient(timeout=20) as client:
+            async with BrowserClient(timeout=20, public_only=True) as client:
                 readings = await share_links.lookup_many(links, client)
             found = sum(1 for r in readings if not r.get("error"))
             job.summary = f"{found} of {len(readings)} read"

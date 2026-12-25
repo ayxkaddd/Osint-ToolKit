@@ -10,7 +10,7 @@ import inspect
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from utils.config import get_setting
+from utils.config import owner_only, get_setting
 
 if TYPE_CHECKING:
     from telethon import TelegramClient
@@ -55,6 +55,7 @@ def get_client() -> "TelegramClient":
         from telethon import TelegramClient
 
         _client = TelegramClient(SESSION_NAME, api_id, api_hash, flood_sleep_threshold=60)
+        owner_only(f"{SESSION_NAME}.session")      # it is a login to the Telegram account
     return _client
 
 

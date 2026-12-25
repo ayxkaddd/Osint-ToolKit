@@ -47,7 +47,7 @@ SERVICE_SITES = {"twitter": "X", "x": "X", "github": "GitHub (User)", "instagram
                  "gitlab": "GitLab", "pinterest": "Pinterest", "soundcloud": "SoundCloud", "keybase": "Keybase"}
 BIO_KEYS = {"bio", "about", "description", "summary", "status", "signature", "headline"}
 BIO_HANDLE = re.compile(r"(?<![\w.@/])@([A-Za-z0-9_][A-Za-z0-9_.]{1,29})(?![\w@]|\.[A-Za-z])")
-URL_IN_TEXT = re.compile(r"(?:https?://)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?/[^\s,'\"<>()\[\]]*", re.I)
+URL_IN_TEXT = re.compile(r"(?<![A-Za-z0-9-])(?:https?://)?(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?::\d{1,5})?/[^\s,'\"<>()\[\]]{0,2000}", re.I)
 
 
 @dataclass

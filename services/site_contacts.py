@@ -103,8 +103,9 @@ STRIPE_KEY_RE = re.compile(r"\bpk_live_[A-Za-z0-9]{20,}")
 ETH_TEXT_RE = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
 BTC_TEXT_RE = re.compile(r"\b(?:bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
 PAYPAL_ME_RE = re.compile(r"(?:https?://)?(?:www\.)?paypal\.me/[A-Za-z0-9_.-]+", re.I)
-OBFUSCATED_AT = re.compile(r"\s*[\[({]\s*(?:at|@|собака)\s*[\])}]\s*|\s+(?:at|AT)\s+(?=[\w-]+\s*[\[({]?\s*(?:dot|DOT|\.)\b)", re.I)
-OBFUSCATED_DOT = re.compile(r"\s*[\[({]\s*(?:dot|точка|\.)\s*[\])}]\s*|\s+(?:dot|DOT)\s+", re.I)
+# (tried only where a run of spaces starts: a long one is read once)
+OBFUSCATED_AT = re.compile(r"(?<!\s)(?:\s*[\[({]\s*(?:at|@|собака)\s*[\])}]\s*|\s+(?:at|AT)\s+(?=[\w-]{1,63}\s*[\[({]?\s*(?:dot|DOT|\.)\b))", re.I)
+OBFUSCATED_DOT = re.compile(r"(?<!\s)(?:\s*[\[({]\s*(?:dot|точка|\.)\s*[\])}]\s*|\s+(?:dot|DOT)\s+)", re.I)
 # Company numbers in an imprint or a footer: (label, pattern of the number)
 COMPANY_IDS = [
     ("VAT", re.compile(r"\b(?:(?i:vat)(?:\s*(?i:id|no\.?|number|reg\.?\s*no\.?))?|USt[.-]?\s?Id(?:Nr)?\.?|UID|TVA|P\.?\s?IVA|"

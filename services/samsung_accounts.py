@@ -144,7 +144,7 @@ async def lookup(account: str, http: BrowserClient) -> Lookup:
     page = await http.get(PAGE)
     # Samsung serves the IAM shell with a 404 for this deep link too. Require the
     # actual app script so a generic 404 or bot wall cannot become an account result.
-    script = re.search(r'<script\b[^>]*\bsrc=["\'](/iam/index\.[\w.-]+\.js)["\']', page.text)
+    script = re.search(r'<script\b[^<>]*\bsrc=["\'](/iam/index\.[\w.-]+\.js)["\']', page.text)
     if page.status_code not in (200, 404) or not script:
         raise _unexpected(page, "Samsung")
     bundle = await http.get(ORIGIN + script.group(1))

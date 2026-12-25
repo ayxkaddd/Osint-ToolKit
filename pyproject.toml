@@ -6,7 +6,7 @@ name = "osint-toolkit"
 version = "1.0.0"
 description = "A modern web interface for various OSINT tools and resources"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [
     { name = "ayxkaddd", email = "bladeec1ty@protonmail.com" }
@@ -15,29 +15,29 @@ authors = [
 keywords = ["osint", "cybersecurity", "investigation"]
 
 dependencies = [
-    "fastapi>=0.115.8",
-    "starlette>=0.45.3",
+    "fastapi>=0.135",
+    "starlette>=1.3.1",
     "uvicorn[standard]>=0.34.0",
     "watchfiles>=1.0",
     "jinja2>=3.1.5",
-    "python-multipart>=0.0.20",
+    "python-multipart>=0.0.31",
     "pydantic[email]>=2.10.6",
-    "pyjwt>=2.10.1",
+    "pyjwt>=2.15",
     "bcrypt>=4.2,<6",
-    "python-dotenv>=1.0.1",
+    "python-dotenv>=1.2.2",
     "pyyaml>=6.0.2",
-    "anyio>=4.0",
+    "anyio>=4.14.2",
     "httpx[socks]>=0.28.1",
     "curl_cffi>=0.17.0",
     "charset-normalizer>=3.0",
     "telethon>=1.39.0",
-    "dnspython>=2.7.0",
+    "dnspython>=2.9.2",
     "python-whois>=0.9.5",
     "beautifulsoup4>=4.12.3",
     "socid-extractor>=0.0.27",
     "aiofiles>=25.1.0",
     "orjson>=3.10",
-    "pillow>=12.1.0",
+    "pillow>=13",
     "phonenumbers>=8.13.50",
     "playwright>=1.56.0",
     "patchright>=1.64.4",
@@ -54,6 +54,7 @@ Source = "https://github.com/ayxkaddd/Osint-ToolKit"
 Issues = "https://github.com/ayxkaddd/Osint-ToolKit/issues"
 
 [tool.ruff]
+# the oldest syntax linted: 3.11 (requires-python) would only ask to rewrite working aliases
 target-version = "py310"
 
 [tool.ruff.lint]

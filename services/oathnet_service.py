@@ -50,7 +50,7 @@ FILE_MAX = 2 * 1024 * 1024
 last_lookups: dict[str, Any] = {}
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-IP_RE = re.compile(r"^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]*:[0-9a-f:]+$", re.I)
+IP_RE = re.compile(r"^(\d{1,3}\.){3}\d{1,3}$|^(?=[0-9a-f]*:)[0-9a-f:]{2,45}$", re.I)
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", re.I)
 STEAM_ID_RE = re.compile(r"^7656119\d{10}$")
 DISCORD_ID_RE = re.compile(r"^\d{14,19}$")

@@ -92,7 +92,7 @@ def _plain(value) -> Optional[str]:
     if not isinstance(value, str):
         return None
     text = " ".join(value.split())
-    if not text or text.lower() in ("null", "none", "undefined") or re.search(r"<[a-z/][^>]*>", text, re.I):
+    if not text or text.lower() in ("null", "none", "undefined") or re.search(r"<[a-z/][^<>]*>", text, re.I):
         return None
     if text.startswith("data:") or re.fullmatch(r"[A-Za-z0-9+/=_-]{120,}", text):
         return None   # inline images, tokens

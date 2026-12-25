@@ -81,7 +81,7 @@ def _resolve(pieces: list[str], country: Optional[str]) -> Optional[dict[str, An
         found = _find(piece)
         code = piece.strip().upper()
         if not found:
-            found = _find(re.sub(r"\b[\w-]*\d[\w-]*\b", "", piece))       # its post code, house number
+            found = _find(re.sub(r"(?<![\w-])(?:(?!\d)[\w-])*\d[\w-]*", "", piece))       # its post code, house number
         here = next((p for p in found if p["kind"] == "country"), None)
         if here is None and len(pieces) > 1 and code in index["countries"] and piece.strip().isupper():
             here = index["countries"][code]

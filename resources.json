@@ -435,6 +435,11 @@
         "OSINT"
       ],
       "settings": {
+        "SCAN_PRIVATE_NETWORKS": {
+          "type": "checkbox",
+          "label": "Visit private network addresses",
+          "help": "Off: a looked-up domain that points or redirects to this computer or your network is not visited or port scanned (DNS Recon and Shared NS Lookup). On: for looking into your own network."
+        },
         "SECURITYTRAILS_API_KEY": {
           "type": "password",
           "label": "Security Trails API Key (Optional)"
