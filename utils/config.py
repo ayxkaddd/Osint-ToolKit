@@ -28,12 +28,21 @@ def _load() -> dict[str, Optional[str]]:
         return _cache
 
 
+def owner_only(path) -> None:
+    """Keys and sessions: not for other accounts on this computer (no effect on Windows)."""
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass        # not there, or not ours to change
+
+
 def load_env() -> None:
     """Export .env from the working directory to os.environ, once at startup.
 
     Only this file is read: load_dotenv() without a path searches upward from the
     calling module, so a copy of the app run elsewhere picked up this repo's .env.
     Code should read settings with get_setting, which also sees later changes."""
+    owner_only(ENV_PATH)
     load_dotenv(ENV_PATH)
 
 
@@ -72,6 +81,8 @@ def update_env(values: dict[str, Optional[str]]) -> None:
             out.append(f"{key}={value}")
 
     tmp = ENV_PATH.with_suffix(".tmp")
+    tmp.touch(mode=0o600)
+    owner_only(tmp)
     tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
     replace_file(tmp, ENV_PATH)
 
