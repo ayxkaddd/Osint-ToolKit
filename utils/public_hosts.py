@@ -1,6 +1,7 @@
 """Pages and pictures named in results are opened by the server: never one on this computer or
 its network ("http://192.168.0.1/", a name that resolves there), whoever wrote the link."""
 import asyncio
+import contextlib
 import ipaddress
 import socket
 from typing import Optional, Union
@@ -37,8 +38,8 @@ def _public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
-async def check_public(url: str) -> None:
-    """Raises NotPublic unless the address is http(s) on a public host."""
+async def check_public(url: str) -> list[str]:
+    """The host's addresses; raises NotPublic unless the URL is http(s) on a public host."""
     try:
         parts = urlsplit(url)
         host, port = parts.hostname, parts.port
@@ -52,15 +53,7 @@ async def check_public(url: str) -> None:
         raise NotPublic(f"{host} can't be found") from e
     if not found or not all(_public(info[4][0]) for info in found):
         raise NotPublic(f"{host} is on this computer or its network")
-
-
-async def _check_request(request: httpx.Request) -> None:
-    await check_public(str(request.url))
-
-
-def public_client(**options) -> httpx.AsyncClient:
-    """An httpx client that checks every request, redirects too."""
-    return httpx.AsyncClient(event_hooks={"request": [_check_request]}, follow_redirects=True, max_redirects=5, **options)
+    return [info[4][0] for info in found]
 
 
 class _PublicBackend(httpcore.AsyncNetworkBackend):
@@ -102,3 +95,89 @@ def public_transport() -> httpx.AsyncHTTPTransport:
     transport = httpx.AsyncHTTPTransport()
     transport._pool._network_backend = _PublicBackend()     # httpx has no option for this
     return transport
+
+
+async def _check_request(request: httpx.Request) -> None:
+    await check_public(str(request.url))
+
+
+def public_client(**options) -> httpx.AsyncClient:
+    """An httpx client that reaches public addresses only, redirects too."""
+    return httpx.AsyncClient(event_hooks={"request": [_check_request]}, follow_redirects=True, max_redirects=5,
+                             transport=public_transport(), **options)
+
+
+async def _public_stream(host: str, port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """A connection to the address that was checked."""
+    addresses = await check_public(f"http://{f'[{host}]' if ':' in host else host}:{port}/")
+    for i, address in enumerate(addresses):
+        try:
+            return await asyncio.open_connection(address, port)
+        except OSError:
+            if i == len(addresses) - 1:
+                raise
+    raise NotPublic(f"{host} can't be found")
+
+
+async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    with contextlib.suppress(OSError):
+        while data := await reader.read(65536):
+            writer.write(data)
+            await writer.drain()
+    writer.close()
+
+
+async def _relay(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    """One connection of public_proxy: a CONNECT tunnel, or one plain HTTP request."""
+    out = None
+    try:
+        head = await reader.readuntil(b"\r\n\r\n")
+        request, *headers = head[:-4].split(b"\r\n")
+        method, target, version = request.decode("latin-1").split(" ", 2)
+        if method == "CONNECT":
+            parts = urlsplit("//" + target)
+            source, out = await _public_stream(parts.hostname or "", parts.port or 443)
+            writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+        else:
+            parts = urlsplit(target)
+            source, out = await _public_stream(parts.hostname or "", parts.port or 80)
+            path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+            # closed after the answer: the next request may be for another host
+            kept = [h for h in headers if not h.lower().startswith((b"connection:", b"proxy-connection:", b"upgrade:"))]
+            out.write(b"\r\n".join([f"{method} {path} {version}".encode("latin-1"), *kept, b"Connection: close"])
+                      + b"\r\n\r\n")
+        upload = asyncio.create_task(_pipe(reader, out))
+        try:
+            await _pipe(source, writer)
+        finally:
+            upload.cancel()
+    except NotPublic:
+        writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    except (OSError, ValueError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        pass
+    finally:
+        if out:
+            out.close()
+        writer.close()
+
+
+@contextlib.asynccontextmanager
+async def public_proxy():
+    """A proxy on this computer that reaches public addresses only, for a browser (which
+    looks names up itself): yields its URL."""
+    connections: set[asyncio.Task] = set()
+
+    async def handle(reader, writer):
+        connections.add(asyncio.current_task())
+        with contextlib.suppress(asyncio.CancelledError):
+            await _relay(reader, writer)
+        connections.discard(asyncio.current_task())
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    try:
+        yield f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    finally:
+        server.close()
+        for task in list(connections):
+            task.cancel()
+        await server.wait_closed()

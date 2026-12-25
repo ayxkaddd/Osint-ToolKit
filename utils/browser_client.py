@@ -20,7 +20,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Optional
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from curl_cffi.const import CurlECode, CurlOpt
 from curl_cffi.curl import CURL_WRITEFUNC_ERROR
@@ -29,12 +29,14 @@ from curl_cffi.requests.exceptions import RequestException
 from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 
 from services.proxy_pool import pool
+from utils.public_hosts import NotPublic, check_public
 from utils.proxy_transport import (PROXY_CONNECT_TIMEOUT, PROXY_RETRIES, REPLAYABLE_METHODS,
                                    send_rotating)
 
 # The newest Chrome this curl_cffi version can imitate
 BROWSER = "chrome"
 MAX_REDIRECTS = 20  # as httpx
+REDIRECTS = (301, 302, 303, 307, 308)
 
 # Failures that happen before the request is sent: safe to resend a body elsewhere
 _CONNECT_CODES = {CurlECode.COULDNT_RESOLVE_PROXY, CurlECode.COULDNT_CONNECT,
@@ -122,7 +124,7 @@ async def resolve_host(host: str) -> Optional[str]:
         return None
 
 
-async def _pinned(url: str) -> Optional[tuple[str, str]]:
+async def _pinned(url: str, checked: Optional[list[str]] = None) -> Optional[tuple[str, str]]:
     """("host:port", "host:port:address") for curl's RESOLVE option, so curl doesn't ask DNS itself."""
     parts = urlsplit(url)
     host = parts.hostname
@@ -133,7 +135,11 @@ async def _pinned(url: str) -> Optional[tuple[str, str]]:
         return None  # already an address
     except ValueError:
         pass
-    address = await resolve_host(host)
+    if checked:     # IPv4 first; curl wants an IPv6 address in brackets
+        address = sorted(checked, key=lambda a: ":" in a)[0]
+        address = f"[{address}]" if ":" in address else address
+    else:
+        address = await resolve_host(host)
     if not address:
         return None
     port = parts.port or (443 if parts.scheme == "https" else 80)
@@ -181,7 +187,7 @@ class BrowserClient:
                  verify: bool = True, follow_redirects: bool = True, max_body: Optional[int] = None,
                  retries: int = PROXY_RETRIES, attempt_timeout: Optional[float] = None,
                  impersonate: str = BROWSER, sticky: bool = False, direct: bool = False,
-                 keep_cookies: bool = True, proxy: Optional[str] = None):
+                 keep_cookies: bool = True, proxy: Optional[str] = None, public_only: bool = False):
         """``sticky``: every request of this client goes through the same proxy (or
         direct), for checks in several steps - a token, then the question - that a
         site ties to one address. ``direct``: never through the proxy pool (requests
@@ -189,10 +195,14 @@ class BrowserClient:
         that asks thousands of sites one request each (username search) keeps none: the
         jar would be copied into every request, slower and slower. ``proxy`` pins
         an explicitly configured proxy even when the pool is off; failure never
-        falls back to a direct connection."""
+        falls back to a direct connection. ``public_only``: for addresses a looked-up
+        site chooses; every hop must be on a public address (RequestError otherwise),
+        and a direct request goes to the address that was checked."""
         if direct and proxy:
             raise ValueError("A direct client cannot use a fixed proxy")
         self._fixed_proxy = proxy
+        self._public_only = public_only
+        self._follow = follow_redirects
         self._timeout = timeout
         self._connect_timeout = connect_timeout
         self._max_body = max_body
@@ -204,7 +214,8 @@ class BrowserClient:
         self._sticky_chosen = False
         # max_clients is curl's own concurrency cap (default 10): keep it at the caller's width
         self._session = AsyncSession(impersonate=impersonate, max_clients=max_clients, verify=verify,
-                                     allow_redirects=follow_redirects, max_redirects=MAX_REDIRECTS,
+                                     # public_only follows them itself, checking each
+                                     allow_redirects=follow_redirects and not public_only, max_redirects=MAX_REDIRECTS,
                                      discard_cookies=not keep_cookies)
         # The addresses resolved here (see resolve_host) that this session's curl already has:
         # its requests share one DNS cache (one curl multi handle), so each host is handed over
@@ -235,9 +246,33 @@ class BrowserClient:
                       data: Any = None, content: Any = None) -> BrowserResponse:
         """Raises RequestTimeout or RequestError when there is no answer."""
         method = method.upper()
+        body = data if data is not None else content
+        if not self._public_only:
+            return await self._request(method, url, headers, json, body)
+        history: list = []
+        while True:
+            response = await self._request(method, url, headers, json, body)
+            target = response.headers.get("location") if response.status_code in REDIRECTS else None
+            if not (self._follow and target):
+                response.history = history
+                return response
+            if len(history) >= MAX_REDIRECTS:
+                raise RequestError("Too many redirects")
+            history.append(_Redirect(response.status_code))
+            url = urljoin(url, target)
+            if response.status_code == 303 or (response.status_code in (301, 302) and method == "POST"):
+                method, json, body = "GET", None, None
+
+    async def _request(self, method: str, url: str, headers: Optional[dict], json: Any, body: Any) -> BrowserResponse:
+        checked: Optional[list[str]] = None
+        if self._public_only:
+            try:
+                checked = await check_public(url)
+            except NotPublic as e:
+                raise RequestError(str(e)) from None
 
         async def send(proxy: Optional[str]) -> BrowserResponse:
-            return await self._send(method, url, headers, json, data if data is not None else content, proxy)
+            return await self._send(method, url, headers, json, body, proxy, checked)
 
         try:
             if self._fixed_proxy:
@@ -276,7 +311,7 @@ class BrowserClient:
         pool.report(url, ok=True, latency=time.monotonic() - start)
         return response
 
-    async def _send(self, method, url, headers, json, data, proxy) -> BrowserResponse:
+    async def _send(self, method, url, headers, json, data, proxy, checked=None) -> BrowserResponse:
         body = bytearray()
         cut = False
 
@@ -289,7 +324,7 @@ class BrowserClient:
             return len(chunk)
 
         connect = PROXY_CONNECT_TIMEOUT if proxy and not self._fixed_proxy else self._connect_timeout
-        pinned = None if proxy else await _pinned(url)  # through a proxy, the proxy resolves
+        pinned = None if proxy else await _pinned(url, checked)  # through a proxy, the proxy resolves
         if pinned and self._resolved.get(pinned[0]) != pinned[1]:
             self._resolved[pinned[0]] = pinned[1]
             self._session.curl_options = {CurlOpt.RESOLVE: [pinned[1]]}

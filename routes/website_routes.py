@@ -22,7 +22,7 @@ async def website_contacts(domain: str = Query(..., min_length=3, max_length=500
     found = norm_domain(urlsplit(text if "//" in text else f"https://{text}").hostname or "", typed=True)
     if not found:
         raise HTTPException(status_code=422, detail="Give a domain, such as shop-example.com")
-    async with BrowserClient(timeout=20, max_body=4 * 1024 * 1024) as client:
+    async with BrowserClient(timeout=20, max_body=4 * 1024 * 1024, public_only=True) as client:
         result = await site_contacts.lookup(found, client)
     if not result.get("pages"):
         raise HTTPException(status_code=502, detail="The site did not open: " + "; ".join(result["problems"][:3]))
@@ -38,7 +38,7 @@ async def payment_link(link: str = Query(..., min_length=8, max_length=3000)) ->
         raise HTTPException(status_code=422, detail="Not a payment link this can read: a Stripe checkout or payment "
                                                     "link, a SumUp payment page, revolut.me, a Lydia pot, a "
                                                     "monobank jar, or a Shop Pay or Shopify checkout")
-    async with BrowserClient(timeout=20) as client:
+    async with BrowserClient(timeout=20, public_only=True) as client:
         try:
             return await payment_links.lookup(found, client)
         except payment_links.PaymentLinkError as e:

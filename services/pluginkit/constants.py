@@ -21,6 +21,9 @@ RESOURCES_PATH = Path("resources.json")
 
 BUNDLED = {"github_user", "crtsh", "gravatar", "hunter_io"}   # shipped with the toolkit
 
+# The toolkit's own login: no plugin may name these, reviewed or not
+LOGIN_KEYS = frozenset({"JWT_SECRET", "ROOT_EMAIL", "ROOT_PASSWORD", "SESSION_EPOCH"})
+
 ICON_FILES = ("icon.png", "icon.svg", "icon.webp", "icon.jpg")
 
 USER_AGENT = "Mozilla/5.0 (compatible; OSINT-Toolkit plugin)"

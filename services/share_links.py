@@ -105,7 +105,7 @@ class _Ask:
     async def location(self, url: str, what: str, headers: Optional[dict] = None) -> Optional[str]:
         """Where ``url`` sends a visitor, or None when it doesn't redirect."""
         if self._hops is None:
-            self._hops = self._own = BrowserClient(timeout=15, follow_redirects=False)
+            self._hops = self._own = BrowserClient(timeout=15, follow_redirects=False, public_only=True)
         try:
             response = await self._hops.get(url, headers=headers)
         except RequestError as e:
@@ -1531,7 +1531,7 @@ async def lookup_many(links: list[str], client, hops=None) -> list[dict[str, Any
 
 async def _cli(args: list[str]) -> None:
     if args[:1] == ["check"] and len(args) > 1:
-        async with BrowserClient(timeout=20) as client:
+        async with BrowserClient(timeout=20, public_only=True) as client:
             for row in await lookup_many(args[1:], client):
                 print(json.dumps(row, ensure_ascii=False, indent=1))
     else:

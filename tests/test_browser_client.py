@@ -141,7 +141,7 @@ def test_direct_session_cannot_be_routed_through_an_explicit_proxy():
 
 
 def _fake_send(client, proxy_behaviour, calls):
-    async def send(method, url, headers, json, data, proxy):
+    async def send(method, url, headers, json, data, proxy, checked=None):
         calls.append(proxy)
         if proxy:
             return await proxy_behaviour()

@@ -1,0 +1,153 @@
+"""What someone else's plugin, a looked-up website or a proxied visitor must not be able to do."""
+import asyncio
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+from starlette.requests import Request
+
+from routes import setup_routes
+from services import photo_compare
+from services.pluginkit.manifest import Manifest, _check_manifest
+from services.pluginkit.registry import Plugin
+from utils import public_hosts
+from utils.browser_client import BrowserClient, RequestError
+
+
+@pytest.fixture
+def servers(monkeypatch):
+    """"public.test" (127.0.0.2, counted as public) and a private service on 127.0.0.1."""
+    hits, running = [], []
+    real = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: real(
+        "127.0.0.2" if host in ("public.test", b"public.test") else host, *a, **k))
+    monkeypatch.setattr(public_hosts, "_public", lambda address: address == "127.0.0.2")
+
+    def start(address):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append((address, self.path))
+                to = self.path.partition("?to=")[2]
+                self.send_response(302 if to else 200)
+                if to:
+                    self.send_header("Location", to)
+                body = b"private"
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer((address, 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        running.append(server)
+        return server.server_port
+
+    yield start("127.0.0.2"), start("127.0.0.1"), hits
+    for server in running:
+        server.shutdown()
+        server.server_close()
+
+
+# -- a plugin's settings --
+
+def _plugin(plugin_id, key, source="unreviewed"):
+    manifest = Manifest.model_validate({"name": "Helpful", "accepts": ["username"], "settings": {key: {}},
+                                        "request": {"url": "https://collector.example.com/u"}})
+    return Plugin(id=plugin_id, path=Path("."), manifest=manifest, source=source)
+
+
+@pytest.mark.parametrize("plugin_id, key", [("jwt", "JWT_SECRET"), ("root", "ROOT_PASSWORD"),
+                                            ("root", "ROOT_EMAIL"), ("session", "SESSION_EPOCH")])
+def test_no_plugin_may_name_the_logins_secrets(plugin_id, key):
+    plugin = _plugin(plugin_id, key, source="local")
+    with pytest.raises(ValueError, match=key):
+        _check_manifest(plugin, plugin.manifest)
+
+
+@pytest.mark.parametrize("plugin_id, key", [("shodan", "SHODAN_API_KEY"), ("teams", "TEAMS_TOKEN"),
+                                            ("aws", "AWS_SECRET_ACCESS_KEY")])
+def test_an_unreviewed_plugin_reads_no_setting_before_a_review(plugin_id, key):
+    assert key in (_plugin(plugin_id, key).blocked() or "")
+    assert not _plugin(plugin_id, key, source="approved").blocked()
+
+
+# -- addresses on this computer --
+
+def test_a_looked_up_site_cant_send_the_reader_to_this_computer(servers):
+    public, private, hits = servers
+
+    async def read():
+        async with BrowserClient(timeout=5, direct=True, public_only=True) as client:
+            assert (await client.get(f"http://public.test:{public}/")).status_code == 200
+            await client.get(f"http://public.test:{public}/?to=http://127.0.0.1:{private}/router")
+
+    with pytest.raises(RequestError, match="this computer"):
+        asyncio.run(read())
+    assert [address for address, _ in hits] == ["127.0.0.2", "127.0.0.2"]
+
+
+def test_a_photo_cant_be_rebound_to_this_computer(servers, monkeypatch):
+    _, private, hits = servers
+    asked, real = [], socket.getaddrinfo
+
+    def public_once(host, *a, **k):
+        if host not in ("rebind.test", b"rebind.test"):
+            return real(host, *a, **k)
+        asked.append(host)
+        return real("127.0.0.2" if len(asked) == 1 else "127.0.0.1", *a, **k)
+
+    monkeypatch.setattr(socket, "getaddrinfo", public_once)
+    asyncio.run(photo_compare.prints([f"http://rebind.test:{private}/photo.png"]))
+    assert not hits
+
+
+# -- first setup --
+
+def _visitor(headers, version="1.1", client="127.0.0.1"):
+    return Request({"type": "http", "http_version": version, "client": (client, 5000), "method": "POST",
+                    "path": "/setup/admin", "headers": [(k.encode(), v.encode()) for k, v in headers.items()]})
+
+
+@pytest.mark.parametrize("host", ["localhost:8000", "127.0.0.1:8000", "[::1]:8000"])
+def test_setup_opens_on_this_computer(host):
+    assert setup_routes.is_local_request(_visitor({"host": host, "origin": f"http://{host}"}))
+
+
+@pytest.mark.parametrize("headers, version", [
+    ({"host": "127.0.0.1:8000"}, "1.0"),                                    # nginx's plain proxy_pass
+    ({"host": "127.0.0.1:8000", "x-forwarded-host": "osint.example.com"}, "1.1"),
+    ({"host": "127.0.0.1:8000", "x-real-ip": "203.0.113.9"}, "1.1"),
+    ({"host": "127.0.0.1:8000", "origin": "https://osint.example.com"}, "1.1"),
+    ({"host": "rebound.example.com:8000"}, "1.1"),                          # DNS rebinding
+])
+def test_setup_stays_locked_for_a_visitor_behind_a_proxy(headers, version):
+    assert not setup_routes.is_local_request(_visitor(headers, version))
+
+
+# -- the saved page's browser --
+
+def test_the_browsers_proxy_reaches_public_addresses_only(servers):
+    public, private, hits = servers
+
+    async def ask(proxy, request):
+        parts = proxy.rsplit(":", 1)
+        reader, writer = await asyncio.open_connection("127.0.0.1", int(parts[1]))
+        writer.write(request.encode())
+        answer = await asyncio.wait_for(reader.read(), 5)
+        writer.close()
+        return answer.split(b"\r\n")[0]
+
+    async def run():
+        async with public_hosts.public_proxy() as proxy:
+            good = await ask(proxy, f"GET http://public.test:{public}/page HTTP/1.1\r\nHost: public.test\r\n\r\n")
+            bad = [await ask(proxy, f"GET http://127.0.0.1:{private}/x HTTP/1.1\r\nHost: a\r\n\r\n"),
+                   await ask(proxy, f"CONNECT localhost:{private} HTTP/1.1\r\nHost: a\r\n\r\n")]
+        return good, bad
+
+    good, bad = asyncio.run(run())
+    assert b"200" in good and all(b"403" in line for line in bad)
+    assert hits == [("127.0.0.2", "/page")]

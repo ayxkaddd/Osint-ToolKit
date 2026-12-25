@@ -25,7 +25,7 @@ def fresh(app, tmp_path, monkeypatch):
     monkeypatch.setattr(setup_routes, "CONFIG_PATH", tmp_path / ".env")
     monkeypatch.setattr(setup_routes, "SETUP_COMPLETE_FLAG", tmp_path / ".setup_complete")
     monkeypatch.setattr(setup_routes, "gitfive_settings", dict)
-    return TestClient(app, client=("127.0.0.1", 5000), follow_redirects=False)
+    return TestClient(app, base_url="http://localhost", client=("127.0.0.1", 5000), follow_redirects=False)
 
 
 def test_one_form_and_you_are_in(fresh, tmp_path):

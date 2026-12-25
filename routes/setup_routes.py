@@ -5,6 +5,7 @@ import logging
 import secrets
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 import bcrypt
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -40,12 +41,33 @@ def setup_link_message() -> str:
             f"another computer open /setup?token={SETUP_TOKEN} on this server's address.")
 
 
-def is_local_request(request: Request) -> bool:
-    host = request.client.host if request.client else ""
+def _loopback_name(host: Optional[str]) -> bool:
+    if host in ("localhost", "0.0.0.0"):
+        return True
     try:
-        return ipaddress.ip_address(host).is_loopback
+        return ipaddress.ip_address(host or "").is_loopback
     except ValueError:
         return False
+
+
+# Headers a reverse proxy adds for the visitor it passes on
+PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "via")
+
+
+def is_local_request(request: Request) -> bool:
+    """A browser on this computer. A reverse proxy here connects from this computer too,
+    so it is told apart by what it sends: its headers, nginx's default HTTP/1.0, or a
+    name other than this computer's (which also covers DNS rebinding)."""
+    if not _loopback_name(request.client.host if request.client else ""):
+        return False
+    if request.scope.get("http_version") == "1.0" or any(h in request.headers for h in PROXY_HEADERS):
+        return False
+    try:
+        names = [urlsplit("//" + request.headers.get("host", "")).hostname]
+        names += [urlsplit(request.headers[h]).hostname for h in ("origin",) if h in request.headers]
+    except ValueError:
+        return False
+    return all(_loopback_name(name) for name in names)
 
 
 def valid_setup_token(token: Optional[str]) -> bool:

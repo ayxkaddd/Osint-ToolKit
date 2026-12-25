@@ -124,8 +124,10 @@ class Plugin:
             reasons.append("runs Python code")
         if self.has_renderer:
             reasons.append("adds JavaScript to the pages")
-        if self.foreign_keys():
-            reasons.append(f"reads other modules' settings ({', '.join(self.foreign_keys())})")
+        # A name says nothing about whose a setting is (a folder "shodan" would "own"
+        # SHODAN_API_KEY), so reading any needs a review
+        if self.manifest and self.manifest.settings:
+            reasons.append(f"reads settings from your .env ({', '.join(sorted(self.manifest.settings))})")
         private = [h for h in self.hosts() if _is_private_host(h)]
         if private:
             reasons.append(f"connects to a local network address ({', '.join(private)})")
