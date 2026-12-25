@@ -87,10 +87,24 @@ export const adding = {
             } else if (e.target.closest('[data-add-details]')) {
                 const reading = this.addReadings?.[this.addPick];
                 const at = this.addAt;
+                const from = this.addFrom;
                 const text = input.value.trim();
                 this.closeAdd();
-                this.nodeDialog({ at, type: reading?.type, label: reading?.value || text });
+                this.nodeDialog({ at, from, type: reading?.type, label: reading?.value || text });
             }
+        });
+        // a picture or another file pasted into the box
+        input.addEventListener('paste', (e) => {
+            const files = [...(e.clipboardData?.files || [])];
+            if (!files.length) return;
+            e.preventDefault();
+            const { addAt, addFrom } = this;
+            this.closeAdd();
+            this.addFiles(
+                files.map((f, i) => this.named(f, i, files.length)),
+                addAt,
+                addFrom
+            );
         });
         // where the pointer is over the graph: what is added goes there
         this.canvas.addEventListener('pointermove', (e) => (this.pointer = { x: e.clientX, y: e.clientY }));
@@ -110,9 +124,16 @@ export const adding = {
         return this.pointer ? this.placeOf(this.pointer.x, this.pointer.y) : this.modelCenter();
     },
 
-    openAdd({ at = this.pointerPlace(), text = '' } = {}) {
+    // The box to the right of ``node``: what is added there is its next step
+    openStep(node) {
+        const p = node.position();
+        this.openAdd({ at: { x: p.x + node.width() / 2 + 40, y: p.y }, from: node.id() });
+    },
+
+    openAdd({ at = this.pointerPlace(), text = '', from = null } = {}) {
         this.hideTooltip();
         this.addAt = at;
+        this.addFrom = from;
         this.addReadings = [];
         this.addPick = 0;
         this.addPicked = false;
@@ -231,13 +252,19 @@ export const adding = {
         const reading = this.addReadings[this.addPick];
         if (!reading) return;
         const at = this.addAt;
+        const from = this.addFrom;
         this.closeAdd();
-        if (reading.there) return void this.revealNode(reading.there);
-        this.putTyped(reading, at);
+        if (reading.there) {
+            // in the case already: a link to it from where the box was opened
+            if (from && from !== reading.there && this.cy.getElementById(reading.there).length)
+                this.addLink({ id: newId('l:'), source: from, target: reading.there, label: '' });
+            return void this.revealNode(reading.there);
+        }
+        this.putTyped(reading, at, from);
     },
 
     // One node of the analyst's own, where the box was, selected (Enter then looks it up)
-    putTyped({ type, value }, at) {
+    putTyped({ type, value }, at, from = null) {
         const letters = [...value];
         const long = letters.length > LABEL_MAX;
         const node = {
@@ -247,6 +274,7 @@ export const adding = {
             note: long ? value.slice(0, 5000) : '',
             ...(type === 'url' && /^https?:\/\/\S+$/i.test(value) && value.length <= 2000 ? { url: value } : {}),
         };
+        if (from) return void this.addStep(node, from);
         this.addManualNode(node, this.snapToGrid(this.freeSpot(at)));
         this.cy.$(':selected').unselect();
         this.cy.getElementById(node.id).select();
@@ -292,23 +320,23 @@ export const adding = {
             if (!files.length && !text) return;
             e.preventDefault();
             if (!files.length) return this.openAdd({ text });
-            const stamp = new Date().toLocaleString().replace(/[/:]/g, '-');
             this.addFiles(
-                files.map((f, i) =>
-                    f.name && f.name !== 'image.png'
-                        ? f
-                        : new File([f], `Screenshot ${stamp}${files.length > 1 ? ` (${i + 1})` : ''}.png`, {
-                              type: f.type,
-                          })
-                ),
+                files.map((f, i) => this.named(f, i, files.length)),
                 this.pointerPlace()
             );
         });
     },
 
+    // A pasted screenshot has no name of its own
+    named(file, i, count) {
+        if (file.name && file.name !== 'image.png') return file;
+        const stamp = new Date().toLocaleString().replace(/[/:]/g, '-');
+        return new File([file], `Screenshot ${stamp}${count > 1 ? ` (${i + 1})` : ''}.png`, { type: file.type });
+    },
+
     // Each file is kept in the case as it is, a result of its own, and drawn where it was
     // dropped; the identifiers in a text file are read. Not undone with Ctrl+Z (its menu deletes it).
-    async addFiles(files, at) {
+    async addFiles(files, at, from = null) {
         const say = (text, kind) => window.showTemporaryNotification?.(text, kind);
         if (files.length > FILES_MAX) return void say(`At most ${FILES_MAX} files at once`, 'error');
         const problems = [];
@@ -324,7 +352,7 @@ export const adding = {
             }
         }
         this.modeBar.classList.add('hidden');
-        if (added.length) await this.drawFiles(added, at);
+        if (added.length) await this.drawFiles(added, at, from);
         if (problems.length) say(`Not added: ${problems.join('; ')}`, 'error');
         else say(added.length > 1 ? `${added.length} files added to the investigation` : 'Added to the investigation');
     },
@@ -350,17 +378,19 @@ export const adding = {
         return `c:document:${saved.result_id}::0`; // its record's card (cards.py)
     },
 
-    async drawFiles(added, at) {
-        // their places first: the graph then draws them there, side by side
+    async drawFiles(added, at, from = null) {
+        // their places first: the graph then draws them there, side by side (next steps from
+        // a node take their places in the tree)
         const spots = [];
         for (const { picture } of added) spots.push(this.freeSpot(at, { w: 288, h: picture ? 240 : 80 }, spots));
-        this.state.change((s) => {
-            s.pinned = s.pinned ?? Object.keys(s.positions);
-            added.forEach(({ id }, i) => {
-                s.positions[id] = [Math.round(spots[i].x), Math.round(spots[i].y)];
-                s.pinned.push(id);
+        if (!from)
+            this.state.change((s) => {
+                s.pinned = s.pinned ?? Object.keys(s.positions);
+                added.forEach(({ id }, i) => {
+                    s.positions[id] = [Math.round(spots[i].x), Math.round(spots[i].y)];
+                    s.pinned.push(id);
+                });
             });
-        });
         // an update that began before they were saved doesn't have them
         while (this.merging) await new Promise((done) => setTimeout(done, 50));
         await this.mergeFresh();
@@ -370,6 +400,7 @@ export const adding = {
         );
         const nodes = this.cy.nodes().filter((n) => added.some((a) => a.id === n.id()));
         if (!nodes.length) return;
+        if (from) nodes.forEach((n) => this.addLink({ id: newId('l:'), source: from, target: n.id(), label: '' }));
         this.cy.$(':selected').unselect();
         nodes.select();
     },

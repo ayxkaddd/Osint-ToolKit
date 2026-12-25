@@ -89,6 +89,7 @@ export function countOf(count, label, plural = false) {
 // is the middle of its line
 // ---------------------------------------------------------------------------
 export function iconOf(d) {
+    if (d.kind === 'case') return 'folder-open';
     if (d.kind === 'card') return CARD_KINDS[d.card]?.icon || 'file-lines';
     if (d.kind === 'fact') return FACT_KINDS[d.fact]?.icon || 'link';
     if (d.kind === 'manual') return MANUAL_TYPES[d.type]?.icon || TYPE_ICONS[d.type] || 'circle';
@@ -167,7 +168,7 @@ export function tileOf(d) {
     const face = d.picture && !['group', 'lookup', 'pending', 'fact'].includes(d.kind);
     // a picture that is the thing itself (added by hand) is as wide as the card
     const large = face && (d.kind === 'manual' ? d.type === 'image' : d.card === 'document');
-    const photo = !face || large ? 0 : card ? 80 : 40;
+    const photo = !face || large ? 0 : card || d.kind === 'case' ? 80 : 40;
     const thumbs = d.kind === 'group' ? (d.pictures || []).slice(0, 3) : [];
     const size = card || d.kind === 'group' ? 14 : 13;
     // as wide as it needs, up to a card's width

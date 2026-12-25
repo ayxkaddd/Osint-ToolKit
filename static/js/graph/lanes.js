@@ -1,22 +1,24 @@
-// What the tree layout draws besides nodes (layout.js ``decor``): under the graph, the dots, the
-// lanes' headings ("Accounts · 12"), the frames of grids with the one link to each, and the
-// frames of clusters with what links their trees; over it, the nodes' cards (tiles.js) and,
-// zoomed far out, a summary of each tree ("jdoe · 34 accounts · 6 breaches"), when the nodes are too small to read.
+// What the tree layout draws besides nodes (layout.js ``decor``): under the graph, the dots and
+// the case's card with its links to the starting points; over it, the nodes' cards (tiles.js)
+// and, zoomed far out, a summary of each tree ("jdoe · 34 accounts · 6 breaches"), when the nodes are too small to read.
 // Methods of GraphView (view.js).
 import { GRID } from './layout.js';
 import { CARD_KINDS } from './style.js';
-import { FONT } from './tiles.js';
+import { drawTile, FONT } from './tiles.js';
 
 // Under this zoom the trees are summed up
 const SUMMARY_ZOOM = 0.2;
-const LANE_NAMES = {
-    sections: 'Results by section',
-    identifiers: 'Identifiers',
-    facts: 'Shared facts',
-    lookups: 'Lookups',
-    nothing: 'Looked up, nothing found yet',
-};
 const LINE = '#4b4f68';
+
+// The triangle at the end of a link: [tip, one corner, the other]
+export function arrowHead(from, to, size = 7) {
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const corner = (turn) => ({
+        x: to.x - size * Math.cos(angle + turn),
+        y: to.y - size * Math.sin(angle + turn),
+    });
+    return [to, corner(0.45), corner(-0.45)];
+}
 
 export const laning = {
     buildLanes() {
@@ -96,125 +98,48 @@ export const laning = {
         }
     },
 
-    // The lanes, grids, buses and clusters of ``decor`` on ``under`` (the screen's, or an
-    // exported picture's)
+    // The case's card left of several starting points, and its link to each, on ``under`` (the
+    // screen's, or an exported picture's)
     drawDecor(under, { decor, zoom, pan, view }) {
+        const at = decor.case;
+        if (!at || !this.caseTile) return;
         const sx = (x) => x * zoom + pan.x;
         const sy = (y) => y * zoom + pan.y;
-        const far = zoom < SUMMARY_ZOOM;
-        const seen = (b) => b.x2 >= view.x1 && b.x1 <= view.x2 && b.y2 >= view.y1 && b.y1 <= view.y2;
-        const round = (ctx, x1, y1, x2, y2, r) => {
-            ctx.beginPath();
-            ctx.roundRect(sx(x1), sy(y1), (x2 - x1) * zoom, (y2 - y1) * zoom, r * zoom);
-        };
-
-        // clusters: a dashed frame, and what links the trees in it
-        for (const c of decor.clusters) {
-            if (!seen(c)) continue;
-            round(under, c.x1, c.y1, c.x2, c.y2, 18);
-            under.fillStyle = 'rgba(154, 157, 178, 0.03)';
-            under.fill();
-            under.setLineDash([8 * zoom, 6 * zoom]);
-            under.strokeStyle = c.weak ? 'rgba(251, 191, 36, 0.35)' : LINE;
-            under.lineWidth = Math.max(1, 1.5 * zoom);
-            under.stroke();
-            under.setLineDash([]);
-            if (!far && c.links.length) {
-                under.font = `${Math.max(9, 11 * zoom)}px ${FONT}`;
-                under.fillStyle = c.weak ? 'rgba(251, 191, 36, 0.9)' : '#9a9db2';
-                under.textBaseline = 'middle';
-                under.fillText(
-                    `${c.weak ? 'Only a weak link: ' : 'Linked by '}${c.links.join(', ')}`,
-                    sx(c.x1 + 14),
-                    sy(c.y1 + 18)
-                );
-            }
-        }
-
-        // grids: a soft frame, and one link from the parent to it
-        for (const g of decor.grids) {
-            if (!seen({ ...g, x1: g.x1 - 400 })) continue;
-            round(under, g.x1, g.y1, g.x2, g.y2, 12);
-            under.fillStyle = 'rgba(20, 21, 31, 0.35)';
-            under.fill();
-            under.strokeStyle = '#24283b';
-            under.lineWidth = Math.max(1, zoom);
-            under.stroke();
-            if (!g.from) continue;
-            const from = this.cy.getElementById(g.from);
-            if (!from.length || from.is('.is-hidden, .filtered, .unfocused')) continue;
-            const p = from.position();
-            const start = { x: p.x + from.width() / 2, y: p.y };
-            // straight to the frame's edge, level with the node where it reaches that far
-            const row = Math.min(Math.max(p.y, g.y1 + 20), Math.max(g.y1 + 20, g.y2 - 20));
-            under.beginPath();
-            under.moveTo(sx(start.x), sy(start.y));
-            under.lineTo(sx(g.x1), sy(row));
-            under.strokeStyle = LINE;
-            under.lineWidth = Math.max(0.8, 1.2 * zoom);
-            under.stroke();
-        }
-
-        // branches in columns: the parent's line, along their tops, down each column, into each
-        const line = (points) => {
-            under.beginPath();
-            points.forEach(([x, y], i) => (i ? under.lineTo(sx(x), sy(y)) : under.moveTo(sx(x), sy(y))));
-            under.stroke();
-        };
-        under.strokeStyle = LINE;
+        under.strokeStyle = under.fillStyle = LINE;
         under.lineWidth = Math.max(0.8, 1.2 * zoom);
-        for (const bus of decor.buses || []) {
-            const end = bus.columns[bus.columns.length - 1];
-            const bottom = Math.max(...bus.columns.map((c) => c.ticks[c.ticks.length - 1]?.y ?? bus.y));
-            if (!end || !seen({ x1: bus.columns[0].x - 400, x2: end.x + 400, y1: bus.y - 400, y2: bottom })) continue;
-            const from = this.cy.getElementById(bus.from);
-            if (!from.length || from.is('.is-hidden, .filtered, .unfocused') || !bus.columns.length) continue;
-            const p = from.position();
-            const first = bus.columns[0];
-            const last = bus.columns[bus.columns.length - 1];
-            line([
-                [p.x + from.width() / 2, p.y],
-                [first.x, p.y],
-                [first.x, bus.y],
-            ]);
-            line([
-                [first.x, bus.y],
-                [last.x, bus.y],
-            ]);
-            for (const col of bus.columns) {
-                if (!col.ticks.length) continue;
-                line([
-                    [col.x, bus.y],
-                    [col.x, col.ticks[col.ticks.length - 1].y],
-                ]);
-                for (const t of col.ticks) {
-                    const n = t.node ? this.cy.getElementById(t.node) : null;
-                    const end = n?.length ? n.position('x') - n.width() / 2 : t.x;
-                    line([
-                        [col.x, t.y],
-                        [end, t.y],
-                    ]);
-                }
-            }
+        for (const [from, to] of this.caseLinks(at)) {
+            const low = Math.max(from.y, to.y);
+            const high = Math.min(from.y, to.y);
+            if (to.x < view.x1 || from.x > view.x2 || low < view.y1 || high > view.y2) continue;
+            under.beginPath();
+            under.moveTo(sx(from.x), sy(from.y));
+            under.lineTo(sx(to.x), sy(to.y));
+            under.stroke();
+            const [tip, a, b] = arrowHead(from, to);
+            under.beginPath();
+            under.moveTo(sx(tip.x), sy(tip.y));
+            under.lineTo(sx(a.x), sy(a.y));
+            under.lineTo(sx(b.x), sy(b.y));
+            under.fill();
         }
-
-        // lanes: their headings
-        if (!far) {
-            const size = 12 * zoom;
-            if (size >= 6) {
-                under.font = `${size}px ${FONT}`;
-                under.textBaseline = 'middle';
-                for (const l of decor.lanes) {
-                    if (!seen({ x1: l.x, x2: l.x + 300, y1: l.y - 10, y2: l.y + 10 })) continue;
-                    const kind = CARD_KINDS[l.lane];
-                    under.fillStyle = '#9a9db2';
-                    under.fillText(`${kind?.plural || LANE_NAMES[l.lane] || l.lane} · ${l.count}`, sx(l.x), sy(l.y));
-                }
-            }
-        }
+        if (at.x2 < view.x1 || at.x1 > view.x2 || at.y2 < view.y1 || at.y1 > view.y2) return;
+        under.save();
+        under.translate(sx(at.x1), sy(at.y1));
+        under.scale(zoom, zoom);
+        drawTile(under, this.caseTile, { zoom });
+        under.restore();
     },
 
-    // "jdoe@mail.com and 2 more · 34 accounts · 6 breaches (2 passwords) · 12 identifiers · 5 to look up"
+    // From the case's card to each starting point on screen: [[from, to]]
+    caseLinks(at) {
+        const from = { x: at.x2, y: (at.y1 + at.y2) / 2 };
+        return at.roots
+            .map((id) => this.cy.getElementById(id))
+            .filter((n) => n.length && !n.is('.is-hidden, .filtered, .unfocused'))
+            .map((n) => [from, { x: n.position('x') - n.width() / 2, y: n.position('y') }]);
+    },
+
+    // "jdoe@mail.com · 34 accounts · 6 breaches (2 passwords) · 12 identifiers · 5 to look up"
     drawSummary(ctx, unit, { sx, sy, zoom }) {
         const kinds = new Map();
         let identifiers = 0;
@@ -237,16 +162,14 @@ export const laning = {
             const d = this.cy.getElementById(id).data() || {};
             return String(d.display || d.value || d.title || (d.label || '').split('\n')[0] || id);
         };
-        const title = unit.loose
-            ? `${unit.loose} looked up, nothing found yet`
-            : `${name(unit.roots[0])}${unit.roots.length > 1 ? ` and ${unit.roots.length - 1} more` : ''}`;
+        const title = name(unit.roots[0]);
         const parts = [...kinds.entries()]
             .sort((a, b) => b[1] - a[1])
             .map(([kind, n]) => {
                 const word = (CARD_KINDS[kind]?.plural || kind).toLowerCase();
                 return `${n} ${n === 1 ? (CARD_KINDS[kind]?.label || kind).toLowerCase() : word}${kind === 'breach' && passwords ? ` (${passwords} with a password)` : ''}`;
             });
-        if (identifiers && !unit.loose) parts.push(`${identifiers} identifier${identifiers === 1 ? '' : 's'}`);
+        if (identifiers) parts.push(`${identifiers} identifier${identifiers === 1 ? '' : 's'}`);
         if (leads) parts.push(`${leads} to look up`);
 
         const x = sx(unit.x1);

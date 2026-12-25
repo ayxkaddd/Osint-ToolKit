@@ -167,7 +167,9 @@ export function stylesheet() {
                 // the tree: from a card's right edge to the next one's left, in the gap between them
                 'source-endpoint': '50% 0%',
                 'target-endpoint': '-50% 0%',
-                'target-arrow-shape': 'none',
+                'target-arrow-shape': 'triangle',
+                'target-arrow-color': LINE,
+                'arrow-scale': 0.8,
                 'overlay-opacity': 0,
             },
         },
@@ -180,12 +182,16 @@ export function stylesheet() {
         // how much a link says about two records being one person's: thicker and lighter, or faint
         ...Object.entries(LEVEL_LINES).map(([level, [color, width]]) => ({
             selector: `edge[level = "${level}"]`,
-            style: { width, 'line-color': color },
+            style: { width, 'line-color': color, 'target-arrow-color': color },
         })),
-        // a link into a grid: the grid's frame has one link for all (lanes.js); shown on hover
-        { selector: 'edge.in-grid', style: { 'line-opacity': 0 } },
+        // not the tree's (a later record that mentions an earlier value): shown with its ends
+        { selector: 'edge.aside', style: { opacity: 0 } },
         // the links of the node under the pointer, with what they say ("in breach")
-        { selector: 'edge.lit', style: { 'line-color': LIT, 'line-opacity': 1, width: 1.8 } },
+        {
+            selector: 'edge.lit',
+            style: { 'line-color': LIT, 'target-arrow-color': LIT, 'line-opacity': 1, width: 1.8 },
+        },
+        { selector: 'edge.aside.lit, edge.aside.picked', style: { opacity: 1 } },
         {
             selector: 'edge.lit[label], edge[kind = "manual"]',
             style: {
@@ -222,7 +228,12 @@ export function stylesheet() {
         // on the way to what a filter shows, without matching it
         { selector: 'node.filter-dim', style: { opacity: 0.4 } },
         // a path between two nodes
-        { selector: 'edge.on-path', style: { 'line-color': LILAC, 'line-opacity': 1, width: 2.5 } },
+        {
+            selector: 'edge.on-path',
+            style: { 'line-color': LILAC, 'target-arrow-color': LILAC, 'line-opacity': 1, width: 2.5 },
+        },
         { selector: '.path-dim', style: { opacity: 0.15 } },
+        { selector: 'edge.aside.search-dim, edge.aside.time-dim, edge.aside.path-dim', style: { opacity: 0 } },
+        { selector: 'edge.aside.on-path', style: { opacity: 1 } },
     ];
 }

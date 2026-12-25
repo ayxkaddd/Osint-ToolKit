@@ -337,6 +337,7 @@ export const pivoting = {
         try {
             const graph = await this.api('graph');
             this.statsData = graph.stats;
+            this.setCase(graph.case);
             // a finished lookup settles its identifier's lead: the list of leads is asked again
             this.leadsData = null;
             // folded by the analyst, or closed by the server's budget: what is new waits in it

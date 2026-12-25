@@ -1,11 +1,11 @@
-// Tree layout: left to right, like osintframework.com. What was looked up on the left,
-// the cards found for it (accounts, breaches...) one column right, what each card holds
-// beyond it, each as tall as its card (tiles.js). Cytoscape only moves nodes.
+// Tree layout: the investigation left to right. What was looked up first on the left, the
+// cards found for it (accounts, breaches...) one column right, what each card holds beyond
+// it, each as tall as its card (tiles.js). Cytoscape only moves nodes.
 //
 // The graph isn't a tree (an identifier can be in two records), so each node hangs under
 // its home (the server's ``home``), or else the first node that reaches it from the roots;
-// its other links are "cross" links, drawn dashed. Links the analyst drew only place
-// their own nodes.
+// its other links are "cross" links, drawn dashed. A link the analyst drew makes what
+// nothing found (a starting point, a node of their own) a child of where it comes from.
 
 import { OFF } from './style.js';
 
@@ -38,8 +38,12 @@ const byOrder = (a, b) => {
     return x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0;
 };
 
-// A link the tree follows: found, searched, follow-ups; a drawn link only to a drawn node
-const treeEdge = (edge) => edge.data('kind') !== 'manual' || edge.target().data('kind') === 'manual';
+// A link the tree follows: found, searched, follow-ups; a drawn link only into a node of the
+// analyst's own or a starting point, which nothing else moves
+const treeEdge = (edge) =>
+    edge.data('kind') === 'manual'
+        ? edge.target().data('kind') === 'manual' || !!edge.target().data('root')
+        : !edge.target().data('root');
 
 // Which node each of ``nodes`` hangs under, taking only links between them. An identifier
 // found by several lookups hangs under its home (the lookup that found it first, or a
@@ -115,11 +119,12 @@ export function spanningTree(nodes) {
             .filter(treeEdge)
             .sources()
             .some((src) => inside.has(src.id()));
-    const roots = nodes.filter((n) => n.data('root') || !hasParent(n)).sort(byOrder);
+    const roots = nodes.filter((n) => !hasParent(n)).sort(byOrder);
     walk(roots.toArray());
     const topLevel = roots.toArray().filter((n) => !parentOf.has(n.id()));
-    // whatever is left (loops with no way in) starts its own tree
-    for (const node of nodes.sort(byOrder).toArray()) {
+    // whatever is left (loops with no way in) starts its own tree, a starting point first
+    const left = nodes.sort(byOrder).toArray();
+    for (const node of [...left.filter((n) => n.data('root')), ...left]) {
         if (!seen.has(node.id())) {
             topLevel.push(node);
             walk([node]);
@@ -129,39 +134,22 @@ export function spanningTree(nodes) {
 }
 
 // ---------------------------------------------------------------------------
-// The tree, laid out to fill the screen, not one tall column:
-// - a node's children go in the column to its right, the first level with it; many
-//   children with nothing under them (accounts, breach records) fill a grid, row by row,
-//   so a new one takes the next free cell and nothing else moves;
-// - a branch goes as high as the outline of the ones above it lets it, so what hangs under one
-//   child leaves no hole under it; the gap a parent's links are in stays free;
-// - the children are in lanes by kind (accounts, breaches, identifiers...), each with a
-//   heading when there are several;
-// - separate trees that something links (a password, an identifier in both) are one
-//   cluster, framed and labelled with what links them;
-// - the trees and clusters are packed side by side into columns, as wide as the graph is
-//   tall, each into the shortest column so far.
-// Headings, frames, the grids' links and the summaries shown zoomed out are drawn under
-// the graph (lanes.js) from ``decor``.
+// The tree is the investigation's trail, left to right:
+// - what was looked up first is at the left and stays there; what a lookup found is in the
+//   column to its right, and a lookup of one of those carries the line on from it;
+// - a node's children are one column, in the server's order. The node is level with the child
+//   the trail goes furthest through (a straight line to follow), else in their middle;
+// - a branch goes as high as the outline of the ones above it lets it;
+// - several starting points are one column, the oldest on top, with the case's card left of
+//   them (``head``, drawn by lanes.js: it isn't a node);
+// - links that aren't the tree's (a later record mentioning an earlier value) are ``aside``:
+//   shown when an end is under the pointer or selected.
+// The case's card and the summaries shown zoomed out are in ``decor``.
 // ---------------------------------------------------------------------------
 const LANE = 72; // from a node's right edge to its children's left edge: the links are in it
-const BETWEEN = 14; // between two cards, one over the other or side by side
-const GRID_MIN = 5; // this many children with nothing under them, in a row: a grid
-const GRID_COLS = 4;
-const TILE = 272; // a card's width (tiles.js)
-const HEAD = GRID - 4; // a lane's or a cluster's heading
-const GAP = GRID * 2; // between trees, and between the packed columns
-const BUS = GRID; // above branches in columns: the line joining them
-const WRAP = GRID * 80; // branches taller than this together go in columns
-
-const moveBus = (bus, at) => ({
-    ...bus,
-    y: bus.y + at.y,
-    columns: bus.columns.map((c) => ({
-        x: c.x + at.x,
-        ticks: c.ticks.map((t) => ({ ...t, x: t.x + at.x, y: t.y + at.y })),
-    })),
-});
+const BETWEEN = 14; // between two cards, one over the other
+const ROWS = 5; // between two lines of an opened list
+const GAP = GRID * 2; // between trees
 
 // The outline of what is placed: how high and how low it reaches in each 16 px of width
 const SLICE = 16;
@@ -214,167 +202,56 @@ class Outline {
     }
 }
 
-// The lane a child goes in, in this order
-const LANES = ['account', 'person', 'breach', 'registration', 'network', 'place', 'document', 'record', 'mention'];
-const laneOf = (node) => {
-    const d = node.data();
-    if (d.kind === 'card') return d.card;
-    if (d.kind === 'group') return d.section ? 'sections' : d.card || 'identifiers';
-    if (d.kind === 'more') return laneOf(node.cy().getElementById(d.of));
-    if (d.kind === 'fact') return 'facts';
-    if (d.kind === 'lookup' || d.kind === 'pending') return 'lookups';
-    return 'identifiers';
-};
-const laneRank = (lane) => {
-    const i = LANES.indexOf(lane);
-    return i >= 0 ? i : ({ sections: -1, identifiers: 20, facts: 21, lookups: 22 }[lane] ?? 30);
-};
-
 // A node's size: its card's (tiles.js)
 const sizeOf = (node) => ({ w: node.data('w') || 200, h: node.data('h') || 52 });
 const widthOf = (node) => sizeOf(node).w;
 
+// When a starting point was begun
+const began = (node) => {
+    const d = node.data();
+    return String(d.first_seen || d.runs?.[d.runs.length - 1]?.timestamp || d.timestamp || '9999');
+};
+
+// Where a parent is, against children at ``ys``: level with the one whose branch goes
+// furthest, if one does, else in their middle
+const level = (ys, depths) => {
+    const deepest = Math.max(...depths);
+    const trail = depths.indexOf(deepest);
+    if (deepest > 0 && depths.lastIndexOf(deepest) === trail) return ys[trail];
+    return (ys[0] + ys[ys.length - 1]) / 2;
+};
+
 // Positions for the nodes on screen; ``parentOf`` is over every node, shown or hidden
-// (what folds or hides with a node); ``decor``: lanes, grids and clusters (lanes.js).
-// ``whole``: spanningTree(cy.nodes()) when the caller has it already
-export function treeLayout(cy, whole = null) {
+// (what folds or hides with a node). ``whole``: spanningTree(cy.nodes()) when the caller has
+// it already. ``head``: the size of the case's card, {w, h}
+export function treeLayout(cy, whole = null, head = null) {
     // not ':visible': Cytoscape counts a clear node as not visible, and new nodes start clear
     const visible = cy.nodes().not(OFF);
     const everything = visible.length === cy.nodes().length;
     const { parentOf, childrenOf, topLevel } = everything && whole ? whole : spanningTree(visible);
     const node = (id) => cy.getElementById(id);
-    const inGrid = new Set();
-
-    // Childless cards in a grid: each goes in the column that is shortest so far, so cards of
-    // any height leave no holes and a new one moves nothing. ``at``: their centres, from the
-    // grid's left edge and its first card's centre
-    const gridOf = (run) => {
-        const sizes = run.map(sizeOf);
-        const cell = Math.max(...sizes.map((s) => s.w));
-        // lines of a list: longer columns than cards
-        const rows = run.every((k) => k.data('row'));
-        const cols = Math.min(GRID_COLS, Math.ceil(run.length / (rows ? 10 : 3)));
-        const gap = rows ? 5 : BETWEEN;
-        const tops = Array(cols).fill(0);
-        const middle = sizes[0].h / 2;
-        const at = sizes.map(({ w, h }) => {
-            const col = tops.indexOf(Math.min(...tops));
-            const y = tops[col] + h / 2 - middle;
-            tops[col] += h + gap;
-            return { x: col * (cell + BETWEEN) + w / 2, y };
-        });
-        const tall = Math.max(...tops) - gap;
-        return {
-            run,
-            at,
-            up: middle + BETWEEN / 2 + 8,
-            down: tall - middle + BETWEEN / 2 + 8,
-            w: cols * (cell + BETWEEN) - BETWEEN,
-        };
-    };
 
     // A subtree, relative to its root at (0, 0): where each node goes, its outline, how far it
-    // reaches up and down and right, and its decor
+    // reaches up and down, and how many steps long it is
     const block = (id) => {
         const own = sizeOf(node(id));
+        const pad = (node(id).data('row') ? ROWS : BETWEEN) / 2;
         const pos = new Map([[id, { x: 0, y: 0 }]]);
-        const decor = { lanes: [], grids: [], buses: [] };
         const outline = new Outline();
-        outline.add(-own.w / 2, own.w / 2, -own.h / 2 - BETWEEN / 2, own.h / 2 + BETWEEN / 2);
+        outline.add(-own.w / 2, own.w / 2, -own.h / 2 - pad, own.h / 2 + pad);
         const kids = (childrenOf.get(id) || []).map(node);
-        const whole = () => ({
-            pos,
-            decor,
-            outline,
-            up: -outline.top(),
-            down: outline.bottom(),
-            right: outline.right(),
-        });
-        if (!kids.length) return whole();
+        const done = (depth) => ({ pos, outline, depth, up: -outline.top(), down: outline.bottom() });
+        if (!kids.length) return done(0);
 
         // the children's left edge: a link runs from the right edge to it, over nothing
         const x0 = own.w / 2 + LANE;
-        const lanes = new Map();
-        kids.forEach((k) => {
-            const lane = laneOf(k);
-            if (!lanes.has(lane)) lanes.set(lane, []);
-            lanes.get(lane).push(k);
+        const items = kids.map((kid) => {
+            const sub = block(kid.id());
+            const half = widthOf(kid) / 2;
+            return { sub, half, outline: sub.outline.moved(half, 0) };
         });
-        const ordered = [...lanes.entries()].sort((a, b) => laneRank(a[0]) - laneRank(b[0]));
-        const headed = ordered.length > 1 && kids.length > GRID_MIN;
-
-        // what is placed one under another: subtrees, and grids of children with nothing under
-        // them; each with its left edge at 0 and its root (or a grid's first card) level with 0
-        const items = [];
-        for (const [lane, members] of ordered) {
-            const first = items.length;
-            let i = 0;
-            while (i < members.length) {
-                let j = i;
-                while (j < members.length && !(childrenOf.get(members[j].id()) || []).length) j++;
-                if (j - i >= GRID_MIN) {
-                    const grid = gridOf(members.slice(i, j));
-                    const shape = new Outline();
-                    shape.add(-8, grid.w + 8, -grid.up, grid.down);
-                    items.push({ ...grid, outline: shape });
-                    i = j;
-                } else {
-                    const sub = block(members[i].id());
-                    const half = widthOf(members[i]) / 2;
-                    items.push({
-                        node: members[i],
-                        sub,
-                        half,
-                        w: half + sub.right,
-                        outline: sub.outline.moved(half, 0),
-                    });
-                    i += 1;
-                }
-            }
-            if (headed) {
-                // the lane's heading, over its first item
-                const it = items[first];
-                const over = it.run ? -it.up : -sizeOf(it.node).h / 2 - BETWEEN / 2;
-                it.heading = { lane, count: members.length, y: over - HEAD / 2 + 2 };
-                it.outline = it.outline.moved(0, 0);
-                it.outline.add(0, TILE, over - HEAD, over);
-            }
-        }
-
-        // an item with its left edge at x, level with y
-        const place = (item, x, y, bused) => {
-            if (item.heading) {
-                const { lane, count, y: up } = item.heading;
-                decor.lanes.push({ x: x + 2, y: y + up, lane, count });
-            }
-            if (item.run) {
-                item.run.forEach((k, n) => {
-                    pos.set(k.id(), { x: x + item.at[n].x, y: y + item.at[n].y });
-                    inGrid.add(k.id());
-                });
-                decor.grids.push({
-                    from: bused ? null : id,
-                    x1: x - 8,
-                    x2: x + item.w + 8,
-                    y1: y - item.up + BETWEEN / 2,
-                    y2: y + item.down - BETWEEN / 2,
-                });
-            } else {
-                const at = { x: x + item.half, y };
-                item.sub.pos.forEach((p, k) => pos.set(k, { x: p.x + at.x, y: p.y + at.y }));
-                const d = item.sub.decor;
-                d.lanes.forEach((l) => decor.lanes.push({ ...l, x: l.x + at.x, y: l.y + at.y }));
-                d.grids.forEach((g) =>
-                    decor.grids.push({ ...g, x1: g.x1 + at.x, x2: g.x2 + at.x, y1: g.y1 + at.y, y2: g.y2 + at.y })
-                );
-                d.buses.forEach((b) => decor.buses.push(moveBus(b, at)));
-                if (bused) inGrid.add(item.node.id());
-            }
-            outline.join(item.outline.moved(x, y));
-        };
-
-        // one column: the first child level with its parent, each next one as high as the
-        // outlines let it (a card fits beside what hangs under the one above it)
+        // one column: the first child, then each next one as high as the outlines let it (a
+        // card fits beside what hangs under the one above it)
         const stacked = new Outline();
         const ys = items.map((it, n) => {
             const shape = it.outline.moved(x0, 0);
@@ -382,221 +259,69 @@ export function treeLayout(cy, whole = null) {
             stacked.join(shape.moved(0, y));
             return y;
         });
-        if (items.length < 3 || stacked.bottom() - stacked.top() <= WRAP) {
-            items.forEach((it, n) => place(it, x0, ys[n], false));
-            // the links from the parent to them take the gap: nothing else goes in it
-            outline.add(own.w / 2, x0, Math.min(...ys) - 4, Math.max(...ys) + 4);
-            return whole();
-        }
-
-        // many branches: in columns side by side, joined by a bus (lanes.js), each column
-        // filled in order up to a height that makes them about 16:10
-        const top = -own.h / 2;
-        const size = (it) => ({ up: -it.outline.top(), h: it.outline.bottom() - it.outline.top() });
-        const area = items.reduce((sum, it) => sum + (it.w + GAP) * size(it).h, 0);
-        const target = Math.max(...items.map((it) => size(it).h), Math.sqrt(area / 1.6));
-        const columns = [];
-        items.forEach((it) => {
-            let col = columns[columns.length - 1];
-            if (!col || (col.h && col.h + size(it).h > target)) {
-                col = { h: 0, w: 0, items: [] };
-                columns.push(col);
-            }
-            col.items.push(it);
-            col.h += size(it).h;
-            col.w = Math.max(col.w, it.w);
+        const mid = level(
+            ys,
+            items.map((it) => it.sub.depth)
+        );
+        items.forEach((it, n) => {
+            const at = { x: x0 + it.half, y: ys[n] - mid };
+            it.sub.pos.forEach((p, k) => pos.set(k, { x: p.x + at.x, y: p.y + at.y }));
+            outline.join(it.outline.moved(x0, at.y));
         });
-        const bus = { from: id, y: top + BUS / 2, columns: [] };
-        let cx = x0;
-        columns.forEach((col) => {
-            let at = top + BUS;
-            const ticks = [];
-            col.items.forEach((it) => {
-                const { up, h } = size(it);
-                place(it, cx, at + up, true);
-                ticks.push({ y: at + up, x: it.run ? cx - 8 : cx, node: it.node?.id() });
-                at += h;
-            });
-            bus.columns.push({ x: cx - GRID, ticks });
-            outline.add(cx - GRID - 4, cx, top, ticks[ticks.length - 1].y + 4);
-            cx += col.w + GAP;
-        });
-        outline.add(own.w / 2, bus.columns[columns.length - 1].x, top, top + BUS);
-        decor.buses.push(bus);
-        return whole();
+        // the links from the parent to them take the gap: nothing else goes in it
+        outline.add(own.w / 2, x0, Math.min(0, ys[0] - mid) - 4, Math.max(0, ys[ys.length - 1] - mid) + 4);
+        return done(1 + Math.max(...items.map((it) => it.sub.depth)));
     };
 
-    // -- separate trees: clusters of the ones something links, then packed in columns --
-    const treeOf = new Map();
-    const blocks = topLevel.map((root, t) => {
+    // -- the starting points, one under another, the oldest on top --
+    // something added by hand and left where it was put is where it is, not a starting point
+    const byHand = (n) => n.data('pinned') && (n.data('kind') === 'manual' || n.data('by_hand'));
+    const starts = topLevel
+        .filter((root) => (childrenOf.get(root.id()) || []).length || !byHand(root))
+        .map((root, i) => ({ root, i, when: began(root) }))
+        .sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : a.i - b.i))
+        .map((s) => s.root);
+    const headed = head && starts.length > 1;
+    const left = headed ? head.w + LANE : 0;
+    const positions = new Map();
+    const decor = { units: [], case: null };
+    const ys = [];
+    const depths = [];
+    let top = 0;
+    for (const root of starts) {
         const b = block(root.id());
-        b.pos.forEach((_, id) => treeOf.set(id, t));
-        return { ...b, root, t };
-    });
-    const unionOf = blocks.map((_, t) => t);
-    const find = (t) => (unionOf[t] === t ? t : (unionOf[t] = find(unionOf[t])));
-    const links = new Map(); // cluster -> what links its trees
-    const linkers = []; // [tree, the node that links it to another tree]
-    cy.edges()
-        .not(OFF)
-        .forEach((e) => {
-            const a = treeOf.get(e.source().id());
-            const b = treeOf.get(e.target().id());
-            if (a === undefined || b === undefined || a === b) return;
-            unionOf[find(a)] = find(b);
-            const linker = [e.target(), e.source()].find((n) => ['fact', 'identifier'].includes(n.data('kind')));
-            if (linker) linkers.push([a, linker]);
+        const at = { x: left + widthOf(root) / 2, y: top + b.up };
+        b.pos.forEach((p, id) => positions.set(id, { x: p.x + at.x, y: p.y + at.y }));
+        const right = Math.max(...[...b.pos].map(([id, p]) => p.x + widthOf(node(id)) / 2));
+        decor.units.push({
+            x1: left - GRID / 2,
+            x2: at.x + right + GRID / 2,
+            y1: top - GRID / 2,
+            y2: at.y + b.down + GRID / 2,
+            roots: [root.id()],
+            nodes: [...b.pos.keys()],
         });
-    linkers.forEach(([a, n]) => {
-        {
-            const root = find(a);
-            if (!links.has(root)) links.set(root, new Map());
-            const label =
-                n.data('kind') === 'fact'
-                    ? `${n.data('name')} ${n.data('label')}`
-                    : String(n.data('display') || n.data('value'));
-            // a short username, a name, an IP: says little on its own (graph.py _assess_links)
-            const weak = n.data('link') === 'weak';
-            links.get(root).set(n.id(), { label: label.length > 30 ? `${label.slice(0, 29)}…` : label, weak });
-        }
-    });
-    // units: a cluster's trees one under another, or a tree on its own; in the trees' order
-    const units = [];
-    const unitOf = new Map();
-    blocks.forEach((b) => {
-        const root = find(b.t);
-        if (!unitOf.has(root)) {
-            unitOf.set(root, { trees: [], cluster: false, root });
-            units.push(unitOf.get(root));
-        }
-        unitOf.get(root).trees.push(b);
-    });
-    // what was looked up and found nothing (yet): one grid, after the rest
-    const lone = units.filter((u) => u.trees.length === 1 && u.trees[0].pos.size === 1);
-    const loose = lone.length >= GRID_MIN ? { trees: lone.map((u) => u.trees[0]), loose: true } : null;
-    if (loose) units.splice(0, units.length, ...units.filter((u) => !lone.includes(u)));
-    units.forEach((u) => {
-        u.ox = widthOf(u.trees[0].root) / 2;
-        u.cluster = u.trees.length > 1;
-        // a cluster's trees side by side too, in columns filled in order (about 16:10)
-        const size = (b) => ({ w: widthOf(b.root) / 2 + b.right + GAP, h: b.up + b.down + GAP });
-        const area = u.trees.reduce((sum, b) => sum + size(b).w * size(b).h, 0);
-        const target = Math.max(...u.trees.map((b) => size(b).h), Math.sqrt(area / 1.6));
-        const top = u.cluster ? HEAD : 0;
-        let colX = 0;
-        let colW = 0;
-        let y = 0;
-        let h = 0;
-        u.trees.forEach((b) => {
-            const { w, h: th } = size(b);
-            if (y && y + th > target) {
-                colX += colW;
-                colW = 0;
-                y = 0;
-            }
-            b.at = { x: colX + widthOf(b.root) / 2 - u.ox, y: top + y + b.up };
-            y += th;
-            colW = Math.max(colW, w);
-            h = Math.max(h, y);
-        });
-        u.w = colX + colW;
-        u.h = top + h - GAP;
-    });
-    if (loose) {
-        const grid = gridOf(loose.trees.map((b) => b.root));
-        loose.trees.forEach((b, i) => {
-            b.at = { x: grid.at[i].x, y: HEAD + grid.up + grid.at[i].y };
-        });
-        Object.assign(loose, { ox: 0, w: grid.w + GAP, h: HEAD + grid.up + grid.down });
-        units.push(loose);
+        ys.push(at.y);
+        depths.push(b.depth);
+        top = at.y + b.down + GAP;
+    }
+    if (headed) {
+        const y = level(ys, depths);
+        decor.case = {
+            x1: 0,
+            x2: head.w,
+            y1: y - head.h / 2,
+            y2: y + head.h / 2,
+            roots: starts.map((r) => r.id()),
+        };
     }
 
-    // columns, filled in order up to a height that makes the whole about 16:10 (a tree
-    // taller than that has a column of its own); the columns as wide as their widest tree
-    const area = units.reduce((sum, u) => sum + u.w * (u.h + GAP), 0);
-    const target = Math.max(...units.map((u) => u.h), Math.sqrt(area / 1.6));
-    const cols = [];
-    units.forEach((u) => {
-        let col = cols[cols.length - 1];
-        if (!col || (col.h && col.h + u.h > target)) {
-            col = { h: 0, w: 0, units: [] };
-            cols.push(col);
-        }
-        u.col = col;
-        u.y = col.h;
-        col.h += u.h + GAP;
-        col.w = Math.max(col.w, u.w);
-        col.units.push(u);
-    });
-    let x = 0;
-    cols.forEach((c) => {
-        c.x = x;
-        x += c.w + GAP;
-    });
-
-    const positions = new Map();
-    const decor = { lanes: [], grids: [], buses: [], clusters: [], units: [] };
-    units.forEach((u) => {
-        const ux = u.col.x + u.ox;
-        u.trees.forEach((b) => {
-            const at = { x: ux + b.at.x, y: u.y + b.at.y };
-            b.pos.forEach((p, id) => positions.set(id, { x: p.x + at.x, y: p.y + at.y }));
-            b.decor.lanes.forEach((l) => decor.lanes.push({ ...l, x: l.x + at.x, y: l.y + at.y }));
-            b.decor.grids.forEach((g) =>
-                decor.grids.push({ ...g, x1: g.x1 + at.x, x2: g.x2 + at.x, y1: g.y1 + at.y, y2: g.y2 + at.y })
-            );
-            b.decor.buses.forEach((bus) => decor.buses.push(moveBus(bus, at)));
-        });
-        const box = {
-            x1: u.col.x - GRID / 2,
-            x2: u.col.x + u.w - GAP + GRID / 2,
-            y1: u.y - GRID / 2,
-            y2: u.y + u.h + GRID / 2,
-        };
-        if (u.cluster) {
-            const by = [...(links.get(u.root)?.values() || [])];
-            decor.clusters.push({
-                ...box,
-                links: by.slice(0, 3).map((l) => l.label),
-                // only weak links hold the trees together: worth checking before taking them as one
-                weak: by.length > 0 && by.every((l) => l.weak),
-            });
-        }
-        if (u.loose) {
-            decor.lanes.push({
-                x: box.x1 + GRID / 2 + 4,
-                y: box.y1 + HEAD / 2,
-                lane: 'nothing',
-                count: u.trees.length,
-            });
-            decor.grids.push({ ...box, y1: box.y1 + HEAD + 2 });
-        }
-        // far out, a tree's summary takes its column's width (a short tree's name still fits)
-        decor.units.push({
-            ...box,
-            x2: Math.max(box.x2, u.col.x + u.col.w - GAP + GRID / 2),
-            loose: u.loose ? u.trees.length : 0,
-            roots: u.trees.map((b) => b.root.id()),
-            nodes: u.trees.flatMap((b) => [...b.pos.keys()]),
-        });
-    });
-
-    const isUnder = (id, above) => {
-        for (let up = parentOf.get(id); up; up = parentOf.get(up)) if (up === above) return true;
-        return false;
-    };
     cy.batch(() => {
         cy.edges().forEach((edge) => {
             const tree = parentOf.get(edge.target().id()) === edge.source().id();
             edge.toggleClass('cross', !tree);
-            // a grid's links are drawn as one, to its frame (lanes.js)
-            // so is one that says what the tree does (a domain to a subdomain in its section)
-            edge.toggleClass(
-                'in-grid',
-                tree
-                    ? inGrid.has(edge.target().id())
-                    : edge.data('kind') !== 'manual' && isUnder(edge.target().id(), edge.source().id())
-            );
+            // a link the analyst drew is always shown
+            edge.toggleClass('aside', !tree && edge.data('kind') !== 'manual');
         });
     });
     const all = everything ? parentOf : (whole || spanningTree(cy.nodes())).parentOf;

@@ -40,6 +40,7 @@ const KEYS = [
     ['Drop or paste', 'Files, pictures, text: added where the pointer is'],
     ['N', 'Add a node with a note, a link or a picture'],
     ['L', 'Link two nodes'],
+    ['Tab', 'Add the next step to the right of the selected node'],
     ['Ctrl, pressed while dragging', 'Place the node freely (no snapping)'],
     ['Ctrl+Z  /  Ctrl+Shift+Z', 'Undo / redo'],
     ['+  /  -  /  0', 'Zoom in / out / fit'],

@@ -428,8 +428,9 @@ class GraphMixin:
         # -- cards: the same thing found by several lookups is one card --
         cards: dict[str, dict[str, Any]] = {}
         sectioned: dict[str, tuple[str, list[dict[str, Any]]]] = {}   # lookup id -> (run time, its sections)
-        for result_id, built in raw_cards.items():
-            for found in built if isinstance(built, list) else []:
+        rows = [(result_id, found) for result_id, built in raw_cards.items() if isinstance(built, list)
+                for found in built]
+        for result_id, found in sorted(rows, key=lambda row: (row[1].get("timestamp") or "", row[0])):
                 lookup_id = merged.get(_lookup_id(result_id, found.get("child_id")))
                 if lookup_id is None or not found.get("key"):
                     continue
@@ -529,22 +530,38 @@ class GraphMixin:
             owners = [node_of(k) for k in ([card["under"]] if card["under"] else []) + card["subject"]]
             owners.append(origin(card["lookups"][0]))
             parent[card_id] = next((o for o in owners if o != card_id), None)
+        def began(lookup_id: str) -> str:
+            return lookups[lookup_id]["runs"][-1]["timestamp"] or ""
+
+        # An identifier hangs under where it first appeared. One that was looked up, only under
+        # what was found before that: what mentions it later adds a link and never moves it, so
+        # what was looked up first stays at the start of the trail
         for key, info in entities.items():
             if key in alias:
                 continue
             node = f"e:{key}"
-            homes = [cid for cid in info["cards"] if key in cards[cid]["exposed"]]
-            if homes:
-                parent[node] = min(homes, key=lambda cid: (cards[cid]["first"], cid))
-                continue
-            parent[node] = None
+            searched = min((began(lid) for lid in info["searched_in"]), default=None)
+            followed = {lookups[lid]["parent"] for lid in info["searched_in"]}     # followed up from there
+
+            def before(when: str, lookup_ids) -> bool:
+                return searched is None or when < searched or not followed.isdisjoint(lookup_ids)
+
+            found: list[tuple[str, int, str, str, Optional[str]]] = []     # (when, rank, id, owner, lookup)
+            for card_id in info["cards"]:
+                card = cards[card_id]
+                if key in card["exposed"] and before(card["first"], card["lookups"]):
+                    found.append((card["first"], 0, card_id, card_id, None))
             # found by lookups no card of which holds it: under what that lookup searched
-            for lookup_id in sorted(info["found_in"], key=lambda lid: lookups[lid]["runs"][-1]["timestamp"] or ""):
-                owner = origin(lookup_id)
-                if owner != node:
+            for lookup_id in info["found_in"]:
+                if before(began(lookup_id), [lookup_id]):
+                    owner = origin(lookup_id)
+                    if owner != node:
+                        found.append((began(lookup_id), 1, lookup_id, owner, lookup_id))
+            parent[node] = None
+            if found:
+                _, _, _, parent[node], lookup_id = min(found, key=lambda f: f[:3])
+                if lookup_id:
                     via[node] = lookup_id
-                    parent[node] = owner
-                    break
         for lookup_id, lookup in lookups.items():      # for the links from a second finder (_links)
             origins.setdefault(lookup_id, next((node_of(k) for k in lookup["searched"]), lookup_id))
         # never a loop (A's card exposes B, B's card exposes A): what was looked up first is a root
@@ -1217,7 +1234,16 @@ class GraphMixin:
                   if g["owner"] in drawn]
         return {"nodes": list(nodes.values()), "edges": edges,
                 "state": self._moved_links(model, saved),
-                "stats": self._graph_stats(model, nodes)}
+                "stats": self._graph_stats(model, nodes), "case": self._graph_case(investigation_id)}
+
+    def _graph_case(self, investigation_id: UUID) -> dict[str, Any]:
+        """The case's name and picture: the node left of several starting points."""
+        info = self.get_investigation_info(investigation_id) or {}
+        picture = None
+        path = self.get_picture_path(investigation_id)
+        if path is not None and path.is_file():
+            picture = f"/api/investigations/{investigation_id}/picture?v={path.stat().st_mtime_ns}"
+        return {"name": info.get("name") or "Investigation", "picture": picture}
 
     @staticmethod
     def _moved_links(model: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:

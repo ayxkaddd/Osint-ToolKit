@@ -16,7 +16,8 @@ export const viewing = {
 
     // The zoom and pan that show ``eles`` in that part, ``padding`` pixels from its edges
     fitView(eles, padding = 64, maxZoom = this.cy.maxZoom()) {
-        const b = eles.boundingBox();
+        // (the case's card is not one of the elements: chrome.js withCase)
+        const b = this.withCase(eles.boundingBox());
         const area = this.viewArea();
         const w = Math.max(40, area.x2 - area.x1 - padding * 2);
         const h = Math.max(40, area.y2 - area.y1 - padding * 2);
