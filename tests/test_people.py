@@ -64,6 +64,18 @@ def username(inv, name, *sites):
          "profile_data": s[1] if len(s) > 1 else {}} for s in sites]})
 
 
+def test_people_are_worked_out_once_until_the_case_or_an_answer_changes(client, investigation):
+    accounts(investigation, "jdoe77@example.com", ("github", "coding", {"Name": "John Doe", "Username": "jdoe77"}))
+    first = service.people(UUID(investigation))
+    assert service.people(UUID(investigation)) is first
+    accounts(investigation, "jdoe77@example.com", ("spotify", "music", {"Birthday": "1990-03-04"}))
+    grown = service.people(UUID(investigation))
+    assert grown is not first and grown["records"] == first["records"] + 1
+    cards = [c["id"] for c in grown["people"][0]["cards"]]
+    service.mark_people(UUID(investigation), cards[1:], cards[0], "apart")
+    assert service.people(UUID(investigation))["apart"] and not grown["apart"]
+
+
 def test_accounts_of_one_email_are_one_person_and_others_are_weighed(client, investigation):
     accounts(investigation, "jdoe77@example.com", ("github", "coding", {"Name": "John Doe", "Username": "jdoe77"}),
              ("spotify", "music", {"Birthday": "1990-03-04"}))
