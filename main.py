@@ -209,7 +209,9 @@ class OsintFramework:
     @staticmethod
     def _safe_next(value: Optional[str]) -> Optional[str]:
         """A page of this app to go back to after logging in (never another site)."""
-        if value and value.startswith("/") and not value.startswith(("//", "/\\")) and "\n" not in value:
+        # browsers drop tabs and line breaks from an address and read "\" as "/":
+        # "/<tab>/evil.example" would leave the app
+        if value and value.startswith("/") and not value.startswith("//") and not re.search(r"[\x00-\x20\\]", value):
             return value
         return None
 

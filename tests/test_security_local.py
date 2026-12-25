@@ -12,9 +12,11 @@ import pytest
 from conftest import REPO
 from starlette.requests import Request
 
+from main import OsintFramework
 from routes import setup_routes
 from services import photo_compare, site_contacts
 from services.entities import detect, extract_entities
+from services.ghunt_service import GHuntError, GHuntService
 from services.pluginkit import registry, trust
 from services.pluginkit.constants import BUNDLED, MAX_FILES
 from services.pluginkit.manifest import Manifest, _check_manifest
@@ -271,3 +273,18 @@ def test_a_plugin_too_big_to_review_does_not_load(tmp_path):
     folder = _folder(tmp_path, "helpful", {**files, "plugin.yaml": YAML, "plugin.py": PY})
     plugin = registry._load(folder, {}, None)
     assert "too many files" in plugin.error and not plugin.run
+
+
+# -- going back after logging in --
+
+@pytest.mark.parametrize("address", ["/\t/evil.example", "/\r/evil.example", "//evil.example", "/\\evil.example",
+                                     "/ /evil.example", "https://evil.example"])
+def test_logging_in_never_leads_to_another_site(address):
+    assert OsintFramework._safe_next(address) is None
+    assert OsintFramework._safe_next("/investigations/a1?identifier=x%20y#graph")
+
+
+@pytest.mark.parametrize("value", ["--json=/tmp/x", "-h"])
+def test_a_value_is_never_read_as_a_tools_option(value):
+    with pytest.raises(GHuntError, match="Enter a target"):
+        asyncio.run(GHuntService().run("gaia", value))
