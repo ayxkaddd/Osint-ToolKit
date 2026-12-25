@@ -55,7 +55,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        # no macOS: GitHub often had no runner for it, and the unstarted jobs were
+        # cancelled and showed the whole run as failing
+        os: [ubuntu-24.04, windows-latest]
         python-version: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
