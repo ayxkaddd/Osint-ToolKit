@@ -1,0 +1,1146 @@
+{
+ "overview": {
+  "leads": {
+   "next": [
+    {
+     "id": "e:name:John Doe",
+     "type": "name",
+     "value": "John Doe",
+     "display": "John Doe",
+     "status": null,
+     "why": [
+      "in 3 records"
+     ],
+     "score": 4.5,
+     "parent_result": "20261224_070752_211945"
+    },
+    {
+     "id": "e:domain:johndoe.dev",
+     "type": "domain",
+     "value": "johndoe.dev",
+     "display": "johndoe.dev",
+     "status": null,
+     "why": [
+      "in 2 records"
+     ],
+     "score": 3.0,
+     "parent_result": "20261224_070752_211945"
+    },
+    {
+     "id": "e:domain:example.net",
+     "type": "domain",
+     "value": "example.net",
+     "display": "example.net",
+     "status": null,
+     "why": [],
+     "score": 1.5,
+     "parent_result": "20261224_070752_222160"
+    },
+    {
+     "id": "e:name:Ann Smith",
+     "type": "name",
+     "value": "Ann Smith",
+     "display": "Ann Smith",
+     "status": null,
+     "why": [],
+     "score": 1.5,
+     "parent_result": "20261224_070752_222160"
+    }
+   ],
+   "open": 4,
+   "done": 3,
+   "dead_end": 0
+  },
+  "names": [
+   {
+    "id": "e:name:John Doe",
+    "type": "name",
+    "value": "John Doe",
+    "display": "John Doe",
+    "sources": 3,
+    "searched": false,
+    "status": null
+   },
+   {
+    "id": "e:name:Ann Smith",
+    "type": "name",
+    "value": "Ann Smith",
+    "display": "Ann Smith",
+    "sources": 1,
+    "searched": false,
+    "status": null
+   }
+  ],
+  "emails": [
+   {
+    "id": "e:email:jdoe@example.com",
+    "type": "email",
+    "value": "jdoe@example.com",
+    "display": "jdoe@example.com",
+    "sources": 0,
+    "searched": true,
+    "status": null
+   },
+   {
+    "id": "e:email:john.doe@example.org",
+    "type": "email",
+    "value": "john.doe@example.org",
+    "display": "john.doe@example.org",
+    "sources": 0,
+    "searched": true,
+    "status": null
+   },
+   {
+    "id": "e:email:other@example.net",
+    "type": "email",
+    "value": "other@example.net",
+    "display": "other@example.net",
+    "sources": 0,
+    "searched": true,
+    "status": null
+   }
+  ],
+  "phones": [],
+  "usernames": [],
+  "domains": [
+   {
+    "id": "e:domain:johndoe.dev",
+    "type": "domain",
+    "value": "johndoe.dev",
+    "display": "johndoe.dev",
+    "sources": 2,
+    "searched": false,
+    "status": null
+   },
+   {
+    "id": "e:domain:example.net",
+    "type": "domain",
+    "value": "example.net",
+    "display": "example.net",
+    "sources": 1,
+    "searched": false,
+    "status": null
+   }
+  ],
+  "photos": [],
+  "places": [
+   {
+    "value": "<img src=x onerror=alert(1)>",
+    "count": 1,
+    "id": "c:account:vk:email:john.doe@example.org"
+   },
+   {
+    "value": "Lyon, France",
+    "count": 1,
+    "id": "c:account:github:email:jdoe@example.com"
+   },
+   {
+    "value": "Ukraine",
+    "count": 1,
+    "id": "c:account:steam:email:jdoe@example.com"
+   }
+  ],
+  "accounts": {
+   "coding": 2,
+   "gaming": 1,
+   "social": 1,
+   "design": 1
+  },
+  "breaches": {
+   "count": 1,
+   "passwords": 1,
+   "latest": [
+    {
+     "id": "c:breach:spotify:email:jdoe@example.com",
+     "kind": "card",
+     "card": "breach",
+     "title": "Spotify",
+     "subtitle": "spotify.com",
+     "date": "2020",
+     "flags": [
+      "password"
+     ],
+     "picture": null,
+     "site": "spotify.com"
+    }
+   ]
+  },
+  "shared_facts": [],
+  "dates": {
+   "first": "2020",
+   "last": "2020"
+  },
+  "counts": {
+   "identifiers": 13,
+   "cards": 6,
+   "lookups": 3,
+   "kinds": {
+    "account": 5,
+    "breach": 1
+   }
+  },
+  "recent": [
+   {
+    "result_id": "20261224_070752_222160",
+    "module": "Email accounts",
+    "target": "other@example.net",
+    "summary": "3 fields",
+    "timestamp": "2026-12-24T07:07:52.222155"
+   },
+   {
+    "result_id": "20261224_070752_217872",
+    "module": "Email accounts",
+    "target": "john.doe@example.org",
+    "summary": "3 fields",
+    "timestamp": "2026-12-24T07:07:52.217869"
+   },
+   {
+    "result_id": "20261224_070752_211945",
+    "module": "Email accounts",
+    "target": "jdoe@example.com",
+    "summary": "3 fields",
+    "timestamp": "2026-12-24T07:07:52.211936"
+   }
+  ],
+  "results": 3,
+  "watches": [
+   {
+    "id": "e7cee03c54c6",
+    "type": "email",
+    "value": "jdoe@example.com",
+    "display": "jdoe@example.com",
+    "created_at": "2026-12-24T07:07:52",
+    "runs": {},
+    "news": [
+     {
+      "id": "n1",
+      "at": "2026-12-24T07:00:00",
+      "module": "email_accounts",
+      "name": "Email accounts",
+      "result_id": "r1",
+      "cards": [
+       {
+        "kind": "account",
+        "title": "<img src=x onerror=alert(1)>",
+        "subtitle": "jdoe",
+        "url": "javascript:alert(1)",
+        "flags": [
+         "password"
+        ]
+       }
+      ],
+      "identifiers": [
+       {
+        "type": "domain",
+        "value": "johndoe.dev",
+        "display": "johndoe.dev"
+       }
+      ],
+      "changed": [
+       {
+        "title": "Github",
+        "label": "Name",
+        "before": "J",
+        "after": "<img src=x onerror=alert(1)>"
+       }
+      ],
+      "more": 2,
+      "seen": false
+     }
+    ],
+    "modules": [
+     "email_accounts"
+    ],
+    "every": "weekly",
+    "allow_paid": false,
+    "paused": false,
+    "next_at": "2026-12-24T07:07:52",
+    "label": "Email",
+    "unseen": 0,
+    "running": false
+   }
+  ]
+ },
+ "table": {
+  "rows": [
+   {
+    "id": "c:account:canva:email:other@example.net",
+    "kind": "account",
+    "kind_label": "Account",
+    "title": "Canva",
+    "site": "canva.com",
+    "who": "Ann Smith",
+    "searched": [
+     {
+      "type": "email",
+      "value": "other@example.net",
+      "display": "other@example.net"
+     }
+    ],
+    "date": "",
+    "category": "design",
+    "flags": [],
+    "url": "https://canva.com/x",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Registered",
+      "yes (sign-in check)"
+     ],
+     [
+      "Name",
+      "Ann Smith"
+     ]
+    ],
+    "result_id": "20261224_070752_222160",
+    "found_at": "2026-12-24T07:07:52"
+   },
+   {
+    "id": "c:account:github:email:jdoe@example.com",
+    "kind": "account",
+    "kind_label": "Account",
+    "title": "Github",
+    "site": "github.com",
+    "who": "John <img src=x onerror=alert(1)>",
+    "searched": [
+     {
+      "type": "email",
+      "value": "jdoe@example.com",
+      "display": "jdoe@example.com"
+     }
+    ],
+    "date": "",
+    "category": "coding",
+    "flags": [],
+    "url": "https://github.com/jdoe",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Registered",
+      "yes (sign-in check)"
+     ],
+     [
+      "Name",
+      "John <img src=x onerror=alert(1)>"
+     ],
+     [
+      "Location",
+      "Lyon, France"
+     ],
+     [
+      "Website",
+      "https://johndoe.dev"
+     ]
+    ],
+    "result_id": "20261224_070752_211945",
+    "found_at": "2026-12-24T07:07:52"
+   },
+   {
+    "id": "c:account:gitlab:email:john.doe@example.org",
+    "kind": "account",
+    "kind_label": "Account",
+    "title": "Gitlab",
+    "site": "gitlab.com",
+    "who": "John Doe",
+    "searched": [
+     {
+      "type": "email",
+      "value": "john.doe@example.org",
+      "display": "john.doe@example.org"
+     }
+    ],
+    "date": "",
+    "category": "coding",
+    "flags": [],
+    "url": "https://gitlab.com/jdoe2",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Registered",
+      "yes (sign-in check)"
+     ],
+     [
+      "Name",
+      "John Doe"
+     ],
+     [
+      "Website",
+      "https://johndoe.dev"
+     ],
+     [
+      "Birth date",
+      "1990-01-02"
+     ]
+    ],
+    "result_id": "20261224_070752_217872",
+    "found_at": "2026-12-24T07:07:52"
+   },
+   {
+    "id": "c:account:steam:email:jdoe@example.com",
+    "kind": "account",
+    "kind_label": "Account",
+    "title": "Steam",
+    "site": "steam.com",
+    "who": "John Doe",
+    "searched": [
+     {
+      "type": "email",
+      "value": "jdoe@example.com",
+      "display": "jdoe@example.com"
+     }
+    ],
+    "date": "",
+    "category": "gaming",
+    "flags": [],
+    "url": "https://steamcommunity.com/id/jdoe",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Registered",
+      "yes (sign-in check)"
+     ],
+     [
+      "Country",
+      "Ukraine"
+     ],
+     [
+      "Name",
+      "John Doe"
+     ]
+    ],
+    "result_id": "20261224_070752_211945",
+    "found_at": "2026-12-24T07:07:52"
+   },
+   {
+    "id": "c:account:vk:email:john.doe@example.org",
+    "kind": "account",
+    "kind_label": "Account",
+    "title": "Vk",
+    "site": "vk.com",
+    "who": "John Doe",
+    "searched": [
+     {
+      "type": "email",
+      "value": "john.doe@example.org",
+      "display": "john.doe@example.org"
+     }
+    ],
+    "date": "",
+    "category": "social",
+    "flags": [],
+    "url": "https://vk.com/jdoe",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Registered",
+      "yes (sign-in check)"
+     ],
+     [
+      "Location",
+      "<img src=x onerror=alert(1)>"
+     ],
+     [
+      "Name",
+      "John Doe"
+     ]
+    ],
+    "result_id": "20261224_070752_217872",
+    "found_at": "2026-12-24T07:07:52"
+   },
+   {
+    "id": "c:breach:spotify:email:jdoe@example.com",
+    "kind": "breach",
+    "kind_label": "Breach",
+    "title": "Spotify",
+    "site": "spotify.com",
+    "who": "spotify.com",
+    "searched": [
+     {
+      "type": "email",
+      "value": "jdoe@example.com",
+      "display": "jdoe@example.com"
+     }
+    ],
+    "date": "2020",
+    "category": "",
+    "flags": [
+     "password"
+    ],
+    "url": "",
+    "picture": "",
+    "module": "Email accounts",
+    "facts": [
+     [
+      "Breached",
+      "2020"
+     ],
+     [
+      "Exposed",
+      "Email, Password"
+     ]
+    ],
+    "result_id": "20261224_070752_211945",
+    "found_at": "2026-12-24T07:07:52"
+   }
+  ]
+ },
+ "places": {
+  "places": [
+   {
+    "lat": 45.749,
+    "lon": 4.848,
+    "name": "Lyon, Auvergne-Rhône-Alpes, France",
+    "precision": "city",
+    "guess": false,
+    "approximate": false,
+    "network": false,
+    "note": null,
+    "records": [
+     {
+      "id": "c:account:github:email:jdoe@example.com",
+      "title": "Github",
+      "subtitle": "John <img src=x onerror=alert(1)>",
+      "kind": "account",
+      "said": "Lyon, France",
+      "date": null,
+      "result_id": "20261224_070752_211945"
+     }
+    ]
+   },
+   {
+    "lat": 49.725,
+    "lon": 32.141,
+    "name": "Ukraine",
+    "precision": "country",
+    "guess": false,
+    "approximate": true,
+    "network": false,
+    "note": null,
+    "records": [
+     {
+      "id": "c:account:steam:email:jdoe@example.com",
+      "title": "Steam",
+      "subtitle": "John Doe",
+      "kind": "account",
+      "said": "Ukraine",
+      "date": null,
+      "result_id": "20261224_070752_211945"
+     }
+    ]
+   }
+  ],
+  "unplaced": [
+   "<img src=x onerror=alert(1)>"
+  ]
+ },
+ "people": {
+  "people": [
+   {
+    "id": "c:account:github:email:jdoe@example.com",
+    "name": "John Doe",
+    "photo": null,
+    "why": [
+     {
+      "type": "email",
+      "value": "jdoe@example.com",
+      "what": "email",
+      "display": "jdoe@example.com",
+      "searched": true,
+      "count": 3
+     }
+    ],
+    "same_photo": false,
+    "said": [],
+    "usernames": [],
+    "names": [
+     "John Doe",
+     "John <img src=x onerror=alert(1)>"
+    ],
+    "cards": [
+     {
+      "id": "c:account:github:email:jdoe@example.com",
+      "kind": "card",
+      "card": "account",
+      "title": "Github",
+      "subtitle": "John <img src=x onerror=alert(1)>",
+      "date": null,
+      "flags": [],
+      "picture": null,
+      "site": "github.com"
+     },
+     {
+      "id": "c:account:steam:email:jdoe@example.com",
+      "kind": "card",
+      "card": "account",
+      "title": "Steam",
+      "subtitle": "John Doe",
+      "date": null,
+      "flags": [],
+      "picture": null,
+      "site": "steam.com"
+     },
+     {
+      "id": "c:breach:spotify:email:jdoe@example.com",
+      "kind": "card",
+      "card": "breach",
+      "title": "Spotify",
+      "subtitle": "spotify.com",
+      "date": "2020",
+      "flags": [
+       "password"
+      ],
+      "picture": null,
+      "site": "spotify.com"
+     }
+    ],
+    "doubts": [],
+    "could_be": [
+     {
+      "cards": [
+       {
+        "id": "c:account:gitlab:email:john.doe@example.org",
+        "kind": "card",
+        "card": "account",
+        "title": "Gitlab",
+        "subtitle": "John Doe",
+        "date": null,
+        "flags": [],
+        "picture": null,
+        "site": "gitlab.com"
+       },
+       {
+        "id": "c:account:vk:email:john.doe@example.org",
+        "kind": "card",
+        "card": "account",
+        "title": "Vk",
+        "subtitle": "John Doe",
+        "date": null,
+        "flags": [],
+        "picture": null,
+        "site": "vk.com"
+       }
+      ],
+      "level": "likely",
+      "score": 4,
+      "for": [
+       {
+        "text": "Both give the website johndoe.dev",
+        "weight": 2
+       },
+       {
+        "text": "The same name, John Doe",
+        "weight": 2
+       }
+      ],
+      "against": []
+     }
+    ]
+   },
+   {
+    "id": "c:account:gitlab:email:john.doe@example.org",
+    "name": "John Doe",
+    "photo": null,
+    "why": [
+     {
+      "type": "email",
+      "value": "john.doe@example.org",
+      "what": "email",
+      "display": "john.doe@example.org",
+      "searched": true,
+      "count": 2
+     }
+    ],
+    "same_photo": false,
+    "said": [],
+    "usernames": [],
+    "names": [
+     "John Doe"
+    ],
+    "cards": [
+     {
+      "id": "c:account:gitlab:email:john.doe@example.org",
+      "kind": "card",
+      "card": "account",
+      "title": "Gitlab",
+      "subtitle": "John Doe",
+      "date": null,
+      "flags": [],
+      "picture": null,
+      "site": "gitlab.com"
+     },
+     {
+      "id": "c:account:vk:email:john.doe@example.org",
+      "kind": "card",
+      "card": "account",
+      "title": "Vk",
+      "subtitle": "John Doe",
+      "date": null,
+      "flags": [],
+      "picture": null,
+      "site": "vk.com"
+     }
+    ],
+    "doubts": [],
+    "could_be": []
+   },
+   {
+    "id": "c:account:canva:email:other@example.net",
+    "name": "Ann Smith",
+    "photo": null,
+    "why": [
+     {
+      "type": "email",
+      "value": "other@example.net",
+      "what": "email",
+      "display": "other@example.net",
+      "searched": true,
+      "count": 1
+     }
+    ],
+    "same_photo": false,
+    "said": [],
+    "usernames": [],
+    "names": [
+     "Ann Smith"
+    ],
+    "cards": [
+     {
+      "id": "c:account:canva:email:other@example.net",
+      "kind": "card",
+      "card": "account",
+      "title": "Canva",
+      "subtitle": "Ann Smith",
+      "date": null,
+      "flags": [],
+      "picture": null,
+      "site": "canva.com"
+     }
+    ],
+    "doubts": [],
+    "could_be": []
+   }
+  ],
+  "alone": [],
+  "apart": [
+   {
+    "card": {
+     "id": "c:account:canva:email:other@example.net",
+     "kind": "card",
+     "card": "account",
+     "title": "Canva",
+     "subtitle": "Ann Smith",
+     "date": null,
+     "flags": [],
+     "picture": null,
+     "site": "canva.com"
+    },
+    "from": {
+     "id": "c:account:github:email:jdoe@example.com",
+     "kind": "card",
+     "card": "account",
+     "title": "Github",
+     "subtitle": "John <img src=x onerror=alert(1)>",
+     "date": null,
+     "flags": [],
+     "picture": null,
+     "site": "github.com"
+    }
+   }
+  ],
+  "records": 6,
+  "photos": {
+   "known": 0,
+   "waiting": 0
+  }
+ },
+ "list": {
+  "items": [
+   {
+    "type": "email",
+    "label": "Email",
+    "value": "jdoe@example.com",
+    "display": "jdoe@example.com",
+    "also": []
+   },
+   {
+    "type": "domain",
+    "label": "Domain",
+    "value": "example.org",
+    "display": "example.org",
+    "also": []
+   }
+  ],
+  "unclear": [
+   {
+    "text": "0671234567",
+    "suggestions": [
+     {
+      "type": "phone",
+      "value": "+380671234567",
+      "display": "+380 67 123 4567",
+      "region": "UA",
+      "country": "Ukraine"
+     },
+     {
+      "type": "phone",
+      "value": "+49671234567",
+      "display": "+49 671 234567",
+      "region": "DE",
+      "country": "Germany"
+     },
+     {
+      "type": "phone",
+      "value": "+33671234567",
+      "display": "+33 6 71 23 45 67",
+      "region": "FR",
+      "country": "France"
+     }
+    ]
+   },
+   {
+    "text": "<img src=x onerror=alert(1)>",
+    "suggestions": []
+   }
+  ],
+  "repeated": 0,
+  "left_out": 0,
+  "modules": {
+   "email": [
+    {
+     "id": "email_accounts",
+     "name": "Email accounts",
+     "page": "/email-accounts",
+     "icon": "at",
+     "accepts": [
+      "email"
+     ],
+     "cost": "free",
+     "cost_note": "Sign-up, sign-in and send-free account options; nothing reaches the owner",
+     "speed": "medium",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [],
+     "settings": [
+      "ANTICAPTCHA_API_KEY"
+     ],
+     "prefill": {
+      "input": "#emailAccountsInput"
+     },
+     "service": "email_accounts",
+     "plugin": false
+    },
+    {
+     "id": "ghunt",
+     "name": "Google account (GHunt)",
+     "page": "/ghunt",
+     "icon": "envelope",
+     "accepts": [
+      "bssid",
+      "domain",
+      "email",
+      "gaia_id"
+     ],
+     "cost": "free",
+     "cost_note": "",
+     "speed": "medium",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [],
+     "settings": [],
+     "prefill": {
+      "input": "#searchInput"
+     },
+     "service": "ghunt",
+     "plugin": false
+    },
+    {
+     "id": "oi",
+     "name": "OSINT Industries",
+     "page": "/oi",
+     "icon": "shield",
+     "accepts": [
+      "email",
+      "phone",
+      "username"
+     ],
+     "cost": "paid",
+     "cost_note": "OSINT Industries credits",
+     "speed": "medium",
+     "ready": false,
+     "problems": [
+      "OSINT Industries API Key is not set"
+     ],
+     "setup": [
+      {
+       "problem": "OSINT Industries API Key is not set",
+       "action": "Add the OSINT Industries API Key",
+       "href": "/settings#OSINT_INDUSTRIES_API_KEY"
+      }
+     ],
+     "optional_missing": [],
+     "settings": [
+      "OSINT_INDUSTRIES_API_KEY"
+     ],
+     "prefill": {
+      "input": "#queryInput",
+      "type_select": "#queryType"
+     },
+     "service": "oi",
+     "plugin": false
+    },
+    {
+     "id": "cavalier",
+     "name": "Infostealer exposure (Hudson Rock)",
+     "page": "/cavalier",
+     "icon": "shield",
+     "accepts": [
+      "email",
+      "username"
+     ],
+     "cost": "free",
+     "cost_note": "",
+     "speed": "fast",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [],
+     "settings": [],
+     "prefill": {
+      "input": "#usernameInput"
+     },
+     "service": "cavalier",
+     "plugin": false
+    },
+    {
+     "id": "oathnet",
+     "name": "OathNet",
+     "page": "/oathnet",
+     "icon": "database",
+     "accepts": [
+      "domain",
+      "email",
+      "ip",
+      "name",
+      "phone",
+      "username"
+     ],
+     "cost": "paid",
+     "cost_note": "One OathNet lookup from the plan's daily ones",
+     "speed": "medium",
+     "ready": false,
+     "problems": [
+      "OathNet API key is not set"
+     ],
+     "setup": [
+      {
+       "problem": "OathNet API key is not set",
+       "action": "Add the OathNet API key",
+       "href": "/settings#OATHNET_API_KEY"
+      }
+     ],
+     "optional_missing": [],
+     "settings": [
+      "OATHNET_API_KEY"
+     ],
+     "prefill": {
+      "input": "#oathnetInput",
+      "type_select": "#oathnetKind"
+     },
+     "service": "oathnet",
+     "plugin": false
+    },
+    {
+     "id": "web_search",
+     "name": "Web dorking",
+     "page": "/websearch",
+     "icon": "magnifying-glass",
+     "accepts": [
+      "email",
+      "name",
+      "phone",
+      "text",
+      "username"
+     ],
+     "cost": "free",
+     "cost_note": "DuckDuckGo, free; paid only through SerpAPI",
+     "speed": "medium",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [
+      "SERPAPI_KEY"
+     ],
+     "settings": [
+      "SERPAPI_KEY"
+     ],
+     "prefill": {
+      "input": "#searchInput"
+     },
+     "service": "web_search",
+     "plugin": false
+    }
+   ],
+   "domain": [
+    {
+     "id": "ghunt",
+     "name": "Google account (GHunt)",
+     "page": "/ghunt",
+     "icon": "envelope",
+     "accepts": [
+      "bssid",
+      "domain",
+      "email",
+      "gaia_id"
+     ],
+     "cost": "free",
+     "cost_note": "",
+     "speed": "medium",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [],
+     "settings": [],
+     "prefill": {
+      "input": "#searchInput"
+     },
+     "service": "ghunt",
+     "plugin": false
+    },
+    {
+     "id": "oathnet",
+     "name": "OathNet",
+     "page": "/oathnet",
+     "icon": "database",
+     "accepts": [
+      "domain",
+      "email",
+      "ip",
+      "name",
+      "phone",
+      "username"
+     ],
+     "cost": "paid",
+     "cost_note": "One OathNet lookup from the plan's daily ones",
+     "speed": "medium",
+     "ready": false,
+     "problems": [
+      "OathNet API key is not set"
+     ],
+     "setup": [
+      {
+       "problem": "OathNet API key is not set",
+       "action": "Add the OathNet API key",
+       "href": "/settings#OATHNET_API_KEY"
+      }
+     ],
+     "optional_missing": [],
+     "settings": [
+      "OATHNET_API_KEY"
+     ],
+     "prefill": {
+      "input": "#oathnetInput",
+      "type_select": "#oathnetKind"
+     },
+     "service": "oathnet",
+     "plugin": false
+    },
+    {
+     "id": "whois_history",
+     "name": "WHOIS history",
+     "page": "/whois",
+     "icon": "clock-rotate-left",
+     "accepts": [
+      "domain"
+     ],
+     "cost": "paid",
+     "cost_note": "WhoisXML credits",
+     "speed": "fast",
+     "ready": false,
+     "problems": [
+      "Whois XML API Key is not set"
+     ],
+     "setup": [
+      {
+       "problem": "Whois XML API Key is not set",
+       "action": "Add the Whois XML API Key",
+       "href": "/settings#WHOIS_XML_API_KEY"
+      }
+     ],
+     "optional_missing": [],
+     "settings": [
+      "WHOIS_XML_API_KEY"
+     ],
+     "prefill": {
+      "input": "#domainInput"
+     },
+     "service": "whois",
+     "plugin": false
+    },
+    {
+     "id": "dns_recon",
+     "name": "DNS reconnaissance",
+     "page": "/dnsrecon",
+     "icon": "globe",
+     "accepts": [
+      "domain"
+     ],
+     "cost": "free",
+     "cost_note": "",
+     "speed": "slow",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [
+      "SECURITYTRAILS_API_KEY",
+      "VIRUSTOTAL_API_KEY"
+     ],
+     "settings": [
+      "SECURITYTRAILS_API_KEY",
+      "VIRUSTOTAL_API_KEY",
+      "SUBFINDER_PATH",
+      "HTTPX_PATH"
+     ],
+     "prefill": {
+      "input": "#domainInput"
+     },
+     "service": "dns_recon",
+     "plugin": false
+    },
+    {
+     "id": "website",
+     "name": "Website contacts",
+     "page": "/website",
+     "icon": "address-book",
+     "accepts": [
+      "domain"
+     ],
+     "cost": "free",
+     "cost_note": "Reads the site's own pages; a Stripe key's account from Stripe (no payment)",
+     "speed": "medium",
+     "ready": true,
+     "problems": [],
+     "setup": [],
+     "optional_missing": [
+      "GITHUB_TOKEN"
+     ],
+     "settings": [
+      "GITHUB_TOKEN"
+     ],
+     "prefill": {
+      "input": "#websiteInput"
+     },
+     "service": "website",
+     "plugin": false
+    }
+   ]
+  },
+  "investigation_id": null
+ }
+}

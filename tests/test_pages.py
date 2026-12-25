@@ -68,7 +68,8 @@ def test_page_scripts_do_not_redeclare_shared_names():
     import re
     from conftest import REPO
 
-    shared = ["main.js", "masonry.js", "oi_cards.js", "ghunt_cards.js", "result_renderers.js", "plugin_cards.js", "notes.js"]
+    shared = ["main.js", "masonry.js", "oi_cards.js", "ghunt_cards.js", *(f"renderers/{n}.js" for n in
+              ("added", "web", "domains", "accounts", "people", "oathnet")), "result_renderers.js", "plugin_cards.js", "notes.js"]
     any_declaration = re.compile(r"^(?:async\s+)?(?:function\s+|const\s+|let\s+|class\s+)([A-Za-z_$][\w$]*)", re.M)
     lexical = re.compile(r"^(?:const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
     scripts = REPO / "static" / "js"
@@ -81,7 +82,7 @@ def test_page_scripts_do_not_redeclare_shared_names():
             taken[identifier] = name
     clashes = []
     for path in sorted(scripts.rglob("*.js")):
-        if path.name in shared or path.name == "lucide.js":
+        if path.relative_to(scripts).as_posix() in shared or path.name == "lucide.js":
             continue
         text = path.read_text(encoding="utf-8")
         clashes += [f"{path.name}: {n} (also in {taken[n]})" for n in lexical.findall(text) if n in taken]

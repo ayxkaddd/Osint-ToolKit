@@ -40,7 +40,8 @@ started under Xvfb. A virtual display renders a headed browser without a physica
 window; it does not itself give a remote user manual access to that browser.
 
 The free provider tries at most three fresh browser sessions within an overall time
-budget. Samsung uses explicitly saved proxies from `assets/proxies.txt` when
+budget. Samsung's pictures and
+fonts are not loaded. Samsung uses explicitly saved proxies from `assets/proxies.txt` when
 present, independently of the general scraping proxy toggle. It checks their
 connections to Samsung and reCAPTCHA, pins one proxy for the complete session and
 audio downloads, and never falls back direct when a saved list exists. With no

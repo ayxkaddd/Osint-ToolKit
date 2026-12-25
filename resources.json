@@ -1,87 +1,9 @@
 {
   "modules": [
     {
-      "name": "GitFive",
-      "description": "A GitHub user's real emails and names from commits, linked accounts and SSH keys",
-      "endpoint": "/gitfive",
-      "icon": "github",
-      "icon_color": "orange",
-      "icon_type": "fab",
-      "tags": [
-        "Github",
-        "OSINT"
-      ],
-      "settings": {
-        "GITFIVE_VENV_PATH": {
-          "type": "text",
-          "label": "GitFive Virtual Environment Path"
-        },
-        "GITFIVE_SCRIPT_PATH": {
-          "type": "text",
-          "label": "GitFive Script Path"
-        }
-      }
-    },
-    {
-      "name": "Shared NS Lookup",
-      "description": "Domains on the same name servers, grouped by who likely runs them",
-      "endpoint": "/ns",
-      "icon": "network-wired",
-      "icon_color": "blue",
-      "icon_type": "fas",
-      "tags": [
-        "DNS",
-        "Network",
-        "OSINT"
-      ],
-      "settings": {
-        "HACKER_TARGET_API_KEY": {
-          "type": "password",
-          "label": "Hacker Target API Key"
-        },
-        "WHOIS_SOURCE": {
-          "type": "select",
-          "label": "Where WHOIS lookups run",
-          "options": [
-            [
-              "local",
-              "On this computer (RDAP, or WHOIS where a domain has no RDAP)"
-            ],
-            [
-              "remote",
-              "Remote server 78.46.239.70 (faster)"
-            ]
-          ],
-          "help": "The remote server is run by the toolkit's author. It answers faster, but every domain you look up is sent to it over plain, unencrypted HTTP."
-        },
-        "WHOIS_PROXY": {
-          "type": "checkbox",
-          "label": "Send WHOIS lookups through the proxy pool",
-          "help": "Some WHOIS servers block whole networks. When no proxy answers, the lookup connects directly and says so."
-        }
-      }
-    },
-    {
-      "name": "OSINT Industries",
-      "description": "Accounts registered to an email, phone or username across hundreds of sites",
-      "endpoint": "/oi",
-      "icon": "code",
-      "icon_color": "green",
-      "icon_type": "fas",
-      "tags": [
-        "API",
-        "OSINT"
-      ],
-      "settings": {
-        "OSINT_INDUSTRIES_API_KEY": {
-          "type": "password",
-          "label": "OSINT Industries API Key"
-        }
-      }
-    },
-    {
       "name": "Username Search",
       "description": "Checks hundreds of sites for an account with a username",
+      "short": "Accounts using a username",
       "endpoint": "/username",
       "icon": "user",
       "icon_color": "green",
@@ -95,6 +17,7 @@
     {
       "name": "Email accounts",
       "description": "Accounts linked to an email address through account checks and contact matching; no verification code or reset is requested",
+      "short": "Sites an email is registered on",
       "endpoint": "/email-accounts",
       "icon": "at",
       "icon_color": "teal",
@@ -229,6 +152,11 @@
           ],
           "help": "The region in that same request's address (/api/mt/emea/...)."
         },
+        "NOTION_TOKEN": {
+          "type": "password",
+          "label": "Notion session (optional)",
+          "help": "For the name and picture of the Notion account behind an address, as Notion's invite box shows them (nobody is invited and nothing is sent). Sign in at app.notion.com (a throwaway account is best), open your browser's developer tools, go to Storage (or Application), Cookies, app.notion.com, and copy the value of the cookie named token_v2. Only that one is needed. Used only for this check, never through a proxy."
+        },
         "DUOLINGO_JWT": {
           "type": "password",
           "label": "Duolingo session (optional)",
@@ -245,6 +173,7 @@
     {
       "name": "Email finder",
       "description": "The email addresses a username has at Gmail, Outlook, Yandex, Mail.ru and 20 more providers (66 addresses)",
+      "short": "Email addresses of a username",
       "endpoint": "/email-finder",
       "icon": "envelope-open-text",
       "icon_color": "purple",
@@ -263,46 +192,92 @@
       }
     },
     {
-      "name": "Funstat",
-      "description": "Telegram users and groups: name history, groups, messages and members",
-      "endpoint": "/funstat",
-      "icon": "message",
+      "name": "Phone accounts",
+      "description": "Accounts linked to a phone number through account checks and contact matching; no verification code or call is requested",
+      "short": "Sites a phone is registered on",
+      "endpoint": "/phone-accounts",
+      "icon": "mobile-screen-button",
       "icon_color": "blue",
       "icon_type": "fas",
       "tags": [
-        "API",
-        "OSINT",
-        "Telegram"
+        "Phone",
+        "Accounts",
+        "OSINT"
       ],
       "settings": {
-        "FUNSTAT_API_KEY": {
+        "PHONE_LOOKUP_PROXY": {
           "type": "password",
-          "label": "Funstat API Key"
+          "label": "OK.ru and Lidl proxy (optional)",
+          "help": "A fixed http:// or socks5:// proxy for OK.ru and Lidl phone checks, even when the global proxy pool is off. OK.ru is blocked in Ukraine, and Lidl can deny some regions. Each lookup keeps one proxy and session. If this proxy fails, the check reports couldn't tell. Leave empty to use the usual proxy-pool setting."
+        },
+        "SNAPCHAT_BROWSER_ENABLED": {
+          "type": "checkbox",
+          "label": "Enable Snapchat browser checks (email and phone)",
+          "help": "Shared by Email accounts and Phone accounts. Uses headless Chrome or Chromium for Snapchat's identifier lookup and the site's own CAPTCHA flow. Needs Playwright from the project dependencies and an installed browser. It stops before any password, code or notification action. Slower than HTTP checks; email and phone browser lookups share one queue and are never automatically self-tested. Unresolved CAPTCHA means couldn't tell."
+        },
+        "SNAPCHAT_BROWSER_BIN": {
+          "type": "text",
+          "label": "Snapchat browser executable (optional)",
+          "help": "Path to Chrome or Chromium. Leave empty to detect an installed Chrome/Chromium, or the Chromium installed with playwright install chromium. Uses a fresh anonymous browser context, without your personal browser profile or account session."
         }
       }
     },
     {
-      "name": "Web Search",
-      "description": "Search-engine dorks for a username, name, email or phone",
-      "endpoint": "/websearch",
-      "icon": "search",
+      "name": "Phone Lookup",
+      "description": "Free offline phone analysis plus a paid HLR network lookup",
+      "short": "A number's country and carrier",
+      "endpoint": "/phone",
+      "icon": "phone",
       "icon_color": "blue",
       "icon_type": "fas",
       "tags": [
-        "Web",
-        "Dorks",
+        "HLR",
         "OSINT"
       ],
       "settings": {
-        "SERPAPI_KEY": {
+        "SEVEN_API_KEY": {
           "type": "password",
-          "label": "SerpAPI Key (Optional)"
+          "label": "seven.io API Key (HLR lookups)"
+        }
+      }
+    },
+    {
+      "name": "Face Search",
+      "description": "VK profiles with a similar face",
+      "short": "VK profiles with a similar face",
+      "endpoint": "/face-search",
+      "icon": "smile",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "Face",
+        "Search",
+        "OSINT"
+      ]
+    },
+    {
+      "name": "OSINT Industries",
+      "description": "Accounts registered to an email, phone or username across hundreds of sites",
+      "short": "Accounts by email or phone",
+      "endpoint": "/oi",
+      "icon": "code",
+      "icon_color": "green",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "OSINT"
+      ],
+      "settings": {
+        "OSINT_INDUSTRIES_API_KEY": {
+          "type": "password",
+          "label": "OSINT Industries API Key"
         }
       }
     },
     {
       "name": "GHunt",
       "description": "The Google account behind an email or Gaia ID",
+      "short": "Google account behind an email",
       "endpoint": "/ghunt",
       "icon": "person",
       "icon_color": "blue",
@@ -324,8 +299,117 @@
       }
     },
     {
+      "name": "GitFive",
+      "description": "A GitHub user's real emails and names from commits, linked accounts and SSH keys",
+      "short": "Who is behind a GitHub user",
+      "endpoint": "/gitfive",
+      "icon": "github",
+      "icon_color": "orange",
+      "icon_type": "fab",
+      "tags": [
+        "Github",
+        "OSINT"
+      ],
+      "settings": {
+        "GITFIVE_VENV_PATH": {
+          "type": "text",
+          "label": "GitFive Virtual Environment Path",
+          "help": "GitFive is a separate program. Get it with: git clone https://github.com/mxrch/GitFive, make a venv in its folder, install its requirements.txt there and run: python main.py login (not with your main GitHub account). Then put the paths here."
+        },
+        "GITFIVE_SCRIPT_PATH": {
+          "type": "text",
+          "label": "GitFive Script Path"
+        }
+      }
+    },
+    {
+      "name": "Funstat",
+      "description": "Telegram users and groups: name history, groups, messages and members",
+      "short": "Telegram users and groups",
+      "endpoint": "/funstat",
+      "icon": "message",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "API",
+        "OSINT",
+        "Telegram"
+      ],
+      "settings": {
+        "FUNSTAT_API_KEY": {
+          "type": "password",
+          "label": "Funstat API Key"
+        }
+      }
+    },
+    {
+      "name": "VK Profile History",
+      "description": "Earlier names, photos and details of a VK profile (@VKHistoryRobot)",
+      "short": "Earlier names and photos on VK",
+      "endpoint": "/vk",
+      "icon": "vk",
+      "icon_color": "blue",
+      "icon_type": "fab",
+      "tags": [
+        "VK",
+        "TG Bot",
+        "OSINT"
+      ],
+      "settings": {
+        "TG_API_ID": {
+          "type": "password",
+          "label": "Telegram API ID (https://my.telegram.org)"
+        },
+        "TG_API_HASH": {
+          "type": "password",
+          "label": "Telegram API HASH (https://my.telegram.org)"
+        }
+      }
+    },
+    {
+      "name": "Web Search",
+      "description": "Search-engine dorks for a username, name, email or phone",
+      "short": "Dorks for names, emails, phones",
+      "endpoint": "/websearch",
+      "icon": "search",
+      "icon_color": "blue",
+      "icon_type": "fas",
+      "tags": [
+        "Web",
+        "Dorks",
+        "OSINT"
+      ],
+      "settings": {
+        "SERPAPI_KEY": {
+          "type": "password",
+          "label": "SerpAPI Key (Optional)"
+        }
+      }
+    },
+    {
+      "name": "OathNet",
+      "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
+      "short": "Breaches and stolen logins",
+      "endpoint": "/oathnet",
+      "icon": "database",
+      "icon_color": "red",
+      "icon_type": "fas",
+      "tags": [
+        "Breaches",
+        "Infostealers",
+        "OSINT"
+      ],
+      "settings": {
+        "OATHNET_API_KEY": {
+          "type": "password",
+          "label": "OathNet API key"
+        }
+      }
+    },
+    {
       "name": "Cavalier",
       "description": "Infostealer infections that leaked logins for an email or username",
+      "short": "Logins leaked by infostealers",
       "endpoint": "/cavalier",
       "icon": "shield-virus",
       "icon_color": "red",
@@ -338,26 +422,9 @@
       ]
     },
     {
-      "name": "WHOIS History",
-      "description": "Every archived WHOIS record of a domain - owners before privacy redaction",
-      "endpoint": "/whois",
-      "icon": "globe",
-      "icon_color": "blue",
-      "icon_type": "fas",
-      "tags": [
-        "Whois",
-        "OSINT"
-      ],
-      "settings": {
-        "WHOIS_XML_API_KEY": {
-          "type": "password",
-          "label": "Whois XML API Key"
-        }
-      }
-    },
-    {
       "name": "DNS Recon",
       "description": "Subdomains, providers, tracking IDs and DNS history of a domain",
+      "short": "Subdomains, hosting and DNS",
       "endpoint": "/dnsrecon",
       "icon": "network-wired",
       "icon_color": "blue",
@@ -391,92 +458,89 @@
       }
     },
     {
-      "name": "Phone Lookup",
-      "description": "Free offline phone analysis plus a paid HLR network lookup",
-      "endpoint": "/phone",
-      "icon": "phone",
+      "name": "WHOIS History",
+      "description": "Every archived WHOIS record of a domain - owners before privacy redaction",
+      "short": "Past WHOIS records of a domain",
+      "endpoint": "/whois",
+      "icon": "globe",
       "icon_color": "blue",
       "icon_type": "fas",
       "tags": [
-        "HLR",
+        "Whois",
         "OSINT"
       ],
       "settings": {
-        "SEVEN_API_KEY": {
+        "WHOIS_XML_API_KEY": {
           "type": "password",
-          "label": "seven.io API Key (HLR lookups)"
+          "label": "Whois XML API Key"
         }
       }
     },
     {
-      "name": "Phone accounts",
-      "description": "Accounts linked to a phone number through account checks and contact matching; no verification code or call is requested",
-      "endpoint": "/phone-accounts",
-      "icon": "mobile-screen-button",
+      "name": "Shared NS Lookup",
+      "description": "Domains on the same name servers, grouped by who likely runs them",
+      "short": "Domains sharing name servers",
+      "endpoint": "/ns",
+      "icon": "network-wired",
       "icon_color": "blue",
       "icon_type": "fas",
       "tags": [
-        "Phone",
-        "Accounts",
+        "DNS",
+        "Network",
         "OSINT"
       ],
       "settings": {
-        "PHONE_LOOKUP_PROXY": {
+        "HACKER_TARGET_API_KEY": {
           "type": "password",
-          "label": "OK.ru and Lidl proxy (optional)",
-          "help": "A fixed http:// or socks5:// proxy for OK.ru and Lidl phone checks, even when the global proxy pool is off. OK.ru is blocked in Ukraine, and Lidl can deny some regions. Each lookup keeps one proxy and session. If this proxy fails, the check reports couldn't tell. Leave empty to use the usual proxy-pool setting."
+          "label": "Hacker Target API Key"
         },
-        "SNAPCHAT_BROWSER_ENABLED": {
+        "WHOIS_SOURCE": {
+          "type": "select",
+          "label": "Where WHOIS lookups run",
+          "options": [
+            [
+              "local",
+              "On this computer (RDAP, or WHOIS where a domain has no RDAP)"
+            ],
+            [
+              "remote",
+              "Remote server 78.46.239.70 (faster)"
+            ]
+          ],
+          "help": "The remote server is run by the toolkit's author. It answers faster, but every domain you look up is sent to it over plain, unencrypted HTTP."
+        },
+        "WHOIS_PROXY": {
           "type": "checkbox",
-          "label": "Enable Snapchat browser checks (email and phone)",
-          "help": "Shared by Email accounts and Phone accounts. Uses headless Chrome or Chromium for Snapchat's identifier lookup and the site's own CAPTCHA flow. Needs Playwright from the project dependencies and an installed browser. It stops before any password, code or notification action. Slower than HTTP checks; email and phone browser lookups share one queue and are never automatically self-tested. Unresolved CAPTCHA means couldn't tell."
-        },
-        "SNAPCHAT_BROWSER_BIN": {
-          "type": "text",
-          "label": "Snapchat browser executable (optional)",
-          "help": "Path to Chrome or Chromium. Leave empty to detect an installed Chrome/Chromium, or the Chromium installed with playwright install chromium. Uses a fresh anonymous browser context, without your personal browser profile or account session."
+          "label": "Send WHOIS lookups through the proxy pool",
+          "help": "Some WHOIS servers block whole networks. When no proxy answers, the lookup connects directly and says so."
         }
       }
     },
     {
-      "name": "Face Search",
-      "description": "VK profiles with a similar face",
-      "endpoint": "/face-search",
-      "icon": "smile",
-      "icon_color": "green",
+      "name": "Website contacts",
+      "description": "Who runs a site: contacts, linked accounts, the company and how it is paid",
+      "short": "Who runs a website",
+      "endpoint": "/website",
+      "icon": "address-book",
+      "icon_color": "teal",
       "icon_type": "fas",
       "tags": [
-        "Face",
-        "Search",
-        "OSINT"
-      ]
-    },
-    {
-      "name": "VK Profile History",
-      "description": "Earlier names, photos and details of a VK profile (@VKHistoryRobot)",
-      "endpoint": "/vk",
-      "icon": "vk",
-      "icon_color": "blue",
-      "icon_type": "fab",
-      "tags": [
-        "VK",
-        "TG Bot",
+        "Domain",
+        "Contacts",
         "OSINT"
       ],
       "settings": {
-        "TG_API_ID": {
+        "GITHUB_TOKEN": {
           "type": "password",
-          "label": "Telegram API ID (https://my.telegram.org)"
-        },
-        "TG_API_HASH": {
-          "type": "password",
-          "label": "Telegram API HASH (https://my.telegram.org)"
+          "label": "GitHub token (optional)",
+          "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
         }
       }
     },
     {
       "name": "IP Lookup",
       "description": "Location, network owner, reverse DNS, abuse reports and exposed services",
+      "short": "Location, owner and services",
       "endpoint": "/ip",
       "icon": "map-marker-alt",
       "icon_color": "teal",
@@ -502,41 +566,9 @@
       }
     },
     {
-      "name": "Website contacts",
-      "description": "Who runs a site: contacts, linked accounts, the company and how it is paid",
-      "endpoint": "/website",
-      "icon": "address-book",
-      "icon_color": "teal",
-      "icon_type": "fas",
-      "tags": [
-        "Domain",
-        "Contacts",
-        "OSINT"
-      ],
-      "settings": {
-        "GITHUB_TOKEN": {
-          "type": "password",
-          "label": "GitHub token (optional)",
-          "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
-        }
-      }
-    },
-    {
-      "name": "Payment link",
-      "description": "Who a Stripe, SumUp, Revolut, Lydia or monobank jar link pays",
-      "endpoint": "/payment",
-      "icon": "credit-card",
-      "icon_color": "green",
-      "icon_type": "fas",
-      "tags": [
-        "Payments",
-        "Fraud",
-        "OSINT"
-      ]
-    },
-    {
       "name": "Share link",
       "description": "Who shared a link or owns what it points to: TikTok, Instagram, Discord, Telegram, Google Docs, Notion, commits and more",
+      "short": "Who shared a link or owns it",
       "endpoint": "/share-link",
       "icon": "share-nodes",
       "icon_color": "purple",
@@ -556,23 +588,18 @@
       }
     },
     {
-      "name": "OathNet",
-      "description": "Breach records, logins stolen by infostealers and the infected computers they came from",
-      "endpoint": "/oathnet",
-      "icon": "database",
-      "icon_color": "red",
+      "name": "Payment link",
+      "description": "Who a Stripe, SumUp, Revolut, Lydia, monobank jar, Shop Pay or Shopify checkout link pays",
+      "short": "Who a payment link pays",
+      "endpoint": "/payment",
+      "icon": "credit-card",
+      "icon_color": "green",
       "icon_type": "fas",
       "tags": [
-        "Breaches",
-        "Infostealers",
+        "Payments",
+        "Fraud",
         "OSINT"
-      ],
-      "settings": {
-        "OATHNET_API_KEY": {
-          "type": "password",
-          "label": "OathNet API key"
-        }
-      }
+      ]
     }
   ],
   "ext_res": [

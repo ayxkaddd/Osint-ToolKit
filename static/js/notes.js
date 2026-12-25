@@ -3,7 +3,7 @@
 // Notes save themselves while you type. They can link other notes ([[note:<id>|title]]),
 // results ([[result:<id>|label]]) and identifiers ([[email:x@y.com]]), and attach snapshots of results
 // (![[snapshot:<id>|label]]): a copy that stays in the note even if the result is deleted.
-// Used by the Ctrl+K sidebar (every page) and the notes page (templates/notes.html).
+// Used by the Alt+N sidebar (every page) and the notes page (templates/notes.html).
 
 const NOTES_EDITOR_SRC = '/static/vendor/notes-editor.js';
 const NOTE_SAVE_DELAY = 800;
@@ -654,7 +654,7 @@ async function exportNoteMarkdown(investigationId, content) {
 }
 
 // ---------------------------------------------------------------------------
-// Sidebar (Ctrl+K)
+// Sidebar (Alt+N)
 // ---------------------------------------------------------------------------
 
 let sidebarPad = null;
@@ -890,7 +890,9 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    // Alt+N anywhere; Ctrl+K too while writing in a note (elsewhere it searches: lib/search_box.js)
+    const altN = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyN';
+    if (altN || ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'k')) {
         e.preventDefault();
         toggleNoteSidebar();
     }

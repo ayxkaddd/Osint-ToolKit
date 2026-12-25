@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts
 from services.email_accounts import _detail
 from services.mailbox_service import MailboxResult
@@ -60,7 +61,7 @@ def test_yahoo_asks_only_about_its_own_addresses(monkeypatch, email, status, exp
             asked.append(f"{local}@{domain}")
             return [MailboxResult("Yahoo", asked[-1], status)]
         return ask
-    monkeypatch.setattr(email_accounts, "YAHOO_DOMAINS", {d: finder(d) for d in ("yahoo.com", "aol.com")})
+    patch_accounts(monkeypatch, "YAHOO_DOMAINS", {d: finder(d) for d in ("yahoo.com", "aol.com")})
     assert asyncio.run(email_accounts.yahoo(email, None)).status == expected
     assert asked == ([email.lower()] if status else [])
 
@@ -139,7 +140,7 @@ def test_samsclub_retries_a_perimeterx_block_then_gives_up(monkeypatch):
     from tests.test_email_accounts import FakeClient, _response
     async def no_pause(seconds):
         return None
-    monkeypatch.setattr(email_accounts, "_pause", no_pause)
+    patch_accounts(monkeypatch, "_pause", no_pause)
     px = {"appId": "PXsLC3j22K", "redirectUrl": "/blocked"}
     calls = {"n": 0}
     reg = {"data": {"getLoginOptions": {"loginOptions": {"canUsePassword": True, "signInPreference": "CHOICE",

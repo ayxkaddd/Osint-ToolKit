@@ -45,7 +45,10 @@ function parseWhois(whois) {
                       roles: ['registrant'],
                       org: whois.registrant,
                       email: whois.email,
-                      redacted: NsAttribution.REDACTED.test(whois.registrant || ''),
+                      redacted:
+                          NsAttribution.byService({ org: whois.registrant }) ||
+                          NsAttribution.REDACTED.test(whois.registrant || '') ||
+                          (!whois.registrant && NsAttribution.DESK_EMAIL.test(whois.email || '')),
                   },
               ]
             : [];

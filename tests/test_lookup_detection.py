@@ -292,3 +292,41 @@ def test_manual_identifiers_keep_noise_values(client, investigation):
     entities = client.get(f"/api/investigations/{investigation}/entities").json()["entities"]
     keys = {f"{e['type']}:{e['value']}" for e in entities}
     assert {"email:jdoe.admin@example.com", "ip:192.168.1.5", "username:admin"} <= keys
+
+
+# ---------------------------------------------------------------------------
+# Numbers in added text that only look like phone numbers
+# ---------------------------------------------------------------------------
+
+def phones_in(text):
+    asked = []
+    found = extract_entities({"kind": "manual", "text": text}, "manual", asked)
+    return [e.value for e, _ in found if e.type == "phone"], asked
+
+
+@pytest.mark.parametrize("text", [
+    "Opened 2026-12-24 15:15:39 UTC with Chromium", "2026-12-24 151539", "2026-12-24T15:15:39Z", "20-12-2026 10:30",
+    "24.12.2026 10:30", "12-24-2026 3 PM", "2026-12-24 - 2026-12-31", "01-02-2003 04-05-2006", "20 12 2026 10 30 15",
+    "2026 12 24 15 15", "20261224 151539", "20261224151539", "worked there 2012-2015 2019", "1990 - 2005, 2010-2012",
+    "1 234 567 890 USD", "$1 234 567 890", "10 000 000 000", "1 500 000 000 грн", "ISBN 978-3-16-148410-0"])
+def test_dates_and_amounts_are_not_phones(text):
+    assert phones_in(text) == ([], [])
+
+
+@pytest.mark.parametrize("text,full,asked", [
+    ("+380671234567 2026-12-24", ["+380671234567"], []),
+    ("+380 67 123 45 67 24.12.2026 10:00", ["+380671234567"], []),
+    ("2026-12-24 15:15:39 +380671234567", ["+380671234567"], []),
+    ("2026-12-24 380671234567", ["+380671234567"], []),
+    ("0671234567 24-12-2026 10:00", [], ["0671234567"]),
+    ("2026-12-24 067 123 45 67", [], ["067 123 45 67"]),
+    ("8 (916) 123-45-67", [], ["8 (916) 123-45-67"]), ("501 234 567", [], ["501 234 567"]),
+    ("0171-20-12-2010", [], ["0171-20-12-2010"]), ("06 12 10 20 05", [], ["06 12 10 20 05"]),
+    ("044 201 20 19", [], ["044 201 20 19"])])
+def test_phones_beside_dates_are_still_found(text, full, asked):
+    assert phones_in(text) == (full, asked)
+
+
+def test_a_date_typed_alone_gets_no_phone_suggestions():
+    for query in ("2026-12-24", "24.12.2026", "12-24-2026"):
+        assert phone_suggestions(query) == []

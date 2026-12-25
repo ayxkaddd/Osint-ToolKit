@@ -4,6 +4,7 @@ import hashlib
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts, phone_accounts
 from services.email_accounts import ERROR, REGISTERED, SKIPPED
 from tests.test_email_accounts import FakeClient, _duo_assoc, _duo_client, _duo_jwt, _response, _with_settings
@@ -20,10 +21,10 @@ def _run(check_id, client, value=PHONE):
 @pytest.fixture
 def duo(monkeypatch, tmp_path):
     for name in ("CACHE", "USED", "FROZEN", "AUTO"):
-        monkeypatch.setattr(email_accounts, "DUOLINGO_" + name, tmp_path / (name.lower() + ".json"))
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+        patch_accounts(monkeypatch, "DUOLINGO_" + name, tmp_path / (name.lower() + ".json"))
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     settings = {"DUOLINGO_JWT": _duo_jwt()}
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
     return settings
 
 

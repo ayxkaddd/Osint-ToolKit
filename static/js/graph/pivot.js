@@ -369,6 +369,13 @@ export const pivoting = {
             const added = this.cy.add(this.elements(fresh, graph.edges));
             // and links between nodes that were already drawn
             this.cy.add(this.elements([], graph.edges));
+            // (and how much a link says, when a new record changed it)
+            for (const e of graph.edges) {
+                const edge = this.cy.getElementById(e.id);
+                if (edge.length && edge.data('level') !== e.level) edge.data('level', e.level);
+            }
+            this.loadPeople();
+            this.loadTimes();
             // what new children grew under is open now (a double-click folds it)
             added
                 .nodes()

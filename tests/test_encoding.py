@@ -208,14 +208,14 @@ def test_plugin_with_non_ascii_text(client):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in tool is a shell script")
 def test_tool_output_in_another_encoding(tmp_path, monkeypatch):
-    from routes import setup_routes
-    tool = tmp_path / "subfinder"
+    from services import tool_setup
+    tool = tmp_path / "go"
     # cp866 Cyrillic and a byte that isn't UTF-8, as a Windows console tool may print
-    tool.write_bytes(b"#!/bin/sh\nprintf 'Current Version: v2.6 \\215\\245\\377\\n'\n")
+    tool.write_bytes(b"#!/bin/sh\nprintf 'no network \\215\\245\\377\\n'\nexit 1\n")
     tool.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
-    tools = setup_routes.check_go_tools()
-    assert tools["subfinder"]["installed"] and tools["subfinder"]["version"].startswith("v2.6")
+    result = tool_setup.install_go_tool("SUBFINDER_PATH")
+    assert result["success"] is False and "no network" in result["message"]
 
 
 def test_a_failed_username_search_tells_the_page(client, monkeypatch):

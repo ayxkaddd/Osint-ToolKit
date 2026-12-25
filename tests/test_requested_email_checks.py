@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts, phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED
 from tests.test_email_accounts import RECORDED, FakeClient, _response
@@ -381,7 +382,7 @@ def test_swingu_requires_rejected_incomplete_registration(monkeypatch, status, p
     async def pause(seconds):
         pauses.append(seconds)
 
-    monkeypatch.setattr(email_accounts, "_pause", pause)
+    patch_accounts(monkeypatch, "_pause", pause)
     page = ('<input name="_token" value="CSRF1"><input name="dob_RANDOM1" value="">'
             '<input name="valid_from"\n type="text" value="TIME1">')
     client = FakeClient(lambda method, *args: _response(200, page) if method == "GET" else _response(status, payload))

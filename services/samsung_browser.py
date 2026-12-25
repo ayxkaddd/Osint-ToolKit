@@ -1,6 +1,6 @@
 """Free Samsung lookup using its selected native browser mode and local speech.
 
-Three browser attempts at most; a configured proxy stays pinned for the whole
+Three browser attempts at most, in TOTAL_SECONDS; a configured proxy stays pinned for the whole
 attempt, including audio. CAPTCHA/network failures never establish absence.
 Only bootstrap, reset-identifier and one CAPTCHA assessment POST are allowed.
 """
@@ -29,14 +29,16 @@ import httpx
 
 from services.mailbox_service import CheckError
 from services.proxy_pool import PROXY_FILE, parse_proxy
-from services.samsung_accounts import Lookup, ORIGIN, _VerificationSent, _error_code, _sent
+from services.samsung_accounts import NOT_FOUND, Lookup, ORIGIN, _VerificationSent, _error_code, _sent
 from utils.config import get_setting
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
 ATTEMPT_SECONDS = 110
 HEADED_ATTEMPT_SECONDS = 180
-TOTAL_SECONDS = 285
+TOTAL_SECONDS = 285         # a lookup's own time, not counting its wait for the one before it
+PROBES = 6                  # saved proxies checked at once before a lookup
+NOT_NEEDED = {"image", "font", "media"}   # of Samsung's own pages: slow through a proxy
 MAX_AUDIO_CLIPS = 5
 MODEL_NAME = "vosk-model-small-en-us-0.15"
 MODEL_ROOT = Path("assets/models/samsung")
@@ -46,7 +48,10 @@ BOOTSTRAP = {"/api/auths", "/api/v1/auths/applications", "/api/v1/devices/identi
              "/api/error", "/dls2/dtransf/wl", "/api/contexts/sign-in", "/api/challenges/sign-in",
              "/api/contexts/reset-password", "/api/challenges/reset-password-entry"}
 CAPTCHA_HOSTS = {"www.google.com", "google.com", "www.recaptcha.net", "recaptcha.net"}
-ABSENT = {"AccountNotFound", "UserNotFound", "AccountNotExist"}
+# Identifier codes (HTTP 400, CAPTCHA already passed) that mean the account does not exist.
+# Shared with the paid flow: Samsung answers an unknown account with "BadRequest" here, which
+# its own sign-in client treats as "No accounts found with that ID".
+ABSENT = NOT_FOUND
 _model = None
 
 
@@ -159,20 +164,29 @@ async def candidates(runtime: Runtime) -> list[str | None]:
     if runtime.last_success in usable:
         usable.remove(runtime.last_success)
         usable.insert(0, runtime.last_success)
-    limit = asyncio.Semaphore(3)
 
     async def probe(proxy):
-        async with limit:
-            ok = await _healthy(proxy)
-            if not ok:
-                runtime.cooldowns[proxy] = time.monotonic() + 30
-            return proxy if ok else None
+        ok = await _healthy(proxy)
+        if not ok:
+            runtime.cooldowns[proxy] = time.monotonic() + 30
+        return proxy if ok else None
 
-    # Bound preflight work, but inspect more than the desired number of attempts.
-    good = [p for p in await asyncio.gather(*(probe(p) for p in usable[:9])) if p]
+    # All at once, and only until enough answered: a dead proxy takes its whole timeout.
+    good = []
+    probes = [asyncio.create_task(probe(p)) for p in usable[:PROBES]]
+    try:
+        for done in asyncio.as_completed(probes):
+            if proxy := await done:
+                good.append(proxy)
+            if len(good) >= MAX_ATTEMPTS:
+                break
+    finally:
+        for task in probes:
+            task.cancel()
+        await asyncio.gather(*probes, return_exceptions=True)
     if not good:
         raise Retryable("Samsung's saved proxies could not reach Samsung and reCAPTCHA; no direct fallback was used")
-    return good[:MAX_ATTEMPTS]
+    return sorted(good, key=lambda p: p != runtime.last_success)
 
 
 async def _speech_model(runtime: Runtime):
@@ -282,7 +296,9 @@ class Flow:
         path, host = parts.path, parts.hostname or ""
         allowed = host not in {"api.anti-captcha.com", "api.capsolver.com"}
         if host == "samsung.com" or host.endswith(".samsung.com"):
-            if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            if request.resource_type in NOT_NEEDED:
+                allowed = False
+            elif request.method not in {"GET", "HEAD", "OPTIONS"}:
                 allowed = request.method == "POST" and path in BOOTSTRAP
                 if host == "account.samsung.com" and ACCOUNT.fullmatch(path) and request.method == "POST":
                     self.account_calls += 1
@@ -490,7 +506,7 @@ async def _audio(page, proxy: str | None, flow: Flow, runtime: Runtime):
 
 
 async def _attempt(account: str, proxy: str | None, runtime: Runtime, *, headed=False) -> Lookup:
-    from patchright.async_api import Error as BrowserError, async_playwright
+    from patchright.async_api import Error as BrowserError, TimeoutError as BrowserTimeout, async_playwright
     flow = Flow(account)
     tasks = []
     try:
@@ -507,12 +523,18 @@ async def _attempt(account: str, proxy: str | None, runtime: Runtime, *, headed=
                     page.set_default_timeout(20000)
                     page.on("response", flow.observe)
                     await page.goto(ORIGIN + "/", wait_until="domcontentloaded", timeout=30000)
-                    await page.wait_for_timeout(5000)
                     name = re.compile(r"^sign in$", re.I)
                     sign_in = page.get_by_role("link", name=name).or_(page.get_by_role("button", name=name))
                     await sign_in.first.wait_for(state="visible")
                     await sign_in.first.click()
-                    await page.locator("input#account").wait_for(state="visible")
+                    field = page.locator("input#account")
+                    try:
+                        await field.wait_for(state="visible", timeout=6000)
+                    except BrowserTimeout:
+                        # clicked before the page's scripts were ready, or the next page is slow
+                        if await sign_in.first.is_visible():
+                            await sign_in.first.click()
+                        await field.wait_for(state="visible")
                     current = urlsplit(page.url)
                     await page.goto(ORIGIN + "/iam/password/reset" + ("?" + current.query if current.query else ""),
                                     wait_until="domcontentloaded", timeout=30000)
@@ -590,31 +612,31 @@ async def lookup(account: str, http=None, *, headed=False) -> Lookup:
         raise CheckError(problem)
 
     async def run():
-        async with runtime.serial:
-            if runtime.limited_until > time.monotonic():
-                raise RateLimited("Samsung is rate limiting lookups; try again later")
-            options = await candidates(runtime)
-            for index, proxy in enumerate(options):
-                try:
-                    attempt = _attempt(account, proxy, runtime, headed=True) if headed else _attempt(account, proxy, runtime)
-                    result = await asyncio.wait_for(attempt, timeout=HEADED_ATTEMPT_SECONDS if headed else ATTEMPT_SECONDS)
-                    runtime.last_success = proxy
-                    if proxy:
-                        runtime.cooldowns.pop(proxy, None)
-                    logger.info("Samsung free browser check completed after %d attempt(s)", index + 1)
-                    return result
-                except RateLimited:
-                    runtime.limited_until = time.monotonic() + 120
-                    raise
-                except (Retryable, asyncio.TimeoutError):
-                    if proxy:
-                        runtime.cooldowns[proxy] = time.monotonic() + 120
-                    logger.info("Samsung free browser attempt %d could not complete verification", index + 1)
-            raise CheckError(f"Samsung verification could not be completed after {len(options)} free browser attempt(s); "
-                             "registration is unknown; try again later") from None
+        if runtime.limited_until > time.monotonic():
+            raise RateLimited("Samsung is rate limiting lookups; try again later")
+        options = await candidates(runtime)
+        for index, proxy in enumerate(options):
+            try:
+                attempt = _attempt(account, proxy, runtime, headed=True) if headed else _attempt(account, proxy, runtime)
+                result = await asyncio.wait_for(attempt, timeout=HEADED_ATTEMPT_SECONDS if headed else ATTEMPT_SECONDS)
+                runtime.last_success = proxy
+                if proxy:
+                    runtime.cooldowns.pop(proxy, None)
+                logger.info("Samsung free browser check completed after %d attempt(s)", index + 1)
+                return result
+            except RateLimited:
+                runtime.limited_until = time.monotonic() + 120
+                raise
+            except (Retryable, asyncio.TimeoutError):
+                if proxy:
+                    runtime.cooldowns[proxy] = time.monotonic() + 120
+                logger.info("Samsung free browser attempt %d could not complete verification", index + 1)
+        raise CheckError(f"Samsung verification could not be completed after {len(options)} free browser attempt(s); "
+                         "registration is unknown; try again later") from None
 
     try:
-        return await asyncio.wait_for(run(), timeout=TOTAL_SECONDS)
+        async with runtime.serial:
+            return await asyncio.wait_for(run(), timeout=TOTAL_SECONDS)
     except asyncio.TimeoutError:
         raise CheckError("Samsung's free browser check timed out; registration is unknown") from None
 

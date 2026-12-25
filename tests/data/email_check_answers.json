@@ -24628,5 +24628,53 @@
     "exists": false
    }
   ]
+ },
+ "victoriassecret": {
+  "registered": [
+   200,
+   {
+    "accountsHeld": [
+     "x"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "message": "We're sorry, we do not recognize the email address that you entered. Please try again."
+   }
+  ]
+ },
+ "garmin": {
+  "registered": [
+   200,
+   {
+    "responseStatus": {
+     "type": "EMAIL_TAKEN"
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "responseStatus": {
+     "type": "VALID_EMAIL"
+    }
+   }
+  ]
+ },
+ "newsbreak": {
+  "registered": [
+   200,
+   {
+    "registered": true
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "registered": false
+   }
+  ]
  }
 }

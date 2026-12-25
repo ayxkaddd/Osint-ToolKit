@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 from models.auth_models import AuthDetails
 from routes import (
+    case_routes,
     cavalier_routes,
     oathnet_routes,
     face_search_routes,
@@ -112,7 +113,7 @@ async def lifespan(app: FastAPI):
     from routes.username_routes import search_service
     from services import site_health
     sites_task = asyncio.create_task(site_health.run_forever(search_service))
-    # Email accounts' checks, tested the same way (services/email_accounts.py)
+    # Email accounts' checks, tested the same way (services/email_accounts/)
     from services import email_accounts
     email_checks_task = asyncio.create_task(email_accounts.run_forever())
     from services import phone_accounts
@@ -120,7 +121,11 @@ async def lifespan(app: FastAPI):
     # Share links found in saved results are read on this loop (services/share_link_auto.py)
     from services import share_link_auto
     share_link_auto.bind(asyncio.get_running_loop())
+    # Identifiers looked up again on a schedule (services/watches.py)
+    from services import watches
+    watches_task = asyncio.create_task(watches.run_forever(app))
     yield
+    watches_task.cancel()
     proxy_task.cancel()
     sites_task.cancel()
     email_checks_task.cancel()
@@ -233,7 +238,7 @@ class OsintFramework:
         setup_complete = setup_routes.check_setup_complete()
 
         if not setup_complete:
-            # Until setup is finished only the setup wizard (and its API) is usable
+            # Until setup is finished only the setup page (and its API) is usable
             if path == "/setup" or path.startswith("/setup/"):
                 return self._setup_gate(request)
             if self._wants_json(path):
@@ -369,6 +374,7 @@ class OsintFramework:
             (email_accounts_routes.router, "Email accounts"),
             (phone_accounts_routes.router, "Phone accounts"),
             (lookup_routes.router, "Lookup & jobs"),
+            (case_routes.router, "Case views"),
             (updates_routes.router, "Updates"),
             (pages_routes.router, "Pages"),
             (investigation_routes.router, "Investigations"),

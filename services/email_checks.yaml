@@ -1,4 +1,4 @@
-# Email accounts (services/email_accounts.py): the sites an email address is registered on.
+# Email accounts (services/email_accounts/): the sites an email address is registered on.
 #
 # Each check asks the site the way its own sign-up page ("is this email taken?") or sign-in
 # page ("does this account exist?") does. Never a password reset or recovery: nothing
@@ -84,7 +84,7 @@
 #                                          usual, before/tokens skipped; the check is skipped until set up
 #
 # Sites that need code (Gravatar, GitHub, PGP keys, Microsoft, Google) are in
-# services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py with
+# services/email_accounts/. Each check here has a test in tests/test_email_accounts.py with
 # the answers the site gave when it was added (December 2026): to add a site, write it here,
 # run python -m services.email_accounts selftest <id>, then record <id> and put the answers
 # in tests/data/email_check_answers.json.
@@ -567,7 +567,9 @@ checks:
     details:
       Account type: '[0].type'
       Status: '[0].status.code'
-      Picture: '[0].images.230'
+      # a photo the person uploaded, from whichever account type has one; /default/ ones are Adobe's
+      # preset avatars, shared by unrelated people, so they say nothing about who it is
+      Picture: 're:"230":\s*"(https://pps\.services\.adobe\.com/api/profile/image/(?!default/)[^"]+)"'
       Signs in with: '[0].authenticationMethods[].id|methods'
     known: [test@gmail.com]
 
@@ -8368,6 +8370,10 @@ checks:
       - json: spam
         equals: true
         say: Instagram's anti-spam answered instead of saying whether the address is registered
+      - status: 400
+        json: message
+        equals: This request could not be processed
+        say: Instagram no longer says whether an address is registered (it refuses this question)
     known: [test@gmail.com]
   - id: pinterest
     name: Pinterest
@@ -10599,3 +10605,56 @@ checks:
     not_registered: {status: 200, json: exists, equals: false}
     known: [test@gmail.com]
     note: Rappi answers a handful of addresses per connection, then says to wait
+  # Victoria's Secret's sign-in asks for the address first (accounts-held, its "email sniffer"):
+  # which of its two brands hold it, and the masked phone when the account has one. A code is only
+  # sent by a later, separate choice of where to send it, which is never made
+  - id: victoriassecret
+    name: Victoria's Secret
+    site: victoriassecret.com
+    category: shopping
+    method: signin
+    request:
+      method: POST
+      url: https://api.victoriassecret.com/auth/v27/accounts-held
+      json: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://www.victoriassecret.com", Referer: "https://www.victoriassecret.com/"}
+    registered: {status: 200, json: "accountsHeld[0]", exists: true}
+    not_registered: {status: 200, json: message, contains: we do not recognize the email address}
+    details:
+      "Phone (masked)": phoneNumber
+    known: [test@gmail.com, test@mailinator.com]
+    note: The sign-in's first step only. The last four digits of the phone come with it when the account has one
+  # Garmin's create-account page asks this before anything else (nothing is made or sent). One account
+  # for Connect and garmin.com. An account being deleted still holds its address
+  - id: garmin
+    name: Garmin
+    site: garmin.com
+    category: sport
+    method: signup
+    before:
+      - {url: "https://sso.garmin.com/portal/sso/en-US/create-account?clientId=ACCOUNT_MANAGEMENT_CENTER"}
+    request:
+      method: POST
+      url: https://sso.garmin.com/portal/api/createNewAccount/validateEmail?clientId=ACCOUNT_MANAGEMENT_CENTER&locale=en-US
+      json: {email: "{email}"}
+      headers: {Accept: application/json, Origin: "https://sso.garmin.com", Referer: "https://sso.garmin.com/portal/sso/en-US/create-account?clientId=ACCOUNT_MANAGEMENT_CENTER"}
+    registered: {status: 200, json: responseStatus.type, in: [EMAIL_TAKEN, PENDING_DELETE]}
+    not_registered: {status: 200, json: responseStatus.type, equals: VALID_EMAIL}
+    known: [test@gmail.com]
+    cannot_create: Only the address field's own validation is asked; the account form (name, password, birthday) is never sent
+  # NewsBreak's Android app asks this about the typed address before it offers a password or sign-up
+  # (EmailLookupV2Api); the verification e-mail is a separate call, never made
+  - id: newsbreak
+    name: NewsBreak
+    site: newsbreak.com
+    category: news
+    method: signin
+    request:
+      method: GET
+      url: https://api.particlenews.com/Website/user/email-lookup-v2
+      query: {email: "{lower}", appid: newsbreak}
+    registered: {status: 200, json: registered, equals: true}
+    not_registered: {status: 200, json: registered, equals: false}
+    details:
+      Signs in with: platform|methods
+    known: [test@gmail.com]

@@ -90,10 +90,12 @@ class ManualResultsMixin:
         files: Optional[list[tuple[str, bytes]]] = None,
         parent_result_id: Optional[str] = None,
         type: str = "",
+        read_files: bool = True,
     ) -> dict[str, Any]:
         """Save something found outside the toolkit (a screenshot, a page, a bot's answer)
         as a result. ``type``: what the identifiers are, when the analyst said so (else each
-        is recognised). Returns {"result_id", "skipped": identifier lines not recognised}."""
+        is recognised). ``read_files``: look for identifiers in text files (not in a saved page's
+        HTML, which is full of the site's own). Returns {"result_id", "skipped": identifier lines not recognised}."""
         title = (title or "").strip()[:200]
         if not title:
             raise ValueError("Give it a title")
@@ -154,7 +156,7 @@ class ManualResultsMixin:
                 ext = ext if re.fullmatch(r"[a-z0-9]{1,10}", ext) else "bin"
                 item = {"name": name, "stored": f"{uuid4().hex}.{ext}", "size": len(content),
                         "sha256": hashlib.sha256(content).hexdigest()}
-                if ext in MANUAL_TEXT_EXTS and len(content) <= MANUAL_FILE_TEXT_MAX:
+                if read_files and ext in MANUAL_TEXT_EXTS and len(content) <= MANUAL_FILE_TEXT_MAX:
                     decoded = content.decode("utf-8", errors="replace")
                     item["content"] = decoded
                     if ext == "json":

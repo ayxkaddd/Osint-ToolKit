@@ -12,6 +12,15 @@ from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz
 from .summaries import _leaf_values, _path_label, find_target, summarize
 
 
+def _reanalyze_whois(record: dict[str, Any]) -> None:
+    result = record.get("result")
+    if record.get("method_name") != "lookup_whois_history" or not isinstance(result, dict):
+        return
+    from services.whois_service import reanalyzed
+
+    record["result"] = reanalyzed(result)
+
+
 class ResultsMixin:
     def save_investigation_result(
         self,
@@ -290,9 +299,12 @@ class ResultsMixin:
     def get_result(self, investigation_id: UUID, result_id: str) -> Optional[dict[str, Any]]:
         """Full record for one result, including its children."""
         try:
-            return _read_gz(self._result_file(investigation_id, result_id))
+            record = _read_gz(self._result_file(investigation_id, result_id))
         except (ValueError, TypeError):
             return None
+        for part in (record, *record.get("children", [])) if record else ():
+            _reanalyze_whois(part)
+        return record
 
     def get_full_results(self, investigation_id: UUID) -> list[dict[str, Any]]:
         """Every full result record (used for export)."""

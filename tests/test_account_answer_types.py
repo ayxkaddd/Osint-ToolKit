@@ -3,6 +3,7 @@ import asyncio
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts, phone_accounts
 from services.email_accounts import ERROR
 from tests.test_email_accounts import FakeClient, _response
@@ -58,7 +59,7 @@ def test_ruangguru_numeric_flags_are_unknown(monkeypatch, phone, field, numeric_
     async def token(*args):
         return "anonymous-test-token"
 
-    monkeypatch.setattr(email_accounts, "_token", token)
+    patch_accounts(monkeypatch, "_token", token)
     data = {"status": "success", "data": {
         "identifierType": "phonenumber_identifier" if phone else "email_identifier",
         "isVerified": False, "isProfileComplete": True,

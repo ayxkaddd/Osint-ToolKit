@@ -1,7 +1,7 @@
 // Around the graph: the web layout and the switch between layouts, the legend, the
 // minimap, exports (PNG, SVG, JSON, GEXF) and the picture kept for the case report.
 // Methods of GraphView (view.js).
-import { CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, TYPE_ICONS, iconUri } from './style.js';
+import { LEVEL_LINES, CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, TYPE_ICONS, iconUri } from './style.js';
 import { tileOf, tileSvg } from './tiles.js';
 import { typeName } from './view.js';
 
@@ -126,6 +126,7 @@ export const framing = {
                     : ''
             }
             <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-gray-500 shrink-0"></span>Also linked here</div>
+            <div class="flex items-center gap-2"><span class="w-4 flex flex-col gap-[3px] shrink-0"><span class="h-[3px] bg-gray-400"></span><span class="h-px bg-gray-600"></span></span>Strong, weak evidence</div>
             <div class="flex items-center gap-2"><span class="w-4 h-0 border-t border-dashed border-purple-300 shrink-0"></span>Your link</div>`;
         const divider = (inner) =>
             inner ? `<div class="mt-1.5 pt-1.5 border-t border-gray-800 space-y-1">${inner}</div>` : '';
@@ -432,7 +433,7 @@ export const framing = {
     // from other sites; for the report also nothing about other cases. At most ``side`` pixels
     // each way and 40 megapixels (a tall graph made pictures too large for the browser)
     async asPicture(wanted, side, { forReport = false } = {}) {
-        const marks = '.hover, .lit, .match, .search-dim, .pulse';
+        const marks = '.hover, .lit, .match, .search-dim, .time-dim, .pulse';
         const marked = this.cy.elements(marks).map((e) => [e, e.classes().filter((c) => marks.includes(`.${c}`))]);
         const drawn = this.cy.elements().not(OFF);
         const b = drawn.boundingBox();
@@ -506,7 +507,7 @@ export const framing = {
             const manual = e.data('kind') === 'manual';
             const points = [e.sourceEndpoint(), e.targetEndpoint()];
             out.push(
-                `<polyline points="${points.map(pt).join(' ')}" fill="none" stroke="${manual ? '#c4b5fd' : '#4b4f68'}" stroke-width="${manual ? 1.5 : 1}"${manual ? ' stroke-dasharray="6 4"' : ''}/>`
+                `<polyline points="${points.map(pt).join(' ')}" fill="none" stroke="${manual ? '#c4b5fd' : LEVEL_LINES[e.data('level')]?.[0] || '#4b4f68'}" stroke-width="${manual ? 1.5 : LEVEL_LINES[e.data('level')]?.[1] || 1}"${manual ? ' stroke-dasharray="6 4"' : ''}/>`
             );
             if (manual && e.data('label')) {
                 const mid = e.midpoint();

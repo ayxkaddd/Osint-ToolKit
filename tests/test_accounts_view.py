@@ -77,7 +77,7 @@ Object.assign(globalThis, await import(`${js}/lib/dom.js`), await import(`${js}/
 const plain = (type, value, label) => `[${type} ${escapeHtml(label ?? value)}]`;
 Object.assign(globalThis, { pivotText: plain, pivotChip: plain, pivotInText: escapeHtml });
 globalThis.addEventListener = () => {};
-for (const file of ['masonry.js', 'oi_cards.js', 'result_renderers.js'])
+for (const file of ['masonry.js', 'oi_cards.js', 'renderers/web.js', 'renderers/accounts.js'])
     vm.runInThisContext(readFileSync(`${js}/${file}`, 'utf8'), file);
 const { data, opts } = JSON.parse(process.argv[2]);
 console.log(JSON.stringify(vm.runInThisContext('renderEmailAccounts')(data, opts)));

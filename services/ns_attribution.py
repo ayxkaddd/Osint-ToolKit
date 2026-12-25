@@ -8,8 +8,8 @@ from collections.abc import Iterable
 from typing import Any, Optional
 from urllib.parse import urlparse
 
-REDACTED = re.compile(r"redacted|privacy|private|withheld|not disclosed|protected|proxy|gdpr|masked|anonymi|"
-                      r"contact the registrar|statutory|on behalf of|whoisguard", re.I)
+from utils.whois_privacy import hidden, is_private, real_email
+
 GENERIC_TITLES = re.compile(
     r"^(index of|403 forbidden|404 not found|not found|forbidden|just a moment|attention required|welcome to nginx"
     r"|apache2? .*default page|it works|default page|site not found|domain (is )?for sale|this domain|parked"
@@ -20,7 +20,6 @@ TRACKER_LABELS = {
     "facebook_pixel": "Facebook pixel", "hotjar": "Hotjar", "email": "Email on the site",
     "telegram": "Telegram link on the site",
 }
-EMAIL_SHAPE = re.compile(r"^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$", re.I)
 
 
 # -- RDAP --
@@ -91,13 +90,14 @@ def parse_rdap(raw: Any) -> Optional[dict[str, Any]]:
     collect(data.get("entities"))
 
     def real(value) -> bool:
-        return bool(value) and not REDACTED.search(str(value)) and str(value).lower() not in registrar_values
+        return bool(value) and not hidden(value) and str(value).lower() not in registrar_values
 
     contacts = []
     for c in out["contacts"]:
-        contact = {**c, "email": c.get("email") if real(c.get("email")) and EMAIL_SHAPE.match(str(c.get("email")))
-                   else None, "phone": c.get("phone") if real(c.get("phone")) else None}
-        contact["redacted"] = not (real(c.get("name")) or real(c.get("org")) or contact["email"])
+        contact = {**c, "email": c.get("email") if real(c.get("email")) and real_email(c.get("email")) else None,
+                   "phone": c.get("phone") if real(c.get("phone")) else None}
+        own = [c.get(k) for k in ("name", "org") if real(c.get(k))]
+        contact["redacted"] = is_private(c) or not (own or contact["email"])
         if contact["redacted"]:
             contact["phone"] = None
         contacts.append(contact)
@@ -113,10 +113,11 @@ def parse_whois(whois: Any) -> dict[str, Any]:
     if rdap:
         return rdap
     registrant, email = whois.get("registrant"), whois.get("email")
+    private = is_private({"org": registrant, "email": email})
     return {
         "registrar": whois.get("registrar"), "created": whois.get("creation_date"),
         "contacts": [{"roles": ["registrant"], "org": registrant, "email": email,
-                      "redacted": bool(REDACTED.search(registrant or ""))}] if registrant or email else [],
+                      "redacted": private}] if registrant or email else [],
     }
 
 
@@ -147,12 +148,12 @@ def build_signals(whois: dict[str, Any], web: dict[str, Any]) -> list[dict[str, 
         for c in w.get("contacts") or []:
             if c.get("redacted"):
                 continue
-            if c.get("email") and not REDACTED.search(c["email"]):
+            if c.get("email") and not hidden(c["email"]):
                 add("whois_email", "WHOIS contact email", "strong", c["email"], domain)
-            if c.get("phone") and not REDACTED.search(c["phone"]):
+            if c.get("phone") and not hidden(c["phone"]):
                 add("whois_phone", "WHOIS contact phone", "strong", c["phone"], domain)
             org, name = c.get("org"), c.get("name")
-            who = org if org and not REDACTED.search(org) else name if name and not REDACTED.search(name) else None
+            who = org if org and not hidden(org) else name if name and not hidden(name) else None
             if who:
                 add("whois_owner", "WHOIS registrant", "strong", who, domain)
         if w.get("registrar") and w.get("created"):

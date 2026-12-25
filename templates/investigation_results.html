@@ -29,8 +29,20 @@
 
     <!-- Tabs -->
     <div class="flex gap-1 border-b border-gray-800 mb-5 scroll-mt-20" role="tablist">
-        <button type="button" data-tab="timeline" class="inv-tab active" title="Lookups and added results, in the order they were made">
+        <button type="button" data-tab="overview" class="inv-tab" title="What is known, what is new and what to look up next">
+            <i class="fas fa-house mr-2"></i>Overview
+        </button>
+        <button type="button" data-tab="timeline" class="inv-tab" title="Lookups and added results, in the order they were made">
             <i class="fas fa-layer-group mr-2"></i>Results <span id="resultsCountBadge" class="ml-1 text-xs text-gray-400"></span>
+        </button>
+        <button type="button" data-tab="table" class="inv-tab" title="Every account, breach and other record in rows, to sort, filter and export">
+            <i class="fas fa-table mr-2"></i>Table
+        </button>
+        <button type="button" data-tab="people" class="inv-tab" title="Which accounts are likely one person's, and why">
+            <i class="fas fa-user-group mr-2"></i>People
+        </button>
+        <button type="button" data-tab="map" class="inv-tab" title="The places the records name">
+            <i class="fas fa-map-location-dot mr-2"></i>Map
         </button>
         <button type="button" data-tab="events" class="inv-tab" title="Dates found inside the results: accounts created, domains registered, leaks, messages">
             <i class="fas fa-stream mr-2"></i>Timeline <span id="eventsCountBadge" class="ml-1 text-xs text-gray-400"></span>
@@ -43,7 +55,47 @@
         </button>
     </div>
 
-    <div id="timelinePanel" class="space-y-3">
+    <div id="overviewPanel" class="hidden"></div>
+
+    <div id="tablePanel" class="hidden">
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+            <input type="search" id="tableSearchInput" placeholder="Filter by site, username, fact…"
+                class="flex-1 min-w-[12rem] bg-gray-900 border border-gray-700 rounded-lg py-2 px-3 text-white text-sm focus:outline-none focus:border-purple-500">
+            <select id="tableKindSelect" aria-label="Kind of record" class="bg-gray-900 border border-gray-700 rounded-lg py-2 px-3 text-white text-sm focus:outline-none focus:border-purple-500">
+                <option value="">Every kind</option>
+            </select>
+            <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer select-none"><input type="checkbox" id="tableLeakedOnly" class="pick-box">Leaked a password</label>
+            <span id="tableCount" class="text-xs text-gray-500"></span>
+            <a id="tableExport" href="#" class="btn-secondary !py-2" title="Every record of the case, for a spreadsheet"><i class="fas fa-download w-4 text-[13px] text-center mr-1.5" aria-hidden="true"></i>CSV</a>
+        </div>
+        <div id="tableRows"></div>
+    </div>
+
+    <div id="peoplePanel" class="hidden">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+            <p class="text-sm text-gray-400 max-w-3xl">Records that hold the same email, phone or profile photo are put together; the others are weighed against them. It is a guess with its reasons: your answers decide.</p>
+            <button type="button" id="comparePhotos" data-click="comparePhotos" class="btn-secondary hidden shrink-0 inline-flex items-center gap-1.5" title="Loads the profile photos from their sites and compares them"></button>
+        </div>
+        <div id="peopleList" class="space-y-4"></div>
+    </div>
+
+    <div id="mapPanel" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-4">
+            <div class="relative h-[34rem] rounded-lg border border-gray-800 bg-gray-950 overflow-hidden select-none">
+                <svg id="mapCanvas" data-world="{{ static_url('vendor/world/world.json') }}" class="block w-full h-full cursor-grab active:cursor-grabbing" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of the places in this case"></svg>
+                <div id="mapMarks" class="absolute inset-0 pointer-events-none"></div>
+                <div class="absolute top-3 right-3 flex flex-col gap-1.5">
+                    <button type="button" data-click="zoomMapIn" class="btn-secondary !p-2" title="Closer" aria-label="Closer"><i class="fas fa-plus w-4 text-[12px] text-center"></i></button>
+                    <button type="button" data-click="zoomMapOut" class="btn-secondary !p-2" title="Further away" aria-label="Further away"><i class="fas fa-minus w-4 text-[12px] text-center"></i></button>
+                    <button type="button" data-click="fitMap" class="btn-secondary !p-2" title="Show every place" aria-label="Show every place"><i class="fas fa-expand w-4 text-[12px] text-center"></i></button>
+                </div>
+                <div class="absolute bottom-2 left-3 text-[11px] text-gray-500">Dashed marks are approximate. Places: GeoNames. Outline: Natural Earth.</div>
+            </div>
+            <div id="mapList" class="space-y-2 lg:max-h-[34rem] overflow-y-auto custom-scrollbar"></div>
+        </div>
+    </div>
+
+    <div id="timelinePanel" class="space-y-3 hidden">
         <div class="flex flex-col md:flex-row items-start md:items-center justify-end gap-2 mb-2">
             <button type="button" data-click="openManualModal" title="Add a screenshot, file or text found outside the toolkit"
                 class="md:mr-auto px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm flex items-center gap-1.5">
@@ -300,6 +352,13 @@
 
 {% block scripts %}
 <script type="application/json" id="investigationId">{{ investigation_id | tojson }}</script>
+<script defer src="{{ static_url('js/case/overview.js') }}"></script>
+<script defer src="{{ static_url('js/case/table.js') }}"></script>
+<script defer src="{{ static_url('js/case/map.js') }}"></script>
+<script defer src="{{ static_url('js/case/people.js') }}"></script>
+<script defer src="{{ static_url('js/case/identifiers.js') }}"></script>
+<script defer src="{{ static_url('js/case/events.js') }}"></script>
+<script defer src="{{ static_url('js/case/manual.js') }}"></script>
 <script defer src="{{ static_url('js/investigation_results.js') }}"></script>
 <!-- The graph's libraries (about 1 MB) load when the Graph tab is first opened (graph/index.js) -->
 <script type="application/json" id="graphLibraries">{{ [

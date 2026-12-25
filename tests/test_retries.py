@@ -180,7 +180,7 @@ def test_a_job_run_again_names_the_failed_result(client, investigation, monkeypa
     async def nothing():
         pass
 
-    def run(job, module, base_url, auth_cookie, rerun_of=None):
+    def run(job, module, base_url, auth_cookie, rerun_of=None, transport=None):
         seen["rerun_of"] = rerun_of     # when the job is made: its task may start after the answer
         return nothing()
     monkeypatch.setattr(job_manager, "_run", run)

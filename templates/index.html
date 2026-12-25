@@ -1,24 +1,8 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign in - OSINT Toolkit</title>
-    <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ static_url('favicon.ico') }}" sizes="any">
-    <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
-    <!-- Fonts and icons are served from here (static/vendor), not a CDN: nothing outside is contacted -->
-    <link href="{{ static_url('vendor/fonts/jetbrains-mono.css') }}" rel="stylesheet">
-    <link href="{{ static_url('vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
-    <link rel="stylesheet" href="{{ static_url('css/tailwind.css') }}">
-    <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
-</head>
-<body class="bg-black text-white font-mono min-h-screen flex items-center justify-center px-4 bg-[linear-gradient(rgba(0,0,0,.9),rgba(0,0,0,.9)),repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(71,85,105,.1) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(71,85,105,.1) 40px)]">
-    <main class="w-full max-w-sm">
-        <div class="flex items-center justify-center gap-3 mb-6">
-            <i class="fas fa-shield-alt text-3xl text-purple-400"></i>
-            <span class="text-2xl font-bold">OSINT Toolkit</span>
-        </div>
+{% extends "signed_out.html" %}
+
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
         <form id="loginForm" class="card space-y-4">
             <h1 class="text-lg font-semibold">Sign in</h1>
             <div>
@@ -32,8 +16,8 @@
             <p id="errorMessage" class="hidden text-sm text-red-400"><i class="fas fa-exclamation-circle mr-1"></i><span id="errorText"></span></p>
             <button type="submit" id="loginButton" class="btn-primary w-full">Sign in</button>
         </form>
-    </main>
+{% endblock %}
 
+{% block scripts %}
     <script src="{{ static_url('js/login.js') }}"></script>
-</body>
-</html>
+{% endblock %}

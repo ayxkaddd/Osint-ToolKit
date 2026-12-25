@@ -244,7 +244,7 @@ async def teams(e164: str, http: BrowserClient) -> Answer:
     skype = email_accounts._bearer(email_accounts.get_setting("TEAMS_SKYPE_TOKEN"))
     if not token or not skype:
         return Answer(SKIPPED, "Needs a personal Teams session: TEAMS_TOKEN and TEAMS_SKYPE_TOKEN from "
-                               "teams.live.com (Settings, Email accounts)")
+                               "teams.live.com (Settings, Sessions)")
     origin = "https://teams.live.com"
     headers = {"Authorization": f"Bearer {token}", "x-skypetoken": skype, "Accept": "application/json",
                "ms-ic3-product": "tfl", "ms-ic3-additional-product": "Sfl", "Origin": origin, "Referer": origin + "/"}
@@ -356,7 +356,7 @@ CODE_CHECKS = [
           note="Phone contact sync using your FitOn session. No match is couldn't tell; contact discovery "
                "can be disabled. The owner may see the session's account suggested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=300.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=600.0, follow_redirects=False,
           returns="Registered or not; masked phone options when available",
           needs="Samsung solver choice in Settings (shared with Email accounts): free headless, free headed, or paid Anti-captcha",
           note="Phone sign-in IDs in South Korea, India and China only, not security-only numbers; "

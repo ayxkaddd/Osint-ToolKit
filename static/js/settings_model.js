@@ -22,6 +22,7 @@ const SHARED = [
     ['SNAPCHAT_BROWSER_', 'modules', 'Snapchat browser', 'snapchat'],
     ['DROPBOX_', 'sessions', 'Dropbox', 'dropbox'],
     ['TEAMS_', 'sessions', 'Microsoft Teams', 'microsoft'],
+    ['NOTION_', 'sessions', 'Notion', 'book'],
     ['FITON_', 'sessions', 'FitOn', 'dumbbell'],
     ['MAPMY_', 'sessions', 'MapMyWalk', 'person-walking'],
     ['VOXER_', 'sessions', 'Voxer', 'microphone'],

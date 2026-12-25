@@ -1,9 +1,9 @@
 # Email modules
 
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
-     code checks in services/email_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
+     code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1383 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1389 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -22,6 +22,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **Google** (`google`): The GHunt session, once allowed in Email finder
 - **Samsung** (`samsung`): Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
+- **Notion** (`notion`): `NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it
 - **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page
 
 ## By category
@@ -181,10 +182,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zeno Bank](https://zenobank.io) | `zeno_bank` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Zevyora](https://zevyoracapital.com) | `zevyora` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Fitness (1)
+### Fitness (3)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [18Birdies](https://18birdies.com) | `18birdies` | Code (sign-up form) | Registered or not | 18Birdies (golf app): whether an address has an account, from the app's own sign-up e-mail-availability check (checkEmail), whose request and reply are AES-encrypted. No code or verification mail is sent; the app-only service has no web email lookup |
+| [adidas Running](https://runtastic.com) | `runtastic` | Code (sign-up form) | Registered or not | adidas Running (formerly Runtastic): whether an address has an account, from the app's own sign-up availability check (checkUserExist), authenticated by a signed app token. No code or verification mail is sent; the website has no email lookup |
 | [Fitness Blender](https://fitnessblender.com) | `fitnessblender` | Sign-up form | Registered or not |  |
 
 ### Food (20)
@@ -501,7 +504,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Smule](https://smule.com) | `smule` | Sign-up form | Registered or not |  |
 | [Spotify](https://spotify.com) | `spotify` | Sign-up form | Registered or not |  |
 
-### News (15)
+### News (16)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -514,6 +517,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Lapresse](https://lapresse.ca) | `lapresse` | Firebase sign-in | Signs in with |  |
 | [Meduza](https://meduza.io) | `meduza` | Firebase sign-in | Signs in with |  |
 | [News24](https://news24.com) | `news24` | Firebase sign-in | Signs in with |  |
+| [NewsBreak](https://newsbreak.com) | `newsbreak` | Sign-in step | Signs in with |  |
 | [Nin](https://nin.rs) | `nin` | Firebase sign-in | Signs in with |  |
 | [The New York Times](https://nytimes.com) | `nytimes` | Sign-in step | Signs in with, Linked social sign-ins | The sign-in page's first step. Codes and links are separate calls that are never made. Its bot check turns down a Referer without the page's query |
 | [The Quint](https://thequint.com) | `thequint` | Firebase sign-in | Signs in with |  |
@@ -942,7 +946,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ハコボウズ](https://hakobozu.com) | `hakobozu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (196)
+### Shopping (197)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1127,6 +1131,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Vans México](https://vans.mx) | `vans_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Varanda](https://varanda.com.br) | `varanda` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Viasono](https://viasono.com.ar) | `viasono` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Victoria's Secret](https://victoriassecret.com) | `victoriassecret` | Sign-in step | Phone (masked) | The sign-in's first step only. The last four digits of the phone come with it when the account has one |
 | [Vivara](https://vivara.com.br) | `vivara` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Vizcaya](https://vizcaya.com.br) | `vizcaya` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Vollo](https://vollo.com.br) | `vollo_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
@@ -1186,7 +1191,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [WordPress.com](https://wordpress.com) | `wordpress` | Sign-in step | Registered or not |  |
 | [X (Twitter)](https://x.com) | `twitter` | Sign-up form | Registered or not |  |
 
-### Sport (23)
+### Sport (24)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1196,6 +1201,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [coaching-marina](https://marinayagunova.ru) | `coaching_marina` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Decathlon Brasil](https://decathlon.com.br) | `decathlon_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Fcbinside](https://fcbinside.de) | `fcbinside` | Firebase sign-in | Signs in with |  |
+| [Garmin](https://garmin.com) | `garmin` | Sign-up form | Registered or not |  |
 | [GolfNow](https://golfnow.com) | `golfnow` | Sign-up form | Registered or not | Current native email availability check, with both outcomes verified directly and through two configured proxies. False means already registered; true means available. The page and validation share a fresh anonymous HTTP session; no browser is required. |
 | [Kathleen Grace Fitness](https://kathleengracefitness.com) | `kathleen_grace_fitness` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Komoot](https://komoot.com) | `komoot` | Sign-in step | Registered or not |  |
@@ -1451,7 +1457,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (88)
+### Work (89)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1509,6 +1515,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [monday.com](https://monday.com) | `monday` | Sign-in step | Workspaces |  |
 | [Moz](https://moz.com) | `moz` | Sign-up form | Registered or not |  |
 | [Mural](https://mural.co) | `mural` | Sign-in step | Account status, Company access |  |
+| [Notion](https://notion.so) | `notion` | Code (sign-in step) | Name, picture, user ID | With your Notion session: the name and picture its invite box shows for an address; needs `NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it |
 | [NWS Staffing](https://nwsales.org) | `nws_staffing` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Orelo](https://orelo.ai) | `orelo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Passionfroot](https://passionfroot.me) | `passionfroot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

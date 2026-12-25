@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 from services.entities import entities_from_parameters, extract_entities, make_entity
 from utils.json_codec import dumps_index, loads
+from utils.whois_privacy import is_private, without_redactions
 from .storage import _CARD_CACHE, _file_version, _read_json, _write_json_atomic
 
 CARD_KINDS = {
@@ -64,7 +65,7 @@ TRAIT_LABELS = (
     ("city", re.compile(r"^(city|town|locality|hometown|город|місто)$", re.I)),
 )
 TRAIT_NAMES = {"password": "Password", "hash": "Password hash", "address": "Address", "dob": "Birth date",
-               "city": "City"}
+               "city": "City", "phone": "Phone", "email": "Email", "card": "Bank card"}
 
 # What a data class or field name says about a breach (shown as a badge)
 FLAG_PATTERNS = (
@@ -582,13 +583,12 @@ def read_face_search(result: dict, method: str, subject: list[str]) -> list[dict
 
 
 def _contact_card(contact: dict, path: str, domain: str, roles: Any = None) -> Optional[dict[str, Any]]:
-    from services.whois_service import PRIVACY_RE
-
-    who = _first(contact, "name", "organization", "registrant", "email")
-    # a privacy service's details say nothing about who registered it
-    if not who or contact.get("privacy") or (PRIVACY_RE.search(str(who))
-                                             and PRIVACY_RE.search(str(contact.get("email") or "privacy"))):
+    # a privacy service's details say nothing about who registered it. Asked again here:
+    # the flag saved with an older lookup may be wrong
+    if is_private(contact):
         return None
+    contact = without_redactions(contact)
+    who = _first(contact, "name", "organization", "registrant", "email")
     place = ", ".join(_text(contact.get(k), 80) for k in ("street", "city", "state", "postalCode", "country")
                       if _text(contact.get(k), 80))
     return card("registration", [path], who, key=f"registration:{domain}:{_text(who, 120).casefold()}",
@@ -605,6 +605,9 @@ def _contact_card(contact: dict, path: str, domain: str, roles: Any = None) -> O
 
 def read_whois(result: dict, method: str, subject: list[str]) -> list[dict[str, Any]]:
     domain = str(result.get("domain") or _who(None, subject))
+    from services.whois_service import reanalyzed
+
+    result = reanalyzed(result)
     analysis = result.get("analysis") if isinstance(result.get("analysis"), dict) else {}
     cards = [c for i, contact in enumerate(analysis.get("contacts") or []) if isinstance(contact, dict)
              for c in [_contact_card(contact, f"analysis.contacts[{i}]", domain, contact.get("roles"))] if c]

@@ -408,3 +408,10 @@ select:focus-visible {
     min-width: 7rem;
     justify-content: flex-start !important;
 }
+
+/* The Map tab of a case */
+.map-land path { fill: #232637; stroke: #3d4259; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.map-land path:hover { fill: #2b2f43; }
+.map-mark { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; min-width: 1rem; height: 1rem; padding: 0 0.25rem; border-radius: 9999px; background: #9333ea; border: 1px solid #e9d5ff; color: #fff; font-size: 0.65rem; line-height: 0.85rem; text-align: center; }
+.map-mark.is-rough { background: rgba(147, 51, 234, 0.35); border-style: dashed; }
+.map-mark.is-selected { outline: 2px solid #fff; outline-offset: 1px; }

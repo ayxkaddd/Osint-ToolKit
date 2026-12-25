@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, Health
 from services.entities import extract_entities
@@ -161,7 +162,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -202,10 +203,10 @@ def test_each_site_reads_its_answers(check_id):
 def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
     async def no_pause(seconds):
         return None
-    monkeypatch.setattr(email_accounts, "_pause", no_pause)
+    patch_accounts(monkeypatch, "_pause", no_pause)
     async def token(name, step, values, http):
         return "TOKEN"      # the token steps: tested with the two-step sites below
-    monkeypatch.setattr(email_accounts, "_token", token)
+    patch_accounts(monkeypatch, "_token", token)
     check = _check(check_id)
     free = RECORDED[check_id]["not_registered"]
     for expected, (status, body) in ((REGISTERED, RECORDED[check_id]["registered"]),
@@ -224,7 +225,7 @@ def test_each_site_reads_the_answers_it_gave(check_id, monkeypatch):
 def test_a_site_that_turns_a_whole_domain_down_cant_tell(monkeypatch):
     async def token(name, step, values, http):
         return "TOKEN"
-    monkeypatch.setattr(email_accounts, "_token", token)
+    patch_accounts(monkeypatch, "_token", token)
     taken = FakeClient(lambda *a: _response(*RECORDED["okcupid"]["registered"]))
     answer = _run(_check("okcupid"), "jdoe@yandex.ru", taken)
     assert answer.status == ERROR and "every address at yandex.ru" in answer.reason
@@ -281,8 +282,8 @@ def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypat
              "userName": "jdoe42", "avatar": "https://static.fitonapp.com/avatar/default_head.png",
              "birthday": 1010188800000, "gender": 2, "city": "Berlin"}}]}}
     client = FakeClient(lambda *a: _response(200, found))
-    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: client)
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: "Bearer tok" if key == "FITON_TOKEN" else default)
+    patch_accounts(monkeypatch, "BrowserClient", lambda *a, **k: client)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: "Bearer tok" if key == "FITON_TOKEN" else default)
     details, url = asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client))
     # the stock avatar is dropped (None, _enrich strips it); birthday ms becomes a date; gender is read
     assert details == {"Username": "jdoe42", "Picture": None, "City": "Berlin", "Birthday": "2002-01-05",
@@ -290,14 +291,14 @@ def test_fiton_profile_enriches_with_a_session_and_skips_the_self_test(monkeypat
     assert client.asked[0]["json"]["addressbook"][0]["hashes"] == [hashlib.md5(b"jdoe@gmail.com").hexdigest()]  # noqa: S324
     # a made-up address: no match, nothing added
     empty = FakeClient(lambda *a: _response(200, {"data": {"addressbook": []}}))
-    monkeypatch.setattr(email_accounts, "BrowserClient", lambda *a, **k: empty)
+    patch_accounts(monkeypatch, "BrowserClient", lambda *a, **k: empty)
     assert asyncio.run(email_accounts.fiton_profile("nobody@gmail.com", empty)) == ({}, None)
     # during the background self-test it never uses the operator's session
     email_accounts.SELF_TESTING.set(True)
     assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
     email_accounts.SELF_TESTING.set(False)
     # with no token it stays quiet too
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: default)
     assert asyncio.run(email_accounts.fiton_profile("jdoe@gmail.com", client)) == ({}, None)
 
 
@@ -320,24 +321,24 @@ def test_computrabajo_sweeps_countries_and_names_the_account(monkeypatch):
         return make_client
 
     # the account lives only on the Mexico portal
-    monkeypatch.setattr(email_accounts, "BrowserClient", factory("mx"))
+    patch_accounts(monkeypatch, "BrowserClient", factory("mx"))
     ans = asyncio.run(email_accounts.computrabajo("helcone@hotmail.com", FakeClient(lambda *a: None)))
     assert ans.status == REGISTERED and ans.details["Name"] == "Erik Echegoyen" and ans.details["Country"] == "MX"
 
     # nobody anywhere -> not registered
-    monkeypatch.setattr(email_accounts, "BrowserClient", factory("zz"))
+    patch_accounts(monkeypatch, "BrowserClient", factory("zz"))
     assert asyncio.run(email_accounts.computrabajo("nobody@gmail.com", FakeClient(lambda *a: None))).status == NOT_REGISTERED
 
     # no portal hands out a returnUrl -> couldn't tell, never "not registered"
     def broken(*a, **k):
         return FakeClient(lambda *b: _response(200, "<html>no form</html>"))
-    monkeypatch.setattr(email_accounts, "BrowserClient", broken)
+    patch_accounts(monkeypatch, "BrowserClient", broken)
     with pytest.raises(email_accounts.CheckError):      # _ask turns this into a "couldn't tell"
         asyncio.run(email_accounts.computrabajo("x@gmail.com", FakeClient(lambda *a: None)))
 
 
 def test_argus_profile_provisions_a_session_and_reads_the_name(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "ARGUS_AUTO", tmp_path / "argus-auto.json")  # no saved session
+    patch_accounts(monkeypatch, "ARGUS_AUTO", tmp_path / "argus-auto.json")  # no saved session
 
     def answer(method, url, asked, form):
         if url.endswith("/v2/token"):
@@ -403,7 +404,7 @@ def _github(commits, users=None, profiles=None):
 
 
 def test_github_the_account_its_commits_are_linked_to_with_its_profile(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: None)
     commits = {"total_count": 3, "items": [
         {"author": {"login": "jdoe", "avatar_url": "https://avatars.githubusercontent.com/u/1"},
          "commit": {"author": {"name": "John Doe", "email": "jdoe@mail.test"}}, "repository": {"full_name": "jdoe/app"}},
@@ -423,7 +424,7 @@ def test_github_the_account_its_commits_are_linked_to_with_its_profile(monkeypat
 
 
 def test_github_an_account_that_shows_the_address_as_its_public_email(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: None)
     users = {"total_count": 2, "items": [{"login": "someone_else"}, {"login": "jdoe"}]}
     profiles = {"someone_else": {"login": "someone_else", "email": "other@mail.test"},   # the search matches loosely
                 "jdoe": {"login": "jdoe", "email": "JDoe@mail.test", "name": "John Doe"}}
@@ -436,7 +437,7 @@ def test_github_an_account_that_shows_the_address_as_its_public_email(monkeypatc
 
 
 def test_github_commits_not_linked_to_an_account_and_rate_limits(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: None)
     unlinked = {"total_count": 2, "items": [{"author": None, "commit": {"author": {"name": "John Doe"}}}]}
     answer = _run(_check("github"), "jdoe@mail.test", _github(unlinked))
     assert answer.status == NOT_REGISTERED and answer.reason == "Used in 2 public commits by John Doe, not linked to an account"
@@ -567,7 +568,7 @@ def test_a_xenforo_forum_reads_its_form_once_and_waits_out_its_timer(monkeypatch
 
     async def pause(seconds):
         waited.append(seconds)
-    monkeypatch.setattr(email_accounts, "_pause", pause)
+    patch_accounts(monkeypatch, "_pause", pause)
     check = email_accounts.data_check({"id": "xf", "name": "XF", "site": "x.test", "xenforo": "https://x.test"})
     user, mail, password = "1" * 40, "2" * 40, "3" * 40
     # the field names XenForo makes for each load of the form, a honeypot "email" among them
@@ -751,7 +752,7 @@ def test_the_address_is_sent_as_each_site_wants_it():
 
 
 def test_gravatar_gives_the_profile_and_the_accounts_it_verified(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: None)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: None)
     answer = _run(_check("gravatar"), "Test@Test.com", FakeClient(lambda *a: _response(200, GRAVATAR)))
     assert answer.status == REGISTERED and answer.url == "https://gravatar.com/steve88"
     assert answer.details == {"Name": "Steve", "Username": "steve88", "Location": "Berlin",
@@ -826,11 +827,11 @@ def _fake_checks(monkeypatch, tmp_path):
               email_accounts.Check("b", "Site B", "site-b.test", "tech", "signin", no, known=["test@gmail.com"]),
               email_accounts.Check("c", "Site C", "site-c.test", "tech", "signup", broken, known=["test@gmail.com"]),
               email_accounts.Check("d", "Site D", "site-d.test", "tech", "signup", liar, known=["test@gmail.com"])]
-    monkeypatch.setattr(email_accounts, "all_checks", lambda: checks)
+    patch_accounts(monkeypatch, "all_checks", lambda: checks)
     health = Health(tmp_path / "health.json")
     health.entries = {"d": {"status": email_accounts.SAYS_YES, "detail": "A made-up address came back as registered",
                             "at": 9e9}}
-    monkeypatch.setattr(email_accounts, "health", health)
+    patch_accounts(monkeypatch, "health", health)
 
 
 async def _events(email, ids=None):
@@ -919,7 +920,7 @@ def test_recorded_answer_keeps_the_text_of_the_rule_that_decided():
 def test_airtable_a_failed_request_is_not_an_account(monkeypatch):
     async def token(name, step, values, http):
         return "TOKEN"
-    monkeypatch.setattr(email_accounts, "_token", token)
+    patch_accounts(monkeypatch, "_token", token)
     login_page = FakeClient(lambda *a: _response(200, "<html><title>Sign in - Airtable</title>{\"query\":{}}</html>"))
     assert _run(_check("airtable"), "test@gmail.com", login_page).status == ERROR
 
@@ -949,7 +950,7 @@ def test_pandora_asks_its_app_api():
 
 
 def test_mapmywalk_without_a_session_only_says_whether_it_exists(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: default)
 
     def answer(method, url, body, form):
         if "find-user-by-email" in url:
@@ -960,7 +961,7 @@ def test_mapmywalk_without_a_session_only_says_whether_it_exists(monkeypatch):
 
 
 def test_mapmywalk_with_a_session_returns_the_profile(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting",
+    patch_accounts(monkeypatch, "get_setting",
                         lambda key, default=None: {"MAPMY_TOKEN": "US.TOK", "MAPMY_API_KEY": "KEY"}.get(key, default))
     search = {"_embedded": {"user": [{"id": 94525078, "display_name": "Salvador L", "username": "salvador94525078"}]}}
     full = {"id": 94525078, "username": "salvador94525078", "first_name": "Salvador",
@@ -985,7 +986,7 @@ def test_mapmywalk_with_a_session_returns_the_profile(monkeypatch):
 
 
 def test_mapmywalk_an_expired_session_says_so(monkeypatch):
-    monkeypatch.setattr(email_accounts, "get_setting",
+    patch_accounts(monkeypatch, "get_setting",
                         lambda key, default=None: {"MAPMY_TOKEN": "US.OLD", "MAPMY_API_KEY": "KEY"}.get(key, default))
     expired = _run(_check("mapmywalk"), "test@gmail.com", FakeClient(lambda *a: _response(401, {"error": "invalid_token"})))
     assert expired.status == ERROR and "expired" in expired.reason
@@ -1252,7 +1253,7 @@ def test_public_profiles_link_to_the_account_and_say_who():
 
 
 def _with_settings(monkeypatch, **settings):
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
 
 
 def test_voxer_finds_the_profile_behind_an_address_with_the_operators_session(monkeypatch):
@@ -1368,6 +1369,44 @@ def test_teams_without_a_token_is_not_asked_and_with_one_says_who(monkeypatch):
     assert _run(_check("teams"), "j.doe@corp.test", client).details["Organisation"] == "Contoso"
 
 
+def test_runtastic_signs_the_request_and_reads_exists(monkeypatch):
+    def said(method, url, body, form):
+        said.email = body["email"]
+        return _response(200, {"exists": "false" if "nobody" in body["email"] else "true"})
+    client = FakeClient(said)
+    found = _run(_check("runtastic"), "j.doe@gmail.com", client)
+    sent = client.asked[0]
+    assert sent["url"].endswith("/auth/checkUserExist.json")
+    assert sent["headers"]["X-App-Key"] == "com.runtastic.android"
+    expected = hashlib.sha1(("--com.runtastic.android--" + email_accounts.RUNTASTIC_APP_SECRET
+                             + "--" + sent["headers"]["X-Date"] + "--").encode()).hexdigest()
+    assert sent["headers"]["X-Auth-Token"] == expected    # the token signs the submitted X-Date
+    assert found.status == REGISTERED
+    assert _run(_check("runtastic"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    blocked = _run(_check("runtastic"), "a@b.test", FakeClient(lambda *a: _response(406, "")))
+    assert blocked.status == ERROR
+
+
+def test_18birdies_encrypts_the_request_and_reads_the_error_code():
+    def said(method, url, body, form):
+        sent = json.loads(email_accounts._birdies_aes(form, decrypt=True))
+        said.email = sent["email"]
+        code = 3 if "nobody" not in sent["email"] else None     # 3 = EMAIL_ALREADY_REGISTERED
+        reply = {"requestId": {"id": "x"}} if code is None else {"errorCode": code, "requestId": {"id": "x"}}
+        enc = email_accounts._birdies_aes(json.dumps(reply).encode())
+        return BrowserResponse(status_code=200, headers={"content-type": "application/binary"}, content=enc)
+    client = FakeClient(said)
+    found = _run(_check("18birdies"), "j.doe@gmail.com", client)
+    sent = client.asked[0]
+    assert sent["url"].endswith("/api/user/checkEmail")
+    assert sent["headers"]["Content-Type"] == "application/binary"
+    assert said.email == "j.doe@gmail.com"                      # the body round-trips through AES
+    assert found.status == REGISTERED
+    assert _run(_check("18birdies"), "nobody@gmail.com", client).status == NOT_REGISTERED
+    gated = FakeClient(lambda *a: _response(400, {"reasonCode": 8, "isWholeAppNeedUpgrade": True}))
+    assert _run(_check("18birdies"), "a@b.test", gated).status == ERROR
+
+
 def _duo_jwt(sub=290380859557903):
     import base64
     body = base64.urlsafe_b64encode(json.dumps({"sub": sub}).encode()).decode().rstrip("=")
@@ -1433,10 +1472,10 @@ def test_vagaro_sends_the_pages_aes_headers():
 
 
 def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch)
     assert _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(500, ""))).status == email_accounts.SKIPPED
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
@@ -1465,11 +1504,11 @@ def test_duolingo_matches_by_contact_sync_and_caches(monkeypatch, tmp_path):
 
 
 def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
     frozen_file = tmp_path / "frozen.json"
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", frozen_file)
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", frozen_file)
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     stale_tok, good_tok = _duo_jwt(111), _duo_jwt(222)
     _with_settings(monkeypatch, DUOLINGO_JWT=f"{stale_tok}\n{good_tok}")
 
@@ -1505,10 +1544,10 @@ def test_duolingo_rotates_the_session_pool_when_one_is_stale(monkeypatch, tmp_pa
 
 
 def test_duolingo_clean_session_miss_is_not_findable(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
     client, _ = _duo_client(known={})                 # a clean account that matches nobody
     answer = _run(_check("duolingo"), "nobody@mail.test", client)
@@ -1531,11 +1570,11 @@ def test_duolingo_avatar_url_is_made_loadable():
 
 
 def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    patch_accounts(monkeypatch, "DUOLINGO_AUTO", tmp_path / "auto.json")
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     # no session pasted, auto-create off -> skipped
     _with_settings(monkeypatch)
     assert _run(_check("duolingo"), "jane@mail.test", FakeClient(lambda *a: _response(200, {}))).status == email_accounts.SKIPPED
@@ -1576,11 +1615,11 @@ def test_duolingo_auto_creates_an_account_when_the_pool_is_empty(monkeypatch, tm
 def test_duolingo_a_used_session_without_matches_is_not_clean(monkeypatch, tmp_path):
     """An account the toolkit made earlier and has synced through, with no matches, may have stopped
     matching: its miss is never "not findable"; with auto-create a fresh account is made and asked."""
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_AUTO", tmp_path / "auto.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    patch_accounts(monkeypatch, "DUOLINGO_AUTO", tmp_path / "auto.json")
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     old, fresh = _duo_jwt(7), _duo_jwt(42)
     email_accounts._duo_auto_add(old)           # made before the used list was kept: counts as used
     _with_settings(monkeypatch, DUOLINGO_AUTOCREATE="true")
@@ -1612,7 +1651,7 @@ def test_duolingo_a_used_session_without_matches_is_not_clean(monkeypatch, tmp_p
     assert email_accounts._tok_id(old) in email_accounts._duo_frozen()
     assert email_accounts._tok_id(fresh) in email_accounts._duo_used()
     # without auto-create the old account's miss is "stale", not a cached "not findable"
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen2.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen2.json")
     _with_settings(monkeypatch)
     email_accounts.DUOLINGO_AUTO.write_text(json.dumps([old]), encoding="utf-8")
     missed = _run(_check("duolingo"), "nobody@mail.test", Client(lambda *a: _response(404, "")))
@@ -1621,10 +1660,10 @@ def test_duolingo_a_used_session_without_matches_is_not_clean(monkeypatch, tmp_p
 
 
 def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
-    monkeypatch.setattr(email_accounts, "DUOLINGO_CACHE", tmp_path / "duo.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_USED", tmp_path / "used.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setattr(email_accounts, "DUOLINGO_POLL_WAIT", 0)
+    patch_accounts(monkeypatch, "DUOLINGO_CACHE", tmp_path / "duo.json")
+    patch_accounts(monkeypatch, "DUOLINGO_USED", tmp_path / "used.json")
+    patch_accounts(monkeypatch, "DUOLINGO_FROZEN", tmp_path / "frozen.json")
+    patch_accounts(monkeypatch, "DUOLINGO_POLL_WAIT", 0)
     # a single expired session: it's frozen, and with none left the pool is reported stale
     _with_settings(monkeypatch, DUOLINGO_JWT=_duo_jwt())
     expired = _run(_check("duolingo"), "j@mail.test", FakeClient(lambda *a: _response(401, "")))
@@ -1635,7 +1674,7 @@ def test_duolingo_reports_stale_pool_and_bad_tokens(monkeypatch, tmp_path):
 
 
 def test_clerk_asks_for_its_client_first_and_one_rate_limit_pauses_every_clerk_site(monkeypatch):
-    monkeypatch.setattr(email_accounts, "_locked_until", {})
+    patch_accounts(monkeypatch, "_locked_until", {})
     clerk = [c for c in email_accounts.all_checks() if c.spec and c.spec.get("provider") == "clerk"]
     assert all(c.steps for c in clerk)            # its own client, so the handshake's cookies go with the question
     found = {"response": {"status": "needs_first_factor", "supported_first_factors": [{"strategy": "password"}]}}
@@ -1682,7 +1721,7 @@ def _flickr_client(found=True, stale_key=False):
 
 
 def test_flickr_adds_the_profile_found_by_the_address(monkeypatch):
-    monkeypatch.setattr(email_accounts, "_flickr_key", {"key": "cd" * 16, "at": time.monotonic()})
+    patch_accounts(monkeypatch, "_flickr_key", {"key": "cd" * 16, "at": time.monotonic()})
     client = _flickr_client(stale_key=True)
     answer = _run(_check("flickr"), "Jane@Example.com", client)
     assert answer.status == REGISTERED and answer.url == "https://www.flickr.com/people/jdoe/"
@@ -1808,10 +1847,10 @@ def dropbox(monkeypatch, tmp_path):
     def make(cookies=DROPBOX_EXPORT, **kwargs):
         server = FakeDropbox(**kwargs)
         settings = {"DROPBOX_COOKIES": cookies, "DROPBOX_USER_AGENT": DROPBOX_AGENT}
-        monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
-        monkeypatch.setattr(email_accounts, "_dropbox_client", server)
-        monkeypatch.setattr(email_accounts, "DROPBOX_CACHE", tmp_path / f"dropbox-{id(server)}.json")
-        monkeypatch.setattr(email_accounts, "_dropbox_folder", {})
+        patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+        patch_accounts(monkeypatch, "_dropbox_client", server)
+        patch_accounts(monkeypatch, "DROPBOX_CACHE", tmp_path / f"dropbox-{id(server)}.json")
+        patch_accounts(monkeypatch, "_dropbox_folder", {})
         return server
     return make
 
@@ -1822,7 +1861,7 @@ def _dropbox_lookup(email):
 
 def test_dropbox_session_from_a_cookie_export_or_header(monkeypatch):
     settings = {"DROPBOX_COOKIES": DROPBOX_EXPORT, "DROPBOX_USER_AGENT": f'"{DROPBOX_AGENT}" '}
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: settings.get(key, default))
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
     session = email_accounts.dropbox_session()
     assert session["uid"] == "42" and session["headers"]["X-CSRF-Token"] == "CSRF9"
     assert session["headers"]["User-Agent"] == DROPBOX_AGENT and session["browser"].startswith("firefox")
@@ -2030,15 +2069,15 @@ def test_upwork_signup_availability(monkeypatch):
     monkeypatch.setattr(cs, "clearance", clearance)
     monkeypatch.setattr(cs, "drop", lambda page_url: None)
 
-    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
+    patch_accounts(monkeypatch, "AsyncSession", lambda *a, **k: _FakeSession("NOT_AVAILABLE"))
     assert _run(_check("upwork"), "test@gmail.com", challenged).status == REGISTERED
-    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
+    patch_accounts(monkeypatch, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE"))
     assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == NOT_REGISTERED
     # an unexpected availability is "couldn't tell", never "not registered"
-    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
+    patch_accounts(monkeypatch, "AsyncSession", lambda *a, **k: _FakeSession("WHATEVER"))
     assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
     # no visitor token (challenge/clearance aged out) is an error, never "not registered"
-    monkeypatch.setattr(email_accounts, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
+    patch_accounts(monkeypatch, "AsyncSession", lambda *a, **k: _FakeSession("AVAILABLE", token=None))
     assert _run(_check("upwork"), "nobody@gmail.com", challenged).status == ERROR
 
 
@@ -2082,3 +2121,59 @@ def test_a_check_for_a_sites_own_domains_skips_other_addresses():
         raise AssertionError("asked a site that doesn't know this address")
     answer = asyncio.run(email_accounts._ask(_check("seznam"), "jdoe@gmail.com", FakeClient(never)))
     assert answer.status == SKIPPED and "seznam.cz" in answer.reason
+
+
+def test_victorias_secret_gives_the_masked_phone_with_the_account():
+    held = {"email": "TEST@GMAIL.COM", "accountsHeld": ["VS", "PN"], "phoneNumber": "(***) *** 0199"}
+    answer = _run(_check("victoriassecret"), "test@gmail.com",
+                  FakeClient(lambda *a: _response(200, held)))
+    assert answer.status == REGISTERED and answer.details == {"Phone (masked)": "(***) *** 0199"}
+    unknown = _run(_check("victoriassecret"), "nobody@gmail.com", FakeClient(lambda *a: _response(
+        200, {"error": "error", "message": "Something went wrong"})))
+    assert unknown.status == ERROR
+
+
+def test_notion_is_asked_only_with_the_operators_session(monkeypatch):
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    silent = FakeClient(lambda *a: _response(200, {}))
+    assert _run(_check("notion"), "test@gmail.com", silent).status == SKIPPED and not silent.asked
+    settings["NOTION_TOKEN"] = "made-up-token"
+    user = {"value": {"role": "none", "value": {"id": "00000000-0000-4000-8000-000000000001",
+                                                "given_name": "Jane", "family_name": "Example",
+                                                "profile_photo": "https://example.com/jane.png"}}}
+    client = FakeClient(lambda *a: _response(200, user))
+    answer = _run(_check("notion"), "test@gmail.com", client)
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "Jane Example", "Picture": "https://example.com/jane.png",
+                              "User ID": "00000000-0000-4000-8000-000000000001"}
+    assert client.asked[0]["headers"]["Cookie"] == "token_v2=made-up-token"
+    assert client.asked[0]["headers"]["notion-client-version"]
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, {}))).status == NOT_REGISTERED
+    # another answer, or a session turned down: couldn't tell, never "not registered"
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, {"something": "new"}))).status == ERROR
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(400, {"name": "UserValidationError"}))).status == ERROR
+    assert _run(_check("notion"), "test@gmail.com", FakeClient(lambda *a: _response(401, {}))).status == ERROR
+
+
+def test_instagram_says_it_cant_tell_when_the_question_is_refused():
+    client = FakeClient(lambda *a: _response(400, {"message": "This request could not be processed",
+                                                   "status": "fail"}), cookies={"csrftoken": "t"})
+    answer = _run(_check("instagram"), "test@gmail.com", client)
+    assert answer.status == ERROR and "no longer says" in answer.reason
+
+
+def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():
+    base = "https://pps.services.adobe.com/api/profile/image/"
+    preset = {"type": "federated", "status": {"code": "active"}, "images": {"230": base + "default/made-up/230"}}
+    own = {"type": "individual", "status": {"code": "active"}, "images": {"230": base + "made-up/photo/230"}}
+
+    def ask(accounts):
+        said = json.dumps(accounts, separators=(",", ":"))
+        return _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, said)))
+
+    assert "Picture" not in ask([preset]).details
+    assert ask([preset, own]).details["Picture"] == base + "made-up/photo/230"

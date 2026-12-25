@@ -10,8 +10,10 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from services import report_graph
 from services.entities import browser_regions, detect, make_entity, norm_phone, phone_suggestions, type_label
 from services.investigation_service import investigation_service
+from services.investigations.constants import NOTE_REFERENCE
 from services.ip_service import IPLookupError, IPService
 from services.job_manager import job_manager
 from services.module_registry import MODULES_BY_ID, all_module_status, balances, modules_for, module_status
@@ -104,6 +106,13 @@ async def detect_query(request: Request, q: str = Query(..., min_length=1, max_l
 
 # ==================== JOBS ====================
 
+def loopback(request: Request) -> str:
+    """This same server's address: the socket uvicorn is bound to."""
+    host, port = (request.scope.get("server") or ("127.0.0.1", 8000))
+    host = "127.0.0.1" if host in ("0.0.0.0", "", None) else ("[::1]" if host == "::" else host)
+    return f"http://{host}:{port}"
+
+
 @router.post("/api/jobs")
 async def start_job(body: JobRequest, request: Request):
     """Run a module lookup in the background, saved to the current investigation."""
@@ -120,12 +129,9 @@ async def start_job(body: JobRequest, request: Request):
     if not status["ready"]:
         raise HTTPException(status_code=409, detail=f"{module.name} isn't ready: " + "; ".join(status["problems"]))
 
-    # Loopback to this same server: the socket uvicorn is bound to
-    host, port = (request.scope.get("server") or ("127.0.0.1", 8000))
-    host = "127.0.0.1" if host in ("0.0.0.0", "", None) else ("[::1]" if host == "::" else host)
     try:
         job = job_manager.submit(module.id, entity.type, entity.value, str(current),
-                                 base_url=f"http://{host}:{port}",
+                                 base_url=loopback(request),
                                  auth_cookie=request.cookies.get("access_token", ""),
                                  parent_result_id=body.parent_result_id, rerun_of=body.rerun_of)
     except ValueError as e:
@@ -134,8 +140,8 @@ async def start_job(body: JobRequest, request: Request):
 
 
 @router.get("/api/jobs")
-async def list_jobs(investigation_id: Optional[str] = None, limit: int = Query(50, ge=1, le=300)):
-    return {"jobs": job_manager.list(investigation_id, limit)}
+async def list_jobs(investigation_id: Optional[str] = None, limit: int = Query(50, ge=1, le=2000), batch: Optional[str] = None):
+    return {"jobs": job_manager.list(investigation_id, limit, batch)}
 
 
 @router.delete("/api/jobs/{job_id}")
@@ -197,6 +203,29 @@ def entities_elsewhere(body: ElsewhereRequest):
             sent[f"{item.type}:{item.value}"] = entity.key
     found = investigation_service.investigations_with(list(sent.values()), exclude=body.exclude)
     return {"matches": {name: found[key] for name, key in sent.items() if key in found}}
+
+
+def _service_names() -> dict[str, str]:
+    """{service results are saved under: its name}"""
+    names = {m.service: m.name for m in MODULES_BY_ID.values()}
+    # services several lookups save under (a plain WHOIS lookup isn't "WHOIS history")
+    return {**names, "whois": "WHOIS", "manual": "Added manually"}
+
+
+@router.get("/api/search")
+def search_everything(q: str = Query("", max_length=200)):
+    """The Ctrl+K box: cases, identifiers, results and notes of every investigation."""
+    return JSONResponse(investigation_service.search_everything(q, _service_names()))
+
+
+@router.get("/api/investigations/{investigation_id}/last")
+def last_lookup(investigation_id: UUID):
+    """The newest result, for the line about the case on the home page."""
+    _require_investigation(investigation_id)
+    last = investigation_service.last_lookup(investigation_id)
+    if last:
+        last["module"] = _service_names().get(last["service"]) or str(last["service"] or "").replace("_", " ").capitalize()
+    return {"last": last}
 
 
 @router.get("/api/investigations/{investigation_id}/events")
@@ -291,7 +320,6 @@ async def ip_lookup(ip: str = Query(..., min_length=3, max_length=60)) -> dict:
 
 STATUS_LABELS = {"confirmed": "Confirmed", "important": "Important", "false_positive": "False positive"}
 REPORT_MAX_EVENTS = 500
-NOTE_REFERENCE = re.compile(r"!?\[\[([a-z_]+):([^\]|\n]+)(?:\|([^\]\n]*))?\]\]")
 
 
 def _event_when(date: Optional[str], precision: Optional[str]) -> str:
@@ -315,10 +343,22 @@ def _data_uri(data, media_type: str):
     return f"data:{media_type};base64,{base64.b64encode(data).decode()}" if data else None
 
 
+# The report's sections, in its order. The picture is the graph as it was arranged on its tab:
+# dark, and small on paper, so only when asked for.
+REPORT_SECTIONS = {
+    "summary": "Summary", "key": "Key identifiers", "graph": "Graph", "picture": "Graph as you arranged it (dark picture)",
+    "searched": "Identifiers looked up", "findings": "Findings", "manual": "Added manually", "tracking": "Tracking IDs",
+    "identifiers": "Other identifiers", "notes": "Notes", "timeline": "Timeline", "log": "Lookup log",
+}
+
+
 @router.get("/api/investigations/{investigation_id}/report", response_class=HTMLResponse)
-def case_report(request: Request, investigation_id: UUID, include: str = Query("findings")):
+def case_report(request: Request, investigation_id: UUID, include: str = Query("findings"),
+                show: list[str] = Query(default=[], max_length=30)):
     """Printable case report. ``include=all`` lists every result, otherwise
-    results marked confirmed/important (falling back to all if none are)."""
+    results marked confirmed/important (falling back to all if none are).
+    ``show`` names the sections it has (REPORT_SECTIONS); without it, the usual ones."""
+    chosen = {s for s in show if s in REPORT_SECTIONS} or {s for s in REPORT_SECTIONS if s != "picture"}
     info = _require_investigation(investigation_id)
     results = investigation_service.get_investigation_results(investigation_id)
     results.sort(key=lambda r: r.get("timestamp", ""))
@@ -337,9 +377,7 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
         if entity["key"] not in key_set:
             by_type[type_label(entity["type"])].append(entity)
 
-    module_names = {m.service: m.name for m in MODULES_BY_ID.values()}
-    # services several lookups save under (a plain WHOIS lookup isn't "WHOIS history")
-    module_names.update({"whois": "WHOIS", "manual": "Added manually"})
+    module_names = _service_names()
     # references in notes ([[email:a@b.c|label]], [[result:<id>|label]]) read as their label or value
     for note in notes:
         note["content"] = NOTE_REFERENCE.sub(lambda m: m.group(3) or m.group(2), note.get("content") or "")
@@ -369,7 +407,10 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
         "manual_items": investigation_service.manual_items(investigation_id),
         "tracking_ids": investigation_service.tracking_ids(investigation_id),
         # the graph as it was left on the Graph tab, in the page itself (a saved copy keeps it)
-        "graph_image": _data_uri(investigation_service.graph_image(investigation_id), "image/webp"),
+        "graph_image": _data_uri(investigation_service.graph_image(investigation_id), "image/webp") if "picture" in chosen else None,
+        "graph": report_graph.figures(investigation_service.get_graph(investigation_id, noise=False)) if "graph" in chosen else None,
+        "summary": investigation_service.case_words(investigation_id, results, module_names) if "summary" in chosen and results else [],
+        "sections": REPORT_SECTIONS, "chosen": chosen, "include": include,
         "counts": {"results": len(results), "entities": len(entities), "notes": len(notes),
                    "modules": len({r["service_name"] for r in results})},
     })

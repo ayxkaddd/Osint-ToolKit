@@ -137,11 +137,10 @@ def setup_pending(monkeypatch):
     from routes import setup_routes
     monkeypatch.setattr(setup_routes, "check_setup_complete", lambda: False)
     monkeypatch.setattr(setup_routes, "save_env_config", lambda config: None)
-    monkeypatch.setattr(setup_routes, "save_setup_state", lambda state: None)
     return setup_routes
 
 
-ADMIN_FORM = {"email": "admin@example.com", "password": "Admin-pass1", "confirm_password": "Admin-pass1"}
+ADMIN_FORM = {"email": "admin@example.com", "password": "Admin-pass1"}
 
 
 def test_setup_from_another_computer_needs_the_token(app, setup_pending):
@@ -319,10 +318,12 @@ def test_every_markup_action_is_registered():
         text = re.sub(r'^\s*//[^\n]*', '', path.read_text(encoding="utf-8"), flags=re.M)  # not the ones in comments
         for name in re.findall(r'data-(?:click|submit|img-error)="(\w+)"', text):
             used.setdefault(name, path.name)
-        for block in re.findall(r'registerActions\(\{(.*?)\}\);', text, re.S):
+        # up to the bracket that closes it: calls inside a function in it end in "});" too
+        for block in [b for _, b in re.findall(r'^( *)registerActions\(\{\n(.*?)^\1\}\);', text, re.S | re.M)] \
+                + re.findall(r'registerActions\(\{(.*?)\}\);', text):
             block = re.sub(r'//[^\n]*', '', block)
             # shorthand names (`fn,`) and methods (`name(...) {`) at the top level of the object
-            registered.update(re.findall(r'^\s*(\w+)\s*(?:,|$|\()', block, re.M))
+            registered.update(re.findall(r'^\s*(?:async\s+)?(\w+)\s*(?:,|$|\(|:\s*(?:async\s*)?\()', block, re.M))
             registered.update(re.findall(r'\{\s*(\w+)\s*,', "{" + block))
             registered.update(re.findall(r',\s*(\w+)\s*(?=,|$)', block))
     missing = {name: where for name, where in used.items() if name not in registered}

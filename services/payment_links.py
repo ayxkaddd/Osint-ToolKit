@@ -23,6 +23,13 @@ showed: ask each provider's own API what its payment page asks it, without payin
 - monobank jar (send.monobank.ua/jar/<id>): the owner's name, the jar's title, description,
   what it collected and its goal (``POST send.monobank.ua/api/handler``, then
   ``GET api.monobank.ua/bank/jar/<long id>``).
+- Shop Pay / Shopify checkout: shop.app/checkout/<id>/cn/<token> carries the store's Shopify id, and
+  a native store.x.com/checkouts/cn/<token> gives it through the store's Shopify metadata record
+  (/meta.json: id, name, city/province/country, myshopify domain — not its web pages). Shop's own
+  backend (server.shop.app/graphql, shopByShopifyId) then answers with the store Shop holds: its name,
+  myshopify domain, website, social contacts, and the trader disclosure (legal name, email, phone,
+  address) for merchants who gave one (EU DSA). Shop rate-limits one IP hard, so the lookup rotates
+  through the proxy pool.
 
 A Stripe publishable key on a site's pages (pk_live_...) names the account it belongs to;
 ``stripe_account`` asks what Stripe's payment form asks when it loads (no payment, no
@@ -31,6 +38,7 @@ session): the business name, country, currency and kind of business, not the con
 Requests go through utils.browser_client: Stripe and SumUp refuse clients that don't look
 like a browser.
 """
+import asyncio
 import base64
 import json
 import re
@@ -49,7 +57,23 @@ NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.
 REVOLUT_API = "https://revolut.me/api"
 PROVIDERS = {"checkout.stripe.com": "Stripe", "buy.stripe.com": "Stripe", "donate.stripe.com": "Stripe",
              "book.stripe.com": "Stripe", "pay.sumup.com": "SumUp", "revolut.me": "Revolut",
-             "pots.lydia.me": "Lydia", "send.monobank.ua": "monobank"}
+             "pots.lydia.me": "Lydia", "send.monobank.ua": "monobank", "shop.app": "Shop Pay"}
+SHOP_PAY_HOSTS = {"shop.app", "pay.shop.app"}
+# Shop (Shopify)'s own backend. A Shop Pay checkout URL carries the store's numeric Shopify id
+# (/checkout/<id>/cn/<token>); server.shop.app answers shopByShopifyId with the store Shop holds:
+# its name, domains, social contacts, and the trader disclosure (legal name, email, phone, address)
+# for merchants who gave one. It rate-limits one IP hard ("Slow down there partner"), so the lookup
+# rotates through the proxy pool. No auth, no checkout page (that is bot-walled); nothing is bought.
+SHOP_GRAPHQL = "https://server.shop.app/graphql"
+SHOP_CHECKOUT_RE = re.compile(r"/checkout/(\d+)/cn/[A-Za-z0-9]+")
+# A native Shopify checkout hosted on the store's own domain (store.x.com/checkouts/cn/<token>).
+# The URL has no store id, so the store's Shopify metadata record (/meta.json) gives it.
+SHOPIFY_CHECKOUT_RE = re.compile(r"/checkouts/cn/[A-Za-z0-9]+")
+SHOP_QUERY = ('{ shopByShopifyId(shopifyId:"%s"){ name shopifyId myshopifyDomain websiteUrl shareUrl '
+              'contacts { method methodTarget } businessAddress { formatted company phone } '
+              'traderInformation { legalName email phone address { formatted phone } } } }')
+SHOP_RATE_LIMITED = "Slow down"
+SHOP_TRIES = 6
 # ISO 4217 numbers monobank answers with
 CURRENCIES = {980: "UAH", 840: "USD", 978: "EUR", 826: "GBP", 985: "PLN", 203: "CZK", 348: "HUF"}
 # Merchant category codes Stripe answers with, the ones shops behind fraud reports use most
@@ -517,6 +541,122 @@ async def _monobank(link: str, client: BrowserClient) -> dict[str, Any]:
 PEOPLE = ("Revolut", "Lydia", "monobank")
 
 
+async def _shop_graphql(client: BrowserClient, query: str) -> dict:
+    """POST a query to Shop's backend, retrying through the proxy pool past its rate limit."""
+    status = None
+    for attempt in range(SHOP_TRIES):
+        try:
+            response = await client.request("POST", SHOP_GRAPHQL, content=json.dumps({"query": query}),
+                                            headers={"Content-Type": "application/json", "Accept": "application/json"})
+        except RequestError as e:
+            raise PaymentLinkError(f"Shop could not be reached: {e}") from None
+        status = response.status_code
+        if status == 200 and SHOP_RATE_LIMITED not in response.text[:120]:
+            data = _json(response)
+            if not isinstance(data, dict):
+                raise PaymentLinkError("Shop returned an unexpected answer")
+            return data
+        if status not in (200, 429):
+            break
+        await asyncio.sleep(0.3 * (attempt + 1))   # a fresh request rotates to another proxy
+    raise PaymentLinkError("Shop is rate limiting this lookup (turn on proxies in Settings and retry)"
+                           if status in (200, 429) else f"Shop answered HTTP {status}")
+
+
+def _dedupe(values) -> list[str]:
+    """Non-empty values, in order, without repeats."""
+    out: list[str] = []
+    for value in values:
+        if value and value not in out:
+            out.append(value)
+    return out
+
+
+def _shop_contacts(shop: dict) -> list[dict[str, str]]:
+    """The merchant's own contact channels Shop lists (website, socials, contact page)."""
+    out = []
+    for contact in shop.get("contacts") or []:
+        method, target = _clean(contact.get("method")), _clean(contact.get("methodTarget"))
+        if target:
+            out.append({"method": method or "link", "target": target})
+    return out
+
+
+async def _shop_merchant(client: BrowserClient, shopify_id: str, provider: str,
+                         base: Optional[dict] = None) -> dict[str, Any]:
+    """Build the merchant for a Shopify store id from Shop's backend. ``base`` fills in what Shop
+    leaves blank (name, website, myshopify domain, country, a location) from the store's own
+    Shopify metadata record."""
+    base = base or {}
+    data = await _shop_graphql(client, SHOP_QUERY % shopify_id)
+    shop = (data.get("data") or {}).get("shopByShopifyId")
+    if not isinstance(shop, dict):
+        if not base.get("name"):
+            raise PaymentLinkError("Shop has no store for this checkout (the id may be from a test or closed store)")
+        shop = {}
+    trader = shop.get("traderInformation") or {}
+    address = trader.get("address") or {}
+    business = shop.get("businessAddress") or {}
+    website = (_clean(shop.get("websiteUrl")) or "").split("?")[0] or base.get("website")
+    contacts = _shop_contacts(shop)
+    # Shop lists the merchant's contact channels; some give a real email/phone here even when the
+    # trader disclosure is empty. Trader info (a filed legal record) is preferred, then these.
+    emails = _dedupe([_clean(trader.get("email")),
+                      *(c["target"] for c in contacts if c["method"] == "email")])
+    phones = _dedupe([_clean(trader.get("phone")) or _clean(business.get("phone")),
+                      *(c["target"] for c in contacts if c["method"] == "phone")])
+    links = _dedupe(c["target"] for c in contacts if c["target"].startswith("http"))
+    merchant: dict[str, Any] = {
+        "provider": provider, "account_type": "business", "link_type": "checkout",
+        "name": _clean(shop.get("name")) or base.get("name"), "website": website,
+        "myshopify_domain": _clean(shop.get("myshopifyDomain")) or base.get("myshopify_domain"),
+        "shop_url": (_clean(shop.get("shareUrl")) or "").split("?")[0] or None,
+        "email": emails[0] if emails else None,
+        "phone": phones[0] if phones else None,
+        "account_holder": _clean(trader.get("legalName")),
+        "address": _clean(address.get("formatted")) or _clean(business.get("formatted")) or base.get("address"),
+        "country": base.get("country"), "currency": base.get("currency"),
+        "contacts": contacts,
+    }
+    host = urlsplit(merchant["website"] or "").hostname
+    merchant["extra_entities"] = {k: v for k, v in {
+        "email": emails,
+        "phone": phones,
+        "domain": [d for d in (host, merchant["myshopify_domain"]) if d],
+        "url": _dedupe([website, merchant["shop_url"], *links]),
+        "name": [merchant["account_holder"]] if merchant["account_holder"] else [],
+    }.items() if v}
+    return merchant
+
+
+async def _shop_pay(link: str, client: BrowserClient) -> dict[str, Any]:
+    """A Shop Pay checkout (shop.app/checkout/<id>/cn/<token>): the id is the store's Shopify id."""
+    found = SHOP_CHECKOUT_RE.search(urlsplit(link).path)
+    if not found:
+        raise PaymentLinkError("Not a Shop Pay checkout link this can read")
+    return await _shop_merchant(client, found.group(1), "Shop Pay")
+
+
+async def _shopify_checkout(link: str, client: BrowserClient) -> dict[str, Any]:
+    """A native Shopify checkout on the store's own domain (store.x.com/checkouts/cn/<token>).
+    The URL has no store id, so the store's Shopify metadata record (/meta.json, not its web pages)
+    gives the id, name and registered location; Shop's backend then adds the rest."""
+    host = (urlsplit(link).hostname or "").lower()
+    try:
+        response = await client.get(f"https://{host}/meta.json")
+    except RequestError as e:
+        raise PaymentLinkError(f"{host} could not be reached: {e}") from None
+    meta = _json(response) if response.status_code == 200 else None
+    if not isinstance(meta, dict) or not meta.get("id"):
+        raise PaymentLinkError(f"{host} doesn't look like a Shopify store")
+    where = ", ".join(_clean(meta.get(k)) or "" for k in ("city", "province", "country") if _clean(meta.get(k)))
+    base = {"name": _clean(meta.get("name")), "website": f"https://{host}",
+            "myshopify_domain": _clean(meta.get("myshopify_domain")),
+            "country": _clean(meta.get("country")), "currency": _clean(meta.get("currency")),
+            "address": where or None}
+    return await _shop_merchant(client, str(meta["id"]), "Shopify", base)
+
+
 def is_person(m: dict[str, Any]) -> bool:
     return m.get("provider") in PEOPLE and m.get("account_type") not in ("business", "charity")
 
@@ -532,14 +672,21 @@ def merchant_entities(m: dict[str, Any]) -> dict[str, list[str]]:
     holder = m.get("account_holder")
     if holder and is_person(m) and holder not in entities.get("name", []):
         entities.setdefault("name", []).append(holder)
+    # a reader (Shop Pay) that found several identifiers of one kind adds them all
+    for kind, values in (m.get("extra_entities") or {}).items():
+        bucket = entities.setdefault(kind, [])
+        for value in values:
+            if value and value not in bucket:
+                bucket.append(value)
     return entities
 
 
 async def lookup(link: str, client: BrowserClient) -> dict[str, Any]:
     """The saved result of a lookup: the merchant (``resolve``) and its identifiers."""
     merchant = await resolve(link, client)
-    return {**merchant, "kind": "person" if is_person(merchant) else "business",
-            "entities": merchant_entities(merchant)}
+    entities = merchant_entities(merchant)
+    merchant.pop("extra_entities", None)   # its values are in entities now; don't save it raw
+    return {**merchant, "kind": "person" if is_person(merchant) else "business", "entities": entities}
 
 
 async def resolve(link: str, client: BrowserClient) -> dict[str, Any]:
@@ -558,6 +705,15 @@ async def resolve(link: str, client: BrowserClient) -> dict[str, Any]:
         merchant = await _lydia(link, client)
     elif host == "send.monobank.ua":
         merchant = await _monobank(link, client)
+    elif host in SHOP_PAY_HOSTS:
+        merchant = await _shop_pay(link, client)
+    elif SHOPIFY_CHECKOUT_RE.search(urlsplit(link).path):
+        merchant = await _shopify_checkout(link, client)
     else:
-        raise PaymentLinkError("Not a payment link this can read (Stripe, SumUp, Revolut, Lydia or a monobank jar)")
-    return {"link": link, **{k: v for k, v in merchant.items() if v not in (None, "", False)}}
+        raise PaymentLinkError("Not a payment link this can read (Stripe, SumUp, Revolut, Lydia, "
+                               "a monobank jar, or a Shop Pay or Shopify checkout)")
+    extra = merchant.pop("extra_entities", None)
+    merchant = {"link": link, **{k: v for k, v in merchant.items() if v not in (None, "", False)}}
+    if extra:
+        merchant["extra_entities"] = extra
+    return merchant

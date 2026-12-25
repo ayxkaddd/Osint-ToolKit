@@ -49,6 +49,7 @@ class TransferMixin:
             "note_snapshots": self.get_snapshots(investigation_id),
             "entities": marked,
             "graph_state": self.get_graph_state(investigation_id),
+            "people": {k: self._people_marks(investigation_id)[k] for k in ("same", "apart")},
         }
 
     def import_case(self, upload: IO[bytes]) -> UUID:
@@ -165,6 +166,8 @@ class TransferMixin:
             self._rebuild_cards(inv_id)
             if isinstance(data.get("graph_state"), dict) and data["graph_state"]:
                 _write_json_atomic(self._graph_file(inv_id), data["graph_state"], compact=True)
+            if isinstance(data.get("people"), dict):
+                _write_json_atomic(self._people_file(inv_id), {k: data["people"].get(k) for k in ("same", "apart")})
             self._touch(inv_id)
         logger.info("Imported investigation %s as %s", info.get("investigation_id"), inv_id)
         return inv_id

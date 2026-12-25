@@ -53,6 +53,11 @@ class Lookup:
     warning: Optional[str] = None
 
 
+# Identifier codes (HTTP 400) that mean the account does not exist, once the CAPTCHA has passed.
+# "BadRequest" is Samsung's not-found at this step; the explicit ones are kept defensively.
+NOT_FOUND = {"AccountNotFound", "UserNotFound", "AccountNotExist", "BadRequest"}
+
+
 class _VerificationSent(CheckError):
     pass
 
@@ -187,9 +192,11 @@ async def lookup(account: str, http: BrowserClient) -> Lookup:
         # echo the queried identifier or credentials.
         detail = "stopped after one interactive attempt; " if interactive_done else ""
         raise _captcha_error(response, code, detail)
-    # Only explicit account absence is negative. Generic 400s, invalid input,
-    # CAPTCHA failures and new error codes cannot establish non-registration.
-    if response.status_code == 400 and code in {"AccountNotFound", "UserNotFound", "AccountNotExist"}:
+    # Account absence is negative. After the CAPTCHA is accepted, Samsung answers a known
+    # account with status in_progress/completed and an unknown one with 400 "BadRequest":
+    # its own sign-in client maps that same non-reCAPTCHA BadRequest to "No accounts found
+    # with that ID". CAPTCHA codes are handled above; other new codes stay unknown.
+    if response.status_code == 400 and code in NOT_FOUND:
         return Lookup(False)
     if response.status_code not in (200, 201) or data.get("status") not in ("in_progress", "completed"):
         raise _unexpected(response, "Samsung")

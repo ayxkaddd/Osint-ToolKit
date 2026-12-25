@@ -26,6 +26,8 @@ from urllib.parse import unquote, urlparse
 
 import phonenumbers
 
+from utils.whois_privacy import SERVICE_DOMAIN_RE, without_private_contacts
+
 ENTITY_TYPES = {
     "email": "Email",
     "phone": "Phone",
@@ -52,10 +54,13 @@ URL_RE = re.compile(r"https?://[^\s<>\"'`{}|\\^\[\]]+", re.I)
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 BSSID_RE = re.compile(r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
-PHONE_TEXT_RE = re.compile(r"\+\d[\d\s().-]{7,18}\d")
+# (a date after the number isn't part of it: "+380671234567 2026-12-24"; the same in lib/pivots.js)
+PHONE_TEXT_RE = re.compile(
+    r"\+\d(?:(?!\s+(?:(?:19|20)\d\d([-./])\d{1,2}\1\d{1,2}|\d{1,2}([-./])\d{1,2}\2(?:19|20)\d\d)(?!\d))[\d\s().-]){7,18}\d")
 # A link to pay someone that says who is paid (services/payment_links.py reads it): Stripe
 # checkout (with the #... part that holds the key) and payment links, SumUp, Revolut (a profile,
-# pocket, transfer link, money request or split bill), Lydia, a monobank jar
+# pocket, transfer link, money request or split bill), Lydia, a monobank jar, a Shop Pay
+# (Shopify) checkout, which names the store
 PAYMENT_LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:"
     r"checkout\.stripe\.com/[a-z]/pay/cs_(?:live|test)_[A-Za-z0-9]+(?:#[A-Za-z0-9%_+/=-]+)?"
@@ -64,6 +69,8 @@ PAYMENT_LINK_RE = re.compile(
     r"|revolut\.me/(?:(?:p|r|splitbill)/[A-Za-z0-9_-]{3,}|@?[A-Za-z0-9_.-]*[A-Za-z0-9_](?:/pocket/[A-Za-z0-9_-]+)?)"
     r"|pots\.lydia\.me/collect/[A-Za-z0-9_.-]*[A-Za-z0-9_](?:\?id=[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
     r"|send\.monobank\.ua/(?:jar/)?[A-Za-z0-9]{8,12}(?![A-Za-z0-9])"
+    r"|shop\.app/checkout/\d+/cn/[A-Za-z0-9]+(?:/[^\s?#]*)?(?:\?[^\s#]*)?"
+    r"|[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/checkouts/cn/[A-Za-z0-9]+(?:/[a-z-]+)?(?:\?[^\s#]*)?"
     r")", re.I)
 # A link that says who shared it or who owns what it points to (services/share_links.py reads
 # it): a TikTok, Instagram (with its share code), Pinterest, Substack, Suno or Reddit share link,
@@ -196,6 +203,7 @@ def norm_email(value: str, typed: bool = False) -> Optional[str]:
     local, _, domain = value.partition("@")
     if any(noise in local for noise in NOISE_EMAIL_LOCALS) or domain in NOISE_DOMAINS \
             or "redacted" in value or any(w in domain for w in ("privacy", "proxy", "whoisguard")) \
+            or SERVICE_DOMAIN_RE.search(value) \
             or domain.endswith("noreply.github.com"):
         return None
     return value
@@ -270,7 +278,17 @@ def norm_payment_link(value: str) -> Optional[str]:
         return None
     link = re.sub(r"^(?:https?://)?(?:www\.)?", "", text, flags=re.I)
     host, _, rest = link.partition("/")
-    return f"https://{host.lower()}/{rest}"
+    host = host.lower()
+    if host == "shop.app":
+        # keep the stable part that names the store; drop tracking query and the login sub-path
+        core = re.match(r"(checkout/\d+/cn/[A-Za-z0-9]+)", rest)
+        rest = core.group(1) if core else rest
+    else:
+        # a native Shopify checkout on the store's own domain: drop the locale segment and query
+        core = re.match(r"(checkouts/cn/[A-Za-z0-9]+)", rest)
+        if core:
+            rest = core.group(1)
+    return f"https://{host}/{rest}"
 
 
 def telegram_invite(code: str) -> Optional[tuple[int, int]]:
@@ -560,7 +578,7 @@ def phone_suggestions(query: str, prefer: Iterable[str] = ()) -> list[dict[str, 
     """
     q = (query or "").strip()
     digits = re.sub(r"\D", "", q)
-    if not NATIONAL_PHONE_RE.fullmatch(q) or not 7 <= len(digits) <= 15 or digits.startswith("00"):
+    if NOT_PHONE_RE.fullmatch(q) or not NATIONAL_PHONE_RE.fullmatch(q) or not 7 <= len(digits) <= 15 or digits.startswith("00"):
         return []
     if norm_phone(digits, assume_international=True):
         return []   # country code included, only the + is missing: detect() reads it
@@ -676,6 +694,32 @@ LOOSE_PHONE_RE = re.compile(r"(?<![\w+/.:@-])\(?\d[\d \t()-]{6,20}\d(?![\w/@]|\.
 ID_LABEL_RE = re.compile(r"\b(?:инн|снилс|паспорт|passport|id|ид|айди|огрн|окпо|єдрпоу|edrpou|іпн|рнокпп|inn|snils|"
                          r"card|карт|сч[её]т|рахунок|iban|account|order|заказ|замовлення|договор|договір|ticket|"
                          r"код|code|індекс|индекс|zip|postal)", re.I)
+# Numbers in text that are written like phone numbers and aren't: dates with their time,
+# spans of years, amounts of money, ISBNs
+_YEAR, _MONTH, _DAY = r"(?:19|20)\d\d", r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])"
+_TIME = r"(?:(?:T|,?[ \t]+)(?:\d{1,2}[:.h]\d{2}(?:[:.]\d{2})?|\d{6}(?!\d)|\d{1,2}(?=[ \t]?[ap]\.?m\b)|\d{1,2}(?=:)))?"
+_CURRENCY = r"(?:[$€£¥₴₽₸₹₺₿]|(?:USD|EUR|GBP|UAH|RUB|PLN|KZT|TRY|INR|CHF|CZK|грн|руб|uah|usd|eur|zł)\b)"
+_AMOUNT = r"\d{1,3}(?:[ \t]\d{3})+(?:[.,]\d{1,2})?(?!\d)"
+NOT_PHONE_RE = re.compile("|".join([
+    # one separator throughout, and not the end of a longer number ("0171-20-12-2010")
+    rf"(?<!\d)(?<!\d[-./]){_YEAR}([-./]){_MONTH}\1{_DAY}(?!\d|[-./]\d){_TIME}",
+    rf"(?<!\d)(?<!\d[-./])(?:{_DAY}([-./]){_MONTH}\2|{_MONTH}([-./]){_DAY}\3){_YEAR}(?!\d|[-./]\d){_TIME}",
+    # written with spaces only: nothing but a time may stand beside it
+    rf"(?<!\d)(?<!\d[ \t-])(?:{_YEAR}[ \t]{_MONTH}[ \t]{_DAY}|{_DAY}[ \t]{_MONTH}[ \t]{_YEAR})"
+    r"(?:[ \t][0-2]?\d(?:[ \t:][0-5]\d){1,2})?(?![ \t-]?\d)",
+    rf"(?<!\d){_YEAR}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[T _-]?[0-2]\d[0-5]\d[0-5]\d(?!\d)",
+    rf"(?<!\d)(?<!\d[ \t-]){_YEAR}[ \t]?[-–—/][ \t]?{_YEAR}(?!\d|-\d)",
+    rf"(?<!\d)(?<!\d[ \t]){_AMOUNT}(?=[ \t]?{_CURRENCY})", rf"(?<={'[$€£¥₴₽₸₹₺₿]'}){_AMOUNT}", rf"(?<={'[$€£¥₴₽₸₹₺₿]'}[ \t]){_AMOUNT}",
+    r"(?<!\d)(?<!\d[ \t])\d{1,3}(?:[ \t]\d{3})*[ \t]000[ \t]000(?![ \t]?\d)",
+    r"(?<![\d-])97[89][ -](?:\d[ -]?){9}[\dXx](?![\d-])",
+]))
+
+
+def without_dates(text: str) -> str:
+    """The text with those numbers blanked, each to its own length (places in it stay the same)."""
+    return NOT_PHONE_RE.sub(lambda m: ";" * len(m.group(0)), text)
+
+
 NAME_SEPARATOR_RE = re.compile(r"\s*(?:[,;|]|\s[-–—]\s)\s*")
 
 
@@ -985,6 +1029,10 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
             return path.startswith("mailboxes[") and entity.type == "domain"    # the mail provider's
     if service == "ns" and isinstance(result, list):
         result = {"domains": result}     # the domains on both name servers
+    if service == "whois" and isinstance(result, dict):
+        from services.whois_service import reanalyzed    # it imports the proxy code: only when needed
+
+        result = without_private_contacts(reanalyzed(result))    # a privacy service's phone and address are not the owner's
     plugin_result = isinstance(result, dict) and result.get("kind") == "plugin_result"
     if plugin_result:
         # card pictures and icons are never leads
@@ -1034,7 +1082,7 @@ def extract_entities(result: Any, service: str = "", no_country_code: Optional[l
                 add(Entity("phone", phone, m.group(0).strip()), path)
         if not by_hand:
             return
-        for m in LOOSE_PHONE_RE.finditer(value):
+        for m in LOOSE_PHONE_RE.finditer(without_dates(value)):
             if value[max(0, m.start() - 1):m.start()] == "+":
                 continue
             full, local = _loose_phone(m.group(0), labelled)

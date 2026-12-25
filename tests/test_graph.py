@@ -602,7 +602,8 @@ def test_graph_picture_goes_in_the_report(client, investigation):
     assert client.put(url, content=png((300, 200)), headers={"Content-Type": "image/png"}).status_code == 200
     image = client.get(url)
     assert image.status_code == 200 and image.content[:4] == b"RIFF" and image.content[8:12] == b"WEBP"
-    report = client.get(f"/api/investigations/{investigation}/report").text
+    report = client.get(f"/api/investigations/{investigation}/report?show=graph&show=picture").text
+    assert "The investigation graph" not in client.get(f"/api/investigations/{investigation}/report").text
     assert 'alt="The investigation graph"' in report and 'src="data:image/webp;base64,' in report
 
 

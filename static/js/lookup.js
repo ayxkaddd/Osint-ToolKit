@@ -78,6 +78,7 @@ function moduleRow(candidate, m) {
 
 function renderCandidates(data) {
     lastDetection = data;
+    offerRecipes(data.candidates[0]);
     renderInvestigationBanner(data.investigation_id);
     const suggestions = phoneSuggestionsHtml(data.suggestions);
     const suggestionsCard = suggestions

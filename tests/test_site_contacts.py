@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 
 from services import payment_links, site_contacts
-from services.entities import detect, extract_entities
+from services.entities import detect, extract_entities, norm_payment_link
 
 SHOP = """<html><head><title>Jdoe Shop - handmade things</title>
 <meta property="og:site_name" content="Jdoe Shop">
@@ -480,3 +480,178 @@ def test_a_linked_account_is_read_as_username_search_reads_a_profile():
     # the account itself and the site's own pages are not identifiers found on it
     assert "jdoeshop" not in read["entities"].get("username", [])
     assert "https://social.test/about" not in read["entities"].get("url", [])
+
+
+# ---------------------------------------------------------------------------
+# Shop Pay (Shopify) — read from Shop's own backend, not the store's website
+# ---------------------------------------------------------------------------
+class ShopFake:
+    """Answers server.shop.app/graphql with a queued list of (status, body); records the bodies sent."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.sent = []
+
+    async def request(self, method, url, headers=None, json=None, data=None, content=None):
+        assert method == "POST" and url == payment_links.SHOP_GRAPHQL
+        self.sent.append(content)
+        status, body = self.responses[min(len(self.sent) - 1, len(self.responses) - 1)]
+        return Answer(status, body)
+
+
+SLOW = {"data": None, "errors": [{"message": "Slow down there partner."}]}
+TRADER_SHOP = {"data": {"shopByShopifyId": {
+    "name": "Snug", "shopifyId": "123", "myshopifyDomain": "snug-eu.myshopify.com",
+    "websiteUrl": "https://snug.eu?utm_source=shop_app", "shareUrl": "https://shop.com/m/snug?utm_source=shop_app",
+    "contacts": [{"method": "web", "methodTarget": "https://snug.eu?utm_source=shop_app"},
+                 {"method": "instagram", "methodTarget": "https://instagram.com/snug"}],
+    "businessAddress": None,
+    "traderInformation": {"legalName": "Snug GmbH", "email": "hallo@snug.eu", "phone": "+49301234567",
+                          "address": {"formatted": "Berliner Str. 1, 10115 Berlin, Germany", "phone": None}}}}}
+SOCIALS_ONLY = {"data": {"shopByShopifyId": {
+    "name": "Medik8", "shopifyId": "48630366360", "myshopifyDomain": "medik8skin.myshopify.com",
+    "websiteUrl": "https://www.medik8.com?utm_source=shop_app", "shareUrl": "https://shop.com/m/medik8",
+    "contacts": [{"method": "facebook", "methodTarget": "https://www.facebook.com/OfficialMedik8"}],
+    "businessAddress": None, "traderInformation": None}}}
+
+
+def test_a_shop_pay_checkout_link_is_canonicalised_to_the_store_id():
+    raw = "https://shop.app/checkout/48630366360/cn/AbCdEfGhIjk/en-gb/shoppay_login?_mcs=3s.AMP&tracking_unique=c24"
+    assert norm_payment_link(raw) == "https://shop.app/checkout/48630366360/cn/AbCdEfGhIjk"
+    assert [e.type for e in detect(raw)][0] == "payment_link"
+    assert payment_links.provider(norm_payment_link(raw)) == "Shop Pay"
+
+
+def test_shop_pay_reads_the_merchant_from_shops_backend_not_the_website():
+    client = ShopFake((200, TRADER_SHOP))
+    merchant = asyncio.run(payment_links.lookup("https://shop.app/checkout/123/cn/ABC", client))
+    assert '123' in client.sent[0]            # it asked Shop by the id from the URL
+    assert merchant["provider"] == "Shop Pay" and merchant["kind"] == "business"
+    assert merchant["name"] == "Snug" and merchant["account_holder"] == "Snug GmbH"
+    assert merchant["email"] == "hallo@snug.eu" and merchant["phone"] == "+49301234567"
+    assert merchant["website"] == "https://snug.eu" and merchant["myshopify_domain"] == "snug-eu.myshopify.com"
+    assert merchant["address"].startswith("Berliner Str")
+    entities = merchant["entities"]
+    assert entities["email"] == ["hallo@snug.eu"] and entities["phone"] == ["+49301234567"]
+    assert entities["name"] == ["Snug GmbH"]
+    assert set(entities["domain"]) == {"snug.eu", "snug-eu.myshopify.com"}
+    assert "https://instagram.com/snug" in entities["url"] and "extra_entities" not in merchant
+
+
+def test_shop_pay_without_trader_info_still_gives_the_store_and_its_socials():
+    client = ShopFake((200, SOCIALS_ONLY))
+    merchant = asyncio.run(payment_links.lookup("https://shop.app/checkout/48630366360/cn/ABC", client))
+    assert merchant["name"] == "Medik8" and "email" not in merchant and "phone" not in merchant
+    assert merchant["website"] == "https://www.medik8.com"
+    assert "https://www.facebook.com/OfficialMedik8" in merchant["entities"]["url"]
+    assert merchant["entities"]["domain"] == ["www.medik8.com", "medik8skin.myshopify.com"]
+
+
+def test_shop_pay_rotates_past_the_rate_limit_then_succeeds():
+    client = ShopFake((429, SLOW), (200, SLOW), (200, TRADER_SHOP))
+    merchant = asyncio.run(payment_links.lookup("https://shop.app/checkout/123/cn/ABC", client))
+    assert len(client.sent) == 3 and merchant["email"] == "hallo@snug.eu"
+
+
+def test_shop_pay_that_stays_rate_limited_says_to_use_proxies():
+    client = ShopFake((429, SLOW))
+    with pytest.raises(payment_links.PaymentLinkError, match="rate limiting"):
+        asyncio.run(payment_links.resolve("https://shop.app/checkout/123/cn/ABC", client))
+    assert len(client.sent) == payment_links.SHOP_TRIES
+
+
+def test_shop_pay_unknown_store_is_an_error():
+    client = ShopFake((200, {"data": {"shopByShopifyId": None}}))
+    with pytest.raises(payment_links.PaymentLinkError, match="no store"):
+        asyncio.run(payment_links.resolve("https://shop.app/checkout/999/cn/ABC", client))
+
+
+def test_a_shop_pay_link_found_on_a_site_is_not_crawled_into():
+    # shop.app is deliberately out of QUIET_PAYMENTS so the website crawler never recurses into it
+    assert "shop.app" not in site_contacts.QUIET_PAYMENTS
+
+
+class ShopifyStoreFake:
+    """A native Shopify store: answers GET /meta.json and the Shop GraphQL POST."""
+
+    def __init__(self, meta, shop_body):
+        self.meta, self.shop_body, self.calls = meta, shop_body, []
+
+    async def get(self, url, headers=None):
+        self.calls.append(("GET", url))
+        return Answer(200, self.meta) if url.endswith("/meta.json") else Answer(404, "")
+
+    async def request(self, method, url, headers=None, json=None, data=None, content=None):
+        self.calls.append((method, url))
+        assert url == payment_links.SHOP_GRAPHQL
+        return Answer(200, self.shop_body)
+
+
+ZEBRA_META = {"id": 94941708569, "name": "Zebra Technologies", "city": "Wheeling", "province": "Illinois",
+              "country": "US", "currency": "USD", "myshopify_domain": "357pvr-wg.myshopify.com"}
+ZEBRA_SHOP = {"data": {"shopByShopifyId": {
+    "name": "Zebra Technologies", "myshopifyDomain": "357pvr-wg.myshopify.com",
+    "websiteUrl": "https://store.zebra.com?utm_source=shop_app", "shareUrl": "https://shop.com/m/x",
+    "contacts": [{"method": "web", "methodTarget": "https://store.zebra.com?utm_source=shop_app"}],
+    "businessAddress": None, "traderInformation": None}}}
+
+
+def test_a_native_shopify_checkout_on_the_store_domain_is_canonicalised():
+    raw = "https://store.zebra.com/checkouts/cn/AbCdEfGh1234567890abcdEF/en-us?_r=AQAB_XzB62"
+    assert norm_payment_link(raw) == "https://store.zebra.com/checkouts/cn/AbCdEfGh1234567890abcdEF"
+    assert [e.type for e in detect(raw)][0] == "payment_link"
+
+
+def test_a_native_shopify_checkout_reads_the_store_via_its_metadata_then_shop():
+    client = ShopifyStoreFake(ZEBRA_META, ZEBRA_SHOP)
+    merchant = asyncio.run(payment_links.lookup("https://store.zebra.com/checkouts/cn/ABC", client))
+    assert any(c[1].endswith("/meta.json") for c in client.calls)       # the store's metadata record
+    assert client.calls[-1][1] == payment_links.SHOP_GRAPHQL             # then Shop's backend
+    assert merchant["provider"] == "Shopify" and merchant["name"] == "Zebra Technologies"
+    assert merchant["website"] == "https://store.zebra.com" and merchant["country"] == "US"
+    assert merchant["address"] == "Wheeling, Illinois, US" and merchant["currency"] == "USD"
+    assert "email" not in merchant and "phone" not in merchant           # a US store with no trader info
+    assert set(merchant["entities"]["domain"]) == {"store.zebra.com", "357pvr-wg.myshopify.com"}
+
+
+def test_a_native_checkout_with_trader_info_gives_email_and_phone():
+    meta = {"id": 1, "name": "Snug", "country": "DE", "myshopify_domain": "snug.myshopify.com"}
+    client = ShopifyStoreFake(meta, TRADER_SHOP)
+    merchant = asyncio.run(payment_links.lookup("https://shop.snug.eu/checkouts/cn/ABC", client))
+    assert merchant["email"] == "hallo@snug.eu" and merchant["phone"] == "+49301234567"
+    assert merchant["account_holder"] == "Snug GmbH"
+
+
+def test_a_native_checkout_still_reports_when_shop_has_no_record():
+    client = ShopifyStoreFake(ZEBRA_META, {"data": {"shopByShopifyId": None}})
+    merchant = asyncio.run(payment_links.lookup("https://store.zebra.com/checkouts/cn/ABC", client))
+    assert merchant["name"] == "Zebra Technologies" and merchant["country"] == "US"
+
+
+def test_a_non_shopify_checkout_domain_is_rejected():
+    class NotShopify:
+        async def get(self, url, headers=None):
+            return Answer(200, {"ok": True})   # no "id": not a Shopify meta.json
+        async def request(self, *a, **k):
+            raise AssertionError("must not reach Shop for a non-Shopify store")
+    with pytest.raises(payment_links.PaymentLinkError, match="Shopify store"):
+        asyncio.run(payment_links.resolve("https://example.com/checkouts/cn/ABC", NotShopify()))
+
+
+CONTACTS_SHOP = {"data": {"shopByShopifyId": {
+    "name": "paigh", "myshopifyDomain": "paigh.myshopify.com", "websiteUrl": "https://paigh.com?utm_source=shop_app",
+    "shareUrl": "https://shop.com/m/x", "businessAddress": None, "traderInformation": None,
+    "contacts": [{"method": "email", "methodTarget": "support@paigh.com"},
+                 {"method": "phone", "methodTarget": "+494012345"},
+                 {"method": "instagram", "methodTarget": "https://instagram.com/paigh/"}]}}}
+
+
+def test_shop_reads_email_and_phone_from_the_contact_list_when_trader_info_is_empty():
+    client = ShopFake((200, CONTACTS_SHOP))
+    merchant = asyncio.run(payment_links.lookup("https://shop.app/checkout/5/cn/ABC", client))
+    assert merchant["email"] == "support@paigh.com" and merchant["phone"] == "+494012345"
+    assert merchant["entities"]["email"] == ["support@paigh.com"]
+    assert merchant["entities"]["phone"] == ["+494012345"]
+    # the email/phone channels are not dumped into the url/links list
+    assert merchant["entities"]["url"] == ["https://paigh.com", "https://shop.com/m/x", "https://instagram.com/paigh/"]
+    assert "support@paigh.com" not in merchant["entities"]["url"]

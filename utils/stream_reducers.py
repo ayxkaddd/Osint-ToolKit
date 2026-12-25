@@ -102,7 +102,7 @@ def reduce_email_finder(events: list[Any]) -> dict[str, Any]:
 
 
 def reduce_email_accounts(events: list[Any], subject: str = "email") -> dict[str, Any]:
-    """Email accounts (services/email_accounts.py): the sites the address is registered on,
+    """Email accounts (services/email_accounts/): the sites the address is registered on,
     with what each said; the others by answer (the ones that couldn't tell with why).
     ``subject``: what was asked (phone for Phone accounts)."""
     out: dict[str, Any] = {subject: None, "accounts": [], "checks": {}}

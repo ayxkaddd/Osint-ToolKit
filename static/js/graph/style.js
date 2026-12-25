@@ -77,6 +77,9 @@ export const FACT_KINDS = {
     address: { label: 'Address', color: '#4ade80', icon: 'house' },
     dob: { label: 'Birth date', color: '#f472b6', icon: 'cake-candles' },
     city: { label: 'City', color: '#4ade80', icon: 'building' },
+    phone: { label: 'Phone', color: '#34d399', icon: 'phone' },
+    email: { label: 'Email', color: '#60a5fa', icon: 'envelope' },
+    card: { label: 'Bank card', color: '#fb923c', icon: 'credit-card' },
 };
 
 // What a card's badge says about a breach
@@ -131,6 +134,8 @@ export function iconUri(name, color = '#ffffff', opacity = 0.6) {
 // Stylesheet
 // ---------------------------------------------------------------------------
 const LINE = '#4b4f68';
+// strong, fair and weak evidence: colour, width
+export const LEVEL_LINES = { strong: ['#9a9db2', 2.8], fair: ['#6e7189', 1.6], weak: ['#34374a', 0.9] };
 const LIT = '#c2c4d2';
 const LILAC = '#c4b5fd';
 
@@ -172,6 +177,11 @@ export function stylesheet() {
             style: { 'source-endpoint': 'outside-to-node', 'target-endpoint': 'outside-to-node' },
         },
         { selector: 'edge.cross', style: { 'line-style': 'dashed', 'line-dash-pattern': [5, 5] } },
+        // how much a link says about two records being one person's: thicker and lighter, or faint
+        ...Object.entries(LEVEL_LINES).map(([level, [color, width]]) => ({
+            selector: `edge[level = "${level}"]`,
+            style: { width, 'line-color': color },
+        })),
         // a link into a grid: the grid's frame has one link for all (lanes.js); shown on hover
         { selector: 'edge.in-grid', style: { 'line-opacity': 0 } },
         // the links of the node under the pointer, with what they say ("in breach")
@@ -207,6 +217,8 @@ export function stylesheet() {
         { selector: '.is-hidden, .filtered, .unfocused', style: { display: 'none' } },
         // search: what matches is framed (tiles.js), the rest steps back
         { selector: '.search-dim', style: { opacity: 0.18 } },
+        // outside the period picked in the time bar
+        { selector: '.time-dim', style: { opacity: 0.18 } },
         // on the way to what a filter shows, without matching it
         { selector: 'node.filter-dim', style: { opacity: 0.4 } },
         // a path between two nodes

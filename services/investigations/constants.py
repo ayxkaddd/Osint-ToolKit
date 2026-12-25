@@ -3,7 +3,7 @@ import re
 
 
 # Bump when the index entry format / summary logic changes
-INDEX_VERSION = 18
+INDEX_VERSION = 20
 
 TRIAGE_STATUSES = {None, "confirmed", "important", "false_positive"}
 
@@ -11,7 +11,7 @@ TRIAGE_STATUSES = {None, "confirmed", "important", "false_positive"}
 EVENTS_VERSION = 2
 
 # Bump when the graph model changes, so cached graphs are rebuilt
-GRAPH_VERSION = 11
+GRAPH_VERSION = 14
 
 # Nodes in a graph's first view; past it the deepest lookups stay closed
 GRAPH_NODE_BUDGET = 300
@@ -42,6 +42,8 @@ MANUAL_TEXT_EXTS = {"txt", "csv", "tsv", "json", "log", "md", "xml", "html", "ht
 MANUAL_FILE_NAME = re.compile(r"[0-9a-f]{32}\.[a-z0-9]{1,10}")
 
 # An identifier referenced in a note: [[email:a@b.c]] or [[email:a@b.c|label]]
+# any reference in a note: [[email:a@b.c|label]], [[result:<id>|label]], ![[snapshot:<id>]]
+NOTE_REFERENCE = re.compile(r"!?\[\[([a-z_]+):([^\]|\n]+)(?:\|([^\]\n]*))?\]\]")
 NOTE_ENTITY_REF = re.compile(r"\[\[([a-z_]+):([^\]|\n]+)(?:\|[^\]\n]*)?\]\]")
 
 # Comparing two runs of a lookup: values that differ every run (when, how long, request ids)
