@@ -313,7 +313,7 @@ async def teams(email: str, http: BrowserClient) -> Answer:
     lookup: nothing reaches the person, no chat is started."""
     token = _teams_token(get_setting("TEAMS_TOKEN"))
     if not token:
-        return Answer(SKIPPED, "Needs your Teams token (Settings, Email accounts)")
+        return Answer(SKIPPED, "Needs your Teams token (Settings, Sessions)")
     skype = _bearer(get_setting("TEAMS_SKYPE_TOKEN"))
     if skype:
         # a personal account (teams.live.com): its search wants the Skype token as well
@@ -444,3 +444,43 @@ async def voxer_lookup(query: str, http: BrowserClient) -> Answer:
 
 async def voxer(email: str, http: BrowserClient) -> Answer:
     return await voxer_lookup(email, http)
+
+
+NOTION_FIND = "https://app.notion.com/api/v3/findUser"
+# Notion turns the call down (UserValidationError) without its web client's version header
+NOTION_CLIENT_VERSION = "23.13.0.3000"
+
+
+async def notion(email: str, http: BrowserClient) -> Answer:
+    """With the operator's own Notion session (NOTION_TOKEN, the ``token_v2`` cookie), the web
+    client's ``findUser``: the lookup its invite box makes for a typed address, which invites
+    nobody and sends nothing. Ported from notion-py (https://github.com/jamalex/notion-py, MIT).
+    Without a session Notion says every address has an account, so nothing is asked then."""
+    token = str(get_setting("NOTION_TOKEN") or "").strip().removeprefix("token_v2=").strip("\"' ;")
+    if not token:
+        return Answer(SKIPPED, "Needs your Notion session (Settings, Sessions)")
+    response = await http.request("POST", NOTION_FIND, json={"email": email}, headers={
+        "Cookie": f"token_v2={token}", "notion-client-version": NOTION_CLIENT_VERSION,
+        "Origin": "https://app.notion.com", "Referer": "https://app.notion.com/"})
+    if response.status_code in (401, 403):
+        raise CheckError("Notion turned your session down: copy a new token_v2 cookie into "
+                         "NOTION_TOKEN in Settings")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        data = None
+    if response.status_code != 200 or not isinstance(data, dict):
+        raise _unexpected(response, "Notion")
+    if data == {}:
+        return Answer(NOT_REGISTERED)
+    record = data.get("value")
+    if isinstance(record, dict) and isinstance(record.get("value"), dict):
+        record = record["value"]
+    if not isinstance(record, dict) or not record.get("id"):
+        raise _unexpected(response, "Notion")
+    name = " ".join(str(record.get(k) or "").strip() for k in ("given_name", "family_name")).strip()
+    picture = str(record.get("profile_photo") or "")
+    details = {"Name": name or str(record.get("name") or "").strip(),
+               "Picture": picture if picture.startswith("https://") else None,
+               "User ID": str(record["id"])}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v})

@@ -309,7 +309,7 @@ async def _duolingo_contact(identifier: str, http: BrowserClient, *, phone: bool
     autocreate = str(get_setting("DUOLINGO_AUTOCREATE") or "").strip().lower() in ("1", "true", "yes", "on")
     pool = _duo_tokens() + _duo_auto_tokens()
     if not pool and not autocreate:
-        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Email accounts): paste a jwt_token, "
+        return Answer(SKIPPED, "Needs a Duolingo session (Settings, Sessions): paste a jwt_token, "
                                "or turn on auto-create to let the toolkit make its own throwaway accounts")
     kind = "number" if phone else "address"
     key = ("phone:" if phone else "") + _duo_hash(identifier)

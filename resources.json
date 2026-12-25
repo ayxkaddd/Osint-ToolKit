@@ -152,6 +152,11 @@
           ],
           "help": "The region in that same request's address (/api/mt/emea/...)."
         },
+        "NOTION_TOKEN": {
+          "type": "password",
+          "label": "Notion session (optional)",
+          "help": "For the name and picture of the Notion account behind an address, as Notion's invite box shows them (nobody is invited and nothing is sent). Sign in at app.notion.com (a throwaway account is best), open your browser's developer tools, go to Storage (or Application), Cookies, app.notion.com, and copy the value of the cookie named token_v2. Only that one is needed. Used only for this check, never through a proxy."
+        },
         "DUOLINGO_JWT": {
           "type": "password",
           "label": "Duolingo session (optional)",

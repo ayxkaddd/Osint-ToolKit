@@ -244,7 +244,7 @@ async def teams(e164: str, http: BrowserClient) -> Answer:
     skype = email_accounts._bearer(email_accounts.get_setting("TEAMS_SKYPE_TOKEN"))
     if not token or not skype:
         return Answer(SKIPPED, "Needs a personal Teams session: TEAMS_TOKEN and TEAMS_SKYPE_TOKEN from "
-                               "teams.live.com (Settings, Email accounts)")
+                               "teams.live.com (Settings, Sessions)")
     origin = "https://teams.live.com"
     headers = {"Authorization": f"Bearer {token}", "x-skypetoken": skype, "Accept": "application/json",
                "ms-ic3-product": "tfl", "ms-ic3-additional-product": "Sfl", "Origin": origin, "Referer": origin + "/"}

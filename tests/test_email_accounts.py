@@ -162,7 +162,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -2121,3 +2121,59 @@ def test_a_check_for_a_sites_own_domains_skips_other_addresses():
         raise AssertionError("asked a site that doesn't know this address")
     answer = asyncio.run(email_accounts._ask(_check("seznam"), "jdoe@gmail.com", FakeClient(never)))
     assert answer.status == SKIPPED and "seznam.cz" in answer.reason
+
+
+def test_victorias_secret_gives_the_masked_phone_with_the_account():
+    held = {"email": "TEST@GMAIL.COM", "accountsHeld": ["VS", "PN"], "phoneNumber": "(***) *** 0199"}
+    answer = _run(_check("victoriassecret"), "test@gmail.com",
+                  FakeClient(lambda *a: _response(200, held)))
+    assert answer.status == REGISTERED and answer.details == {"Phone (masked)": "(***) *** 0199"}
+    unknown = _run(_check("victoriassecret"), "nobody@gmail.com", FakeClient(lambda *a: _response(
+        200, {"error": "error", "message": "Something went wrong"})))
+    assert unknown.status == ERROR
+
+
+def test_notion_is_asked_only_with_the_operators_session(monkeypatch):
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    silent = FakeClient(lambda *a: _response(200, {}))
+    assert _run(_check("notion"), "test@gmail.com", silent).status == SKIPPED and not silent.asked
+    settings["NOTION_TOKEN"] = "made-up-token"
+    user = {"value": {"role": "none", "value": {"id": "00000000-0000-4000-8000-000000000001",
+                                                "given_name": "Jane", "family_name": "Example",
+                                                "profile_photo": "https://example.com/jane.png"}}}
+    client = FakeClient(lambda *a: _response(200, user))
+    answer = _run(_check("notion"), "test@gmail.com", client)
+    assert answer.status == REGISTERED
+    assert answer.details == {"Name": "Jane Example", "Picture": "https://example.com/jane.png",
+                              "User ID": "00000000-0000-4000-8000-000000000001"}
+    assert client.asked[0]["headers"]["Cookie"] == "token_v2=made-up-token"
+    assert client.asked[0]["headers"]["notion-client-version"]
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, {}))).status == NOT_REGISTERED
+    # another answer, or a session turned down: couldn't tell, never "not registered"
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, {"something": "new"}))).status == ERROR
+    assert _run(_check("notion"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(400, {"name": "UserValidationError"}))).status == ERROR
+    assert _run(_check("notion"), "test@gmail.com", FakeClient(lambda *a: _response(401, {}))).status == ERROR
+
+
+def test_instagram_says_it_cant_tell_when_the_question_is_refused():
+    client = FakeClient(lambda *a: _response(400, {"message": "This request could not be processed",
+                                                   "status": "fail"}), cookies={"csrftoken": "t"})
+    answer = _run(_check("instagram"), "test@gmail.com", client)
+    assert answer.status == ERROR and "no longer says" in answer.reason
+
+
+def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():
+    base = "https://pps.services.adobe.com/api/profile/image/"
+    preset = {"type": "federated", "status": {"code": "active"}, "images": {"230": base + "default/made-up/230"}}
+    own = {"type": "individual", "status": {"code": "active"}, "images": {"230": base + "made-up/photo/230"}}
+
+    def ask(accounts):
+        said = json.dumps(accounts, separators=(",", ":"))
+        return _run(_check("adobe"), "test@gmail.com", FakeClient(lambda *a: _response(200, said)))
+
+    assert "Picture" not in ask([preset]).details
+    assert ask([preset, own]).details["Picture"] == base + "made-up/photo/230"

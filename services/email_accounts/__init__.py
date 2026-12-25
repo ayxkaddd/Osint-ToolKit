@@ -64,7 +64,7 @@ from .people import (  # noqa: F401
     gravatar, libravatar, _github_get, GITHUB_PROFILE, github, pgp_keys, PANDORA_API, PANDORA_PARTNER, PANDORA_KEYS,
     _pandora_answer, pandora, MAPMY_API, _mapmy_details, mapmywalk, TEAMS_SEARCH, TEAMS_PRESENCE, TEAMS_REGIONS,
     TEAMS_LIVE_SEARCH, _teams_token, teams, VOXER_SEARCH, VOXER_STOCK, _voxer_router, voxer_lookup, voxer,
-    
+    NOTION_FIND, notion,
 )
 from .contacts import (  # noqa: F401
     DUOLINGO_CONTACTS, DUOLINGO_ASSOC, DUOLINGO_USER, DUOLINGO_SIGNUP, DUOLINGO_UPDATE, DUOLINGO_UA, DUOLINGO_CACHE,

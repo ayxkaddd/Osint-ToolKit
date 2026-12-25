@@ -20,7 +20,7 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
     NOT_REGISTERED, OK, REGISTERED, RETEST_DAYS, ROUND_EVERY, SAYS_YES, SELF_TESTING, SKIPPED, SLOW_AFTER,
     START_DELAY, data_check, logger, made_up_address, own_domains, setting_on)
 from .contacts import duolingo
-from .people import github, gravatar, libravatar, mapmywalk, pandora, pgp_keys, teams, voxer
+from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
 from .shops import (caratlane, doordash, eighteen_birdies, facebook, lidl_email, runtastic, samsclub,
     samsung, siriusxm, snapchat_browser, upwork, yahoo)
@@ -119,6 +119,12 @@ CODE_CHECKS = [
           needs="`TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it",
           note="With your Teams token: the name, organisation and availability behind "
                "a work or personal address (Teams' search for people outside your organisation)"),
+    # waiting on silence confirmation: findUser only reads, but it was tried on the operator's own
+    # address only as the session's own account, which shows nothing about notifying others
+    Check("notion", "Notion", "notion.so", "work", "signin", notion, direct=True, self_test=False,
+          returns="Name, picture, user ID",
+          needs="`NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it",
+          note="With your Notion session: the name and picture its invite box shows for an address"),
     Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
           returns="Name, username, picture, user ID",
           needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; "
