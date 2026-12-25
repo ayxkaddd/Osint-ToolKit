@@ -1186,7 +1186,7 @@ function mailboxIcon(provider, email, size = 'w-4 h-4') {
 window.mailboxIcon = mailboxIcon;
 
 // ----------------- Email accounts -----------------
-// The sites an email address is registered on (services/email_accounts.py), also the page's
+// The sites an email address is registered on (services/email_accounts/), also the page's
 // own view (static/js/services/email_accounts.js); a phone number's too (data.phone,
 // services/phone_accounts.py). opts.running: answers still coming;
 // opts.retry: a button to ask again the sites that couldn't tell.

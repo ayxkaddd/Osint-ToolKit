@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from helpers import patch_accounts
 from services import phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED
 from tests.test_email_accounts import FakeClient, _response
@@ -121,9 +122,9 @@ def test_a_gated_zenoti_store_stays_out_of_a_full_search_until_its_setting_is_on
     gated = [c for c in phone_accounts.all_checks() if (c.spec or {}).get("gated_by") == "ZENOTI_ALL_STORES"]
     assert gated, "expected gated Zenoti stores"
     from services import email_accounts
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key, default=None: default)
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: default)
     assert not email_accounts.gate_ok(gated[0])          # off by default
-    monkeypatch.setattr(email_accounts, "get_setting",
+    patch_accounts(monkeypatch, "get_setting",
                         lambda key, default=None: "true" if key == "ZENOTI_ALL_STORES" else default)
     assert email_accounts.gate_ok(gated[0])              # on when the toggle is set
 

@@ -8,7 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import phonenumbers
 
-from services import email_accounts, phone_accounts
+from helpers import patch_accounts
+from services import phone_accounts
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SAYS_YES, SKIPPED, Answer, Check, Health
 from services.investigations.cards import build_cards
 from tests.test_email_accounts import MS_PAGE, FakeClient, _response
@@ -36,8 +37,8 @@ def test_only_okru_and_lidl_get_the_dedicated_proxy(monkeypatch):
     async def run(identifier, http):
         return Answer(REGISTERED, details={"fixed_proxy": bool(http.options.get("proxy"))})
 
-    monkeypatch.setattr(email_accounts, "BrowserClient", Session)
-    monkeypatch.setattr(email_accounts, "get_setting", lambda key: "http://fixed:8080"
+    patch_accounts(monkeypatch, "BrowserClient", Session)
+    patch_accounts(monkeypatch, "get_setting", lambda key: "http://fixed:8080"
                         if key == "PHONE_LOOKUP_PROXY" else None)
     outer = Session()
     for check_id in ("okru", "lidl", "facebook"):
@@ -196,7 +197,7 @@ def test_a_clerk_site_is_asked_for_the_number_and_names_the_masked_address():
 
 def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
     settings = {"TEAMS_TOKEN": "Bearer T1", "TEAMS_SKYPE_TOKEN": "S1"}
-    monkeypatch.setattr(phone_accounts.email_accounts, "get_setting", lambda key: settings.get(key))
+    patch_accounts(monkeypatch, "get_setting", lambda key: settings.get(key))
     found = {"+380501234567": {"status": "Success", "userProfiles": [
         {"displayName": "Jane Doe", "email": "jane@outlook.test", "type": "Federated", "objectId": "oid-1"}]}}
     client = FakeClient(lambda *a: _response(200, found))
@@ -214,7 +215,7 @@ def test_teams_searches_people_by_number_with_a_personal_session(monkeypatch):
 
 def test_voxer_finds_the_profile_behind_a_number_with_the_operators_session(monkeypatch):
     settings = {"VOXER_SESSION_KEY": "session-key", "VOXER_ROUTER": "gcp1-prod-nr51.voxer.com"}
-    monkeypatch.setattr(phone_accounts.email_accounts, "get_setting", lambda key: settings.get(key))
+    patch_accounts(monkeypatch, "get_setting", lambda key: settings.get(key))
     found = {"rows": [{"user_id": "u1", "first": "Jane", "last": "Doe", "username": "jane"}]}
     sent = []
 

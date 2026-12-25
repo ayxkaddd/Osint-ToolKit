@@ -1,4 +1,4 @@
-"""Email accounts: the sites an email address is registered on (services/email_accounts.py)."""
+"""Email accounts: the sites an email address is registered on (services/email_accounts/)."""
 import logging
 from typing import Optional
 

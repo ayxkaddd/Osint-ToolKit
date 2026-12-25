@@ -1,4 +1,4 @@
-# Email accounts (services/email_accounts.py): the sites an email address is registered on.
+# Email accounts (services/email_accounts/): the sites an email address is registered on.
 #
 # Each check asks the site the way its own sign-up page ("is this email taken?") or sign-in
 # page ("does this account exist?") does. Never a password reset or recovery: nothing
@@ -84,7 +84,7 @@
 #                                          usual, before/tokens skipped; the check is skipped until set up
 #
 # Sites that need code (Gravatar, GitHub, PGP keys, Microsoft, Google) are in
-# services/email_accounts.py. Each check here has a test in tests/test_email_accounts.py with
+# services/email_accounts/. Each check here has a test in tests/test_email_accounts.py with
 # the answers the site gave when it was added (December 2026): to add a site, write it here,
 # run python -m services.email_accounts selftest <id>, then record <id> and put the answers
 # in tests/data/email_check_answers.json.

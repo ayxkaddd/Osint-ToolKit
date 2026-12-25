@@ -112,7 +112,7 @@ async def lifespan(app: FastAPI):
     from routes.username_routes import search_service
     from services import site_health
     sites_task = asyncio.create_task(site_health.run_forever(search_service))
-    # Email accounts' checks, tested the same way (services/email_accounts.py)
+    # Email accounts' checks, tested the same way (services/email_accounts/)
     from services import email_accounts
     email_checks_task = asyncio.create_task(email_accounts.run_forever())
     from services import phone_accounts

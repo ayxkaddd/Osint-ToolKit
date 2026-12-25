@@ -3,6 +3,7 @@ import asyncio
 
 import pytest
 
+from helpers import patch_accounts
 from services import email_accounts, phone_accounts
 from services.email_accounts import NOT_REGISTERED, REGISTERED, Answer, Check, Health
 from utils.stream_reducers import reduce_email_accounts
@@ -19,9 +20,12 @@ def search(request, monkeypatch, tmp_path):
     checks = [Check("quick", "Quick", "quick.test", "social", "signin", quick),
               Check("slow", "Slow", "slow.test", "social", "signin", slow, timeout=90)]
     module = request.param
-    monkeypatch.setattr(module, "all_checks", lambda: checks)
-    monkeypatch.setattr(module, "health", Health(tmp_path / "health.json"))
-    monkeypatch.setattr(email_accounts, "SLOW_AFTER", 0.05)
+    for name, value in (("all_checks", lambda: checks), ("health", Health(tmp_path / "health.json"))):
+        if module is email_accounts:
+            patch_accounts(monkeypatch, name, value)
+        else:
+            monkeypatch.setattr(module, name, value)
+    patch_accounts(monkeypatch, "SLOW_AFTER", 0.05)
 
     async def events():
         value = "jdoe@mail.test" if module is email_accounts else "+380501234567"

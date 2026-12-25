@@ -8,6 +8,7 @@ import json
 
 import pytest
 
+from helpers import patch_accounts
 from services import anticaptcha_solver, email_accounts, phone_accounts, samsung_accounts, samsung_browser
 from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED
 from services.mailbox_service import CheckError
@@ -402,7 +403,7 @@ def test_both_checks_use_fresh_sessions_without_redirects_or_background_solves(m
             super().__init__(client_for().answer)
             sessions.append(options)
 
-    monkeypatch.setattr(email_accounts, "BrowserClient", Session)
+    patch_accounts(monkeypatch, "BrowserClient", Session)
     for engine, value in [(email_accounts, "test@example.com"), (phone_accounts, "+919876543210")]:
         [check] = engine.find_checks(["samsung"])
         assert check.steps and not check.self_test and not check.follow_redirects
@@ -442,7 +443,7 @@ def test_both_stream_routes_expose_the_new_check(client, monkeypatch, solved, en
             super().__init__(client_for().answer)
             sessions.append(self)
 
-    monkeypatch.setattr(email_accounts, "BrowserClient", Session)
+    patch_accounts(monkeypatch, "BrowserClient", Session)
     monkeypatch.setattr(phone_accounts, "BrowserClient", Session)
     response = client.get(path)
     assert response.status_code == 200

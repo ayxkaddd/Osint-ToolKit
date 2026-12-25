@@ -1,0 +1,449 @@
+"""Checks in code for shops and apps: Sam's Club, SiriusXM, Upwork, DoorDash, adidas Running..."""
+import base64
+import hashlib
+import json
+import re
+import time
+import uuid
+from typing import Any, Optional
+from urllib.parse import quote, unquote, urlencode
+
+import pyaes
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import RequestException
+
+from services import cloudflare_solver, mailbox_service, samsung_solver
+from services.mailbox_service import CheckError, _unexpected
+from utils.browser_client import BrowserClient, BrowserResponse
+
+from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _pause
+
+# SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
+# throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
+# (an email or a phone): a known account comes back with its masked recovery email and phone and how it
+# signs in, an unknown one is 404. The code it can send is a separate call (the OTP step), never made.
+# care.siriusxm.com is behind Imperva, but this runs on the open edge gateway (api.edge-gateway...).
+# Sam's Club sign-in "login options" (Walmart's identity GraphQL): typing an address and pressing
+# Continue asks GetLoginOptions, which names how the account signs in and shows its masked phone,
+# masked email and first/last name before any factor is chosen. A warm-up GET picks up the site's
+# bot cookies; the pass code it can send is a later, separate call, never made. identity.samsclub.com
+# is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
+# connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
+SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
+SAMS_TRIES = 3
+SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
+SAMS_LOGIN = ("https://identity.samsclub.com/account/login?client_id=" + SAMS_CLIENT +
+              "&redirect_uri=https%3A%2F%2Fwww.samsclub.com%2Faccount%2FverifyToken"
+              "&scope=openid+email+offline_access&tenant_id=gj9b60&state=%2F")
+SAMS_QUERY = (
+    'query GetLoginOptions($input:UserOptionsInput!){getLoginOptions(input:$input){loginOptions{...LoginOption'
+    'sFragment}ssoOptions{...SsoOptionsFragment}canUseEmailOTP phoneCollectionRequired consentCollectionRequir'
+    'ed authCode countrySwitchState errors{...LoginOptionsErrorFragment}}}fragment SsoOptionsFragment on SsoOp'
+    'tionsResult{clientId callbackUrl scope state nonce challenge prompt wasConsentCaptured}fragment LoginOpti'
+    'onsFragment on LoginOptions{loginId loginIdType emailId phoneNumber{number countryCode isoCountryCode}can'
+    'UsePassword canUsePhoneOTP canUseEmailOTP loginPhoneLastFour maskedPhoneNumberDetails{loginPhoneLastFour '
+    'countryCode isoCountryCode}loginMaskedEmailId signInPreference loginPreference lastLoginPreference hasRem'
+    'ainingFactors secondFactor isPhoneConnected otherAccountsWithPhone hasPasskeyOnProfile accountDomain resi'
+    'dencyRegion{residencyCountryCode residencyRegionCode}isIdentityMergeRequired consentRequired requiresToke'
+    'nBasedPasswordSetup supportedOtpChannels restrictionReason prefillData{birthDate maskedBirthDate emailId '
+    'firstName lastName}}fragment LoginOptionsErrorFragment on IdentityLoginOptionsError{code message version}'
+)
+SAMS_HEADERS = {"Accept": "application/json", "Content-Type": "application/json",
+                "Origin": "https://identity.samsclub.com", "Referer": SAMS_LOGIN, "tenant-id": "gj9b60",
+                "x-o-bu": "SAMS-US", "x-o-mart": "B2C", "x-o-platform": "rweb", "x-o-segment": "oaoh",
+                "x-o-ccm": "server", "x-apollo-operation-name": "GetLoginOptions",
+                "x-o-gql-query": "query GetLoginOptions", "WM_MP": "true", "WM_PAGE_URL": SAMS_LOGIN}
+
+
+def _sams_blocked(r: BrowserResponse) -> bool:
+    """A PerimeterX interstitial in place of the answer (status or the px JSON body)."""
+    if r.status_code in (403, 412, 429):
+        return True
+    head = r.content[:400].lower()
+    return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
+
+
+async def samsclub(email: str, http: BrowserClient) -> Answer:
+    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
+    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
+    PerimeterX fronts the site, so each try warms up the page first and a block is retried."""
+    variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
+        "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
+        "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
+    r = None
+    for attempt in range(SAMS_TRIES):
+        await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+        r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
+                               headers=SAMS_HEADERS)
+        if not _sams_blocked(r):
+            break
+        if attempt < SAMS_TRIES - 1:
+            await _pause(1.5 * (attempt + 1))
+    else:
+        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again")
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "Sam's Club") from None
+    options = (((data or {}).get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
+    if r.status_code != 200 or not isinstance(data, dict) or ("data" not in data):
+        raise _unexpected(r, "Sam's Club")
+    if not isinstance(options, dict) or options.get("loginPreference") == "CREATE_BLOCK" \
+            or options.get("signInPreference") == "CREATE":
+        return Answer(NOT_REGISTERED)
+    ways = (["password"] if options.get("canUsePassword") else []) \
+        + (["phone code"] if options.get("canUsePhoneOTP") else []) \
+        + (["email code"] if options.get("canUseEmailOTP") else []) \
+        + (["passkey"] if options.get("hasPasskeyOnProfile") else [])
+    last4 = options.get("loginPhoneLastFour") or (options.get("maskedPhoneNumberDetails") or {}).get("loginPhoneLastFour")
+    prefill = options.get("prefillData") if isinstance(options.get("prefillData"), dict) else {}
+    name = " ".join(str(prefill.get(k) or "").strip() for k in ("firstName", "lastName")).strip()
+    details = {"Name": name or None, "Phone (masked)": ("\u2022\u2022\u2022\u2022 " + str(last4)) if last4 else None,
+               "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+SXM_GATEWAY = "https://api.edge-gateway.siriusxm.com"
+SXM_HEADERS = {"x-sxm-platform": "browser", "x-sxm-tenant": "sxm", "x-sxm-clock": "[0,2]",
+               "Accept": "application/json; charset=utf-8", "Origin": "https://www.siriusxm.com",
+               "Referer": "https://www.siriusxm.com/"}
+SXM_DEVICE = {"devicePlatform": "web-desktop", "grantVersion": "v2", "deviceAttributes": {"browser": {
+    "app": "web-commerce", "appVersion": "1.0", "browser": "Chrome", "browserVersion": "131.0.0.0",
+    "userAgent": "Mozilla/5.0"}}}
+
+
+async def _sxm_token(http: BrowserClient) -> str:
+    """An anonymous SiriusXM session token: register a device (no auth), then open an anonymous
+    session with the device grant. Neither call carries or creates a person's account."""
+    dev = await http.request("POST", f"{SXM_GATEWAY}/device/v1/devices", json=SXM_DEVICE,
+                             headers={**SXM_HEADERS, "Content-Type": "application/json; charset=UTF-8"})
+    grant = json.loads(dev.content).get("grant") if dev.content.strip()[:1] == b"{" else None
+    if not grant:
+        raise _unexpected(dev, "SiriusXM")
+    anon = await http.request("POST", f"{SXM_GATEWAY}/session/v1/sessions/anonymous",
+                              headers={**SXM_HEADERS, "Authorization": f"Bearer {grant}"})
+    token = json.loads(anon.content).get("accessToken") if anon.content.strip()[:1] == b"{" else None
+    if not token:
+        raise _unexpected(anon, "SiriusXM")
+    return str(token)
+
+
+async def siriusxm_status(handle: str, http: BrowserClient) -> Answer:
+    """Whether a SiriusXM account signs in with this handle (email or phone), with the masked
+    recovery email and phone and how it signs in. Used by Email accounts and Phone accounts."""
+    token = await _sxm_token(http)
+    r = await http.request("GET", f"{SXM_GATEWAY}/identity/v1/identities/status?handle={quote(handle.strip())}",
+                           headers={**SXM_HEADERS, "Authorization": f"Bearer {token}"})
+    try:
+        data = json.loads(r.content)
+    except ValueError:
+        raise _unexpected(r, "SiriusXM") from None
+    if r.status_code == 404 and str((data or {}).get("code", "")).endswith("identityDoesNotExist"):
+        return Answer(NOT_REGISTERED)
+    if r.status_code != 200 or not isinstance(data, dict) or not data.get("identityId"):
+        raise _unexpected(r, "SiriusXM")
+    options = data.get("contactOptions") if isinstance(data.get("contactOptions"), list) else []
+    masked = {str(o.get("type")): str(o.get("maskedValue") or "") for o in options if isinstance(o, dict)}
+    ways = (["password"] if data.get("hasPassword") else []) + (["passkey"] if data.get("hasPasskey") else []) \
+        + (["email code"] if masked.get("EMAIL") else []) + (["phone code"] if masked.get("PHONE") else [])
+    details = {"Email (masked)": masked.get("EMAIL"), "Phone (masked)": masked.get("PHONE"),
+               "Signs in with": ways}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def siriusxm(email: str, http: BrowserClient) -> Answer:
+    return await siriusxm_status(email, http)
+
+
+YAHOO_DOMAINS = {"yahoo.com": mailbox_service.check_yahoo, "aol.com": mailbox_service.check_aol}
+
+
+async def yahoo(email: str, http: BrowserClient) -> Answer:
+    """Email finder's question (is this ID free at the sign-up?), for Yahoo's and AOL's own addresses.
+
+    Their sign-in can't be asked instead: it answers the same for every outside address and every
+    phone number, and the page it goes on to may message the account's owner."""
+    local, _, domain = email.strip().lower().rpartition("@")
+    ask = YAHOO_DOMAINS.get(domain)
+    if not ask:
+        return Answer(SKIPPED, "Only for addresses at " + ", ".join(YAHOO_DOMAINS))
+    [result] = await ask(local, http)
+    if result.status == mailbox_service.FOUND:
+        return Answer(REGISTERED)
+    if result.status == mailbox_service.NOT_FOUND:
+        return Answer(NOT_REGISTERED)
+    return Answer(SKIPPED if result.status == mailbox_service.SKIPPED else ERROR, result.reason)
+
+
+# Upwork's sign-up page checks whether an address is already taken with its own GraphQL
+# `{ email(email){ availability } }` (the call the form makes as you type) - login-less, no
+# reCAPTCHA (that's only on the final submit). The site sits behind Cloudflare, so it goes
+# through the Cloudflare solver: one session on the solved clearance fetches the sign-up page
+# for a `visitor_signup_gql_token`, then posts the query with it as the bearer.
+UPWORK_SIGNUP = "https://www.upwork.com/nx/signup/"
+UPWORK_GQL = "https://www.upwork.com/api/graphql/v1"
+UPWORK_PLAIN_TRIES = 3          # proxies tried without the solver before it is used
+
+
+def _upwork_answer(availability: Any) -> Answer:
+    if availability == "NOT_AVAILABLE":          # the address is taken: an account exists
+        return Answer(REGISTERED, url="https://www.upwork.com/")
+    if availability == "AVAILABLE":
+        return Answer(NOT_REGISTERED)
+    raise CheckError(f"Upwork gave an unexpected availability: {str(availability)[:40]}")
+
+
+async def _upwork_plain(query: str, http: BrowserClient) -> Optional[Answer]:
+    """The check without the solver, on the check's own sticky client: the sign-up page hands out the
+    visitor token, then the query. None when Cloudflare challenged the page instead (no token)."""
+    page = await http.get(UPWORK_SIGNUP)
+    token = http.cookie("visitor_signup_gql_token")
+    if not token or "just a moment" in page.text[:2000].lower():
+        return None
+    answer = await http.request("POST", UPWORK_GQL, json={"query": query}, headers={
+        "Authorization": f"bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest", "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP})
+    try:
+        return _upwork_answer(json.loads(answer.content)["data"]["email"]["availability"])
+    except (ValueError, KeyError, TypeError):
+        if "just a moment" in answer.text[:1500].lower():
+            return None
+        raise _unexpected(answer, "Upwork") from None
+
+
+async def upwork(email: str, http: BrowserClient) -> Answer:
+    """Whether an address has an Upwork account, from Upwork's sign-up email-availability
+    check: `availability` NOT_AVAILABLE means the address is registered, AVAILABLE means it is free.
+    Upwork is Cloudflare-fronted but usually lets a browser-like client straight in; the Cloudflare
+    solver is only used when the page comes back as a challenge."""
+    query = '{ email(email: ' + json.dumps(email) + ') { availability } }'
+    plain = await _upwork_plain(query, http)
+    # Cloudflare challenges some exits and not others: try two more proxies before the solver
+    for _ in range(UPWORK_PLAIN_TRIES - 1 if plain is None and isinstance(http, BrowserClient) else 0):
+        async with BrowserClient(timeout=15, sticky=True) as other:
+            plain = await _upwork_plain(query, other)
+        if plain is not None:
+            break
+    if plain is not None:
+        return plain
+    if not cloudflare_solver.configured():
+        raise CheckError("Cloudflare challenged Upwork's sign-up page and the Cloudflare solver isn't set up "
+                         "(CLOUDFLARE_SOLVER_BIN)")
+    for attempt in (1, 2):
+        cl = await cloudflare_solver.clearance(UPWORK_SIGNUP)
+        base = {"User-Agent": cl.user_agent, "Cookie": cl.cookie}
+        try:
+            async with AsyncSession(impersonate="chrome") as session:
+                await session.get(UPWORK_SIGNUP, headers=base, proxy=cl.proxy, timeout=25)
+                token = None
+                try:
+                    token = session.cookies.get("visitor_signup_gql_token")
+                except Exception:  # noqa: BLE001 - a missing cookie is handled below
+                    token = None
+                if not token:
+                    cloudflare_solver.drop(UPWORK_SIGNUP)      # clearance aged out or was challenged
+                    if attempt == 1:
+                        continue
+                    raise CheckError("Upwork's sign-up page couldn't be reached (no visitor token)")
+                headers = {**base, "Authorization": f"bearer {token}", "Content-Type": "application/json",
+                           "Accept": "application/json", "X-Requested-With": "XMLHttpRequest",
+                           "Origin": "https://www.upwork.com", "Referer": UPWORK_SIGNUP}
+                answer = await session.post(UPWORK_GQL, headers=headers, json={"query": query},
+                                            proxy=cl.proxy, timeout=25)
+        except RequestException as e:
+            raise CheckError(f"Upwork couldn't be reached: {str(e)[:120]}") from e
+        try:
+            availability = json.loads(answer.content)["data"]["email"]["availability"]
+        except (ValueError, KeyError, TypeError):
+            if "just a moment" in answer.text[:1500].lower() and attempt == 1:
+                cloudflare_solver.drop(UPWORK_SIGNUP)
+                continue
+            raise _unexpected(answer, "Upwork") from None
+        return _upwork_answer(availability)
+    raise CheckError("Upwork couldn't be reached")
+
+
+async def samsung(account: str, http: BrowserClient) -> Answer:
+    try:
+        result = await samsung_solver.lookup(account, http)
+    except samsung_solver.Unavailable as error:
+        return Answer(SKIPPED, str(error))
+    return Answer(REGISTERED if result.registered else NOT_REGISTERED,
+                  reason=result.warning, details=result.details)
+
+
+DOORDASH_ORIGIN = "https://identity.doordash.com"
+DOORDASH_CLIENT_ID = "1666519390426295040"  # public consumer-web OAuth client
+
+
+async def doordash(email: str, http: BrowserClient) -> Answer:
+    """The fresh, email-only lookup. No phone, password, login, OTP or response callback.
+
+    The web client asks /v2/auth/guided/email for its next screen. email_phone
+    requests the full phone number before verification; email_social lists providers.
+    Sending/verifying codes is a later step, which this check never follows.
+    """
+    state = uuid.uuid4().hex
+    query = {"client_id": DOORDASH_CLIENT_ID, "redirect_uri": "https://www.doordash.com/",
+             "response_type": "code", "scope": "*", "state": state, "layout": "consumer_web"}
+    page_url = DOORDASH_ORIGIN + "/auth?" + urlencode(query)
+    page = await http.get(page_url)
+    if page.status_code != 200:
+        raise _unexpected(page, "DoorDash")
+    match = re.search(r'window\.Configuration\s*=\s*JSON\.parse\(("(?:\\.|[^"\\])*")\)', page.text)
+    try:
+        config = json.loads(json.loads(match.group(1))) if match else None
+    except (ValueError, TypeError):
+        config = None
+    expected = {"clientId": DOORDASH_CLIENT_ID, "redirectUri": query["redirect_uri"],
+                "responseType": "code", "scope": "*", "clientState": state, "layout": "consumer_web"}
+    if (not isinstance(config, dict) or any(config.get(k) != v for k, v in expected.items())
+            or config.get("errors") or not isinstance(config.get("featureMap"), dict)
+            or config["featureMap"].get("guided-login-flow") is not True):
+        raise CheckError("DoorDash's email lookup page changed or was blocked")
+    csrf = unquote(http.cookie("XSRF-TOKEN") or "")
+    if not re.fullmatch(r"[!-~]{1,2048}", csrf):
+        raise CheckError("DoorDash did not provide the lookup's session token")
+    response = await http.request(
+        "POST", DOORDASH_ORIGIN + "/v2/auth/guided/email",
+        headers={"Accept": "application/json", "Content-Type": "application/json",
+                 "Accept-Language": "en-US", "Origin": DOORDASH_ORIGIN, "Referer": page_url,
+                 "X-XSRF-TOKEN": csrf},
+        json={"client_id": DOORDASH_CLIENT_ID, "clientId": DOORDASH_CLIENT_ID,
+              "layout": "consumer_web", "redirectUri": query["redirect_uri"], "responseType": "code",
+              "scope": "*", "state": state, "username": email})
+    if response.status_code != 200:
+        raise _unexpected(response, "DoorDash")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        raise _unexpected(response, "DoorDash") from None
+    if not isinstance(data, dict):
+        raise _unexpected(response, "DoorDash")
+    if any(data.get(k) for k in ("codeSent", "smsSent", "emailSent", "otpSent", "verificationId",
+                                 "resendAfter", "seamlessTargetUrl")):
+        raise CheckError("DoorDash returned a verification step; lookup stopped")
+    guide, user = data.get("guideType"), data.get("userInfo")
+    if guide not in ("email_signup", "email_social", "email_phone", "emailPassword", "password"):
+        raise CheckError("DoorDash returned an unfamiliar or verification step; lookup stopped")
+    if (not isinstance(user, dict) or not isinstance(user.get("email"), str)
+            or user["email"].casefold() != email.casefold()):
+        raise CheckError("DoorDash returned an unexpected account answer")
+    phone, providers = user.get("maskedPhoneNumber"), user.get("socialChannels")
+    if guide == "email_signup":
+        if phone or providers or user.get("isPhoneSignupUser"):
+            raise CheckError("DoorDash returned conflicting account answers")
+        return Answer(NOT_REGISTERED)
+    details: dict[str, Any] = {}
+    warning = None
+    if phone:
+        # Keep only a mask with exactly two visible digits, never an exposed full phone.
+        if isinstance(phone, str) and re.fullmatch(r"[+(). *xX•-]{2,62}[0-9]{2}", phone.strip()) and any(
+                c in phone for c in "*xX•"):
+            details["Phone (masked)"] = phone.strip()
+        else:
+            warning = "DoorDash confirmed the account but returned an unfamiliar phone hint"
+    labels = {"google-plus": "Google", "google": "Google", "facebook": "Facebook",
+              "apple": "Apple", "line": "LINE"}
+    if isinstance(providers, list):
+        methods = list(dict.fromkeys(labels[p] for p in providers if isinstance(p, str) and p in labels))
+        if methods:
+            details["Sign-in methods"] = methods
+    return Answer(REGISTERED, reason=warning, details=details)
+
+
+async def facebook(email: str, http: BrowserClient) -> Answer:
+    from services.facebook_accounts import lookup
+    return await lookup(email, http, phone=False)
+
+
+async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
+    from services.snapchat_accounts import lookup_email
+    return await lookup_email(email, http)
+
+
+async def lidl_email(email: str, http: BrowserClient) -> Answer:
+    from services.lidl_accounts import email_lookup
+    return await email_lookup(email, http)
+
+
+async def caratlane(email: str, http: BrowserClient) -> Answer:
+    from services.caratlane_accounts import lookup
+    return await lookup(email, http)
+
+
+# adidas Running (formerly Runtastic): the app's own "is this e-mail already taken?" check.
+# The request is authenticated by a signed app token (SHA1 of the fixed app key, the app secret
+# read from the current APK, and the UTC timestamp), not by any user session; the answer is just
+# {"exists": "true"/"false"}. The sign-up and the verification mail are separate calls, never made.
+RUNTASTIC_APP_KEY = "com.runtastic.android"
+RUNTASTIC_APP_SECRET = "J19c543835de888c9ecbe80b59cef18ffb63f97eea63e744a29bb7668f10fff8"
+
+
+async def runtastic(email: str, http: BrowserClient) -> Answer:
+    now = time.strftime("%Y.%m.%d %H:%M:%S", time.gmtime())
+    token = hashlib.sha1(
+        f"--{RUNTASTIC_APP_KEY}--{RUNTASTIC_APP_SECRET}--{now}--".encode()).hexdigest()
+    response = await http.request(
+        "POST", "https://appws.runtastic.com/webapps/services/auth/checkUserExist.json",
+        json={"email": email},
+        headers={"X-App-Key": RUNTASTIC_APP_KEY, "X-App-Version": "14.14.0", "X-Date": now,
+                 "X-Auth-Token": token, "X-Device-Vendor": "Google", "X-Device-Name": "Pixel 7",
+                 "X-Device-Firmware": "13", "X-Locale": "en-US", "Accept": "application/json"})
+    try:
+        data = json.loads(response.text)
+    except ValueError:
+        data = None
+    exists = data.get("exists") if isinstance(data, dict) else None
+    if exists in (True, "true"):
+        return Answer(REGISTERED)
+    if exists in (False, "false"):
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "adidas Running")
+
+
+# 18Birdies (golf app, app-only): its sign-up e-mail-availability check. The app has a
+# custom RPC gateway that AES-CBC encrypts every body with a fixed "common" key and POSTs
+# it to <host>/api/<pkg path> (here /api/user/checkEmail); the reply is encrypted the same
+# way. CheckEmailResponseData.errorCode is gson-serialised by ordinal: 3 =
+# EMAIL_ALREADY_REGISTERED, absent/0 = SUCCESS (the address is free). Key, IV and the
+# request shape are read from the Android APK. The gateway rejects a body whose UserAgent
+# "version" it cannot read as "needs upgrade", so the agent header must carry it.
+BIRDIES_KEY = bytes.fromhex("9307be6af7aa53e8ab83b53cb9c5402f")
+BIRDIES_IV = b"9876543210fedcba"
+BIRDIES_VERSION = "16.46.0"
+
+
+def _birdies_aes(data: bytes, *, decrypt: bool = False) -> bytes:
+    mode = pyaes.AESModeOfOperationCBC(BIRDIES_KEY, BIRDIES_IV)
+    worker = pyaes.Decrypter(mode) if decrypt else pyaes.Encrypter(mode)   # PKCS7 either way
+    return worker.feed(data) + worker.feed()  # type: ignore[return-value]  # pyaes is untyped
+
+
+async def eighteen_birdies(email: str, http: BrowserClient) -> Answer:
+    agent = json.dumps({"version": BIRDIES_VERSION, "os": "33", "model": "Pixel 7",
+                        "language": "en", "country": "US", "timeZoneId": "America/New_York",
+                        "timeZoneOffset": -18000000}, separators=(",", ":")).encode()
+    body = json.dumps({"email": email, "createVersion": BIRDIES_VERSION},
+                      separators=(",", ":")).encode()
+    response = await http.request(
+        "POST", "https://api.18birdies.com/api/user/checkEmail", data=_birdies_aes(body),
+        headers={"Platform": "ANDROID", "UA": base64.b64encode(_birdies_aes(agent)).decode(),
+                 "HasGcm": "false", "IsBackground": "false",
+                 "Timestamp": str(int(time.time() * 1000)), "CompressMethod": "gzip",
+                 "Compressed": "false", "Content-Type": "application/binary",
+                 "User-Agent": "okhttp/4.12.0"})
+    data = None
+    if response.status_code == 200:
+        try:
+            data = json.loads(_birdies_aes(response.content, decrypt=True))
+        except Exception:      # noqa: BLE001 - bad padding or non-JSON means "couldn't tell"
+            data = None
+    if not isinstance(data, dict) or "reasonCode" in data:
+        raise _unexpected(response, "18Birdies")
+    code = data.get("errorCode")
+    if code == 3:              # EMAIL_ALREADY_REGISTERED
+        return Answer(REGISTERED)
+    if code in (None, 0):      # SUCCESS: the address is free
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(response, "18Birdies")   # UNKNOWN (1) / EMAIL_FORMAT_ERROR (2)
