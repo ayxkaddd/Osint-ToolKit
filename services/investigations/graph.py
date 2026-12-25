@@ -24,6 +24,7 @@ import hashlib
 import math
 from itertools import pairwise
 import re
+from functools import lru_cache
 import threading
 from datetime import datetime
 from typing import Annotated, Any, Literal, Optional
@@ -241,6 +242,7 @@ class GraphConflict(Exception):
     """The editor is based on an older saved view."""
 
 
+@lru_cache(maxsize=16384)
 def _noise_domain(host: str) -> bool:
     return host in NOISE_DOMAINS or any(host.endswith("." + d) for d in NOISE_DOMAINS)
 

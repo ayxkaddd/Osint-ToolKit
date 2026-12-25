@@ -433,6 +433,31 @@ export function drawTile(ctx, d, { zoom = 1, look = {}, hover = false, chip = nu
     }
 }
 
+// The title's letters and lines for a card drawn far out: which size fits it best. Kept on
+// the card for the zoom it was worked out for, as it costs far more than painting it
+function farTitle(d, title, size, pad, zoom) {
+    const kept = d.tile.far;
+    if (kept?.zoom === zoom) return kept;
+    // smaller letters and more lines before the title is cut: it says who this is
+    // (nor is a word broken when it fits whole in smaller ones)
+    const words = new Set(title.split(/\s+/));
+    let best = null;
+    for (const px of [11.5, 10.5, 9.5, 8.5]) {
+        const letters = Math.min(size, px / zoom);
+        const mark = Math.min(letters * 1.1, d.h - pad);
+        const x = pad + mark + pad * 0.8;
+        const most = Math.max(1, Math.min(3, Math.floor((d.h - 2 / zoom) / (letters * 1.2))));
+        const rows = wrapText(title, letters, d.w - x - pad * 0.6, most);
+        const cut = !!rows[rows.length - 1]?.endsWith('…');
+        const broken = !rows.every((row) => row.split(' ').every((word) => words.has(word)));
+        const cost = cut ? 2 : broken ? 1 : 0;
+        // when it is cut whatever the size, the smallest shows the most of it
+        if (!best || cost < best.cost || (cut && best.cost === 2)) best = { zoom, letters, mark, x, rows, cost };
+        if (!cost) break;
+    }
+    return (d.tile.far = best);
+}
+
 // Zoomed out: the photo (or icon) and the title, its letters 11.5 px on screen however far
 function drawFar(ctx, d, zoom, options) {
     const title = titleOf(d);
@@ -452,24 +477,7 @@ function drawFar(ctx, d, zoom, options) {
         drawText(ctx, fitText(title, size, d.w - pad * 2), pad, d.h - strip / 2, size, INK.title, 600);
         return;
     }
-    // smaller letters and more lines before the title is cut: it says who this is
-    // (nor is a word broken when it fits whole in smaller ones)
-    const words = new Set(title.split(/\s+/));
-    let best = null;
-    for (const px of [11.5, 10.5, 9.5, 8.5]) {
-        const letters = Math.min(size, px / zoom);
-        const mark = Math.min(letters * 1.1, d.h - pad);
-        const x = pad + mark + pad * 0.8;
-        const most = Math.max(1, Math.min(3, Math.floor((d.h - 2 / zoom) / (letters * 1.2))));
-        const rows = wrapText(title, letters, d.w - x - pad * 0.6, most);
-        const cut = !!rows[rows.length - 1]?.endsWith('…');
-        const broken = !rows.every((row) => row.split(' ').every((word) => words.has(word)));
-        const cost = cut ? 2 : broken ? 1 : 0;
-        // when it is cut whatever the size, the smallest shows the most of it
-        if (!best || cost < best.cost || (cut && best.cost === 2)) best = { letters, mark, x, rows, cost };
-        if (!cost) break;
-    }
-    const { letters, mark, x, rows } = best;
+    const { letters, mark, x, rows } = farTitle(d, title, size, pad, zoom);
     const step = letters * 1.2;
     const y = d.h / 2 - ((rows.length - 1) * step) / 2;
     const color = leaked(d) ? RED : d.kind === 'identifier' && d.lead === 'open' && d.lead_top ? AMBER : INK.dim;

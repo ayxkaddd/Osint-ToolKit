@@ -10,7 +10,7 @@ const esc = (value) => window.escapeHtml(value);
 const attr = (value) => window.escapeAttr(value);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
-const SNAPSHOT_DELAY = 4000;
+const SNAPSHOT_DELAY = 8000;
 
 export const framing = {
     // -----------------------------------------------------------------------
@@ -562,7 +562,9 @@ ${out.join('\n')}
     // -----------------------------------------------------------------------
     scheduleSnapshot() {
         clearTimeout(this.snapshotTimer);
-        this.snapshotTimer = setTimeout(() => this.saveSnapshot(), SNAPSHOT_DELAY);
+        // drawing the whole graph takes a while: when nothing else is waiting for the browser
+        const idle = window.requestIdleCallback || ((run) => run());
+        this.snapshotTimer = setTimeout(() => idle(() => this.saveSnapshot()), SNAPSHOT_DELAY);
     },
 
     async saveSnapshot() {
@@ -576,7 +578,7 @@ ${out.join('\n')}
         ]);
         if (look === this.snapshotLook) return;
         try {
-            const blob = await this.asPicture(1.5, 4000, { forReport: true });
+            const blob = await this.asPicture(1, 2400, { forReport: true });
             const response = await fetch(
                 `/api/investigations/${encodeURIComponent(this.investigationId)}/graph/image`,
                 {

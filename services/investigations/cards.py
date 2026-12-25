@@ -16,6 +16,7 @@ graph merges them.
 """
 import hashlib
 import re
+from functools import lru_cache
 from typing import Any, Optional
 from urllib.parse import urlparse
 
@@ -141,7 +142,13 @@ def day(value: Any) -> Optional[str]:
 
 
 def host(url: Any) -> str:
-    text = _text(url, 2000)
+    return _host(_text(url, 2000))
+
+
+# a big case asks for the same addresses and site names thousands of times each time its
+# graph is built
+@lru_cache(maxsize=16384)
+def _host(text: str) -> str:
     if not text:
         return ""
     parsed = urlparse(text if "//" in text else f"http://{text}")
@@ -151,7 +158,11 @@ def host(url: Any) -> str:
 def site_id(value: Any) -> str:
     """A site's short name, the same from its domain and its name: github.com, "GitHub"
     and "github" are all "github"."""
-    text = _text(value, 200).lower()
+    return _site_id(_text(value, 200).lower())
+
+
+@lru_cache(maxsize=16384)
+def _site_id(text: str) -> str:
     if "." in text and " " not in text:
         labels = [p for p in host(text).split(".") if p]
         if len(labels) >= 3 and labels[-2] in ("co", "com", "org", "net", "gov", "ac", "edu"):
