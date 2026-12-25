@@ -2,6 +2,7 @@
 import asyncio
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -9,7 +10,8 @@ import pytest
 from starlette.requests import Request
 
 from routes import setup_routes
-from services import photo_compare
+from services import photo_compare, site_contacts
+from services.entities import detect, extract_entities
 from services.pluginkit.manifest import Manifest, _check_manifest
 from services.pluginkit.registry import Plugin
 from utils import public_hosts
@@ -151,3 +153,53 @@ def test_the_browsers_proxy_reaches_public_addresses_only(servers):
     good, bad = asyncio.run(run())
     assert b"200" in good and all(b"403" in line for line in bad)
     assert hits == [("127.0.0.2", "/page")]
+
+
+# -- text others wrote --
+
+@pytest.mark.parametrize("unit", ["a", "a.", "a-", "1.", "0x", " ", "\n", "notion.so/", "linkedin.com/posts/", "x.co/", "http://"])
+def test_a_long_run_in_looked_up_text_is_read_quickly(unit):
+    text = (unit * (100_000 // len(unit)))[:100_000]
+    started = time.perf_counter()
+    extract_entities({"results": [{"profile_data": {"bio": text}}]}, "username")
+    extract_entities({"kind": "manual", "text": text}, "manual")
+    site_contacts.read_page(f"<html><body><p>{text}</p></body></html>", "https://x.test/", "x.test",
+                            site_contacts.Found(), set())
+    detect(text)
+    assert time.perf_counter() - started < 15     # quadratic took minutes
+
+
+def test_links_and_labels_are_still_read():
+    found = {(e.type, e.value) for e, _ in extract_entities({"kind": "manual", "text": (
+        "Name: John Doe\nsend to revolut.me/jdoe or https://app.box.com/s/abcdefghij0123456789x\n"
+        "Phone:  +380 67 123 45 67  \nshop.example.com/checkouts/cn/AbCd1234")}, "manual")}
+    assert {("name", "John Doe"), ("phone", "+380671234567")} <= found
+    assert any(kind == "share_link" and "box.com" in value for kind, value in found)
+    assert any(kind == "payment_link" and "revolut.me/jdoe" in value for kind, value in found)
+    assert any(kind == "payment_link" and "checkouts/cn" in value for kind, value in found)
+    page = site_contacts.Found()
+    site_contacts.read_page("<html><body><p>sales [at] shop-mail.org and info  at  shop-mail  dot  org</p></body></html>",
+                            "https://x.test/", "x.test", page, set())
+    assert {"sales@shop-mail.org", "info@shop-mail.org"} <= set(page.emails)
+
+
+# -- what a browser may load by itself --
+
+@pytest.mark.parametrize("path", ["/api/phone/info?phone=%2B14155552671", "/api/domain/history?domain=a.test",
+                                  "/api/email-accounts/stream?email=a@b.test", "/funstat/search/text"])
+def test_a_picture_or_link_cant_run_a_lookup(app, client, path):
+    for dest in ("image", "document", "script", "video"):
+        answer = client.get(path, headers={"sec-fetch-site": "same-origin", "sec-fetch-dest": dest})
+        assert answer.status_code == 403 and "page or a picture" in answer.json()["detail"]
+
+
+def test_files_reports_and_the_apps_own_requests_still_load(client, investigation):
+    for dest in ("image", "document", "empty"):
+        for path in (f"/api/investigations/{investigation}/report", f"/api/investigations/{investigation}/export",
+                     "/api/plugins/client.js", "/api/oi/icon/example.test"):
+            assert client.get(path, headers={"sec-fetch-site": "same-origin", "sec-fetch-dest": dest}).status_code != 403
+    assert client.get("/api/modules", headers={"sec-fetch-dest": "empty"}).status_code == 200
+
+
+def test_an_old_browser_cant_post_from_another_site(client):
+    assert client.post("/api/settings/update", json={}, headers={"origin": "https://evil.test"}).status_code == 403

@@ -10,10 +10,11 @@ import asyncio
 import hmac
 from contextlib import asynccontextmanager
 import logging
+import re
 import time
 from collections import defaultdict, deque
 from typing import Optional
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from models.auth_models import AuthDetails
 from routes import (
@@ -88,6 +89,16 @@ PAGE_CSP = "; ".join([
     "form-action 'self'",
     "object-src 'none'",
 ])
+
+# What under API_PREFIXES a browser may load as a page, a picture, a script or a download:
+# files and reports. Everything else there answers the app's own fetch() and EventSource only,
+# so a picture address in looked-up data can't run a lookup as the user
+LOADABLE_API = re.compile(
+    r"/api/investigations/[^/]+/(view|notes/view|report|export|picture|table|graph/export|graph/image"
+    r"|files/[^/]+|note-images/[^/]+)"
+    r"|/api/oi/icon/[^/]+|/api/plugins/(client\.js|[^/]+/icon)"
+    r"|/api/oathnet/victims/[^/]+/(archive|files/[^/]+)"
+    r"|/funstat/media/(avatars|thumbnails|files)/[^/]+")
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -214,6 +225,16 @@ class OsintFramework:
         site = request.headers.get("sec-fetch-site")
         if site in ("cross-site", "same-site") and not request.url.path.startswith("/static/") and (
                 request.method not in ("GET", "HEAD") or self._wants_json(request.url.path)):
+            return JSONResponse({"detail": "Request from another site blocked"}, status_code=403)
+        # "empty" is fetch() and EventSource; a browser names what else it is loading
+        # (a script sends no header)
+        if request.headers.get("sec-fetch-dest", "empty") != "empty" and self._wants_json(request.url.path) \
+                and not LOADABLE_API.fullmatch(request.url.path):
+            return JSONResponse({"detail": "This address can't be opened as a page or a picture"}, status_code=403)
+        # An older browser without Sec-Fetch-Site still says where a change comes from
+        origin = request.headers.get("origin")
+        if site is None and origin and request.method not in ("GET", "HEAD") \
+                and urlsplit(origin).netloc != request.headers.get("host"):
             return JSONResponse({"detail": "Request from another site blocked"}, status_code=403)
         return self._security_headers
 

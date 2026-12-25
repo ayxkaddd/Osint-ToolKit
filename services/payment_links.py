@@ -342,11 +342,11 @@ async def _sumup(link: str, client: BrowserClient) -> dict[str, Any]:
 
 # What a revolut.me link is, by its path
 REVOLUT_PATHS = [
-    (re.compile(r"r/([A-Za-z0-9_-]+)"), "request"),
-    (re.compile(r"p/([A-Za-z0-9_-]+)"), "transfer"),
-    (re.compile(r"splitbill/([A-Za-z0-9_-]+)"), "splitbill"),
-    (re.compile(r"@?([A-Za-z0-9_.-]+)/pocket/([A-Za-z0-9_-]+)"), "pocket"),
-    (re.compile(r"@?([A-Za-z0-9_.-]+)"), "profile"),
+    (re.compile(r"r/([A-Za-z0-9_-]{1,200})"), "request"),
+    (re.compile(r"p/([A-Za-z0-9_-]{1,200})"), "transfer"),
+    (re.compile(r"splitbill/([A-Za-z0-9_-]{1,200})"), "splitbill"),
+    (re.compile(r"@?([A-Za-z0-9_.-]{1,200})/pocket/([A-Za-z0-9_-]{1,200})"), "pocket"),
+    (re.compile(r"@?([A-Za-z0-9_.-]{1,200})"), "profile"),
 ]
 REVOLUT_KINDS = {"request": "money request", "transfer": "transfer link", "splitbill": "split bill",
                  "pocket": "pocket"}
