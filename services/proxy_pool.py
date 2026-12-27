@@ -15,6 +15,7 @@ from regressing when proxies are poor.
 import asyncio
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,8 @@ from utils.config import get_setting
 logger = logging.getLogger(__name__)
 
 PROXY_FILE = Path("assets/proxies.txt")
+# A proxy provider's session in the login (user-country-us-session-ab12): another name, another address
+SESSION = re.compile(r"((?:^|[-_.:])sess(?:ion|id)[-_])([A-Za-z0-9]{1,64})", re.I)
 
 VALID_SCHEMES = ("http", "https", "socks4", "socks5", "socks5h")
 CLI_SCHEMES = ("http", "https", "socks5", "socks5h")
@@ -64,6 +67,31 @@ def parse_proxy(raw: str, default_scheme: str = "http") -> Optional[str]:
     if parsed.scheme not in VALID_SCHEMES or not parsed.hostname or not parsed.port:
         return None
     return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def new_session(proxy: str) -> str:
+    """The same proxy under a new session name of the same shape; unchanged when its login has none."""
+    login, at, server = proxy.rpartition("@")
+    scheme, sep, login = login.partition("://")
+
+    def other(match):
+        letters = "0123456789" if match[2].isdigit() else "abcdefghijklmnopqrstuvwxyz0123456789"
+        return match[1] + "".join(random.choices(letters, k=len(match[2])))
+    return scheme + sep + SESSION.sub(other, login, count=1) + at + server
+
+
+def other_addresses(count: int) -> list[str]:
+    """Proxies to ask a site through once it refused this computer's address: the operator's own
+    list, each in a new session, else the pool's when it is on. Empty when there are none."""
+    try:
+        lines = PROXY_FILE.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    saved = [url for line in lines if (url := parse_proxy(line))]
+    if saved:
+        random.shuffle(saved)
+        return [new_session(saved[i % len(saved)]) for i in range(count)]
+    return [url for _ in range(count) if (url := pool.pick())] if pool.enabled() else []
 
 
 @dataclass

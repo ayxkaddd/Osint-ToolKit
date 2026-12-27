@@ -195,9 +195,10 @@ CODE_CHECKS = [
                "and its other addresses and phones, masked, as its sign-in page shows them"),
     # not self-tested: every test would be a lookup on the operator's own Google session
     Check("samsclub", "Sam's Club", "samsclub.com", "shopping", "signin", samsclub, direct=True, self_test=False,
-          returns="Masked phone and email, name, how the account signs in",
+          returns="Masked phone and its country, masked email, name, how the account signs in",
           note="Sam's Club's sign-in GetLoginOptions step (Walmart identity): the account's masked phone, "
-               "masked email and name. Runs on your own connection (PerimeterX turns down the pool). "
+               "masked email and name. Asked on your own connection; when PerimeterX turns that down, through "
+               "your saved proxies, in new sessions. "
                "The pass code it can send is a separate call, never made"),
     Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
           returns="Masked recovery email and phone, how the account signs in",
