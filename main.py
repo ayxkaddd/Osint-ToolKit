@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 import logging
 import re
 import time
-from collections import defaultdict, deque
+from collections import deque
 from typing import Optional
 from urllib.parse import urlencode, urlsplit
 
@@ -103,6 +103,8 @@ LOADABLE_API = re.compile(
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
+# Addresses with failed logins remembered at once
+LOGIN_TRACKED_MAX = 10_000
 
 
 @asynccontextmanager
@@ -156,7 +158,8 @@ class OsintFramework:
         self.auth_handler = AuthHandler()
         # Failed logins per client, in memory: the limit resets on restart. It holds because
         # the app runs as one process (utils/single_process.py refuses a second one).
-        self.failed_logins: dict[str, deque] = defaultdict(deque)
+        # The address that failed last is at the end (_login_failed).
+        self.failed_logins: dict[str, deque] = {}
         self.setup_routes()
         self.setup_static_files()
         self.setup_auth()
@@ -339,11 +342,24 @@ class OsintFramework:
             (get_setting('TRUST_PROXY_HEADERS', 'false') or '').lower() == 'true'
 
     def _login_blocked(self, ip: str) -> bool:
-        attempts = self.failed_logins[ip]
         cutoff = time.monotonic() - LOGIN_WINDOW_SECONDS
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        return len(attempts) >= LOGIN_MAX_FAILURES
+        return sum(at >= cutoff for at in self.failed_logins.get(ip, ())) >= LOGIN_MAX_FAILURES
+
+    def _login_failed(self, ip: str) -> None:
+        """Count a failed login, and forget the addresses whose last one is over the window.
+        When too many are left, the ones that failed longest ago go: refusing new addresses
+        instead would let anyone lock the operator out."""
+        now = time.monotonic()
+        # put back at the end, so the dict stays in the order of the last failures
+        attempts = self.failed_logins.pop(ip, None) or deque(maxlen=LOGIN_MAX_FAILURES)
+        attempts.append(now)
+        self.failed_logins[ip] = attempts
+        while True:
+            oldest = next(iter(self.failed_logins))
+            if len(self.failed_logins) <= LOGIN_TRACKED_MAX and \
+                    self.failed_logins[oldest][-1] >= now - LOGIN_WINDOW_SECONDS:
+                break
+            del self.failed_logins[oldest]
 
     def setup_auth(self):
         @self.app.post("/login")
@@ -359,7 +375,7 @@ class OsintFramework:
             email_ok = hmac.compare_digest(data.email.strip().lower(), root_email.strip().lower())
             password_ok = self.auth_handler.verify_password(data.password, root_password)
             if not (email_ok and password_ok):
-                self.failed_logins[ip].append(time.monotonic())
+                self._login_failed(ip)
                 logger.warning("Failed login attempt from %s", ip)
                 raise HTTPException(status_code=401, detail='Invalid credentials')
 

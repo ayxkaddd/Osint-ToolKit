@@ -1,5 +1,6 @@
 """Requests from other sites, login, response headers, settings and file paths."""
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.routing import WebSocketRoute
@@ -352,3 +353,47 @@ def test_back_to_the_page_after_logging_in(app):
     assert logged.get("/?next=/investigations").headers["location"] == "/investigations"
     for bad in ("//evil.test/x", "https://evil.test", "/\\evil.test"):
         assert logged.get("/", params={"next": bad}).headers["location"] == "/dashboard"
+
+
+# --- Failed logins remembered ---
+
+@pytest.fixture
+def logins(app, monkeypatch):
+    """The login limiter with a clock the test moves: (framework, clock)."""
+    import main
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    monkeypatch.setattr(main.framework, "failed_logins", {})
+    return main.framework, clock
+
+
+def test_addresses_that_never_come_back_are_forgotten(logins):
+    framework, clock = logins
+    for i in range(50):
+        framework._login_failed(f"192.0.2.{i}")
+    clock.now += 10 * 60
+    framework._login_failed("192.0.2.0")        # failed again: still remembered later
+    clock.now += 6 * 60
+    framework._login_failed("198.51.100.1")
+    assert list(framework.failed_logins) == ["192.0.2.0", "198.51.100.1"]
+
+
+def test_failed_logins_have_a_ceiling(logins, monkeypatch):
+    import main
+    framework, clock = logins
+    monkeypatch.setattr(main, "LOGIN_TRACKED_MAX", 3)
+    for i in range(10):
+        clock.now += 1
+        framework._login_failed(f"192.0.2.{i}")
+    assert list(framework.failed_logins) == ["192.0.2.7", "192.0.2.8", "192.0.2.9"]
+
+
+def test_login_limit_ends_with_its_window(logins):
+    framework, clock = logins
+    for _ in range(5):
+        assert not framework._login_blocked("192.0.2.1")
+        framework._login_failed("192.0.2.1")
+    assert framework._login_blocked("192.0.2.1") and not framework._login_blocked("192.0.2.2")
+    assert "192.0.2.2" not in framework.failed_logins       # asking remembers nothing
+    clock.now += 15 * 60 + 1
+    assert not framework._login_blocked("192.0.2.1")

@@ -19,7 +19,7 @@
                 </div>
                 <input type="password" id="password" name="password" required minlength="{{ password_min }}" autocomplete="new-password"
                     aria-describedby="passwordHint" class="field">
-                <p id="passwordHint" class="text-xs text-gray-500 mt-1">At least {{ password_min }} characters.</p>
+                <p id="passwordHint" class="text-xs text-gray-500 mt-1">{{ password_min }} to {{ password_max }} characters. Letters of other alphabets (Cyrillic, Greek…) count as two or more towards the {{ password_max }}.</p>
             </div>
             <p id="errorMessage" role="alert" class="hidden text-sm text-red-400"></p>
             <button type="submit" id="setupButton" class="btn-primary w-full">Create and start</button>

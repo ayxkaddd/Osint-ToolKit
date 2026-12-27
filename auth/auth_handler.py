@@ -32,7 +32,8 @@ class AuthHandler:
     @staticmethod
     def _password_bytes(password: str) -> bytes:
         # bcrypt only uses the first 72 bytes; passlib and bcrypt 4 cut them silently,
-        # newer bcrypt refuses longer input, so cut them here to keep old hashes working
+        # newer bcrypt refuses longer input, so cut them here to keep old hashes working.
+        # Setup refuses longer passwords now; logins made before may have one
         return password.encode()[:72]
 
     def get_password_hash(self, password):
