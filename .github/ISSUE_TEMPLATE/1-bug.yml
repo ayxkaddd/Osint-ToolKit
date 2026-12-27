@@ -35,7 +35,7 @@ body:
     attributes:
       label: Debug log
       description: |
-        Stop the toolkit, start it with `python main.py --debug`, make the problem happen again, then drag `debug.log` from the toolkit's folder in here.
+        Turn on **Settings → Advanced → Debug log**, make the problem happen again, then drag `debug.log` from the toolkit's folder in here. If the toolkit doesn't start, use `python main.py --debug`.
         Keys and what you searched are taken out of it, but a name can still remain in a site's own words, so read it before you post it. If you'd rather not attach it, paste the lines around the error.
   - type: input
     id: browser

@@ -32,7 +32,7 @@ uvicorn main:app
 ```
 Run it as a single process (no `--workers`): investigations and the login limit are kept by that one process, so a second process on the same folder refuses to start.
 
-`python main.py` starts the same server and has two options for [reporting a problem](../README.md#reporting-a-problem): `--debug` also writes `debug.log` in this folder, and `--info` prints the versions. `--host` and `--port` set the address. If you start it with `uvicorn`, `DEBUG_LOG=true` in `.env` writes the same log until you remove it.
+`python main.py` starts the same server and has two options for [reporting a problem](../README.md#reporting-a-problem): `--debug` also writes `debug.log` in this folder, and `--info` prints the versions. `--host` and `--port` set the address. **Settings → Advanced → Debug log** turns the same log on and off while the toolkit runs, however you started it.
 
 Behind a reverse proxy (nginx, Caddy) that adds the client address to `X-Forwarded-For`, set `TRUST_PROXY_HEADERS=true` in `.env` so the login limit counts each client separately. If the proxy runs on another machine, also start uvicorn with `--forwarded-allow-ips <proxy address>`. When the proxy serves HTTPS, the login cookie is sent over HTTPS only, without setting anything (`COOKIE_SECURE=true` forces that).
 

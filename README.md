@@ -113,7 +113,7 @@ Snapchat browser checks are opt-in under **Settings → Advanced → Snapchat br
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/ayxkaddd/Osint-ToolKit/issues/new/choose) and pick the form that fits. For a bug, start the toolkit with `python main.py --debug`, make it happen again, and attach `debug.log`. Keys and what you searched are taken out of the log, but read it before you post it. Report security problems [privately](SECURITY.md).
+[Open an issue](https://github.com/ayxkaddd/Osint-ToolKit/issues/new/choose) and pick the form that fits. For a bug, turn on **Settings → Advanced → Debug log** (or start the toolkit with `python main.py --debug`), make it happen again, and attach `debug.log` from the toolkit's folder. Keys and what you searched are taken out of the log, but read it before you post it. Report security problems [privately](SECURITY.md).
 
 ## Learn more
 

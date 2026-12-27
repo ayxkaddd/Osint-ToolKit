@@ -48,7 +48,7 @@ body:
     attributes:
       label: What the debug log says about it
       description: |
-        Start the toolkit with `python main.py --debug`, search again, then find the lines with the site's name in `debug.log`.
+        Turn on **Settings → Advanced → Debug log**, search again, then find the lines with the site's name in `debug.log`.
         For an account check it is the line that starts with "Check", and the "->" lines just before it.
       render: text
   - type: textarea
