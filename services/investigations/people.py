@@ -8,6 +8,7 @@ analyst says "same person" or "not the same" (people.json) and that decides.
 """
 import re
 from collections import Counter
+from functools import lru_cache
 from typing import Any, Optional
 from uuid import UUID
 
@@ -31,11 +32,17 @@ def photo_distance(a: str, b: str) -> int:
     return bin(int(a, 16) ^ int(b, 16)).count("1")
 
 
-def _words(name: str) -> set[str]:
-    return {w for w in re.findall(r"[^\W\d_]{2,}", name.casefold())}
+# every record is weighed against every person: the same names and numbers, a hundred thousand
+# times over in a big case
+@lru_cache(maxsize=16384)
+def _words(name: str) -> frozenset[str]:
+    return frozenset(re.findall(r"[^\W\d_]{2,}", name.casefold()))
 
 
-def _script(words: set[str]) -> str:
+_phone_hint = lru_cache(maxsize=16384)(parse_phone_hint)
+
+
+def _script(words: frozenset[str]) -> str:
     return "cyrillic" if any("а" <= c <= "ӿ" for w in words for c in w) else "latin"
 
 
@@ -181,8 +188,8 @@ def weigh(a: _Traits, person: _Traits) -> tuple[float, list[dict[str, Any]], lis
             seen = len(re.sub(r"[*•●…]", "", fits[0].split("@")[0]))
             for_(2.5 if seen >= 3 else 1.5, f"The masked email {fits[0]} on {fits[1]} fits {fits[2]}")
             break
-    known = [(parse_phone_hint(p), p) for p in person.phones] + [(h, f"{h.raw} on {t}") for h, t in person.phone_hints]
-    known_a = [(parse_phone_hint(p), p) for p in a.phones] + [(h, f"{h.raw} on {t}") for h, t in a.phone_hints]
+    known = [(_phone_hint(p), p) for p in person.phones] + [(h, f"{h.raw} on {t}") for h, t in person.phone_hints]
+    known_a = [(_phone_hint(p), p) for p in a.phones] + [(h, f"{h.raw} on {t}") for h, t in a.phone_hints]
     if known and known_a and (a.phone_hints or person.phone_hints):
         scored = [(shared_digits(x, y), xs, ys) for x, xs in known_a if x for y, ys in known if y]
         best = max(scored, default=(0, "", ""))
@@ -256,6 +263,11 @@ class PeopleMixin:
     def people(self, investigation_id: UUID) -> dict[str, Any]:
         model = self._graph_model(investigation_id)
         marks = self._people_marks(investigation_id)
+        # worked out once for the records as they are and what the analyst said of them: the
+        # graph asks each time it opens or grows. (The model is made again when the case changes.)
+        kept = model.get("people")
+        if kept and kept[0] == marks:
+            return kept[1]
         cards = {cid: c for cid, c in model["cards"].items() if c["kind"] in KINDS}
         photos = marks["photos"]
         # the same picture on one site for several people is the site's own stand-in
@@ -395,5 +407,7 @@ class PeopleMixin:
                            "cards": [self._short(model, c) for c in order], "doubts": doubts, "could_be": could[r]})
         people.sort(key=lambda p: -len(p["cards"]))
         kept_apart = [{"card": self._short(model, a), "from": self._short(model, b)} for a, b in marks["apart"] if a in cards and b in cards]
-        return {"people": people, "alone": alone, "apart": kept_apart, "records": len(cards),
-                "photos": {"known": sum(1 for p in photos.values() if p), "waiting": len(self.photos_to_compare(investigation_id))}}
+        out = {"people": people, "alone": alone, "apart": kept_apart, "records": len(cards),
+               "photos": {"known": sum(1 for p in photos.values() if p), "waiting": len(self.photos_to_compare(investigation_id))}}
+        model["people"] = (marks, out)
+        return out

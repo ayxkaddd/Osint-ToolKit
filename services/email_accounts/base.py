@@ -67,7 +67,6 @@ class Check:
     needs: str = ""                    # the settings it needs, in words
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
     follow_redirects: bool = True      # False for options flows that must not advance into verification
-    proxy_setting: str = ""           # optional fixed proxy for a region-blocked public check
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,

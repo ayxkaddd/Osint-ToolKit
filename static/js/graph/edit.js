@@ -603,6 +603,15 @@ export const editing = {
                 'removed'
             );
         else if (key === 't') this.openAdd();
+        // the next step from the selected node (Tab on a button or a field moves on, as ever)
+        else if (
+            key === 'tab' &&
+            !e.shiftKey &&
+            selected.length === 1 &&
+            selected.data('kind') !== 'more' &&
+            !e.target.closest?.('button, a, input, select, textarea')
+        )
+            this.openStep(selected);
         else if (key === 'n') this.nodeDialog({});
         else if (key === 'w') this.toggleSummary();
         // leads (leads.js): the next one, a dead end, look it up (Enter on a button presses it)
@@ -741,12 +750,32 @@ export const editing = {
         return true;
     },
 
+    // A link to what nothing found (a starting point, a node of the analyst's own) makes it a
+    // step from where the link comes from: it takes its place in the tree
     addLink(edge, { record = true } = {}) {
+        const target = this.cy.getElementById(edge.target);
+        const loose = target.data('root') || target.data('kind') === 'manual';
+        const place = loose && this.pinnedIds().includes(edge.target) ? this.state.data.positions[edge.target] : null;
+        const pin = (on) => {
+            this.state.change((s) => {
+                s.pinned = (s.pinned ?? Object.keys(s.positions)).filter((id) => id !== edge.target);
+                if (on) {
+                    s.pinned.push(edge.target);
+                    s.positions[edge.target] = place;
+                } else delete s.positions[edge.target];
+            });
+            this.cy.getElementById(edge.target).data('pinned', on);
+        };
+        if (place) pin(false);
         this.state.change((s) => s.manual_edges.push(edge));
         this.attachManualEdges();
+        this.relayout({ anchor: edge.source });
         if (record)
             this.history.push({
-                undo: () => this.deleteLink(edge.id, { record: false }),
+                undo: () => {
+                    if (place) pin(true);
+                    this.deleteLink(edge.id, { record: false });
+                },
                 redo: () => this.addLink(edge, { record: false }),
             });
     },
@@ -758,6 +787,7 @@ export const editing = {
             s.manual_edges = s.manual_edges.filter((e) => e.id !== id);
         });
         this.cy.getElementById(id).remove();
+        this.relayout({ anchor: edge.source });
         if (record)
             this.history.push({
                 undo: () => this.addLink(edge, { record: false }),
@@ -783,6 +813,31 @@ export const editing = {
     // -----------------------------------------------------------------------
     // Nodes added by the analyst
     // -----------------------------------------------------------------------
+    // One to the right of ``from``, linked to it: the next step of the trail (Tab)
+    addStep(node, from) {
+        if (!this.cy.getElementById(from).length) throw new Error('That node is no longer on the graph');
+        const edge = { id: newId('l:'), source: from, target: node.id, label: '' };
+        const apply = () => {
+            this.state.change((s) => {
+                s.manual_nodes.push(node);
+                s.manual_edges.push(edge);
+            });
+            this.cy.add({ group: 'nodes', data: this.nodeData({ ...node, kind: 'manual' }) });
+            this.attachManualEdges();
+            this.show('');
+            this.updateStats();
+            this.cy.$(':selected').unselect();
+            this.cy.getElementById(node.id).select();
+            return this.relayout({ anchor: from, grown: new Set([node.id]) });
+        };
+        const undo = () => {
+            this.deleteManualNode(node.id, { record: false });
+            return this.relayout({ anchor: from });
+        };
+        this.history.push({ undo, redo: apply });
+        return apply();
+    },
+
     addManualNode(node, at, { record = true } = {}) {
         this.state.change((s) => {
             s.manual_nodes.push(node);
@@ -1116,7 +1171,7 @@ export const editing = {
 
     // nodeDialog({}) adds a node at the middle of the screen; {at} adds it there;
     // type, label: filled in; {editing: id} edits the analyst's node; addToCase: ticked from the start
-    nodeDialog({ at = null, editing = null, addToCase = false, type = null, label = '' } = {}) {
+    nodeDialog({ at = null, editing = null, addToCase = false, type = null, label = '', from = null } = {}) {
         const current = editing ? this.state.data.manual_nodes.find((n) => n.id === editing) : null;
         const field =
             'w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-purple-500';
@@ -1187,6 +1242,7 @@ export const editing = {
                 if (isIdentifierType(type) && f.elements.addToCase.checked)
                     return this.addToInvestigation(values, place, current?.id);
                 if (current) this.updateManualNode(current.id, values);
+                else if (from) await this.addStep({ id: newId('m:'), ...values }, from);
                 else this.addManualNode({ id: newId('m:'), ...values }, place);
             }
         );

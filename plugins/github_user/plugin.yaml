@@ -9,7 +9,8 @@ accepts: [username]
 placeholder: torvalds
 
 settings:
-  GITHUB_USER_TOKEN:
+  # the toolkit's one GitHub token (Website contacts declares it)
+  GITHUB_TOKEN:
     label: GitHub token (optional - raises the limit from 60 to 5000 lookups an hour)
     secret: true
     required: false
@@ -19,7 +20,7 @@ request:
   headers:
     Accept: application/vnd.github+json
     # left out while the token isn't set
-    Authorization: Bearer {settings.GITHUB_USER_TOKEN}
+    Authorization: Bearer {settings.GITHUB_TOKEN}
 
 response:
   title: "{login}"

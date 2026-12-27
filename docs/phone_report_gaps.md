@@ -33,14 +33,14 @@ The next additions should work without manually captured sessions or paid API ke
 | VIEWCALLER | 4 | Public web results require sign-in and a subscription; the old anonymous app request is no longer accepted. Deferred. |
 | GROUPME | 4 | Current phone-first signup reveals account state after phone verification; not added. |
 | LIFE360 | 4 | Historical first-name exposure was reported fixed; current account lookup not verified. |
-| LIDL | 4 | Covered: `lidl`; sign-in methods and masked phone/email, no code delivery. Optional `PHONE_LOOKUP_PROXY`; proxy region can affect access. |
+| LIDL | 4 | Covered: `lidl`; sign-in methods and masked phone/email, no code delivery. Through the proxy pool; proxy region can affect access. |
 | OPENAI | 3 | Missing; no new request verified in this review. |
 | DISCORD | 3 | Contact sync requires a verified Discord user session; no existing reusable session or live request verified. |
 | VENMO | 2 | Missing; no new request verified in this review. |
 | LYFT | 2 | Missing; no new request verified in this review. |
 | SIGNAL | 2 | Missing; no new request verified in this review. |
 | TEAMS | 2 | Covered: `teams` |
-| OKRU | 2 | Covered: `okru`; masked name, phone/email hints, age and join date when available. Optional `PHONE_LOOKUP_PROXY`. |
+| OKRU | 2 | Covered: `okru`; masked name, phone/email hints, age and join date when available. Through the proxy pool. |
 | DHGATE | 2 | Missing; no new request verified in this review. |
 | MELISSA | 1 | Directory/data-provider source; separate from account registration. |
 | GLOVO | 1 | Current phone sign-in starts verification; not called or added. |
@@ -62,11 +62,11 @@ Facebook's anonymous `CAAFBAccountSearchViewQuery` returned phone matches for re
 
 OK.ru and Lidl returned positive phone results for two examples each from the supplied reports and negatives for the reserved fictional number `+13125550142`. These requests used the configured proxy: OK.ru is blocked on the local Ukrainian connection, and Lidl denied direct access. OK.ru only opens a strictly validated recovery-options page after `getRecoveryUrl`; its search result and page markers must agree. Lidl only reads `/api/allowed-methods` after obtaining its anonymous CSRF token, using the German storefront client. Neither submits a password, selects a delivery method or requests a code. Access can still fail with a blocked or slow proxy; that returns couldn't tell. Test fixtures contain synthetic profile details, never report subjects or session tokens.
 
-`PHONE_LOOKUP_PROXY` (Settings → Phone accounts) pins one configured proxy for OK.ru and Lidl even with the global pool disabled. An explicit proxy failure never falls back to a blocked direct connection. Other providers retain their existing routing. Without this optional setting the two checks use the usual proxy-pool configuration. No proxy credentials appear in generated docs or results.
+OK.ru and Lidl go through the proxy pool like the other checks, each lookup on one proxy and session.
 
 Snapchat now uses the current `/v2/login` page and its native `WebLogin` identifier request, rather than the historical signup validator. Headless Chrome completed the site's own CAPTCHA and returned `ERR_ACCOUNT_NOT_FOUND` for the reserved number `+13125550142`; an export example returned the explicit password-challenge variant. No password, OTP or delivery method was submitted. A request guard allows one matching phone identifier and at most two native CAPTCHA answers, and withholds the final response so the UI cannot advance. Other mutations are blocked. CAPTCHA, throttling and unknown response variants mean couldn't tell, never no account.
 
-This browser check is optional (`SNAPCHAT_BROWSER_ENABLED`, Settings → Phone accounts → Enable Snapchat browser checks (email and phone)), requires Playwright plus Chrome/Chromium, runs directly in a fresh anonymous context, and is serialized to limit browser use. Email accounts also offers `snapchat_browser`, sharing this setting and queue while retaining its separate Bitmoji check. `SNAPCHAT_BROWSER_BIN` can select an executable; otherwise installed Chrome/Chromium or Playwright's installed Chromium is detected. No personal browser profile or manually captured account session is used, and the check is never automatically self-tested. Request discovery also consulted Watson; only protocol facts were reused.
+This browser check is optional (`SNAPCHAT_BROWSER_ENABLED`, Settings → Advanced → Snapchat browser → Enable Snapchat browser checks (email and phone)), requires Playwright plus Chrome/Chromium, runs directly in a fresh anonymous context, and is serialized to limit browser use. Email accounts also offers `snapchat_browser`, sharing this setting and queue while retaining its separate Bitmoji check. `SNAPCHAT_BROWSER_BIN` can select an executable; otherwise installed Chrome/Chromium or Playwright's installed Chromium is detected. No personal browser profile or manually captured account session is used, and the check is never automatically self-tested. Request discovery also consulted Watson; only protocol facts were reused.
 
 Sources checked during research:
 

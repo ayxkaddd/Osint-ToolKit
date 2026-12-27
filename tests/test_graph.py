@@ -65,6 +65,27 @@ def test_cards_sit_between_what_was_searched_and_what_it_exposed(client, investi
     assert data["state"] == {}
 
 
+def test_what_was_looked_up_first_stays_at_the_start(client, investigation):
+    """A later record that mentions it links to it; a search of something found carries the
+    trail on; something unrelated is a start of its own."""
+    _save(investigation, "whois", "lookup_whois", {"domain": "first.test"}, {"email": "owner@mail.test"})
+    _save(investigation, "username", "lookup_username", {"username": "jdoe"}, {"username": "jdoe", "results": [
+        {"site_name": "GitHub", "url": "https://github.com/jdoe", "category": "coding", "searched": "jdoe",
+         "profile_data": {"website": "https://first.test", "email": "owner@mail.test", "fullname": "John Doe"}}]})
+    _save(investigation, "whois", "lookup_whois", {"domain": "other.test"}, {"email": "who@mail.test"})
+    time.sleep(0.01)
+    _save(investigation, "ghunt", "lookup_ghunt_email", {"email": "owner@mail.test"},
+          {"gaia_id": "123456789012345678901"})
+
+    data, nodes, _ = _graph(client, investigation)
+    assert nodes["e:domain:first.test"]["root"] is True
+    assert nodes["e:username:jdoe"]["root"] is True and nodes["e:domain:other.test"]["root"] is True
+    # looked up after it was found: the step stays under what found it
+    assert nodes["e:email:owner@mail.test"]["home"] == "e:domain:first.test"
+    assert nodes["e:gaia_id:123456789012345678901"]["home"] == "e:email:owner@mail.test"
+    assert data["case"]["name"] and data["case"]["picture"] is None
+
+
 def test_an_identifier_found_twice_is_one_node(client, investigation):
     _save(investigation, "whois", "lookup_whois", {"domain": "one.test"}, {"email": "owner@mail.test"})
     _save(investigation, "whois", "lookup_whois", {"domain": "two.test"}, {"email": "owner@mail.test"})
@@ -616,16 +637,16 @@ def test_new_graph_endpoints_need_login_and_this_site(anon, client, investigatio
     assert getattr(client, method)(url, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
 
 
-def test_an_identifier_hangs_under_the_record_that_holds_it(client, investigation):
+def test_an_identifier_stays_where_it_first_appeared(client, investigation):
     _save(investigation, "whois", "lookup_whois", {"domain": "home.test"}, {"registrant_phone": "+14155550123"})
-    # later, something added by hand holds it too: a record, so it hangs there
+    # later, something added by hand holds it too: a link from there, nothing moves
     _save(investigation, "manual", "upload", {"title": "later"}, {"kind": "manual", "title": "Later",
                                                                    "text": "call +14155550123"})
     _, nodes, edges = _graph(client, investigation)
     phone = nodes["e:phone:+14155550123"]
     document = next(n for n in nodes.values() if n["kind"] == "card" and n["card"] == "document")
-    assert phone["home"] == document["id"] and phone["found_by"] == 2
-    assert edges[("e:domain:home.test", "e:phone:+14155550123")]["cross"] is True
+    assert phone["home"] == "e:domain:home.test" and phone["found_by"] == 2
+    assert edges[(document["id"], "e:phone:+14155550123")]["cross"] is True
     # something added by hand is one node: its record, with no lookup over it
     assert document["home"] is None and document["root"] is True
     assert not any(n["kind"] == "lookup" for n in nodes.values())

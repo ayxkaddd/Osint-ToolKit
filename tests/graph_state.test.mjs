@@ -192,7 +192,7 @@ test("a record's fields become nodes of their type, masked ones too, in one undo
     graph.cy.destroy();
 });
 
-test('a view of an older layout keeps what the analyst moved, and the places as they were', () => {
+test('a view of an older layout puts what was moved back in the tree, and keeps the places', () => {
     const state = new SavedView('case');
     const saved = {
         version: 5,
@@ -204,10 +204,8 @@ test('a view of an older layout keeps what the analyst moved, and the places as 
     };
     state.load(structuredClone(saved));
     assert.deepEqual(state.data.old_places, { version: 5, positions: saved.positions, pinned: saved.pinned });
-    assert.deepEqual(Object.keys(state.data.positions), saved.pinned);
-    // still to the right of, and above, the other one
-    const [email, card] = saved.pinned.map((id) => state.data.positions[id]);
-    assert.ok(card[0] > email[0] && card[1] < email[1]);
+    assert.deepEqual(state.data.positions, {});
+    assert.deepEqual(state.data.pinned, []);
     assert.deepEqual(state.data.pulled, ['e:email:a@b.test']);
     assert.deepEqual(state.data.hidden, ['c:other']);
     assert.equal(state.data.viewport, undefined);
@@ -215,7 +213,7 @@ test('a view of an older layout keeps what the analyst moved, and the places as 
     // saved and loaded again: carried over once
     const again = new SavedView('case');
     again.load({ ...structuredClone(state.data), updated_at: 'v2' });
-    assert.deepEqual(again.data.positions, state.data.positions);
+    assert.deepEqual(again.data.old_places, state.data.old_places);
     assert.ok(!again.outdated);
 });
 
@@ -279,10 +277,24 @@ test('in the tree no card covers another and no link of the tree runs over one',
     };
     nodes.push({ data: { id: 'root', kind: 'identifier', root: true, w: 180, h: 58 } });
     for (let i = 0; i < 4; i++) grow('root', 0);
+    // two more starting points: one found nothing, one has a step under it
+    for (const id of ['second', 'third']) nodes.push({ data: { id, kind: 'identifier', root: true, w: 180, h: 58 } });
+    nodes.push({ data: { id: 'step', kind: 'card', card: 'account', home: 'third', w: TILE, h: 90 } });
+    edges.push({ data: { id: 'third>step', source: 'third', target: 'step', kind: 'card' } });
     const cy = cyFactory({ headless: true, styleEnabled: true, style: stylesheet(), elements: [...nodes, ...edges] });
     try {
-        const { positions, parentOf, decor } = treeLayout(cy);
+        const { positions, parentOf, decor } = treeLayout(cy, null, { w: 200, h: 100 });
         assert.equal(positions.size, nodes.length);
+        // the case's card left of the starting points, which are one column
+        const starts = ['root', 'second', 'third'];
+        assert.deepEqual(decor.case.roots, starts);
+        const lefts = starts.map((id) => positions.get(id).x - cy.getElementById(id).data('w') / 2);
+        assert.ok(lefts.every((x) => x === lefts[0] && x > decor.case.x2));
+        assert.ok(positions.get('root').y < positions.get('second').y);
+        assert.ok(positions.get('second').y < positions.get('third').y);
+        // a step is to the right of what it came from, level with it when it is the only one
+        assert.equal(positions.get('step').y, positions.get('third').y);
+        assert.ok(positions.get('step').x > positions.get('third').x);
         const at = new Map();
         cy.nodes().forEach((n) => {
             const { x, y } = positions.get(n.id());
@@ -295,7 +307,7 @@ test('in the tree no card covers another and no link of the tree runs over one',
         );
         const mid = (b) => (b.y1 + b.y2) / 2;
         cy.edges().forEach((e) => {
-            if (e.hasClass('in-grid') || parentOf.get(e.target().id()) !== e.source().id()) return;
+            if (parentOf.get(e.target().id()) !== e.source().id()) return;
             const s = at.get(e.source().id());
             const t = at.get(e.target().id());
             for (let k = 1; k < 40; k++) {
@@ -305,7 +317,53 @@ test('in the tree no card covers another and no link of the tree runs over one',
                 assert.ok(!over, `${e.id()} runs over ${over?.[0]}`);
             }
         });
-        assert.ok(decor.grids.length > 0);
+        // one starting point: it is the start itself
+        cy.getElementById('second').remove();
+        cy.getElementById('third').remove();
+        cy.getElementById('step').remove();
+        assert.equal(treeLayout(cy, null, { w: 200, h: 100 }).decor.case, null);
+    } finally {
+        cy.destroy();
+    }
+});
+
+test('the trail is a straight line, and a drawn link makes a start the next step', () => {
+    const card = (id, home) => ({ data: { id, kind: 'card', card: 'account', home, w: 272, h: 60 } });
+    const link = (source, target, kind = 'card') => ({
+        data: { id: `${source}>${target}`, source, target, kind },
+    });
+    const cy = cyFactory({
+        headless: true,
+        styleEnabled: true,
+        style: stylesheet(),
+        elements: [
+            { data: { id: 'first', kind: 'identifier', root: true, w: 180, h: 58 } },
+            card('a', 'first'),
+            card('b', 'first'),
+            card('c', 'first'),
+            card('deeper', 'c'),
+            { data: { id: 'later', kind: 'identifier', root: true, w: 180, h: 58 } },
+            link('first', 'a'),
+            link('first', 'b'),
+            link('first', 'c'),
+            link('c', 'deeper'),
+            // a later record that mentions the start: never moves it
+            link('b', 'first', 'exposes'),
+        ],
+    });
+    try {
+        let { positions, parentOf } = treeLayout(cy);
+        assert.equal(positions.get('c').y, positions.get('first').y); // the branch followed
+        assert.ok(!parentOf.has('first') && !parentOf.has('later'));
+        assert.ok(cy.getElementById('b>first').hasClass('aside'));
+        cy.add(link('a', 'later', 'manual'));
+        ({ positions, parentOf } = treeLayout(cy));
+        assert.equal(parentOf.get('later'), 'a');
+        assert.ok(positions.get('later').x > positions.get('a').x);
+        // drawn from its own branch back to the first: no loop, the first stays the start
+        cy.add(link('deeper', 'first', 'manual'));
+        ({ parentOf } = treeLayout(cy));
+        assert.equal(parentOf.get('c'), 'first');
     } finally {
         cy.destroy();
     }

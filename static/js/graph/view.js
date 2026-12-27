@@ -290,6 +290,7 @@ export class GraphView {
         this.stash.clear();
         this.closePanel();
         this.state.load(graph.state);
+        this.setCase(graph.case);
         if (!graph.nodes.length && !this.state.data.manual_nodes.length) {
             this.show(
                 'Nothing to draw yet: run a lookup while this investigation is selected, or press T and type; files can be dropped here.'
@@ -522,7 +523,7 @@ export class GraphView {
         // zoomed out, cards are drawn in a shorter form (tiles.js): zooming restyles nothing
         this.root.addEventListener('wheel', (e) => this.onWheel(e), { capture: true, passive: false });
         cy.on('viewport', () => this.drawMinimap(false));
-        // the lanes, grids and clusters under the graph (lanes.js) follow it
+        // what is drawn under and over the graph (lanes.js) follows it
         cy.on('render', () => this.syncLanes());
         cy.on('position add remove', () => this.drawMinimap());
         // nodes or links came or went: the tree is worked out again when next asked for
@@ -549,6 +550,11 @@ export class GraphView {
                     e.target.id(),
                 ].slice(-10))
         );
+        // the links of what is selected, the ones outside the tree too
+        cy.on('select unselect', 'node', () => {
+            cy.$('edge.picked').removeClass('picked');
+            cy.$('node:selected').connectedEdges().addClass('picked');
+        });
         // right click, or a long press on a touch screen
         cy.on('cxttap taphold', 'node, edge', (e) => this.elementMenu(e.target, e));
         cy.on('cxttap taphold', (e) => e.target === cy && this.canvasMenu(e));
@@ -615,6 +621,20 @@ export class GraphView {
         }).observe(this.canvas);
     }
 
+    // The case's card (graph.py _graph_case): drawn left of several starting points (lanes.js)
+    setCase(info) {
+        if (!info) return;
+        const data = {
+            id: 'case',
+            kind: 'case',
+            head: 'Investigation',
+            label: info.name,
+            picture: info.picture || undefined,
+        };
+        const tile = tileOf(data);
+        this.caseTile = { ...data, tile, w: tile.w, h: tile.h };
+    }
+
     center() {
         return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 };
     }
@@ -650,14 +670,14 @@ export class GraphView {
     // (``anchor``: the node opened or folded, see anchorFor): the view moves with it as the
     // nodes move, and only then, when new nodes are off the screen, towards them (``reveal``).
     relayout({ animate = true, grown = null, full = false, initial = false, anchor = null, reveal = true } = {}) {
-        const { positions: tree, parentOf, decor } = treeLayout(this.cy, this.fullTree());
+        const { positions: tree, parentOf, decor } = treeLayout(this.cy, this.fullTree(), this.caseTile);
         this.parentOf = parentOf;
         this.scheduleSnapshot();
         const web = this.layoutName() === 'web';
         this.cy.edges().toggleClass('web', web);
-        // lanes, grids and clusters are the tree's
+        // the case's card and the summaries are the tree's, and so is what it leaves aside
         this.decor = web ? null : decor;
-        if (web) this.cy.edges().removeClass('in-grid');
+        if (web) this.cy.edges().removeClass('aside');
         this.scheduleLanes();
         const saved = this.state.data.positions;
         const pinned = new Set(this.pinnedIds());

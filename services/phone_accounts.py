@@ -326,18 +326,14 @@ CODE_CHECKS = [
                "Runs directly and serially; never automatically self-tested"),
     Check("lidl", "Lidl", "lidl.com", "shopping", "recovery_options", lidl_accounts.lookup,
           steps=True, self_test=False, follow_redirects=False,
-          proxy_setting="PHONE_LOOKUP_PROXY",
           returns="Email/phone hints, available sign-in methods",
           note="Lidl ID sign-in-method lookup only, using the German storefront client; no code is "
-               "requested. Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; "
-               "availability can depend on the proxy's region"),
+               "requested. Goes through the proxy pool; availability can depend on the proxy's region"),
     Check("okru", "OK.ru", "ok.ru", "social", "recovery_options", okru_accounts.lookup,
           steps=True, self_test=False, follow_redirects=False,
-          proxy_setting="PHONE_LOOKUP_PROXY",
           returns="Masked name, phone/email hints, age, join date when available",
           note="Anonymous account search and recovery-options page only; no code or password attempt. "
-               "Uses PHONE_LOOKUP_PROXY when set, otherwise the proxy pool; "
-               "a proxy is needed where OK.ru is blocked"),
+               "Goes through the proxy pool; a proxy is needed where OK.ru is blocked"),
     Check("facebook", "Facebook", "facebook.com", "social", "recovery_options", facebook_accounts.lookup,
           steps=True, self_test=False, follow_redirects=False,
           returns="Name, picture, number of matching accounts",

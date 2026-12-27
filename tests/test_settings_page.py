@@ -29,7 +29,7 @@ const modules = [
   {key:'ANTICAPTCHA_API_KEY', type:'password', display:'••••old1', configured:true}]}];
 const groups = buildGroups(modules);
 const solver = groups.find(g=>g.title==='Samsung');
-assert.equal(solver.section,'modules');
+assert.equal(solver.section,'advanced');
 assert.equal(solver.fields.length,1);
 assert.equal(solver.usedBy.length,2);
 assert.equal(groups.find(g=>g.title==='Dropbox').section,'sessions');
@@ -61,7 +61,7 @@ const fields = [
 ];
 const [group] = buildGroups([{module:'Email accounts',endpoint:'/email-accounts',fields}]);
 assert.equal(group.title,'Samsung');
-assert.equal(group.section,'modules');
+assert.equal(group.section,'advanced');
 assert.deepEqual(group.usedBy.map(m=>m.endpoint).sort(),['/email-accounts','/phone-accounts']);
 assert.equal(optionHelp(fields[0],'free_headed'),'Opens on the app host');
 assert.equal(fieldVisible(fields[1],{SAMSUNG_SOLVER:'free_headless'}),false);
@@ -77,33 +77,27 @@ assert.equal(saved.fields[2].display,'/usr/bin/chrome');
 
 
 
-def test_a_modules_settings_stay_on_one_card():
-    """A module's key, toggles and tool paths are one card in one section, never split by field type."""
+def test_settings_are_grouped_by_what_they_are():
+    """One row per service in the section for its kind, whichever module declares it."""
     node(r"""
 import assert from 'node:assert/strict';
 const {buildGroups} = await import(process.argv[1]);
 const groups = buildGroups([
  {module:'Email accounts', endpoint:'/email-accounts', fields:[
-  {key:'GITLAB_TOKEN', type:'password'}, {key:'EMAIL_BREACHES', type:'checkbox'},
-  {key:'VOXER_SESSION_KEY', type:'password'}, {key:'VOXER_ROUTER', type:'text'}]},
+  {key:'GITLAB_TOKEN', type:'password'}, {key:'EMAIL_BREACHES', type:'checkbox', configured:true},
+  {key:'VOXER_ROUTER', type:'text'}, {key:'VOXER_SESSION_KEY', type:'password', configured:true},
+  {key:'AKAMAI_RUNTIME', type:'text'}]},
  {module:'Phone accounts', endpoint:'/phone-accounts', fields:[
-  {key:'PHONE_LOOKUP_PROXY', type:'password'},
   {key:'SNAPCHAT_BROWSER_ENABLED', type:'checkbox'}, {key:'SNAPCHAT_BROWSER_BIN', type:'text'}]},
- {module:'DNS Recon', endpoint:'/dnsrecon', fields:[
-  {key:'VIRUSTOTAL_API_KEY', type:'password'}, {key:'NMAP_PATH', type:'text'}]},
- {module:'GHunt', endpoint:'/ghunt', fields:[{key:'GHUNT_SCRIPT_PATH', type:'text'}]},
- {module:'Share link', endpoint:'/share-link', fields:[{key:'SHARE_LINKS_AUTO', type:'checkbox'}]}]);
+ {module:'Website contacts', endpoint:'/website', fields:[{key:'GITHUB_TOKEN', type:'password'}]},
+ {module:'Something new', endpoint:'/new', fields:[{key:'NEW_API_KEY', type:'password'}, {key:'NEW_PATH', type:'text'}]}]);
 const card = (key) => groups.find(g => g.fields.some(f => f.key === key));
 const keys = (key) => card(key).fields.map(f => f.key);
-assert.deepEqual(keys('GITLAB_TOKEN'), ['GITLAB_TOKEN', 'EMAIL_BREACHES']);
+assert.deepEqual(['GITLAB_TOKEN','VOXER_ROUTER','AKAMAI_RUNTIME','EMAIL_BREACHES','NEW_API_KEY','NEW_PATH'].map(k => card(k).section),
+  ['connections','sessions','advanced','modules','connections','advanced']);
 assert.deepEqual(keys('VOXER_ROUTER'), ['VOXER_SESSION_KEY', 'VOXER_ROUTER']);
-assert.equal(card('VOXER_ROUTER').section, 'sessions');
 assert.deepEqual(keys('SNAPCHAT_BROWSER_BIN'), ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']);
-assert.deepEqual(card('SNAPCHAT_BROWSER_BIN').usedBy.map(m => m.endpoint).sort(), ['/email-accounts', '/phone-accounts']);
-assert.deepEqual(keys('NMAP_PATH'), ['VIRUSTOTAL_API_KEY', 'NMAP_PATH']);
-assert.equal(card('NMAP_PATH').section, 'connections');
-assert.equal(card('GHUNT_SCRIPT_PATH').section, 'advanced');
-assert.equal(card('SHARE_LINKS_AUTO').section, 'modules');
+assert.equal(card('GITHUB_TOKEN').usedBy.length, 4);
 assert.equal(new Set(groups.map(g => g.id)).size, groups.length);
 """, ROOT / 'static/js/settings_model.js')
 
@@ -180,3 +174,23 @@ let warned=false;
 listeners.beforeunload({preventDefault(){warned=true;}});
 assert.ok(warned,'unsaved changes in another section must still guard navigation');
 ''', ROOT / 'static/js/settings_page.js')
+
+
+def test_the_github_plugins_old_token_is_still_the_github_token(monkeypatch):
+    from utils import config
+    monkeypatch.setattr(config, "_load", lambda: {"GITHUB_USER_TOKEN": "old"})
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert config.get_setting("GITHUB_TOKEN") == "old"
+    monkeypatch.setattr(config, "_load", lambda: {"GITHUB_USER_TOKEN": "old", "GITHUB_TOKEN": "new"})
+    assert config.get_setting("GITHUB_TOKEN") == "new"
+
+
+def test_every_settings_icon_is_one_the_app_has():
+    """A name Font Awesome 6.0.0 doesn't have shows as nothing."""
+    import re
+    model = (ROOT / "static/js/settings_model.js").read_text(encoding="utf-8")
+    css = (ROOT / "static/vendor/fontawesome/css/all.min.css").read_text(encoding="utf-8")
+    cards = re.findall(r"\['(?:connections|modules|proxies|sessions|advanced)', '[^']*', '([a-z0-9-]+)', \[", model)
+    assert len(cards) > 30
+    sections = ["plug", "sliders", "network-wired", "user-lock", "wrench", "gear", "puzzle-piece"]
+    assert [n for n in cards + sections if not re.search(rf"\.fa-{n}:{{1,2}}before", css)] == []

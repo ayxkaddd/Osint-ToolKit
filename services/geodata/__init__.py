@@ -33,7 +33,8 @@ _index: Optional[dict[str, Any]] = None
 
 
 def _fold(text: str) -> str:
-    return re.sub(r"\s+", " ", text.replace("’", "'").strip(" .'\"").casefold())
+    # (no pattern: it runs for each of the list's 175,000 names when it is read)
+    return " ".join(text.replace("’", "'").strip(" .'\"").casefold().split())
 
 
 def _load() -> dict[str, Any]:

@@ -3,13 +3,14 @@
 // Methods of GraphView (view.js).
 import { LEVEL_LINES, CARD_KINDS, FACT_KINDS, MANUAL_TYPES, OFF, TYPE_ICONS, iconUri } from './style.js';
 import { tileOf, tileSvg } from './tiles.js';
+import { arrowHead } from './lanes.js';
 import { typeName } from './view.js';
 
 const esc = (value) => window.escapeHtml(value);
 const attr = (value) => window.escapeAttr(value);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motion = (ms) => (REDUCED_MOTION.matches ? 0 : ms);
-const SNAPSHOT_DELAY = 4000;
+const SNAPSHOT_DELAY = 8000;
 
 export const framing = {
     // -----------------------------------------------------------------------
@@ -433,10 +434,10 @@ export const framing = {
     // from other sites; for the report also nothing about other cases. At most ``side`` pixels
     // each way and 40 megapixels (a tall graph made pictures too large for the browser)
     async asPicture(wanted, side, { forReport = false } = {}) {
-        const marks = '.hover, .lit, .match, .search-dim, .time-dim, .pulse';
+        const marks = '.hover, .lit, .picked, .match, .search-dim, .time-dim, .pulse';
         const marked = this.cy.elements(marks).map((e) => [e, e.classes().filter((c) => marks.includes(`.${c}`))]);
         const drawn = this.cy.elements().not(OFF);
-        const b = drawn.boundingBox();
+        const b = this.withCase(drawn.boundingBox());
         const pad = 40;
         const area = { x1: b.x1 - pad, y1: b.y1 - pad, x2: b.x2 + pad, y2: b.y2 + pad };
         const w = area.x2 - area.x1;
@@ -487,10 +488,21 @@ export const framing = {
         }
     },
 
+    // ``b`` (a bounding box) with the case's card in it
+    withCase(b) {
+        const card = this.decor?.case;
+        if (!card) return b;
+        const x1 = Math.min(b.x1, card.x1);
+        const y1 = Math.min(b.y1, card.y1);
+        const x2 = Math.max(b.x2, card.x2);
+        const y2 = Math.max(b.y2, card.y2);
+        return { x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 };
+    },
+
     // A drawing of what is on screen: links and cards
     exportSvg() {
         const drawn = this.cy.elements().not(OFF);
-        const box = drawn.boundingBox({ includeLabels: true });
+        const box = this.withCase(drawn.boundingBox({ includeLabels: true }));
         const pad = 40;
         const x0 = box.x1 - pad;
         const y0 = box.y1 - pad;
@@ -503,12 +515,26 @@ export const framing = {
                 .replace(/"/g, '&quot;');
         const pt = (p) => `${(p.x - x0).toFixed(1)},${(p.y - y0).toFixed(1)}`;
         const out = [];
+        const at = this.decor?.case;
+        const head = (from, to, color) => {
+            const points = arrowHead(from, to).map(pt).join(' ');
+            out.push(`<polygon points="${points}" fill="${color}"/>`);
+        };
+        if (at && this.caseTile) {
+            for (const [from, to] of this.caseLinks(at)) {
+                out.push(`<polyline points="${pt(from)} ${pt(to)}" fill="none" stroke="#4b4f68" stroke-width="1"/>`);
+                head(from, to, '#4b4f68');
+            }
+            out.push(tileSvg(this.caseTile, at.x1 - x0, at.y1 - y0, xml));
+        }
         drawn.edges().forEach((e) => {
+            if (e.hasClass('aside')) return;
             const manual = e.data('kind') === 'manual';
             const points = [e.sourceEndpoint(), e.targetEndpoint()];
             out.push(
                 `<polyline points="${points.map(pt).join(' ')}" fill="none" stroke="${manual ? '#c4b5fd' : LEVEL_LINES[e.data('level')]?.[0] || '#4b4f68'}" stroke-width="${manual ? 1.5 : LEVEL_LINES[e.data('level')]?.[1] || 1}"${manual ? ' stroke-dasharray="6 4"' : ''}/>`
             );
+            head(points[0], points[1], manual ? '#c4b5fd' : LEVEL_LINES[e.data('level')]?.[0] || '#4b4f68');
             if (manual && e.data('label')) {
                 const mid = e.midpoint();
                 out.push(
@@ -536,7 +562,9 @@ ${out.join('\n')}
     // -----------------------------------------------------------------------
     scheduleSnapshot() {
         clearTimeout(this.snapshotTimer);
-        this.snapshotTimer = setTimeout(() => this.saveSnapshot(), SNAPSHOT_DELAY);
+        // drawing the whole graph takes a while: when nothing else is waiting for the browser
+        const idle = window.requestIdleCallback || ((run) => run());
+        this.snapshotTimer = setTimeout(() => idle(() => this.saveSnapshot()), SNAPSHOT_DELAY);
     },
 
     async saveSnapshot() {
@@ -550,7 +578,7 @@ ${out.join('\n')}
         ]);
         if (look === this.snapshotLook) return;
         try {
-            const blob = await this.asPicture(1.5, 4000, { forReport: true });
+            const blob = await this.asPicture(1, 2400, { forReport: true });
             const response = await fetch(
                 `/api/investigations/${encodeURIComponent(this.investigationId)}/graph/image`,
                 {

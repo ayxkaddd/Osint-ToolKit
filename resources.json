@@ -205,11 +205,6 @@
         "OSINT"
       ],
       "settings": {
-        "PHONE_LOOKUP_PROXY": {
-          "type": "password",
-          "label": "OK.ru and Lidl proxy (optional)",
-          "help": "A fixed http:// or socks5:// proxy for OK.ru and Lidl phone checks, even when the global proxy pool is off. OK.ru is blocked in Ukraine, and Lidl can deny some regions. Each lookup keeps one proxy and session. If this proxy fails, the check reports couldn't tell. Leave empty to use the usual proxy-pool setting."
-        },
         "SNAPCHAT_BROWSER_ENABLED": {
           "type": "checkbox",
           "label": "Enable Snapchat browser checks (email and phone)",
@@ -538,7 +533,7 @@
         "GITHUB_TOKEN": {
           "type": "password",
           "label": "GitHub token (optional)",
-          "help": "For sites on GitHub Pages: GitHub's code search finds the repo whose CNAME file holds the domain, which names its owner. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens). Without it the owner is still looked for in DNS, GitHub's repo search and the files the site publishes."
+          "help": "One token for everything that asks GitHub: a site's owner on GitHub Pages (code search for the repo's CNAME file), the account behind an email, commit and profile links, and the GitHub user plugin, which it also takes from 60 to 5000 lookups an hour. Any token works, even a fine-grained one with no permissions (github.com/settings/tokens)."
         }
       }
     },

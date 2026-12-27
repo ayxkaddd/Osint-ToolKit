@@ -12,41 +12,72 @@ export const SECTIONS = [
     ['advanced', 'Advanced', 'Tool locations and runtime configuration.', 'wrench'],
 ];
 
-// Settings shared by several modules, or a service's session, are one card of their own.
-// Everything else stays with its module, so a module's settings are never split across sections.
-const SHARED = [
-    ['SAMSUNG_', 'modules', 'Samsung', 'robot'],
-    ['ANTICAPTCHA_API_KEY', 'modules', 'Samsung', 'robot'],
-    ['AKAMAI_', 'advanced', 'Akamai runtime', 'shield-alt'],
-    ['CLOUDFLARE_', 'advanced', 'Cloudflare runtime', 'cloudflare'],
-    ['SNAPCHAT_BROWSER_', 'modules', 'Snapchat browser', 'snapchat'],
-    ['DROPBOX_', 'sessions', 'Dropbox', 'dropbox'],
-    ['TEAMS_', 'sessions', 'Microsoft Teams', 'microsoft'],
-    ['NOTION_', 'sessions', 'Notion', 'book'],
-    ['FITON_', 'sessions', 'FitOn', 'dumbbell'],
-    ['MAPMY_', 'sessions', 'MapMyWalk', 'person-walking'],
-    ['VOXER_', 'sessions', 'Voxer', 'microphone'],
-    ['DUOLINGO_', 'sessions', 'Duolingo', 'language'],
-    ['YANDEX_SESSION_', 'sessions', 'Yandex', 'yandex'],
-    ['TG_API_', 'sessions', 'Telegram', 'telegram'],
+// Every setting by what it is, not by the module that declares it, one card per service:
+// [section, title, icon, its keys]. A key that isn't listed (a new module's, a plugin's) goes
+// under its module's name, in the section its type says.
+const CARDS = [
+    ['connections', 'GitHub', 'github', ['GITHUB_TOKEN']],
+    ['connections', 'GitLab', 'gitlab', ['GITLAB_TOKEN']],
+    ['connections', 'OSINT Industries', 'code', ['OSINT_INDUSTRIES_API_KEY']],
+    ['connections', 'OathNet', 'database', ['OATHNET_API_KEY']],
+    ['connections', 'Funstat', 'message', ['FUNSTAT_API_KEY']],
+    ['connections', 'seven.io', 'phone', ['SEVEN_API_KEY']],
+    ['connections', 'SerpAPI', 'search', ['SERPAPI_KEY']],
+    ['connections', 'WhoisXML', 'globe', ['WHOIS_XML_API_KEY']],
+    ['connections', 'SecurityTrails', 'clock-rotate-left', ['SECURITYTRAILS_API_KEY']],
+    ['connections', 'VirusTotal', 'shield-virus', ['VIRUSTOTAL_API_KEY']],
+    ['connections', 'HackerTarget', 'server', ['HACKER_TARGET_API_KEY']],
+    ['connections', 'ipinfo', 'location-dot', ['IPINFO_API_TOKEN']],
+    ['connections', 'AbuseIPDB', 'flag', ['ABUSEIPDB_API_KEY']],
+    ['connections', 'Shodan', 'satellite-dish', ['SHODAN_API_KEY']],
+    ['sessions', 'Telegram', 'telegram', ['TG_API_ID', 'TG_API_HASH']],
+    ['sessions', 'Yandex', 'yandex', ['YANDEX_SESSION_COOKIES']],
+    ['sessions', 'Microsoft Teams', 'microsoft', ['TEAMS_TOKEN', 'TEAMS_SKYPE_TOKEN', 'TEAMS_REGION']],
+    ['sessions', 'Dropbox', 'dropbox', ['DROPBOX_COOKIES', 'DROPBOX_USER_AGENT']],
+    ['sessions', 'Notion', 'book', ['NOTION_TOKEN']],
+    ['sessions', 'Duolingo', 'language', ['DUOLINGO_JWT', 'DUOLINGO_AUTOCREATE']],
+    ['sessions', 'FitOn', 'dumbbell', ['FITON_TOKEN']],
+    ['sessions', 'MapMyWalk', 'person-walking', ['MAPMY_TOKEN', 'MAPMY_API_KEY']],
+    ['sessions', 'Voxer', 'microphone', ['VOXER_SESSION_KEY', 'VOXER_COOKIES', 'VOXER_ROUTER']],
+    ['modules', 'Data breaches', 'database', ['EMAIL_BREACHES']],
+    ['modules', 'Share links', 'share-nodes', ['SHARE_LINKS_AUTO']],
+    ['modules', 'Zenoti sites', 'spa', ['ZENOTI_ALL_STORES']],
+    ['modules', 'WHOIS', 'globe', ['WHOIS_SOURCE', 'WHOIS_PROXY']],
+    ['modules', 'Private networks', 'lock', ['SCAN_PRIVATE_NETWORKS']],
+    ['advanced', 'Samsung', 'robot', ['SAMSUNG_SOLVER', 'ANTICAPTCHA_API_KEY', 'SAMSUNG_BROWSER_BIN']],
+    ['advanced', 'Snapchat browser', 'snapchat', ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']],
+    ['advanced', 'GHunt', 'google', ['GHUNT_VENV_PATH', 'GHUNT_SCRIPT_PATH']],
+    ['advanced', 'GitFive', 'github', ['GITFIVE_VENV_PATH', 'GITFIVE_SCRIPT_PATH']],
+    ['advanced', 'httpx', 'satellite-dish', ['HTTPX_PATH']],
+    ['advanced', 'Subfinder', 'sitemap', ['SUBFINDER_PATH']],
+    ['advanced', 'Nmap', 'network-wired', ['NMAP_PATH']],
+    ['advanced', 'Akamai runtime', 'shield', ['AKAMAI_SOLVER_BIN', 'AKAMAI_RUNTIME', 'AKAMAI_SOLVER_PROXY']],
+    ['advanced', 'Cloudflare runtime', 'cloudflare', ['CLOUDFLARE_SOLVER_BIN']],
 ];
 
 // Modules that use a setting without declaring it in resources.json.
+const phones = { name: 'Phone accounts', endpoint: '/phone-accounts' };
+const emails = { name: 'Email accounts', endpoint: '/email-accounts' };
 const ALSO_USED_BY = {
-    ANTICAPTCHA_API_KEY: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
-    SAMSUNG_SOLVER: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
-    SAMSUNG_BROWSER_BIN: { name: 'Phone accounts (Samsung)', endpoint: '/phone-accounts' },
-    SNAPCHAT_BROWSER_ENABLED: { name: 'Email accounts', endpoint: '/email-accounts' },
+    GITHUB_TOKEN: [
+        emails,
+        { name: 'Share link', endpoint: '/share-link' },
+        { name: 'GitHub user', endpoint: '/plugins/github_user' },
+    ],
+    ANTICAPTCHA_API_KEY: [phones],
+    SAMSUNG_SOLVER: [phones],
+    SAMSUNG_BROWSER_BIN: [phones],
+    SNAPCHAT_BROWSER_ENABLED: [emails],
+    ZENOTI_ALL_STORES: [phones],
+    FITON_TOKEN: [phones],
+    DUOLINGO_JWT: [phones],
+    TEAMS_TOKEN: [phones],
+    VOXER_SESSION_KEY: [phones],
 };
 
 const isPath = (field) => /(?:_PATH|_BIN|_RUNTIME)$/.test(field.key);
 
-// A module's own card: with an API key in Connections, only tool locations in Advanced, else Modules.
-function moduleSection(fields) {
-    if (fields.some((f) => f.type === 'password')) return 'connections';
-    if (fields.every(isPath)) return 'advanced';
-    return 'modules';
-}
+const sectionOf = (field) => (field.type === 'password' ? 'connections' : isPath(field) ? 'advanced' : 'modules');
 
 export function buildGroups(modules) {
     const groups = new Map();
@@ -56,14 +87,19 @@ export function buildGroups(modules) {
     };
     for (const module of modules)
         for (const field of module.fields) {
-            const shared = SHARED.find(([prefix]) => field.key.startsWith(prefix));
-            const id = shared ? `shared:${shared[2]}` : `module:${module.endpoint || module.module}`;
+            const at = CARDS.findIndex((card) => card[3].includes(field.key));
+            const [section, title, icon] =
+                at >= 0
+                    ? CARDS[at]
+                    : [sectionOf(field), module.module, module.icon || (module.plugin ? 'puzzle-piece' : 'gear')];
+            const id = `${section}:${title}`;
             if (!groups.has(id))
                 groups.set(id, {
                     id,
-                    section: shared?.[1],
-                    title: shared ? shared[2] : module.module,
-                    icon: shared ? shared[3] : module.icon || (module.plugin ? 'puzzle-piece' : 'gear'),
+                    section,
+                    title,
+                    icon,
+                    order: at >= 0 ? at : CARDS.length,
                     fields: [],
                     usedBy: [],
                 });
@@ -73,12 +109,13 @@ export function buildGroups(modules) {
                 seen.set(field.key, group);
             }
             use(group, { name: module.module, endpoint: module.endpoint });
-            if (ALSO_USED_BY[field.key]) use(group, ALSO_USED_BY[field.key]);
+            (ALSO_USED_BY[field.key] || []).forEach((user) => use(group, user));
         }
-    const out = [...groups.values()].filter((g) => g.fields.length);
+    const out = [...groups.values()].filter((g) => g.fields.length).sort((a, b) => a.order - b.order);
+    // a card's fields in its own order, however the modules declare them
     for (const group of out) {
-        group.section ||= moduleSection(group.fields);
-        group.id = `${group.section}:${group.title}`;
+        const keys = CARDS[group.order]?.[3];
+        if (keys) group.fields.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
     }
     return out;
 }

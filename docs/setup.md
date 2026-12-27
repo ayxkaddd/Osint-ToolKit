@@ -115,7 +115,7 @@ HACKER_TARGET_API_KEY=your_key    # shared NS lookups beyond the free daily limi
 
 ### Proxies
 
-Settings → **Proxies** sends the modules that query websites directly through proxies: Username Search, DNS Recon (crt.sh, subfinder, httpx), Shared NS Lookup, Website contacts, Payment link, Face Search, Cavalier, WHOIS History and the t.me profile. OSINT Industries, Funstat, HLR, SerpAPI, GHunt, the Telegram connection and port scans stay direct. WHOIS lookups have their own switch (Settings → Shared NS Lookup → "Send WHOIS lookups through the proxy pool").
+Settings → **Proxies** sends the modules that query websites directly through proxies: Username Search, DNS Recon (crt.sh, subfinder, httpx), Shared NS Lookup, Website contacts, Payment link, Face Search, Cavalier, WHOIS History and the t.me profile. OSINT Industries, Funstat, HLR, SerpAPI, GHunt, the Telegram connection and port scans stay direct. WHOIS lookups have their own switch (Settings → Modules → WHOIS → "Send WHOIS lookups through the proxy pool").
 
 - Off by default. Paste your own proxies, one per line: `ip:port`, `http://user:pass@host:port` or `socks5://host:port` (HTTP, HTTPS, SOCKS4 and SOCKS5).
 - Without enough of your own, free public proxies are fetched from [monosans/proxy-list](https://github.com/monosans/proxy-list) and only the fast, working ones are used. Many sites block free proxies, so a username search can find fewer accounts through them; paid residential proxies work much better.
