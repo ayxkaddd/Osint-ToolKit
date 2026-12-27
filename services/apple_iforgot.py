@@ -49,7 +49,7 @@ MAX_BROWSER_ATTEMPTS = 3
 MAX_CAPTCHA_TRIES = 14
 ATTEMPT_SECONDS = 150
 _ocr = None
-_ocr_lock: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+_ocr_lock: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
 # the one state-changing call we allow (account validation); everything else that
 # could send a code/notification is blocked by the guard
 _ALLOWED_POST = re.compile(r"^/password/verify/appleid/?$")
