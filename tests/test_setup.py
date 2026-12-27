@@ -52,11 +52,27 @@ def test_setup_can_not_be_done_twice(fresh):
 
 
 @pytest.mark.parametrize("change, says", [
-    ({"email": "not an email"}, "email address"), ({"password": "short"}, "at least 10 characters")])
+    ({"email": "not an email"}, "email address"), ({"password": "short"}, "at least 10 characters"),
+    ({"password": "x" * 73}, "too long"), ({"password": "пароль" * 7}, "too long")])
 def test_a_wrong_field_is_said_plainly(fresh, change, says):
     response = fresh.post("/setup/admin", data={**FORM, **change})
     assert response.status_code == 400 and says in response.json()["detail"]
     assert "validation error" not in response.text and not setup_routes.check_setup_complete()
+
+
+@pytest.mark.parametrize("password", ["x" * 72, "пароль" * 6])
+def test_the_longest_password_works_whole(fresh, password):
+    form = {**FORM, "password": password}
+    assert fresh.post("/setup/admin", data=form).json() == {"success": True}
+    assert fresh.post("/login", json={**form, "password": password[:-1]}).status_code == 401
+    assert fresh.post("/login", json=form).status_code == 200
+
+
+def test_a_longer_password_from_before_still_logs_in():
+    import bcrypt
+    from auth.auth_handler import AuthHandler
+    saved = bcrypt.hashpw(b"x" * 72, bcrypt.gensalt(rounds=4)).decode()     # how setup cut it
+    assert AuthHandler().verify_password("x" * 90, saved)
 
 
 def test_setup_error_keeps_details_in_the_log(fresh, monkeypatch, caplog):

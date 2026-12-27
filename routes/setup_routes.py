@@ -23,6 +23,8 @@ templates = make_templates()
 CONFIG_PATH = Path(".env")
 SETUP_COMPLETE_FLAG = Path(".setup_complete")
 PASSWORD_MIN = 10
+# bcrypt reads no further: longer passwords that start the same would all be one password
+PASSWORD_MAX_BYTES = 72
 
 # Until setup is done, anyone who can reach the port could create the admin account.
 # Requests from this computer are trusted; from anywhere else the setup pages need
@@ -92,7 +94,8 @@ def save_env_config(config: dict[str, str]) -> None:
 def setup_page(request: Request):
     if check_setup_complete():
         return RedirectResponse(url="/")
-    return templates.TemplateResponse(request, "setup.html", {"password_min": PASSWORD_MIN})
+    return templates.TemplateResponse(request, "setup.html", {"password_min": PASSWORD_MIN,
+                                                                       "password_max": PASSWORD_MAX_BYTES})
 
 
 @router.post("/setup/admin")
@@ -107,6 +110,10 @@ def setup_admin(email: str = Form(...), password: str = Form(...)):
         raise HTTPException(status_code=400, detail="That email address doesn't look right") from e
     if len(password) < PASSWORD_MIN:
         raise HTTPException(status_code=400, detail=f"The password needs at least {PASSWORD_MIN} characters")
+    if len(password.encode()) > PASSWORD_MAX_BYTES:
+        raise HTTPException(status_code=400, detail=(
+            f"The password is too long: at most {PASSWORD_MAX_BYTES} English letters, digits and signs "
+            "(letters of other alphabets count as two or more)"))
     try:
         found = gitfive_settings()
     except Exception:       # a convenience: setup goes on without it
@@ -116,8 +123,7 @@ def setup_admin(email: str = Form(...), password: str = Form(...)):
         save_env_config({
             **found,
             "ROOT_EMAIL": email,
-            # bcrypt uses 72 bytes (auth_handler cuts them the same way)
-            "ROOT_PASSWORD": bcrypt.hashpw(password.encode()[:72], bcrypt.gensalt(rounds=12)).decode(),
+            "ROOT_PASSWORD": bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode(),
             "JWT_SECRET": secrets.token_urlsafe(32),
         })
         SETUP_COMPLETE_FLAG.touch()
