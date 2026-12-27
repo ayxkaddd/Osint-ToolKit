@@ -32,6 +32,8 @@ uvicorn main:app
 ```
 Run it as a single process (no `--workers`): investigations and the login limit are kept by that one process, so a second process on the same folder refuses to start.
 
+`python main.py` starts the same server and has two options for [reporting a problem](../README.md#reporting-a-problem): `--debug` also writes `debug.log` in this folder, and `--info` prints the versions. `--host` and `--port` set the address. If you start it with `uvicorn`, `DEBUG_LOG=true` in `.env` writes the same log until you remove it.
+
 Behind a reverse proxy (nginx, Caddy) that adds the client address to `X-Forwarded-For`, set `TRUST_PROXY_HEADERS=true` in `.env` so the login limit counts each client separately. If the proxy runs on another machine, also start uvicorn with `--forwarded-allow-ips <proxy address>`. When the proxy serves HTTPS, the login cookie is sent over HTTPS only, without setting anything (`COOKIE_SECURE=true` forces that).
 
 5. The setup page opens on first start: create the admin login, and you are in. On the computer the server runs on it opens as it is; from another computer (a server on `0.0.0.0`, Docker), open the setup link printed in the server console (`/setup?token=...`), so nobody else who reaches the port can create the admin account. A reverse proxy on the same computer is recognised by what it sends; a hand-made configuration that adds no forwarding headers and speaks HTTP/1.1 to the toolkit is not, so finish setup before exposing it. API keys and tool paths are added on the Settings page when you need them (it writes `.env` - see `.env.example` for all keys).

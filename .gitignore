@@ -31,3 +31,7 @@ plugins/.trust.json
 
 # held by the running server (one process per folder)
 .server.lock
+
+# python main.py --debug
+debug.log
+debug.log.1

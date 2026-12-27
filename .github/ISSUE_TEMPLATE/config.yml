@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/ayxkaddd/Osint-ToolKit/security/advisories/new
+    about: Report it privately, not as a public issue. SECURITY.md says what counts.
+  - name: Setup help
+    url: https://github.com/ayxkaddd/Osint-ToolKit/blob/main/docs/setup.md
+    about: Installing, keys, GHunt, GitFive, Telegram and proxies.

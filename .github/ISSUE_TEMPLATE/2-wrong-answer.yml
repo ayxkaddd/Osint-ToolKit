@@ -1,0 +1,68 @@
+name: A site's answer is wrong
+description: A username, email or phone check says yes, no or "couldn't tell" when it shouldn't
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. **Don't post the address, number or username you searched**, not even your own.
+        Sites change often, so first check that it still happens on the latest version (`git pull`).
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - Email accounts
+        - Phone accounts
+        - Username search
+        - Another one (say which below)
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      description: Its name as the toolkit shows it. Several sites with the same problem can go in one report.
+    validations:
+      required: true
+  - type: dropdown
+    id: said
+    attributes:
+      label: What did the toolkit say?
+      options:
+        - Registered / found, but there is no account
+        - Not registered / not found, but there is an account
+        - Couldn't tell, or an error
+        - The answer is right, but its details are wrong or missing
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know, and does it happen every time?
+      description: For example, "I signed up there myself" or "a made-up address is found too". Say if you use proxies, because some sites block them.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What the debug log says about it
+      description: |
+        Start the toolkit with `python main.py --debug`, search again, then find the lines with the site's name in `debug.log`.
+        For an account check it is the line that starts with "Check", and the "->" lines just before it.
+      render: text
+  - type: textarea
+    id: info
+    attributes:
+      label: Version
+      description: What `python main.py --info` prints.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before posting
+      options:
+        - label: What I searched, and any keys or cookies, are not in this report.
+          required: true
