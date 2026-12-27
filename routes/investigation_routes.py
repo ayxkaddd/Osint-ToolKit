@@ -32,6 +32,7 @@ GRAPH_STATE_MAX_BYTES = 2 * 1024 * 1024
 # One "add manually" request: several files together
 MANUAL_UPLOAD_MAX = 200 * 1024 * 1024
 IMPORT_UPLOAD_MAX = 4 * 1024 * 1024 * 1024
+import_file = limited_file("file", IMPORT_UPLOAD_MAX, "The file is larger than 4 GB")
 # Files added by hand that the browser may show; anything else is only downloaded
 INLINE_FILE_TYPES = {
     "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
@@ -170,10 +171,7 @@ def list_all_investigations() -> JSONResponse:
 
 
 @router.post("/import", status_code=201)
-def import_investigation(
-    file: UploadFile = Depends(limited_file("file", IMPORT_UPLOAD_MAX, "The file is larger than 4 GB")),
-    force: bool = False,
-) -> JSONResponse:
+def import_investigation(file: UploadFile = Depends(import_file), force: bool = False) -> JSONResponse:
     """A new investigation from an export of this toolkit (.zip, or its .json). One whose files
     changed since it was made answers 409 with what did; ``force`` imports it all the same."""
     try:
