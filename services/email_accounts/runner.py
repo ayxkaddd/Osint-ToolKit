@@ -21,9 +21,8 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
-from .shops import (caratlane, doordash, eighteen_birdies, facebook, instagram, lidl_email,
-    runtastic, samsclub,
-    samsung, siriusxm, snapchat_browser, upwork, yahoo)
+from .shops import (apple, caratlane, doordash, eighteen_birdies, facebook, instagram,
+    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, upwork, yahoo)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -56,6 +55,16 @@ CODE_CHECKS = [
           note="The lookup step of Instagram's web password-recovery flow names whether an address has an "
                "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
+    Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
+          direct=True, self_test=False, timeout=600.0,
+          returns="Registered or not; the account's masked trusted phone numbers",
+          needs="Chrome, the patchright and rapidocr-onnxruntime packages, a display (or Xvfb), and a "
+                "residential/mobile proxy in the pool (Apple blocks datacenter IPs)",
+          note="iforgot.apple.com's account-recovery lookup: validates the Apple ID (passing Apple's shield "
+               "with a real browser and solving the image CAPTCHA locally) and reads the masked trusted phone "
+               "numbers Apple lists to confirm. Nothing is sent - confirming a number or sending a code is a "
+               "separate step a request guard blocks and the flow never takes. Confirmed silent; no guaranteed "
+               "success rate (shield and CAPTCHA). Never automatically self-tested"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",

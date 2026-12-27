@@ -362,6 +362,19 @@ async def instagram(email: str, http: BrowserClient) -> Answer:
     return await lookup(email, http)
 
 
+async def apple(email: str, http: BrowserClient) -> Answer:
+    from services import apple_iforgot
+    if not apple_iforgot.configured():
+        return Answer(SKIPPED, "Needs Chrome plus the patchright and rapidocr-onnxruntime packages (requirements.txt)")
+    result = await apple_iforgot.lookup(email)
+    if not result.registered:
+        return Answer(NOT_REGISTERED)
+    details = {}
+    if result.phones:
+        details["Phone (masked)"] = result.phones
+    return Answer(REGISTERED, details=details)
+
+
 async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
     from services.snapchat_accounts import lookup_email
     return await lookup_email(email, http)

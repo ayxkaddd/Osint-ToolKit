@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1390 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1391 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -17,6 +17,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
 - **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
+- **Apple** (`apple`): Chrome, the patchright and rapidocr-onnxruntime packages, a display (or Xvfb), and a residential/mobile proxy in the pool (Apple blocks datacenter IPs)
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
@@ -1227,7 +1228,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (198)
+### Tech (199)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1238,6 +1239,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [AITuber](https://aituber.app) | `aituber` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [anchorapp](https://getanchor.help) | `anchorapp` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Android Police](https://androidpolice.com) | `androidpolice` | Sign-up form | Registered or not |  |
+| [Apple](https://apple.com) | `apple` | Code (recovery options (send-free)) | Registered or not; the account's masked trusted phone numbers | iforgot.apple.com's account-recovery lookup: validates the Apple ID (passing Apple's shield with a real browser and solving the image CAPTCHA locally) and reads the masked trusted phone numbers Apple lists to confirm. Nothing is sent - confirming a number or sending a code is a separate step a request guard blocks and the flow never takes. Confirmed silent; no guaranteed success rate (shield and CAPTCHA). Never automatically self-tested; needs Chrome, the patchright and rapidocr-onnxruntime packages, a display (or Xvfb), and a residential/mobile proxy in the pool (Apple blocks datacenter IPs) |
 | [Arkopilot](https://arkopilot.app) | `arkopilot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Assurance AI](https://assuranceaigroup.com) | `assurance_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Atlassian (Jira, Trello, Bitbucket)](https://atlassian.com) | `atlassian` | Sign-in step | Signs in with |  |
