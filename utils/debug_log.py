@@ -1,4 +1,5 @@
-"""debug.log: what happened inside, for a bug report (``python main.py --debug``, or DEBUG_LOG=true).
+"""debug.log: what happened inside, for a bug report (``python main.py --debug``, the
+switch in Settings, or DEBUG_LOG=true).
 
 People attach it to public issues, so what it leaves out matters most: nothing is written that
 isn't put through ``redact`` first, tracebacks included. Keys and logins from .env, what was
@@ -6,7 +7,7 @@ searched, emails, phone numbers, tokens and cookies are replaced, and web addres
 their host. Names a site wrote in its own error text can still get through, so the file says at
 its top to read it before posting.
 
-The console's log stays as it is. Nothing here does anything until ``start``.
+The console's log stays as it is. Nothing here does anything until ``start``, and ``stop`` undoes it.
 """
 import importlib.metadata
 import locale
@@ -69,6 +70,7 @@ RAW_MAX = 100_000
 logger = logging.getLogger(__name__)
 _request_id: ContextVar[str] = ContextVar("debug_request_id", default="-")
 _lock = threading.Lock()
+_switching = threading.Lock()
 _searched: "OrderedDict[str, None]" = OrderedDict()
 _searched_re: Optional[re.Pattern] = None
 _secrets_for: Optional[Mapping] = None
@@ -299,6 +301,21 @@ def stop() -> None:
     _searched.clear()
 
 
+def switch(on: bool) -> bool:
+    """Turned on or off while the app runs (Settings). False when the file can't be written."""
+    with _switching:
+        if on == active():
+            return True
+        if not on:
+            stop()
+            return True
+        if not start():
+            return False
+        describe_setup()
+        logger.info("Writing a debug log to %s: read it before you post it", LOG_PATH.resolve())
+        return True
+
+
 def describe_setup() -> None:
     """How this toolkit is set up, by name only: settings, tools, proxies."""
     if _handler is None:
@@ -325,7 +342,7 @@ class RequestLog:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or _handler is None:
             await self.app(scope, receive, send)
             return
         _request_id.set(secrets.token_hex(3))

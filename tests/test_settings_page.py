@@ -98,6 +98,9 @@ assert.deepEqual(['GITLAB_TOKEN','VOXER_ROUTER','AKAMAI_RUNTIME','EMAIL_BREACHES
 assert.deepEqual(keys('VOXER_ROUTER'), ['VOXER_SESSION_KEY', 'VOXER_ROUTER']);
 assert.deepEqual(keys('SNAPCHAT_BROWSER_BIN'), ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']);
 assert.equal(card('GITHUB_TOKEN').usedBy.length, 4);
+// the toolkit's own settings belong to no page
+const [own] = buildGroups([{module:'Toolkit', endpoint:null, fields:[{key:'DEBUG_LOG', type:'checkbox', display:'false'}]}]);
+assert.deepEqual([own.section, own.title, own.usedBy.length], ['advanced', 'Debug log', 0]);
 assert.equal(new Set(groups.map(g => g.id)).size, groups.length);
 """, ROOT / 'static/js/settings_model.js')
 

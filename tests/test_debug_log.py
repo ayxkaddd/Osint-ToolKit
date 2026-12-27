@@ -139,7 +139,7 @@ def test_a_folder_that_cannot_be_written_does_not_stop_the_app(tmp_path):
 
 def test_requests_are_logged_by_route(debug, app, client, investigation):
     from fastapi.testclient import TestClient
-    logged = TestClient(debug_log.RequestLog(app), cookies=client.cookies, raise_server_exceptions=False)
+    logged = TestClient(app, cookies=client.cookies, raise_server_exceptions=False)
     logged.get(f"/api/investigations/{investigation}/results", params={"q": "janedoe"})
     logged.get("/api/nothing/janedoe")
     logging.getLogger("services.x").info("janedoe later")
@@ -201,6 +201,41 @@ def test_tools_are_logged_without_their_arguments(debug):
     from utils.subprocess_runner import run_command
     asyncio.run(run_command(["true", "janedoe"], timeout=10))
     assert "true ended: exit code 0, " in debug.text() and "janedoe" not in debug.text()
+
+
+def test_settings_switch_it_while_the_app_runs(client, monkeypatch):
+    def shown():
+        fields = [f for m in client.get("/api/settings").json()["modules"] for f in m["fields"]]
+        return next(f["display"] for f in fields if f["key"] == "DEBUG_LOG")
+
+    def save(value):
+        return client.post("/api/settings/update", json={"DEBUG_LOG": value})
+
+    assert shown() == "false"
+    try:
+        assert save("true").json()["updated"] == ["DEBUG_LOG"] and shown() == "true" and debug_log.asked_for()
+        client.get("/api/investigations/", params={"q": "janedoe"})
+        text = debug_log.LOG_PATH.read_text(encoding="utf-8")
+        assert "Settings set: " in text and "GET /api/investigations/ 200, " in text and "janedoe" not in text
+        assert save("false").status_code == 200 and shown() == "false" and not debug_log.asked_for()
+        size = debug_log.LOG_PATH.stat().st_size
+        client.get("/api/investigations/")
+        assert debug_log.LOG_PATH.stat().st_size == size
+        # a folder that can't be written: said, and not saved as on
+        monkeypatch.setattr(debug_log, "start", lambda: False)
+        assert save("true").status_code == 400 and not debug_log.asked_for()
+    finally:
+        debug_log.stop()
+        config.update_env({"DEBUG_LOG": None})
+        for left in debug_log.LOG_PATH.parent.glob("debug.log*"):
+            left.unlink()
+
+
+def test_switching_it_off_also_ends_what_the_flag_started(client, monkeypatch, debug):
+    monkeypatch.setattr(config, "update_env", None)
+    monkeypatch.setattr("routes.settings_routes.update_env", lambda values: None)
+    assert client.post("/api/settings/update", json={"DEBUG_LOG": "false"}).status_code == 200
+    assert not debug_log.active()
 
 
 def test_the_setup_is_described_by_name(debug):

@@ -177,8 +177,8 @@ class OsintFramework:
         self.app.add_middleware(HTTPCheck, check=self.security_check)
         # Outermost: compresses what the others answered (never a stream, utils/compression.py)
         self.app.add_middleware(GzipMiddleware)
-        if debug_log.active():
-            self.app.add_middleware(debug_log.RequestLog)
+        # Does nothing until the debug log is on (Settings can turn it on while the app runs)
+        self.app.add_middleware(debug_log.RequestLog)
 
     def setup_not_found(self):
         """A page the browser asked for that doesn't exist (a mistyped address, a deleted
