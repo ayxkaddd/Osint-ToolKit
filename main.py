@@ -1,3 +1,8 @@
+if __name__ == "__main__":      # python main.py [--debug]: before anything below is loaded
+    import sys
+    from utils.launch import run
+    sys.exit(run())
+
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -50,7 +55,7 @@ from routes import (
 )
 from auth.auth_handler import TOKEN_TTL, AuthHandler
 from services import plugin_loader
-from utils import single_process
+from utils import debug_log, single_process
 from utils.config import get_setting, load_env, owner_only
 
 logging.basicConfig(
@@ -65,6 +70,8 @@ for _name in ("httpx", "httpcore"):
 
 
 load_env()
+if debug_log.asked_for() and debug_log.start():
+    logger.info("Writing a debug log to %s: read it before you post it", debug_log.LOG_PATH.resolve())
 owner_only("media", 0o700)      # avatars and media of the people looked up
 
 # Paths reachable without a session
@@ -121,6 +128,7 @@ async def lifespan(app: FastAPI):
         raise
     if not setup_routes.check_setup_complete():
         logger.warning(setup_routes.setup_link_message())
+    debug_log.describe_setup()
     from services.proxy_pool import pool
     proxy_task = asyncio.create_task(pool.run_forever())
     # Username search's sites: which checks can be trusted (services/site_health.py)
@@ -169,6 +177,8 @@ class OsintFramework:
         self.app.add_middleware(HTTPCheck, check=self.security_check)
         # Outermost: compresses what the others answered (never a stream, utils/compression.py)
         self.app.add_middleware(GzipMiddleware)
+        if debug_log.active():
+            self.app.add_middleware(debug_log.RequestLog)
 
     def setup_not_found(self):
         """A page the browser asked for that doesn't exist (a mistyped address, a deleted

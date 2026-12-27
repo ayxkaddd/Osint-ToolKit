@@ -56,6 +56,7 @@ from starlette.responses import Response, StreamingResponse
 
 from services.investigation_service import _new_result_id, find_target, investigation_service
 from services.investigations.custody import utc_now
+from utils import debug_log
 from utils.stream_reducers import parse_stream
 
 logger = logging.getLogger(__name__)
@@ -337,6 +338,7 @@ def save_investigation(
         def before(kwargs):
             request = kwargs.get(own_request) if own_request else kwargs.pop(_REQUEST_PARAM, None)
             response = kwargs.get(own_response) if own_response else kwargs.pop(_RESPONSE_PARAM, None)
+            debug_log.searched(kwargs)
             return request, response
 
         shortened = getattr(stream_reducer or store, "__name__", None)
