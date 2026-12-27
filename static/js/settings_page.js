@@ -86,7 +86,7 @@ function groupHtml(group) {
         .map((m) => `<a href="${escapeAttr(m.endpoint)}" class="hover:text-purple-300">${escapeHtml(m.name)}</a>`)
         .join(', ');
     return `<form class="card" data-settings-form="${escapeAttr(group.id)}">
-        <div class="mb-4"><h3 class="text-base font-semibold"><i class="${faIcon(group.icon)} w-4 mr-2 text-center text-purple-400" aria-hidden="true"></i>${escapeHtml(group.title)}</h3><p class="text-xs text-gray-500 mt-1">Used by ${used}</p></div>
+        <div class="mb-4"><h3 class="text-base font-semibold"><i class="${faIcon(group.icon)} w-4 mr-2 text-center text-purple-400" aria-hidden="true"></i>${escapeHtml(group.title)}</h3>${used ? `<p class="text-xs text-gray-500 mt-1">Used by ${used}</p>` : ''}</div>
         <div class="space-y-4">${group.fields.map(settingField).join('')}</div>
         <div class="flex items-center justify-between gap-3 mt-4"><span class="text-xs text-amber-300" data-draft role="status"></span><button type="submit" class="btn-primary !py-2 text-sm" data-save disabled>Save</button></div>
     </form>`;

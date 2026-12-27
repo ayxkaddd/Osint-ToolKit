@@ -155,13 +155,18 @@ def _validation_message(error: ValidationError) -> str:
     return "; ".join(parts)
 
 
-def builtin_setting_keys() -> set:
-    """API keys / paths of the built-in modules (resources.json)."""
+def with_settings() -> list[dict]:
+    """What declares settings in resources.json: the modules, then the toolkit itself (no page of its own)."""
     try:
-        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
+        resources = json.loads(RESOURCES_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return set()
-    return {key.upper() for module in modules for key in (module.get("settings") or {})}
+        return []
+    return [*resources.get("modules", []), resources.get("toolkit") or {}]
+
+
+def builtin_setting_keys() -> set:
+    """The built-in modules' API keys and paths, and the toolkit's own settings (resources.json)."""
+    return {key.upper() for owner in with_settings() for key in (owner.get("settings") or {})}
 
 
 def _templates(manifest: Manifest) -> tuple[list[str], list[str]]:

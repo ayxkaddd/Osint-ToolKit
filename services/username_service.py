@@ -25,6 +25,7 @@ from services.mailbox_service import find_providers as find_mailbox_providers
 from services import site_health, site_lists
 from services.username_clues import SiteLinks, find_clues
 from services.proxy_pool import pool as proxy_pool
+from utils import debug_log
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError, RequestTimeout
 from utils.proxy_transport import proxied_get
 from utils.errors import fail
@@ -1088,6 +1089,7 @@ class StreamingUsernameSearchService:
                 name, depth, via = username, 0, None
                 while True:
                     if depth:
+                        debug_log.searched(name)
                         yield StreamEvent(event_type=EventType.USERNAME_STARTED,
                                           data={"username": name, "depth": depth, "via": via,
                                                 "total_sites": len(sites)})

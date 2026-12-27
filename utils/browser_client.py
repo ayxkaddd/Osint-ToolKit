@@ -29,6 +29,7 @@ from curl_cffi.requests.exceptions import RequestException
 from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 
 from services.proxy_pool import pool
+from utils import debug_log
 from utils.public_hosts import NotPublic, check_public
 from utils.proxy_transport import (PROXY_CONNECT_TIMEOUT, PROXY_RETRIES, REPLAYABLE_METHODS,
                                    send_rotating)
@@ -284,7 +285,8 @@ class BrowserClient:
                 raise RequestError(str(e)) from None
 
         async def send(proxy: Optional[str]) -> BrowserResponse:
-            return await self._send(method, url, headers, json, body, proxy, checked)
+            with debug_log.outgoing(method, url, bool(proxy)) as done:
+                return done(await self._send(method, url, headers, json, body, proxy, checked))
 
         try:
             if self._fixed_proxy:

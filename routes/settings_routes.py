@@ -1,31 +1,25 @@
-import json
 import shutil
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from services import key_checks, plugin_loader, tool_setup
+from utils import debug_log
 from utils.config import get_setting, update_env
 
 router = APIRouter(prefix="/api/settings")
 
-RESOURCES_PATH = Path("resources.json")
-
 
 def allowed_setting_keys() -> set[str]:
-    """Only keys that a module declares in resources.json, or a plugin under its own
+    """Only keys that resources.json declares, or a plugin under its own
     name, can be edited here (never ROOT_PASSWORD, JWT_SECRET, ...)."""
     return plugin_loader.builtin_setting_keys() | plugin_loader.setting_keys()
 
 
 def _module_fields() -> dict[str, dict]:
     """KEY -> its declaration in resources.json (type, label, options, help)."""
-    try:
-        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return {key.upper(): config for module in modules for key, config in (module.get("settings") or {}).items()}
+    return {key.upper(): config for owner in plugin_loader.with_settings()
+            for key, config in (owner.get("settings") or {}).items()}
 
 
 @router.post("/update")
@@ -44,6 +38,8 @@ def update_settings(settings: dict[str, str]):
             raise HTTPException(status_code=400, detail=f"{config.get('label', key)}: not one of the choices")
         if config.get("type") == "checkbox" and value not in ("true", "false"):
             raise HTTPException(status_code=400, detail=f"{config.get('label', key)}: true or false")
+    if "DEBUG_LOG" in updates and not debug_log.switch(updates["DEBUG_LOG"] == "true"):
+        raise HTTPException(status_code=400, detail="debug.log can't be written in the toolkit's folder")
     if updates:
         try:
             update_env(updates)
@@ -100,15 +96,13 @@ def _mask(value: str) -> str:
 @router.get("")
 def list_settings():
     """Editable settings per module with whether each is configured (values masked)."""
-    try:
-        modules = json.loads(RESOURCES_PATH.read_text(encoding="utf-8")).get("modules", [])
-    except (OSError, json.JSONDecodeError):
-        modules = []
     out = []
-    for module in modules:
+    for module in plugin_loader.with_settings():
         fields = []
         for key, config in (module.get("settings") or {}).items():
             value = get_setting(key.upper()) or ""
+            if key.upper() == "DEBUG_LOG":      # as it is now: --debug turns it on without the setting
+                value = "true" if debug_log.active() else "false"
             kind = config.get("type", "text")
             if kind == "select" and config.get("options"):
                 value = value if value in [o[0] for o in config["options"]] else config["options"][0][0]

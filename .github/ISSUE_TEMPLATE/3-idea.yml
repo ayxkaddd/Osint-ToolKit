@@ -1,0 +1,17 @@
+name: An idea
+description: A new site, module or feature, or a change to one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what would it help you do?
+    validations:
+      required: true
+  - type: textarea
+    id: site
+    attributes:
+      label: For a new site or service
+      description: |
+        Its address, what it shows about an account, and whether it is free. If you know how to check it, say how.
+        Account checks have to be silent: nothing that sends the person a message, resets a password or creates an account.

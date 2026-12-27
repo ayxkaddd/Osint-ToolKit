@@ -1,0 +1,51 @@
+name: Something is broken
+description: An error, a crash, a page that doesn't work, a wrong or missing result
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Don't post API keys, cookies, or anything about the people you look up. Use a made-up example instead.
+        First check that it still happens on the latest version (`git pull`, then `pip install -r requirements.txt`).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Version
+      description: What `python main.py --info` prints, run in the toolkit's folder.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Debug log
+      description: |
+        Turn on **Settings → Advanced → Debug log**, make the problem happen again, then drag `debug.log` from the toolkit's folder in here. If the toolkit doesn't start, use `python main.py --debug`.
+        Keys and what you searched are taken out of it, but a name can still remain in a site's own words, so read it before you post it. If you'd rather not attach it, paste the lines around the error.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Only if a page looks or behaves wrong. Errors from the browser's console (F12) help too.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before posting
+      options:
+        - label: There are no keys, cookies or real people's data in this report, and I read the log I attached.
+          required: true

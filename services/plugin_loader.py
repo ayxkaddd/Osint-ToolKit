@@ -20,7 +20,7 @@ files' hash, so a plugin that changes has to be enabled again.
 # Each area is a module in services/pluginkit/; these are the names other code uses.
 from services.pluginkit.client import client_script  # noqa: F401
 from services.pluginkit.constants import ID_RE, PLUGINS_DIR, RESERVED_IDS  # noqa: F401
-from services.pluginkit.manifest import Manifest, _check_manifest, _validation_message, builtin_setting_keys  # noqa: F401
+from services.pluginkit.manifest import Manifest, _check_manifest, _validation_message, builtin_setting_keys, with_settings  # noqa: F401
 from services.pluginkit.registry import Plugin, get, plugin_files, refresh, setting_keys  # noqa: F401
 from services.pluginkit.results import _cap_raw, _snippet, redact  # noqa: F401
 from services.pluginkit.runner import RunRefused, _check_input, events, parse_response, prepare, send_request  # noqa: F401

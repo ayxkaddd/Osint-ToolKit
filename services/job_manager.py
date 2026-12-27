@@ -20,6 +20,7 @@ import httpx
 
 from services.investigation_service import summarize
 from services.module_registry import MODULES_BY_ID, Module
+from utils import debug_log
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,7 @@ class JobManager:
                   entity_type=entity_type, value=value, investigation_id=investigation_id,
                   parent_result_id=parent_result_id, module_page=module.page, batch=batch)
         self._keep(job)
+        debug_log.searched(value)
         self._tasks[job.id] = asyncio.create_task(self._run(job, module, base_url, auth_cookie, rerun_of, transport))
         return job
 

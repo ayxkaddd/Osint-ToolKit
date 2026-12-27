@@ -323,6 +323,14 @@ async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
 
 
 async def _ask(check: Check, email: str, http: BrowserClient) -> Answer:
+    started = time.monotonic()
+    answer = await _answer(check, email, http)
+    logger.debug("Check %s: %s%s, %d ms", check.id, answer.status, f" ({answer.reason})" if answer.reason else "",
+                 (time.monotonic() - started) * 1000)
+    return answer
+
+
+async def _answer(check: Check, email: str, http: BrowserClient) -> Answer:
     try:
         return await asyncio.wait_for(_run(check, email, http), check.timeout)
     except (asyncio.TimeoutError, RequestTimeout):

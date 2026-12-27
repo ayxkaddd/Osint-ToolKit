@@ -28,6 +28,11 @@ def _load() -> dict[str, Optional[str]]:
         return _cache
 
 
+def all_settings() -> dict[str, Optional[str]]:
+    """What .env holds now: the same object until the file changes."""
+    return _load()
+
+
 def owner_only(path, mode: int = 0o600) -> None:
     """Keys, sessions and case data (a folder: 0o700): not for other accounts on this
     computer (no effect on Windows)."""

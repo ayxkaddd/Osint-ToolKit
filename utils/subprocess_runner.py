@@ -8,6 +8,7 @@ import asyncio
 import errno
 import logging
 import os
+import time
 from dataclasses import dataclass
 from typing import Optional
 from collections.abc import Mapping, Sequence
@@ -33,6 +34,16 @@ class CommandResult:
 async def run_command(cmd: Sequence[str], timeout: float, cwd: Optional[str] = None,
                       env: Optional[Mapping[str, str]] = None) -> CommandResult:
     logger.info("Running %s", cmd[0] if cmd else "?")
+    started = time.monotonic()
+    result = await _run(cmd, timeout, cwd, env)
+    logger.debug("%s ended: %s, %d ms", cmd[0] if cmd else "?",
+                 "stopped, no answer in time" if result.timed_out else f"exit code {result.returncode}",
+                 (time.monotonic() - started) * 1000)
+    return result
+
+
+async def _run(cmd: Sequence[str], timeout: float, cwd: Optional[str],
+               env: Optional[Mapping[str, str]]) -> CommandResult:
     # env is merged over the server's environment (e.g. proxy vars for the tool);
     # None keeps the inherited environment unchanged.
     child_env = {**os.environ, **env} if env else None

@@ -1,4 +1,14 @@
 {
+  "toolkit": {
+    "name": "Toolkit",
+    "settings": {
+      "DEBUG_LOG": {
+        "type": "checkbox",
+        "label": "Write a debug log (debug.log in the toolkit's folder)",
+        "help": "For reporting a problem: turn it on, make the problem happen again, then attach debug.log to your report. Works right away and stays on, also after a restart, until you turn it off. It has the requests the toolkit answered and made, what each check said, and errors. Your keys, what you searched, emails and phone numbers are taken out, but a name in a site's own words can remain: read the file before you post it. The run before is kept as debug.log.1."
+      }
+    }
+  },
   "modules": [
     {
       "name": "Username Search",

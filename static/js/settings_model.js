@@ -44,6 +44,7 @@ const CARDS = [
     ['modules', 'Zenoti sites', 'spa', ['ZENOTI_ALL_STORES']],
     ['modules', 'WHOIS', 'globe', ['WHOIS_SOURCE', 'WHOIS_PROXY']],
     ['modules', 'Private networks', 'lock', ['SCAN_PRIVATE_NETWORKS']],
+    ['advanced', 'Debug log', 'bug', ['DEBUG_LOG']],
     ['advanced', 'Samsung', 'robot', ['SAMSUNG_SOLVER', 'ANTICAPTCHA_API_KEY', 'SAMSUNG_BROWSER_BIN']],
     ['advanced', 'Snapchat browser', 'snapchat', ['SNAPCHAT_BROWSER_ENABLED', 'SNAPCHAT_BROWSER_BIN']],
     ['advanced', 'GHunt', 'google', ['GHUNT_VENV_PATH', 'GHUNT_SCRIPT_PATH']],
@@ -108,7 +109,8 @@ export function buildGroups(modules) {
                 group.fields.push(field);
                 seen.set(field.key, group);
             }
-            use(group, { name: module.module, endpoint: module.endpoint });
+            // the toolkit's own settings have no page to link to
+            if (module.endpoint) use(group, { name: module.module, endpoint: module.endpoint });
             (ALSO_USED_BY[field.key] || []).forEach((user) => use(group, user));
         }
     const out = [...groups.values()].filter((g) => g.fields.length).sort((a, b) => a.order - b.order);
