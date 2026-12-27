@@ -43,6 +43,7 @@ dependencies = [
     "patchright>=1.64.4",
     "vosk>=0.3.45",
     "imageio-ffmpeg>=0.6.0",
+    "rapidocr-onnxruntime",
 ]
 
 [project.optional-dependencies]
