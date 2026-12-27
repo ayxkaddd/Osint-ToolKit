@@ -699,6 +699,7 @@ checks:
     site: tumblr.com
     category: social
     method: signup
+    client: android   # Cloudflare turns the desktop fingerprint down (403) but lets a phone through
     # the sign-up form's validation only (nothing is created): a registered address is refused
     # first ("User already exists"); a free one gets as far as the password, left too short
     tokens:

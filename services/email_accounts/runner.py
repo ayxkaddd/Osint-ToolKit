@@ -11,7 +11,7 @@ import yaml
 
 from services import akamai_solver, cloudflare_solver, email_breaches
 from services.mailbox_service import CheckError
-from utils.browser_client import BrowserClient, RequestError, RequestTimeout
+from utils.browser_client import BROWSER, BrowserClient, RequestError, RequestTimeout
 from utils.errors import describe
 
 from .accounts import aliexpress, exploit_in, gitlab, google, microsoft, npm, stripe_link, vagaro
@@ -312,10 +312,12 @@ health = Health()
 
 
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
-    if check.steps and isinstance(http, BrowserClient):
-        # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
+    if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
+        # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
+        # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
-                                 follow_redirects=check.follow_redirects) as own:
+                                 follow_redirects=check.follow_redirects,
+                                 impersonate=check.impersonate or BROWSER) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 

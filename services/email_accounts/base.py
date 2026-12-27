@@ -67,6 +67,8 @@ class Check:
     needs: str = ""                    # the settings it needs, in words
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
     follow_redirects: bool = True      # False for options flows that must not advance into verification
+    impersonate: Optional[str] = None  # a non-default browser fingerprint (client: android), for a
+                                        # site that passes a mobile browser but blocks the desktop one
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -539,6 +541,12 @@ def own_domains(spec: dict[str, Any]) -> list[str]:
     return sorted({str(d).lower().lstrip("@") for d in spec.get("domains") or []})
 
 
+# client: android - make this check's requests with a mobile Chrome fingerprint instead of the
+# default desktop one, for a site (some Cloudflare-fronted) that lets a phone browser through but
+# turns the desktop one down. The runner gives such a check its own client with this fingerprint.
+_FINGERPRINTS = {"android": "chrome_android"}
+
+
 def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] = _values) -> Check:
     """A check from its YAML entry; ``values_of``: what its request can use for the value asked
     (an address's here, a phone number's in services/phone_accounts.py)."""
@@ -657,7 +665,8 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
                  direct=bool(spec.get("direct")), self_test=bool(spec.get("self_test", True)), spec=spec,
-                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT))
+                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT),
+                 impersonate=_FINGERPRINTS.get(str(spec.get("client") or "").lower()) or None)
 
 
 # ---------------------------------------------------------------------------
