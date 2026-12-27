@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from utils.files import replace_file
 from .constants import NOTE_IMAGE_NAME
 from .images import process_note_image
+from .results import _reanalyze_whois
 from .storage import _STORE_LOCK, _read_gz, _read_json, _valid_id, _write_gz_atomic, _write_json_atomic
 from .summaries import find_target, summarize
 
@@ -52,6 +53,7 @@ class NotesMixin:
         }
         with _STORE_LOCK:
             _write_json_atomic(self._note_file(investigation_id, note_id), note_data)
+            self._log(investigation_id, {"action": "note_created", "note_id": str(note_id)})
             self._touch(investigation_id)
         return note_id
 
@@ -110,11 +112,15 @@ class NotesMixin:
             return note
 
     def delete_note(self, investigation_id: UUID, note_id: UUID) -> bool:
+        """Into the trash (trash.py)."""
         with _STORE_LOCK:
             note_file = self._note_file(investigation_id, note_id)
             if not note_file.exists():
                 return False
+            note = _read_json(note_file, None) or {}
+            self._note_to_trash(investigation_id, {"title": note.get("title"), "note_id": str(note_id)})
             note_file.unlink()
+            self._log(investigation_id, {"action": "note_deleted", "note_id": str(note_id)})
             self._touch(investigation_id)
             return True
 
@@ -144,7 +150,7 @@ class NotesMixin:
 
     def create_snapshot(self, investigation_id: UUID, result_id: str) -> Optional[dict[str, Any]]:
         """Copy a result so a note keeps it as it was, even if the result is deleted later."""
-        record = self.get_result(investigation_id, result_id) if _valid_id(result_id) else None
+        record = self._stored_result(investigation_id, result_id) if _valid_id(result_id) else None
         if record is None:
             return None
         meta = {
@@ -169,7 +175,11 @@ class NotesMixin:
     def get_snapshot(self, investigation_id: UUID, snapshot_id: str) -> Optional[dict[str, Any]]:
         if not re.fullmatch(r"[0-9a-f]{32}", snapshot_id or ""):
             return None
-        return _read_gz(self._snapshots_dir(investigation_id) / f"{snapshot_id}.json.gz")
+        snapshot = _read_gz(self._snapshots_dir(investigation_id) / f"{snapshot_id}.json.gz")
+        record = (snapshot or {}).get("record") or {}
+        for part in (record, *record.get("children", [])):     # to show it; the copy stays as it was
+            _reanalyze_whois(part)
+        return snapshot
 
     def get_snapshots(self, investigation_id: UUID) -> list[dict[str, Any]]:
         directory = self._snapshots_dir(investigation_id)

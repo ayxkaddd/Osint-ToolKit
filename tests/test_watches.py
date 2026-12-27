@@ -214,6 +214,12 @@ def test_a_page_the_case_has_is_not_saved_again(client, investigation, monkeypat
     assert not first["already"] and again["already"] and again["result_id"] == first["result_id"] and again["saved_at"]
     assert opened == ["https://github.com/jdoe"]
     assert [p["result_id"] for p in client.get(url + "/captures").json()["pages"]] == [first["result_id"]]
+    # asked for, it is: the page may have changed. Both stay
+    newer = client.post(url + "/capture", json={"url": "https://github.com/jdoe", "again": True}).json()
+    assert not newer["already"] and newer["result_id"] != first["result_id"]
+    assert [p["result_id"] for p in client.get(url + "/captures").json()["pages"]] == [first["result_id"], newer["result_id"]]
+    assert client.post(url + "/capture", json={"url": "https://github.com/jdoe"}).json()["result_id"] == newer["result_id"]
+    assert client.delete(f"{url}/results/{newer['result_id']}").status_code == 200 and opened.pop()
     # another page of the site is another page; and a deleted one can be saved again
     client.post(url + "/capture", json={"url": "https://github.com/jdoe?tab=stars"})
     assert client.delete(f"{url}/results/{first['result_id']}").status_code == 200

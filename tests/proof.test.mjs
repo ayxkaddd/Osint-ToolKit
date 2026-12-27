@@ -49,11 +49,16 @@ test('a second click never saves twice, and opens the saved page', async () => {
     await first;
     assert.equal(captures(), 1);
     assert.ok(!button.disabled && icon.className.includes('fa-check'));
-    assert.match(button.title, /^Page already saved .*click to open it$/);
+    assert.match(button.title, /^Page already saved .*click to open it, right-click to save it again$/);
     await savePageProof('https://github.com/jdoe');
     assert.equal(captures(), 1);
     assert.deepEqual(opened, [`/api/investigations/${CASE}/view#result-r1`]);
     assert.match(proofButton('https://github.com/jdoe'), /already saved/); // drawn again: still said
+    answer = () => ({ result_id: 'r2', title: 'jdoe', status: 200, saved_at: '2026-12-25T15:15:39' });
+    await savePageProof('https://github.com/jdoe', '', null, true); // "Save again" of its menu
+    assert.equal(captures(), 2);
+    await savePageProof('https://github.com/jdoe');
+    assert.deepEqual(opened.slice(1), [`/api/investigations/${CASE}/view#result-r2`]); // the newest opens
 });
 
 test('once it is deleted from the case it can be saved again', async () => {

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from test_case_views import accounts, save
 
-from services import report_graph
+from services import report_graph, report_results
 from services.investigation_service import investigation_service as service
 
 
@@ -71,3 +71,49 @@ def test_a_loop_in_the_links_ends():
              {"id": "c:b", "kind": "card", "card": "account", "title": "B", "home": "c:c"},
              {"id": "c:c", "kind": "card", "card": "account", "title": "C", "home": "c:b"}]
     assert len(report_graph.figures({"nodes": nodes, "edges": []})["svgs"]) == 1
+
+
+def test_results_show_what_was_found_and_their_hashes(client, investigation):
+    fill(investigation, 3)
+    inv = UUID(investigation)
+    [rid] = [r["result_id"] for r in service.get_investigation_results(inv)]
+    save(investigation, "whois", "follow_up", {"domain": "example.org"}, {"domain": "example.org", "registrar": "Some Registrar"},
+         parent_result_id=rid)
+    page = report(client, investigation, "?show=details&show=hashes")
+    assert "John &lt;Doe&gt;" in page and "https://github.com/jdoe" in page and "Spotify" in page and "https://site2.com/jdoe" in page
+    assert "Follow-up: follow up" in page and "Some Registrar" in page
+    kept = service.originals_of(inv, [rid])[rid]
+    assert len(kept) == 2 and all(o["unchanged"] and o["sha256"] in page and o["file"] in page for o in kept)
+    assert "match this hash" not in page and "<img" not in page
+    # a changed original is said, next to its result
+    service.get_original_path(inv, kept[0]["file"].partition("/")[2]).chmod(0o600)
+    service.get_original_path(inv, kept[0]["file"].partition("/")[2]).write_bytes(b"other")
+    assert report(client, investigation, "?show=hashes").count("match this hash") == 1
+    short = report(client, investigation, "?show=findings")
+    assert "Some Registrar" not in short and kept[0]["sha256"] not in short
+
+
+def test_long_and_cardless_results():
+    card = {"kind": "account", "title": "Site", "key": "a", "facts": [["Email", "a@b.co"]], "exposed": ["email:a@b.co", "username:ab"],
+            "url": "javascript:alert(1)"}
+    many = report_results.found({"service_name": "x"}, [{**card, "key": str(i)} for i in range(report_results.RECORDS_MAX + 7)], {}, dict)
+    [group] = many["groups"]
+    assert many["left_out"] == 7 and len(group["rows"]) == report_results.RECORDS_MAX
+    assert group["rows"][0]["url"] == "" and group["rows"][0]["identifiers"] == [{"type": "Username", "values": ["ab"]}]
+
+    sectioned = report_results.found({"service_name": "dns_recon"}, [
+        {"kind": "network", "title": "Outside", "key": "n1"}, {"kind": "network", "title": "ns1.test", "key": "n2"},
+        {"kind": "section", "label": "Name servers", "cards": ["n2"], "members": ["domain:ns2.test"]}], {}, dict)
+    assert [(g["title"], [r["title"] for r in g["rows"]]) for g in sectioned["groups"]] == [("", ["Outside"]), ("Name servers", ["ns1.test"])]
+    assert sectioned["groups"][1]["identifiers"][0]["values"] == ["ns2.test"]
+
+    history = {"result": {"records": [{"registrar": "R", "emails": ["a@b.co", "c@d.co"]}, {"note": "x" * 999}], "stats": {"n": 1}, "none": None}}
+    cardless = report_results.found({"service_name": "whois"}, [], {}, lambda: history)
+    [cardless] = cardless["groups"]
+    assert cardless["fields"][:2] == [("records 1 · registrar", "R"), ("records 1 · emails", "a@b.co, c@d.co")]
+    assert len(cardless["fields"]) == 3 and len(cardless["fields"][2][1]) == report_results.VALUE_MAX
+    # a plugin that found nothing says why, not its own bookkeeping
+    nothing = {"result": {"kind": "plugin_result", "plugin": "p", "name": "P", "items": [], "note": "No profile"}}
+    assert report_results.found({"service_name": "p"}, [], {}, lambda: nothing)["groups"][0]["fields"] == [("note", "No profile")]
+    empty = {"service_name": "email_accounts", "target": "A@b.co"}
+    assert report_results.found(empty, [], {}, lambda: {"result": {"email": "a@b.co", "accounts": [], "checks": {"x": [1]}}})["groups"] == []

@@ -111,6 +111,28 @@ def _write_gz_atomic(path: Path, data) -> int:
     return path.stat().st_size
 
 
+def _write_once(path: Path, data: bytes, sync: bool = True) -> Path:
+    """Write a file that is never written again; returns where it is. When there is one by
+    this name with something else in it, that one stays and this gets a name of its own."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    name, dot, ext = path.name.partition(".")
+    target, n = path, 2
+    while target.exists():
+        if read_file(target) == data:
+            return target
+        target, n = path.with_name(f"{name}_{n}{dot}{ext}"), n + 1
+    tmp = target.with_name(target.name + ".tmp")
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        if sync:
+            os.fsync(f.fileno())
+    replace_file(tmp, target)
+    if sync:
+        _fsync_dir(path.parent)
+    return target
+
+
 def _file_version(path: Path) -> tuple[int, int, int]:
     """What the caches of parsed files compare: a write (atomic rename) changes all three."""
     stat = path.stat()

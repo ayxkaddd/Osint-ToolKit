@@ -44,6 +44,7 @@ class MigrationMixin:
                 self._finish_missed_saves()
             except Exception:
                 logger.exception("Adding missed identifiers and cards failed")
+            self._keep_originals_of_all()
             _MIGRATED_DIRS.add(key)
 
     def _repair_legacy_records(self) -> None:
@@ -59,7 +60,7 @@ class MigrationMixin:
         repaired = 0
         for inv_id in self._load_investigations():
             for summary in list(self._load_index(inv_id).values()):
-                record = self.get_result(inv_id, summary["result_id"])
+                record = self._stored_result(inv_id, summary["result_id"])
                 if record is None:
                     continue
                 changed = False

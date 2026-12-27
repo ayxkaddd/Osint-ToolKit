@@ -169,6 +169,7 @@ class CaptureRequest(BaseModel):
     url: str = Field(min_length=4, max_length=4000)
     title: str = Field("", max_length=200)
     parent_result_id: Optional[str] = Field(None, max_length=100)
+    again: bool = False         # save it although the case has it: the page may have changed
 
 
 _capturing: set[tuple[str, str]] = set()       # (investigation, page) being saved now
@@ -190,14 +191,14 @@ def saved_pages(investigation_id: UUID):
 @router.post(CASE + "/capture", status_code=201)
 async def capture_page(investigation_id: UUID, body: CaptureRequest):
     """Opens a public page and saves its picture, HTML and archive in the case, with their SHA-256.
-    One the case has already is not saved again: ``already`` and where it is."""
+    One the case has already is not saved again without ``again``: ``already`` and where it is."""
     _require_investigation(investigation_id)
     key = page_capture.page_key(body.url)
     if (str(investigation_id), key) in _capturing:
         raise HTTPException(status_code=409, detail="This page is being saved already")
     _capturing.add((str(investigation_id), key))
     try:
-        for page in reversed(await asyncio.to_thread(_saved_pages, investigation_id)):
+        for page in reversed([] if body.again else await asyncio.to_thread(_saved_pages, investigation_id)):
             if page_capture.page_key(page["url"]) == key:
                 return JSONResponse({**page, "already": True})
         return await _capture(investigation_id, body)
@@ -218,7 +219,10 @@ async def _capture(investigation_id: UUID, body: CaptureRequest) -> dict:
              f"Page title: {page['title']}" if page["title"] else "",
              f"The site answered {page['status']}." if page["status"] else "The page was still loading after 35 seconds.",
              f"It led to {page['url']}" if moved else "",
-             "Only the top of the page is in the picture; the HTML has all of it." if page["cut"] else ""]
+             "Only the top of the page is in the picture; the HTML has all of it." if page["cut"] else "",
+             "source.html is what the server sent, page.html the page after its scripts ran, capture.json how it was collected."
+             if any(name == "capture.json" for name, _ in page["files"]) else "",
+             f"Not kept: {', '.join(page['left_out'])}." if page.get("left_out") else ""]
     title = body.title.strip() or page["title"] or page["url"]
     try:
         saved = await asyncio.to_thread(

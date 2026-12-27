@@ -6,9 +6,11 @@ from typing import Any, Optional
 from uuid import UUID
 
 from services.entities import extract_entities
+from utils.files import read_file
+from .custody import manual_files
 from .retries import MERGERS, better_run
 from .constants import CHANGES_MAX_PATHS, CHANGES_MAX_VALUES, INDEX_VERSION, MANUAL_SERVICE, SERVICE_RENAMES, TRIAGE_STATUSES
-from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz_atomic, logger
+from .storage import _STORE_LOCK, _new_result_id, _read_gz, _valid_id, _write_gz_atomic, _write_once, logger
 from .summaries import _leaf_values, _path_label, find_target, summarize
 
 
@@ -31,21 +33,23 @@ class ResultsMixin:
         result: Any,
         result_id: Optional[str] = None,
         parent_result_id: Optional[str] = None,
-        partial: bool = False
+        partial: bool = False,
+        collection: Optional[dict[str, Any]] = None
     ) -> str:
         """Save a result and return its result id.
 
         With ``parent_result_id`` the result is attached as a child of that
         result (a follow-up lookup on the same target). Repeating the same
         follow-up (same method + parameters) replaces the earlier child instead
-        of piling up duplicates. Returns the id of the top-level result.
+        of piling up duplicates (its original is kept). Returns the id of the top-level
+        result. ``collection``: how it was collected, kept with the original (custody.py).
         """
         if not self.get_investigation_info(investigation_id):
             raise ValueError(f"Investigation with ID {investigation_id} does not exist. Create it first.")
 
         service_name = SERVICE_RENAMES.get(service_name, service_name)
         saved_id, child_id = self._store_result(investigation_id, service_name, method_name, parameters, result,
-                                                result_id, parent_result_id, partial)
+                                                result_id, parent_result_id, partial, collection)
         # the share links it found are read in the background (services/share_link_auto.py)
         from services import share_link_auto
         share_link_auto.after_save(investigation_id, saved_id, child_id, service_name, partial)
@@ -53,13 +57,14 @@ class ResultsMixin:
 
     def save_retry(self, investigation_id: UUID, retry_of: str, service_name: str, method_name: str,
                    parameters: dict[str, Any], result: Any, partial: bool = False,
-                   whole: bool = False) -> Optional[str]:
+                   whole: bool = False, original_id: Optional[str] = None,
+                   collection: Optional[dict[str, Any]] = None) -> Optional[str]:
         """Put a retry's answers into the result it retried (see retries.py) and return its id;
         None when that isn't possible (deleted meanwhile, another lookup): save it as its own then.
         ``whole``: the lookup was run again from the start, not only what couldn't tell."""
         service_name = SERVICE_RENAMES.get(service_name, service_name)
         with _STORE_LOCK:
-            record = self.get_result(investigation_id, retry_of) if _valid_id(retry_of) else None
+            record = self._stored_result(investigation_id, retry_of) if _valid_id(retry_of) else None
             if not record or (record.get("service_name"), record.get("method_name")) != (service_name, method_name):
                 return None
             old = record.get("result")
@@ -76,23 +81,36 @@ class ResultsMixin:
                 record["result"] = merged
             # the lookup keeps its place and time; when its answers were last added to
             record["retried_at"] = datetime.now().isoformat()
+            original_id = original_id or _new_result_id()
+            about = {"service_name": service_name, "method_name": method_name}
+            files = self._keep_original(investigation_id, original_id, "retry", {
+                "of": retry_of, **about, "parameters": parameters, "result": result, "partial": partial,
+                "whole": whole, "timestamp": record["retried_at"]}, collection)
             self._write_result(investigation_id, record)
+            self._log(investigation_id, {"action": "retried", "result_id": retry_of, "id": original_id, "module": service_name,
+                                         "method": method_name, "partial": partial or None, "files": files})
             self._touch(investigation_id)
         from services import share_link_auto
         share_link_auto.after_save(investigation_id, retry_of, None, service_name, record.get("partial", False))
         return retry_of
 
     def _store_result(self, investigation_id, service_name, method_name, parameters, result,
-                      result_id, parent_result_id, partial) -> tuple[str, Optional[str]]:
-        """Write the result; (the top-level result's id, the follow-up's id when it is one)."""
+                      result_id, parent_result_id, partial, collection=None) -> tuple[str, Optional[str]]:
+        """Write the result: its original, then the working copy, then the line in the log;
+        (the top-level result's id, the follow-up's id when it is one)."""
         now = datetime.now()
+        result_id = result_id or _new_result_id()
+        part = {"service_name": service_name, "method_name": method_name, "parameters": parameters,
+                "result": result, "partial": partial, "timestamp": now.isoformat()}
+        event = {"id": result_id, "module": service_name, "method": method_name, "partial": partial or None}
+        by_hand = manual_files(result, service_name)
 
         with _STORE_LOCK:
             if parent_result_id and _valid_id(parent_result_id):
-                parent = self.get_result(investigation_id, parent_result_id)
+                parent = self._stored_result(investigation_id, parent_result_id)
                 if parent is not None:
                     child = {
-                        "child_id": result_id or _new_result_id(),
+                        "child_id": result_id,
                         "service_name": service_name,
                         "method_name": method_name,
                         "parameters": parameters,
@@ -109,11 +127,15 @@ class ResultsMixin:
                     ]
                     children.append(child)
                     parent["children"] = children
+                    files = self._keep_original(investigation_id, result_id, "follow_up",
+                                                {"of": parent["result_id"], **part}, collection)
                     self._write_result(investigation_id, parent)
+                    self._log(investigation_id, {"action": "added" if service_name == MANUAL_SERVICE else "follow_up",
+                                                 "result_id": parent["result_id"], **event, "files": {**files, **by_hand}})
                     return parent["result_id"], child["child_id"]
 
             record = {
-                "result_id": result_id or _new_result_id(),
+                "result_id": result_id,
                 "investigation_id": str(investigation_id),
                 "service_name": service_name,
                 "method_name": method_name,
@@ -124,9 +146,12 @@ class ResultsMixin:
                 "timestamp": now.isoformat(),
                 "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
             }
+            files = self._keep_original(investigation_id, result_id, "lookup", part, collection)
             self._write_result(investigation_id, record)
+            self._log(investigation_id, {"action": "added" if service_name == MANUAL_SERVICE else "collected",
+                                         "result_id": result_id, **event, "files": {**files, **by_hand}})
             self._touch(investigation_id)
-            return record["result_id"], None
+            return result_id, None
 
     @staticmethod
     def _index_entry(record: dict[str, Any], size: int) -> dict[str, Any]:
@@ -296,60 +321,70 @@ class ResultsMixin:
         results.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
         return results
 
-    def get_result(self, investigation_id: UUID, result_id: str) -> Optional[dict[str, Any]]:
-        """Full record for one result, including its children."""
+    def _stored_result(self, investigation_id, result_id: str) -> Optional[dict[str, Any]]:
+        """The record as it is on disk: for whatever writes it back, copies or exports it
+        (get_result analyses some again, which must never be saved over what was found)."""
         try:
-            record = _read_gz(self._result_file(investigation_id, result_id))
+            return _read_gz(self._result_file(investigation_id, result_id))
         except (ValueError, TypeError):
             return None
+
+    def get_result(self, investigation_id: UUID, result_id: str) -> Optional[dict[str, Any]]:
+        """Full record for one result, including its children, to show it."""
+        record = self._stored_result(investigation_id, result_id)
         for part in (record, *record.get("children", [])) if record else ():
             _reanalyze_whois(part)
         return record
 
     def get_full_results(self, investigation_id: UUID) -> list[dict[str, Any]]:
-        """Every full result record (used for export)."""
+        """Every full result record as stored (used for export)."""
         records = []
         for summary in self.get_investigation_results(investigation_id):
-            record = self.get_result(investigation_id, summary["result_id"])
+            record = self._stored_result(investigation_id, summary["result_id"])
             if record is not None:
                 records.append(record)
         return records
 
-    def delete_result(self, investigation_id: UUID, result_id: str) -> bool:
-        with _STORE_LOCK:
-            index = self._load_index(investigation_id)
-            if result_id not in index:
-                return False
-            files = self._result_files(investigation_id, index[result_id])
-            del index[result_id]
-            self._save_index(investigation_id, index)
-            self._result_file(investigation_id, result_id).unlink(missing_ok=True)
-            self._delete_files(investigation_id, result_id, files)
-            entities = self._load_entities(investigation_id)
-            self._apply_record_entities(entities, {"result_id": result_id}, remove_only=True)
-            self._save_entities(investigation_id, entities)
-            self._update_cards(investigation_id, removed=[result_id])
-            self._touch(investigation_id)
-            return True
+    def delete_result(self, investigation_id: UUID, result_id: str, **how) -> bool:
+        return bool(self.delete_results(investigation_id, [result_id], **how))
 
-    def delete_results(self, investigation_id: UUID, result_ids: list[str]) -> list[str]:
-        """Delete several results; returns the ids that were deleted."""
+    def delete_results(self, investigation_id: UUID, result_ids: list[str], keep: bool = True,
+                       why: Optional[str] = None) -> list[str]:
+        """Delete several results, with their originals and files: into the trash (trash.py),
+        or for good without ``keep``. Returns the ids that were deleted."""
         with _STORE_LOCK:
             index = self._load_index(investigation_id)
             deleted = list(dict.fromkeys(r for r in result_ids if r in index))
             if deleted:
-                self._remove_from_store(investigation_id, index, deleted)
+                self._remove_from_store(investigation_id, index, deleted, {
+                    "action": "deleted" if keep else "purged", "why": why}, keep=keep)
             return deleted
 
-    def _remove_from_store(self, investigation_id, index: dict[str, Any], result_ids: list[str]) -> None:
-        """Take results out of an investigation, writing its index and entities once."""
+    def _remove_from_store(self, investigation_id, index: dict[str, Any], result_ids: list[str],
+                           event: dict[str, Any], keep: bool = False) -> None:
+        """Take results out of an investigation, writing its index, entities and log once.
+        ``keep``: copied to the trash before anything is removed."""
+        folder = self._inv_dir(investigation_id)
+        logged = self._files_by_result(investigation_id)
+        entries = {result_id: index[result_id] for result_id in result_ids}
         files = {result_id: self._result_files(investigation_id, index[result_id]) for result_id in result_ids}
+        if keep:
+            for result_id in result_ids:
+                self._result_to_trash(investigation_id, entries[result_id], logged.get(result_id, {}))
         for result_id in result_ids:
             del index[result_id]
         self._save_index(investigation_id, index)
+        events = []
         for result_id in result_ids:
             self._result_file(investigation_id, result_id).unlink(missing_ok=True)
             self._delete_files(investigation_id, result_id, files[result_id])
+            for path in logged.get(result_id, {}):
+                if path.startswith("originals/"):
+                    (folder / path).unlink(missing_ok=True)
+            # the files a note's snapshot shows stay where they are
+            events.append({**event, "result_id": result_id, "module": entries[result_id].get("service_name"),
+                           "gone": [path for path in logged.get(result_id, {}) if not (folder / path).exists()]})
+        self._log(investigation_id, *events)
         entities = self._load_entities(investigation_id)
         self._drop_entity_sources(entities, set(result_ids))
         self._save_entities(investigation_id, entities)
@@ -365,8 +400,9 @@ class ResultsMixin:
             source_index = self._load_index(investigation_id)
             target_index = self._load_index(target_id)
             target_entities = self._load_entities(target_id)
+            logged, arrived = self._files_by_result(investigation_id), []
             for result_id in dict.fromkeys(result_ids):
-                record = self.get_result(investigation_id, result_id)
+                record = self._stored_result(investigation_id, result_id)
                 if record is None or result_id in target_index:
                     continue
                 record["investigation_id"] = str(target_id)
@@ -375,6 +411,14 @@ class ResultsMixin:
                     if source.is_file():
                         self._files_dir(target_id).mkdir(parents=True, exist_ok=True)
                         shutil.copy2(source, self._files_dir(target_id) / name)
+                files = {}
+                for path, digest in logged.get(result_id, {}).items():
+                    source = self._inv_dir(investigation_id) / path
+                    if path.startswith("originals/") and source.is_file():
+                        path = f"originals/{_write_once(self._originals_dir(target_id) / source.name, read_file(source)).name}"
+                    files[path] = digest        # one that is missing is missing there too: the check says so
+                arrived.append({"action": "moved_in", "result_id": result_id, "module": record.get("service_name"),
+                                "from": str(investigation_id), "collected": record.get("timestamp"), "files": files})
                 size = _write_gz_atomic(self._result_file(target_id, result_id), record)
                 target_index[result_id] = self._index_entry(record, size)
                 self._apply_record_entities(target_entities, record)
@@ -385,9 +429,20 @@ class ResultsMixin:
                 self._save_index(target_id, target_index)
                 self._save_entities(target_id, target_entities)
                 self._update_cards(target_id, records)
+                self._log(target_id, *arrived)
                 self._touch(target_id)
-                self._remove_from_store(investigation_id, source_index, [r for r in moved if r in source_index])
+                self._remove_from_store(investigation_id, source_index, [r for r in moved if r in source_index],
+                                        {"action": "moved_out", "to": str(target_id)})
         return moved
+
+    @staticmethod
+    def _assessed(record: dict[str, Any], before: dict[str, Any]) -> list[dict[str, Any]]:
+        now = record.get("triage") or {}
+        if (now.get("status"), now.get("note")) == (before.get("status"), before.get("note")):
+            return []
+        return [{"action": "assessed", "result_id": record["result_id"], "module": record.get("service_name"),
+                 "before": before.get("status") or "none", "after": now.get("status") or "none",
+                 "note_changed": now.get("note") != before.get("note") or None}]
 
     def set_result_triage(self, investigation_id: UUID, result_id: str,
                           status: Optional[str], note: Optional[str]) -> Optional[dict[str, Any]]:
@@ -395,13 +450,15 @@ class ResultsMixin:
         if status not in TRIAGE_STATUSES:
             raise ValueError(f"status must be one of {sorted(s for s in TRIAGE_STATUSES if s)}")
         with _STORE_LOCK:
-            record = self.get_result(investigation_id, result_id)
+            record = self._stored_result(investigation_id, result_id)
             if record is None:
                 return None
             triage = {"status": status, "note": (note or "").strip() or None,
                       "updated_at": datetime.now().isoformat()}
+            before = record.get("triage") or {}
             record["triage"] = triage if (triage["status"] or triage["note"]) else None
             self._write_result(investigation_id, record)
+            self._log(investigation_id, *self._assessed(record, before))
             return record["triage"]
 
     def set_results_triage(self, investigation_id: UUID, result_ids: list[str],
@@ -410,20 +467,23 @@ class ResultsMixin:
         Returns {result_id: triage} for the results that exist."""
         if status not in TRIAGE_STATUSES:
             raise ValueError(f"status must be one of {sorted(s for s in TRIAGE_STATUSES if s)}")
-        updated = {}
+        updated, events = {}, []
         with _STORE_LOCK:
             index = self._load_index(investigation_id)
             for result_id in dict.fromkeys(result_ids):
-                record = self.get_result(investigation_id, result_id)
+                record = self._stored_result(investigation_id, result_id)
                 if record is None:
                     continue
-                note = (record.get("triage") or {}).get("note")
+                before = record.get("triage") or {}
+                note = before.get("note")
                 triage = {"status": status, "note": note, "updated_at": datetime.now().isoformat()}
                 record["triage"] = triage if (status or note) else None
                 size = _write_gz_atomic(self._result_file(investigation_id, result_id), record)
                 index[result_id] = self._index_entry(record, size)
                 updated[result_id] = record["triage"]
+                events += self._assessed(record, before)
             if updated:
+                self._log(investigation_id, *events)
                 self._save_index(investigation_id, index)
         return updated
 

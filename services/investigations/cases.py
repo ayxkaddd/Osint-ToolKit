@@ -1,26 +1,32 @@
 """Investigations themselves: create, list, update, delete, the current one, the .zip export."""
 import json
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
-from .constants import SERVICE_ALIASES, STORED_SUFFIXES, TRASH_DAYS
+from utils.config import owner_only
+from utils.files import read_file
+from utils.version import toolkit_version
+from .constants import SERVICE_ALIASES, STORED_SUFFIXES
+from .custody import sha256, utc_now
 from .images import process_picture
 from .storage import _STORE_LOCK, _read_json, _valid_id, _write_json_atomic, logger
+from .trash import restorable_until
 
 
 class CaseStore:
     def __init__(self, results_dir: str = "investigation_results"):
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(exist_ok=True)
+        owner_only(self.results_dir, 0o700)
         self.investigations_file = self.results_dir / "investigations.json"
         self.current_file = self.results_dir / "current_investigation.json"
         if not self.investigations_file.exists():
             _write_json_atomic(self.investigations_file, {})
         self._migrate_legacy_layout()
-        self._empty_old_trash()
+        self._empty_old_trash()     # trash.py
 
     def _inv_dir(self, investigation_id) -> Path:
         return self.results_dir / str(UUID(str(investigation_id)))
@@ -149,6 +155,7 @@ class CaseStore:
                 "status": "active"
             }
             self._save_investigations(investigations)
+            self._log(investigation_id, {"action": "log_started", "toolkit": toolkit_version()})
 
         return investigation_id
 
@@ -231,6 +238,7 @@ class CaseStore:
             target = self._trash_dir / f"{UUID(str(investigation_id))}-{now:%Y%m%d%H%M%S%f}"
             target.parent.mkdir(parents=True, exist_ok=True)
             if inv_dir.exists():
+                self._log(investigation_id, {"action": "case_deleted"})
                 shutil.move(str(inv_dir), str(target))
             target.mkdir(exist_ok=True)
             _write_json_atomic(target / "trash.json", {
@@ -256,14 +264,10 @@ class CaseStore:
                 continue
             info = meta["investigation"]
             deleted = meta.get("deleted_at") or ""
-            try:
-                until = (datetime.fromisoformat(deleted) + timedelta(days=TRASH_DAYS)).isoformat()
-            except ValueError:
-                until = None
             items.append({"trash_id": folder.name, "investigation_id": info.get("investigation_id"),
                           "name": info.get("name"), "description": info.get("description") or "",
                           "results_count": info.get("results_count") or 0, "deleted_at": deleted,
-                          "restorable_until": until})
+                          "restorable_until": restorable_until(deleted)})
         return sorted(items, key=lambda i: i["deleted_at"], reverse=True)
 
     def restore_investigation(self, trash_id: str) -> Optional[UUID]:
@@ -285,19 +289,10 @@ class CaseStore:
             shutil.move(str(folder), str(self._inv_dir(inv_id)))
             investigations[str(inv_id)] = {**info, "updated_at": datetime.now().isoformat()}
             self._save_investigations(investigations)
+            self._log(inv_id, {"action": "case_restored"})
+            self._catch_up_custody(inv_id)      # deleted before originals were kept
             self._touch(inv_id)
             return inv_id
-
-    def _empty_old_trash(self) -> None:
-        """Remove what was deleted more than TRASH_DAYS ago."""
-        cutoff = datetime.now() - timedelta(days=TRASH_DAYS)
-        for item in self.list_trash():
-            try:
-                old = datetime.fromisoformat(item["deleted_at"]) < cutoff
-            except ValueError:
-                continue
-            if old:
-                shutil.rmtree(self._trash_dir / item["trash_id"], ignore_errors=True)
 
     def get_investigation_result(self, investigation_id: UUID) -> Optional[dict[str, Any]]:
         """Investigation info + result summaries"""
@@ -368,23 +363,38 @@ class CaseStore:
             return False
 
     def export_archive(self, investigation_id: UUID, export_data: dict[str, Any]) -> Path:
-        """A .zip of the whole case: investigation.json plus the files added by hand,
-        note images and the picture. Written to a temporary file; the caller removes it."""
+        """A .zip of the whole case: investigation.json, the originals and the log, the files
+        added by hand, note images and the picture. manifest.sha256 lists the SHA-256 of each
+        (``sha256sum -c manifest.sha256`` checks them, without the toolkit); its own hash is in
+        the case's log. Written to a temporary file; the caller removes it."""
         import tempfile
         import zipfile
         inv_dir = self._inv_dir(investigation_id)
+        check = self.check_case(investigation_id)
+        listed: list[dict[str, Any]] = []
         tmp = tempfile.NamedTemporaryFile(prefix="investigation-", suffix=".zip", delete=False)
         tmp.close()
         with zipfile.ZipFile(tmp.name, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("investigation.json", json.dumps(export_data, indent=2, default=str, ensure_ascii=False))
-            for folder, arc_folder in ((self._files_dir(investigation_id), "files"),
+            def put(name: str, data: bytes) -> None:
+                # images, PDFs and originals are compressed already
+                kind = zipfile.ZIP_STORED if Path(name).suffix.lower() in STORED_SUFFIXES else zipfile.ZIP_DEFLATED
+                archive.writestr(name, data, compress_type=kind)
+                listed.append({"name": name, "size": len(data), "sha256": sha256(data)})
+
+            put("investigation.json", json.dumps(export_data, indent=2, default=str, ensure_ascii=False).encode("utf-8"))
+            for folder, arc_folder in ((self._originals_dir(investigation_id), "originals"), (self._files_dir(investigation_id), "files"),
                                        (self._note_images_dir(investigation_id), "notes/images")):
                 for path in sorted(folder.glob("*")) if folder.is_dir() else []:
                     if path.is_file() and not path.name.endswith(".tmp"):
-                        # images and PDFs are compressed already
-                        kind = zipfile.ZIP_STORED if path.suffix.lower() in STORED_SUFFIXES else zipfile.ZIP_DEFLATED
-                        archive.write(path, f"{arc_folder}/{path.name}", compress_type=kind)
-            for name in ("picture.webp", "graph.webp"):
+                        put(f"{arc_folder}/{path.name}", read_file(path))
+            for name in ("log.jsonl", "picture.webp", "graph.webp"):
                 if (inv_dir / name).is_file():
-                    archive.write(inv_dir / name, name, compress_type=zipfile.ZIP_STORED)
+                    put(name, read_file(inv_dir / name))
+            put("manifest.json", json.dumps({
+                "investigation_id": str(investigation_id), "made_at": utc_now(), "toolkit": toolkit_version(), "check": check,
+                "how_to_check": "sha256sum -c manifest.sha256", "files": list(listed),
+            }, indent=2, ensure_ascii=False).encode("utf-8"))
+            sums = "".join(f"{f['sha256']}  {f['name']}\n" for f in listed).encode("utf-8")
+            archive.writestr("manifest.sha256", sums)
+        self._log(investigation_id, {"action": "exported", "hash_list": sha256(sums)})
         return Path(tmp.name)

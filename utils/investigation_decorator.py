@@ -50,10 +50,12 @@ from uuid import UUID
 import anyio
 import anyio.to_thread
 from fastapi import UploadFile
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
-from services.investigation_service import _new_result_id, investigation_service
+from services.investigation_service import _new_result_id, find_target, investigation_service
+from services.investigations.custody import utc_now
 from utils.stream_reducers import parse_stream
 
 logger = logging.getLogger(__name__)
@@ -74,27 +76,30 @@ _LIVE_LOCK = threading.Lock()   # a retry handed to a stream that is just being 
 _LIVE_MAX_AGE = 6 * 3600
 
 
-def _to_serializable(obj: Any, strip_secrets: bool = False) -> Any:
-    """Convert arbitrary objects (Pydantic models, datetimes, bytes, uploads) to JSON-safe data."""
+def _to_serializable(obj: Any, strip_secrets: bool = False, removed: Optional[set] = None) -> Any:
+    """Convert arbitrary objects (Pydantic models, datetimes, bytes, uploads) to JSON-safe data.
+    ``removed`` gets the names of the fields ``strip_secrets`` left out."""
     if obj is None or isinstance(obj, (str, int, float, bool)):
         return obj
     if isinstance(obj, UploadFile):
         return {"filename": obj.filename, "content_type": obj.content_type}
     if isinstance(obj, enum.Enum):
-        return _to_serializable(obj.value, strip_secrets)
+        return _to_serializable(obj.value, strip_secrets, removed)
     if hasattr(obj, 'model_dump') and callable(obj.model_dump):
-        return _to_serializable(obj.model_dump(mode="json"), strip_secrets)
+        return _to_serializable(obj.model_dump(mode="json"), strip_secrets, removed)
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-        return _to_serializable(dataclasses.asdict(obj), strip_secrets)
+        return _to_serializable(dataclasses.asdict(obj), strip_secrets, removed)
     if hasattr(obj, 'dict') and callable(obj.dict) and not isinstance(obj, dict):
-        return _to_serializable(obj.dict(), strip_secrets)
+        return _to_serializable(obj.dict(), strip_secrets, removed)
     if isinstance(obj, dict):
+        if strip_secrets and removed is not None:
+            removed.update(str(k) for k in obj if str(k) in _SECRET_RESULT_KEYS)
         return {
-            str(k): _to_serializable(v, strip_secrets) for k, v in obj.items()
+            str(k): _to_serializable(v, strip_secrets, removed) for k, v in obj.items()
             if not (strip_secrets and str(k) in _SECRET_RESULT_KEYS)
         }
     if isinstance(obj, (list, tuple, set)):
-        return [_to_serializable(item, strip_secrets) for item in obj]
+        return [_to_serializable(item, strip_secrets, removed) for item in obj]
     if isinstance(obj, bytes):
         return f"<bytes: {len(obj)} bytes>"
     if hasattr(obj, 'isoformat') and callable(obj.isoformat):
@@ -172,18 +177,23 @@ def _response_payload(result: Any) -> Any:
 
 
 def _save(inv_id, service_name, method_name, parameters, stored, result_id, parent_id, partial=False,
-          retry: tuple[Optional[str], bool] = (None, False)) -> Optional[str]:
+          retry: tuple[Optional[str], bool] = (None, False), collection: Optional[dict[str, Any]] = None) -> Optional[str]:
     try:
+        removed: set[str] = set()
+        result = _to_serializable(stored, strip_secrets=True, removed=removed)
+        # kept with the original: when, what shortened the answer, which fields were left out
+        collection = {**(collection or {}), **({"fields_removed": sorted(removed)} if removed else {})}
+        collection.setdefault("finished_at", utc_now())
         retry_of, whole = retry
         if retry_of:
             again = {"service_name": service_name, "method_name": method_name, "parameters": parameters,
-                     "result": _to_serializable(stored, strip_secrets=True), "partial": partial, "whole": whole}
+                     "result": result, "partial": partial, "whole": whole, "collection": collection}
             with _LIVE_LOCK:
                 live = _LIVE.get((str(inv_id), retry_of))
                 if live is not None:   # its search still runs: added once that is saved
                     live["retries"].append((again, result_id))
                     return retry_of
-            saved = investigation_service.save_retry(inv_id, retry_of, **again)
+            saved = investigation_service.save_retry(inv_id, retry_of, **again, original_id=result_id)
             if saved:
                 return saved
         return investigation_service.save_investigation_result(
@@ -191,10 +201,11 @@ def _save(inv_id, service_name, method_name, parameters, stored, result_id, pare
             service_name=service_name,
             method_name=method_name,
             parameters=parameters,
-            result=_to_serializable(stored, strip_secrets=True),
+            result=result,
             result_id=result_id,
             parent_result_id=parent_id,
             partial=partial,
+            collection=collection,
         )
     except Exception:
         logger.exception("Failed to save investigation result for %s.%s", service_name, method_name)
@@ -207,7 +218,23 @@ def _finish_live(live_key: tuple[str, str], inv_id) -> None:
         live = _LIVE.pop(live_key, None)
     for again, result_id in (live or {}).get("retries", []):
         _save(inv_id, again["service_name"], again["method_name"], again["parameters"], again["result"],
-              result_id, None, partial=again["partial"], retry=(live_key[1], again["whole"]))
+              result_id, None, partial=again["partial"], retry=(live_key[1], again["whole"]),
+              collection=again["collection"])
+
+
+def _no_answer(inv_id, service_name, method_name, parameters, why: str) -> None:
+    """Note in the case's log a lookup that left no result. Never the error's own words:
+    they can hold a key."""
+    if inv_id is None:
+        return
+    try:
+        investigation_service.log_no_answer(inv_id, service_name, method_name, find_target(parameters), why)
+    except Exception:
+        logger.exception("A lookup without an answer couldn't be logged")
+
+
+def _why(error: BaseException) -> str:
+    return f"HTTP {error.status_code}" if isinstance(error, HTTPException) else f"failed: {type(error).__name__}"
 
 
 def live_result(investigation_id, result_id: str) -> Optional[dict[str, Any]]:
@@ -312,10 +339,17 @@ def save_investigation(
             response = kwargs.get(own_response) if own_response else kwargs.pop(_RESPONSE_PARAM, None)
             return request, response
 
-        def finish(result, request, response, args, kwargs, inv_id, parent_id):
-            """Save (or arrange saving of) the result; returns the value to send."""
+        shortened = getattr(stream_reducer or store, "__name__", None)
+
+        def named(kwargs):
+            return service_name(kwargs) if callable(service_name) else service_name
+
+        def finish(result, request, response, args, kwargs, inv_id, parent_id, started):
+            """Save (or arrange saving of) the result; returns the value to send, and what is
+            to be saved or (a string) why there is nothing to save."""
             parameters = _sanitize_params(args, kwargs)
-            service = service_name(kwargs) if callable(service_name) else service_name
+            service = named(kwargs)
+            collection = {"started_at": started, **({"shortened_by": shortened} if shortened else {})}
             result_id = _new_result_id()
             retry = _resolve_retry(request, inv_id, parent_id)
             header_id = parent_id or retry[0] or result_id
@@ -343,27 +377,29 @@ def save_investigation(
                             events = [events]
                         stored = stream_reducer(events) if stream_reducer else events
                         if skip_if is not None and skip_if(stored):
+                            _no_answer(inv_id, service, used_method_name, parameters,
+                                       "nothing found" if completed else "stopped before an answer")
                             return
                         _save(inv_id, service, used_method_name, parameters, stored,
-                              result_id, parent_id, partial=not completed, retry=retry)
+                              result_id, parent_id, partial=not completed, retry=retry, collection=collection)
                     finally:
                         # Saved first, so the result never seems to vanish in between
                         _finish_live(live_key, inv_id)
 
-                named = json.dumps({"event_type": "saved_result",
+                first = json.dumps({"event_type": "saved_result",
                                     "data": {"result_id": header_id, "investigation_id": str(inv_id)}})
                 _tee_stream(result, on_complete, chunks,
-                            f"event: saved_result\ndata: {named}\n\n" if retryable else None)
+                            f"event: saved_result\ndata: {first}\n\n" if retryable else None)
                 result.headers[RESULT_ID_HEADER] = header_id
                 return result, None
 
             payload = _response_payload(result)
             if isinstance(result, Response) and result.status_code >= 400:
-                return result, None  # don't record failed lookups
+                return result, f"HTTP {result.status_code}"  # don't record failed lookups
             stored = store(payload) if store else payload
             if skip_if is not None and skip_if(stored):
-                return result, None
-            return result, (service, parameters, stored, result_id, parent_id, retry)
+                return result, "nothing found"
+            return result, (service, parameters, stored, result_id, parent_id, retry, collection)
 
         @wraps(func)
         async def async_wrapper(*args, **kwargs):
@@ -371,15 +407,23 @@ def save_investigation(
             inv_id = _resolve_investigation(request, kwargs)
             parent_id = _resolve_parent(request, kwargs)
 
-            result = await func(*args, **kwargs)
+            started = utc_now()
+            try:
+                result = await func(*args, **kwargs)
+            except Exception as e:
+                await asyncio.to_thread(_no_answer, inv_id, named(kwargs), used_method_name, _sanitize_params(args, kwargs), _why(e))
+                raise
             if inv_id is None:
                 return result
 
-            result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id)
-            if pending:
-                service, parameters, stored, result_id, parent_id, retry = pending
+            result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id, started)
+            if isinstance(pending, str):
+                await asyncio.to_thread(_no_answer, inv_id, named(kwargs), used_method_name, _sanitize_params(args, kwargs), pending)
+            elif pending:
+                service, parameters, stored, result_id, parent_id, retry, collection = pending
                 saved_id = await asyncio.to_thread(
-                    _save, inv_id, service, used_method_name, parameters, stored, result_id, parent_id, retry=retry
+                    _save, inv_id, service, used_method_name, parameters, stored, result_id, parent_id, retry=retry,
+                    collection=collection
                 )
                 if saved_id:
                     target = result if isinstance(result, Response) else response
@@ -393,15 +437,22 @@ def save_investigation(
             inv_id = _resolve_investigation(request, kwargs)
             parent_id = _resolve_parent(request, kwargs)
 
-            result = func(*args, **kwargs)
+            started = utc_now()
+            try:
+                result = func(*args, **kwargs)
+            except Exception as e:
+                _no_answer(inv_id, named(kwargs), used_method_name, _sanitize_params(args, kwargs), _why(e))
+                raise
             if inv_id is None:
                 return result
 
-            result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id)
-            if pending:
-                service, parameters, stored, result_id, parent_id, retry = pending
+            result, pending = finish(result, request, response, args, kwargs, inv_id, parent_id, started)
+            if isinstance(pending, str):
+                _no_answer(inv_id, named(kwargs), used_method_name, _sanitize_params(args, kwargs), pending)
+            elif pending:
+                service, parameters, stored, result_id, parent_id, retry, collection = pending
                 saved_id = _save(inv_id, service, used_method_name, parameters, stored, result_id, parent_id,
-                                 retry=retry)
+                                 retry=retry, collection=collection)
                 if saved_id:
                     target = result if isinstance(result, Response) else response
                     if target is not None:

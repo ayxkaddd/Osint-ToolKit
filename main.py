@@ -51,7 +51,7 @@ from routes import (
 from auth.auth_handler import TOKEN_TTL, AuthHandler
 from services import plugin_loader
 from utils import single_process
-from utils.config import get_setting, load_env
+from utils.config import get_setting, load_env, owner_only
 
 logging.basicConfig(
     level=logging.INFO,
@@ -65,6 +65,7 @@ for _name in ("httpx", "httpcore"):
 
 
 load_env()
+owner_only("media", 0o700)      # avatars and media of the people looked up
 
 # Paths reachable without a session
 PUBLIC_PATHS = {"/", "/login", "/logout", "/favicon.ico"}
@@ -95,7 +96,7 @@ PAGE_CSP = "; ".join([
 # so a picture address in looked-up data can't run a lookup as the user
 LOADABLE_API = re.compile(
     r"/api/investigations/[^/]+/(view|notes/view|report|export|picture|table|graph/export|graph/image"
-    r"|files/[^/]+|note-images/[^/]+)"
+    r"|files/[^/]+|note-images/[^/]+|originals/[^/]+)"
     r"|/api/oi/icon/[^/]+|/api/plugins/(client\.js|[^/]+/icon)"
     r"|/api/oathnet/victims/[^/]+/(archive|files/[^/]+)"
     r"|/funstat/media/(avatars|thumbnails|files)/[^/]+")
@@ -135,8 +136,11 @@ async def lifespan(app: FastAPI):
     # Identifiers looked up again on a schedule (services/watches.py)
     from services import watches
     watches_task = asyncio.create_task(watches.run_forever(app))
+    from services import custody_check
+    custody_task = asyncio.create_task(custody_check.run_forever())
     yield
     watches_task.cancel()
+    custody_task.cancel()
     proxy_task.cancel()
     sites_task.cancel()
     email_checks_task.cancel()

@@ -1425,6 +1425,10 @@ class CardsMixin:
                            rebuild=lambda: self._rebuild_cards(investigation_id))
         return cards if isinstance(cards, dict) else {}
 
+    def get_cards(self, investigation_id) -> dict[str, list[dict[str, Any]]]:
+        """{result_id: [card]}: what each result found (to read, never to change)."""
+        return self._cards_snapshot(investigation_id)["raw"]
+
     def _save_cards(self, investigation_id, cards: dict[str, list[dict[str, Any]]]) -> None:
         _write_json_atomic(self._cards_file(investigation_id), cards, compact=True, index=True)
 

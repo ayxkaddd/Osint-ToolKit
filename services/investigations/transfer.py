@@ -3,27 +3,70 @@
 An import becomes a new investigation (its own id, "(imported)" after the name).
 Results, notes and snapshots keep their ids, so links between them ([[result:...]],
 ![[snapshot:...]]) and the graph's saved view still point at the right things.
+
+An export's manifest.sha256 is checked first; what doesn't match is named, and imported only
+when asked to (``force``). Its originals stay as they are, and its log is kept beside the new
+one (log-imported.jsonl). An export from before there were hashes is imported and its results
+sealed as they came.
 """
+import hashlib
 import json
 import re
 import shutil
 import tempfile
 import zipfile
+import zlib
 from datetime import datetime
 from typing import IO, Any, Optional
 from uuid import UUID
 
 from .constants import MANUAL_FILE_MAX_UPLOAD, MANUAL_FILE_NAME, NOTE_IMAGE_MAX_UPLOAD, NOTE_IMAGE_NAME, TRIAGE_STATUSES
+from .custody import ORIGINAL_NAME, files_now, read_log
 from .images import process_picture
-from .storage import _STORE_LOCK, _valid_id, _write_gz_atomic, _write_json_atomic, logger
+from .storage import _STORE_LOCK, _valid_id, _write_gz_atomic, _write_json_atomic, _write_once, logger
 
 IMPORT_JSON_MAX = 1024 * 1024 * 1024       # investigation.json, unpacked
+IMPORT_ORIGINAL_MAX = 256 * 1024 * 1024
+IMPORT_LIST_MAX = 64 * 1024 * 1024
 IMPORT_UNPACKED_MAX = 4 * 1024 * 1024 * 1024
 SNAPSHOT_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class CaseImportError(ValueError):
     """The file isn't an export of this toolkit (the message says why)."""
+
+
+class CaseImportMismatch(CaseImportError):
+    """Files that aren't what the export's own list says."""
+
+    def __init__(self, problems: list[str]):
+        super().__init__(f"{len(problems)} file{'' if len(problems) == 1 else 's'} in this export changed since it was made")
+        self.problems = problems
+
+
+def _mismatches(archive: zipfile.ZipFile, members: dict[str, zipfile.ZipInfo]) -> list[str]:
+    """What isn't as manifest.sha256 says, in words."""
+    if "manifest.sha256" not in members:
+        # taken out, or never there: only an export with originals had one
+        return ["manifest.sha256 is missing"] if any(name.startswith("originals/") for name in members) else []
+    listed = {}
+    raw = _member_data(archive, members["manifest.sha256"], IMPORT_LIST_MAX) or b""
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        digest, _, name = line.partition("  ")
+        listed[name] = digest
+    problems = []
+    for name, digest in listed.items():
+        if name not in members:
+            problems.append(f"{name} is missing")
+            continue
+        found = hashlib.sha256()
+        with archive.open(members[name]) as f:
+            while chunk := f.read(1024 * 1024):
+                found.update(chunk)
+        if found.hexdigest() != digest:
+            problems.append(f"{name} was changed")
+    problems += [f"{name} was added" for name in members if name not in listed and name != "manifest.sha256" and not name.endswith("/")]
+    return problems
 
 
 def _member_data(archive: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> Optional[bytes]:
@@ -52,21 +95,23 @@ class TransferMixin:
             "people": {k: self._people_marks(investigation_id)[k] for k in ("same", "apart")},
         }
 
-    def import_case(self, upload: IO[bytes]) -> UUID:
-        """Make a new investigation from an export (.zip, or the .json alone)."""
+    def import_case(self, upload: IO[bytes], force: bool = False) -> UUID:
+        """Make a new investigation from an export (.zip, or the .json alone). Raises
+        CaseImportMismatch, without ``force``, when its files aren't what its list says."""
         if hasattr(upload, "seekable"):
-            return self._import_case(upload)
+            return self._import_case(upload, force)
         # An upload is a SpooledTemporaryFile, which has no seekable() before Python 3.11,
         # and zipfile needs it: read it from a real temporary file instead
         with tempfile.TemporaryFile() as copy:
             shutil.copyfileobj(upload, copy)
             copy.seek(0)
-            return self._import_case(copy)
+            return self._import_case(copy, force)
 
-    def _import_case(self, upload: IO[bytes]) -> UUID:
+    def _import_case(self, upload: IO[bytes], force: bool) -> UUID:
         start = upload.read(4)
         upload.seek(0)
         files: dict[str, bytes] = {}
+        problems: list[str] = []
         if start.startswith(b"PK"):
             try:
                 archive = zipfile.ZipFile(upload)
@@ -79,6 +124,12 @@ class TransferMixin:
                 by_name = {m.filename: m for m in members}
                 if "investigation.json" not in by_name:
                     raise CaseImportError("investigation.json is missing from the .zip: not an export of this toolkit")
+                try:
+                    problems = _mismatches(archive, by_name)
+                except (zipfile.BadZipFile, zlib.error) as e:
+                    raise CaseImportError("The .zip file is damaged") from e
+                if problems and not force:
+                    raise CaseImportMismatch(problems)
                 raw = _member_data(archive, by_name["investigation.json"], IMPORT_JSON_MAX)
                 if raw is None:
                     raise CaseImportError("investigation.json is too large")
@@ -87,6 +138,8 @@ class TransferMixin:
                     folder, _, base = name.rpartition("/")
                     if folder == "files" and MANUAL_FILE_NAME.fullmatch(base):
                         limit = MANUAL_FILE_MAX_UPLOAD
+                    elif folder == "originals" and ORIGINAL_NAME.fullmatch(base) or name == "log.jsonl":
+                        limit = IMPORT_ORIGINAL_MAX
                     elif folder == "notes/images" and NOTE_IMAGE_NAME.fullmatch(base):
                         limit = NOTE_IMAGE_MAX_UPLOAD
                     elif name in ("picture.webp", "graph.webp"):
@@ -107,9 +160,30 @@ class TransferMixin:
         if not isinstance(data, dict) or not isinstance(data.get("investigation"), dict) \
                 or not isinstance(data.get("results", []), list):
             raise CaseImportError("Not an export of this toolkit (no investigation in it)")
-        return self._import_data(data, files)
+        return self._import_data(data, files, problems)
 
-    def _import_data(self, data: dict[str, Any], files: dict[str, bytes]) -> UUID:
+    def _keep_imported_custody(self, inv_id, data: dict[str, Any], files: dict[str, bytes], problems: list[str]) -> None:
+        """The export's originals with the hashes its own log has for them, so one that was
+        changed on the way is found by every check; then the results that came without."""
+        log = files.get("log.jsonl")
+        self._log(inv_id, {"action": "imported", "from": data["investigation"].get("investigation_id"),
+                           "changed": problems[:50] or None, "note": None if log else "The export came without hashes"})
+        if log:
+            _write_once(self._inv_dir(inv_id) / "log-imported.jsonl", log)
+            by_result: dict[str, dict[str, Any]] = {}
+            for path, known in files_now(read_log(log)[0]).items():
+                entry = known["entry"]
+                folder, _, base = path.rpartition("/")
+                if not (folder == "originals" and ORIGINAL_NAME.fullmatch(base) or folder == "files" and MANUAL_FILE_NAME.fullmatch(base)):
+                    continue
+                event = by_result.setdefault(str(entry.get("result_id")), {
+                    "action": "imported", "result_id": entry.get("result_id"), "module": entry.get("module"),
+                    "method": entry.get("method"), "collected": entry.get("collected") or entry.get("at"), "files": {}})
+                event["files"][path] = str(known["sha256"])
+            self._log(inv_id, *by_result.values())
+        self._catch_up_custody(inv_id)
+
+    def _import_data(self, data: dict[str, Any], files: dict[str, bytes], problems: list[str]) -> UUID:
         info = data["investigation"]
         picture = files.get("picture.webp")
         try:
@@ -148,12 +222,14 @@ class TransferMixin:
 
             for name, content in files.items():
                 folder, _, base = name.rpartition("/")
-                target = {"files": self._files_dir(inv_id), "notes/images": self._note_images_dir(inv_id)}.get(folder)
+                target = {"files": self._files_dir(inv_id), "originals": self._originals_dir(inv_id), "notes/images": self._note_images_dir(inv_id)}.get(folder)
                 if target is not None:
                     target.mkdir(parents=True, exist_ok=True)
                     (target / base).write_bytes(content)
             if files.get("graph.webp"):
                 self._graph_image_file(inv_id).write_bytes(files["graph.webp"])
+
+            self._keep_imported_custody(inv_id, data, files, problems)
 
             # index, identifiers and cards from the results, then the marks set on identifiers
             self._rebuild_index(inv_id)

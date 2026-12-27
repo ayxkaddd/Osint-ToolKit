@@ -1,6 +1,7 @@
 // A page kept as proof: the server opens it signed in nowhere and saves its picture, HTML and
 // archive in the case, each with its SHA-256 (services/page_capture.py). A page the case has
 // already isn't saved again: its button says so and opens the saved one.
+import { openContextMenu } from './context_menu.js';
 import { clickArgs, escapeAttr, fmtDateTime, registerActions, safeUrl, showTemporaryNotification } from './dom.js';
 import { sharedExclude } from './identifiers.js';
 
@@ -10,7 +11,8 @@ const LOOKS = {
     saving: [`fas fa-spinner fa-spin ${ICON}`, () => 'Saving the page…'],
     saved: [
         `fas fa-check text-emerald-300 ${ICON}`,
-        (page) => `Page already saved${page.saved_at ? ` (${fmtDateTime(page.saved_at)})` : ''}, click to open it`,
+        (page) =>
+            `Page already saved${page.saved_at ? ` (${fmtDateTime(page.saved_at)})` : ''}, click to open it, right-click to save it again`,
     ],
 };
 
@@ -86,7 +88,7 @@ function openSavedPage(page) {
     else location.hash = hash;
 }
 
-export async function savePageProof(url, title = '', resultId = null) {
+export async function savePageProof(url, title = '', resultId = null, again = false) {
     const button = this instanceof Element ? this : null;
     const investigationId = sharedExclude();
     if (!investigationId) {
@@ -95,7 +97,7 @@ export async function savePageProof(url, title = '', resultId = null) {
     }
     const key = pageKey(url);
     if (saving.has(key)) return;
-    if (pagesOf === investigationId && pages.has(key)) return openSavedPage(pages.get(key));
+    if (!again && pagesOf === investigationId && pages.has(key)) return openSavedPage(pages.get(key));
     const parent = resultId || button?.closest('[data-result-id]')?.dataset.resultId || null;
     saving.add(key);
     updateButtons();
@@ -104,7 +106,7 @@ export async function savePageProof(url, title = '', resultId = null) {
         const response = await fetch(`/api/investigations/${encodeURIComponent(investigationId)}/capture`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url, title: String(title || '').slice(0, 200), parent_result_id: parent }),
+            body: JSON.stringify({ url, title: String(title || '').slice(0, 200), parent_result_id: parent, again }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
@@ -128,5 +130,36 @@ const reload = () => pagesOf && document.querySelector('[data-proof]') && loadSa
 document.addEventListener('case:removed', reload);
 document.addEventListener('investigation:changed', () => loadSavedPages());
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reload());
+
+// A page changes: the one saved stays, and another is saved beside it with its own time
+document.addEventListener(
+    'contextmenu',
+    (event) => {
+        const button = event.target.closest?.('[data-proof]');
+        const page = button && pages.get(button.dataset.proof);
+        if (!page || saving.has(button.dataset.proof)) return;
+        event.preventDefault();
+        event.stopPropagation(); // not the menu of the result it is in
+        const [url, title, resultId] = JSON.parse(button.dataset.args);
+        openContextMenu(
+            event,
+            [
+                {
+                    label: 'Open the saved page',
+                    icon: 'fa-arrow-up-right-from-square',
+                    onClick: () => openSavedPage(page),
+                },
+                {
+                    label: 'Save again',
+                    icon: 'fa-camera',
+                    onClick: () => savePageProof.call(button, url, title, resultId, true),
+                },
+            ],
+            '',
+            button
+        );
+    },
+    true
+);
 
 registerActions({ savePageProof });

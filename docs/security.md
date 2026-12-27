@@ -9,4 +9,5 @@ Back to the [README](../README.md).
 - Addresses someone else chose (a looked-up site's redirects, pictures in results, saved pages, unreviewed plugins) are not followed to this computer or its network. DNS recon and the shared NS lookup skip private addresses unless **Visit private network addresses** is on.
 - Under the API, a browser can load files and reports by itself; everything else answers only the app's own requests, so a picture address in looked-up data can't start a lookup.
 - A plugin from someone else that runs code, reads any setting or connects to a local address stays off until you review it, and only what the review shows is run. An enabled Python plugin can do anything the toolkit can.
-- `.env` and the Telegram session are made readable by your account only.
+- `.env`, the Telegram session, the investigations and downloaded media are made readable by your account only.
+- A case's log and hashes show accidents and later changes. They can't prove to somebody else that the whole log wasn't made again on your computer; for that, give them the SHA-256 of an export's `manifest.sha256` when you make it.
