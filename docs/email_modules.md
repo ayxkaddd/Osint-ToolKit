@@ -98,7 +98,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Ruangguru](https://ruangguru.com) | `ruangguru_email` | Sign-in step | Verified, Profile complete | Both email outcomes verified live. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation. |
 | [Silid](https://silid.co) | `silid` | Firebase sign-in | Signs in with |  |
-| [Typing.com (teachers)](https://typing.com) | `typingcom` | Sign-in step | Username, User ID, Joined, Last login | Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request. |
+| [Typing.com](https://typing.com) | `typingcom` | Code (sign-in step) | A teacher's username, user ID, join and last-login dates | Any Typing.com account: teacher/school/district via the sign-in find endpoint, and students via the student sign-in's username step (existence before any password). No login is attempted and nothing is sent |
 
 ### Email (5)
 

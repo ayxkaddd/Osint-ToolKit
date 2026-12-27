@@ -16,7 +16,7 @@ from services import cloudflare_solver, mailbox_service, samsung_solver
 from services.mailbox_service import CheckError, _unexpected
 from utils.browser_client import BrowserClient, BrowserResponse
 
-from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _pause, setting_on
+from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, _pause, setting_on
 
 # SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
 # throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
@@ -360,6 +360,68 @@ async def facebook(email: str, http: BrowserClient) -> Answer:
 async def instagram(email: str, http: BrowserClient) -> Answer:
     from services.instagram_accounts import lookup
     return await lookup(email, http)
+
+
+TYPING_TEACHER = "https://api.typing.com/teachers/auth/find"
+TYPING_STUDENT = "https://www.typing.com/apiv1/student/login-username"
+_TYPING_LOGIN_TYPES = {"username", "google", "microsoft", "clever", "clever_library", "classlink", "rapididentity"}
+
+
+async def typingcom(email: str, http: BrowserClient) -> Answer:
+    """Typing.com accounts of any kind. Teacher/school/district: the sign-in find endpoint.
+    Students: the student sign-in's username step, which names whether an account exists before any
+    password is entered (the only 'no account' answer is account_with_email_not_found; anything else
+    means the username is taken). No login is attempted and nothing is sent."""
+    details: dict[str, Any] = {}
+    teacher_found = teacher_absent = False
+    teachers = await http.request("POST", TYPING_TEACHER, json={"username": email},
+                                  headers={"Origin": "https://teachers.typing.com", "Referer": "https://teachers.typing.com/"})
+    try:
+        td = json.loads(teachers.content)
+    except ValueError:
+        td = None
+    if isinstance(td, dict):
+        data = td.get("data") if isinstance(td.get("data"), dict) else {}
+        users = td.get("users") if isinstance(td.get("users"), list) else []
+        record = None
+        if data.get("teacher_id") and data.get("login_type") in _TYPING_LOGIN_TYPES:
+            record = data
+        elif td.get("message") == "login type selection required" and users and isinstance(users[0], dict) and users[0].get("teacher_id"):
+            record = users[0]
+        if record:
+            teacher_found = True
+            if record.get("username"):
+                details["Username"] = record["username"]
+            if record.get("user_id"):
+                details["User ID"] = record["user_id"]
+            if record.get("created_at"):
+                details["Joined"] = _as_date(record["created_at"])
+            if record.get("last_login"):
+                details["Last login"] = _as_date(record["last_login"])
+        elif td.get("message") == "validations.username_does_not_exists":
+            teacher_absent = True
+
+    student_found = student_absent = False
+    sd = None
+    status = None
+    try:
+        student = await http.request("POST", TYPING_STUDENT, json={"district_id": None, "username": email},
+                                     headers={"Origin": "https://www.typing.com", "Referer": "https://www.typing.com/student/login"})
+        sd = json.loads(student.content)
+        status = student.status_code
+    except (ValueError, RequestException):
+        sd = None
+    if isinstance(sd, dict):
+        if sd.get("username") == "shared.login.account_with_email_not_found":
+            student_absent = True
+        elif status in (200, 422):     # any other answer means the username step accepted it
+            student_found = True
+
+    if teacher_found or student_found:
+        return Answer(REGISTERED, details=details)
+    if teacher_absent and student_absent:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Typing.com didn't give a clear answer")
 
 
 async def apple(email: str, http: BrowserClient) -> Answer:

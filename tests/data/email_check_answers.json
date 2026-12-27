@@ -24090,39 +24090,6 @@
    }
   ]
  },
- "typingcom": {
-  "registered": [
-   200,
-   {
-    "data": {
-     "teacher_id": 57654411,
-     "login_type": "username"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "message": "validations.username_does_not_exists",
-    "errors": {
-     "username": [
-      "validations.username_does_not_exists"
-     ]
-    }
-   }
-  ],
-  "multiple_accounts": [
-   422,
-   {
-    "message": "login type selection required",
-    "users": [
-     {
-      "teacher_id": 50671220
-     }
-    ]
-   }
-  ]
- },
  "swingu": {
   "registered": [
    422,

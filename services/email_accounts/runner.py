@@ -22,7 +22,7 @@ from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
 from .shops import (apple, caratlane, doordash, eighteen_birdies, facebook, instagram,
-    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, upwork, yahoo)
+    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, typingcom, upwork, yahoo)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -66,6 +66,12 @@ CODE_CHECKS = [
                "recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request "
                "guard blocks every send, and the flow stops at the listing - confirmed silent). The phones "
                "step is slow with no guaranteed success. Never automatically self-tested"),
+    Check("typingcom", "Typing.com", "typing.com", "education", "signin", typingcom,
+          self_test=False,
+          returns="A teacher's username, user ID, join and last-login dates",
+          note="Any Typing.com account: teacher/school/district via the sign-in find endpoint, and "
+               "students via the student sign-in's username step (existence before any password). No "
+               "login is attempted and nothing is sent"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",

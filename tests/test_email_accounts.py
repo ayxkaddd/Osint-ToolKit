@@ -162,7 +162,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -2212,6 +2212,38 @@ def test_instagram_rejects_an_unreasonable_proof_of_work():
         _solve_timelock("1b", "1f", 10_000_000)          # a changed answer can't make us hang
     with pytest.raises(email_accounts.CheckError):
         _solve_timelock("nothex", "1f", 8)
+
+
+def _typing_client(teacher, student):
+    """Fake Typing.com: teacher find on api.typing.com, student username step on www.typing.com."""
+    def answer(method, url, body, form):
+        if "api.typing.com/teachers" in url:
+            return _response(*teacher)
+        return _response(*student)
+    return FakeClient(answer)
+
+
+TYPING_TEACHER_404 = (422, {"message": "validations.username_does_not_exists",
+                            "errors": {"username": ["validations.username_does_not_exists"]}})
+TYPING_STUDENT_404 = (422, {"username": "shared.login.account_with_email_not_found", "username_sub": "x"})
+
+
+def test_typingcom_finds_a_teacher():
+    teacher = (200, {"data": {"teacher_id": 57654411, "login_type": "username", "username": "jo",
+                              "created_at": "1441376426", "last_login": "1441376426"}})
+    answer = _run(_check("typingcom"), "test@gmail.com", _typing_client(teacher, TYPING_STUDENT_404))
+    assert answer.status == REGISTERED and answer.details["Username"] == "jo"
+
+
+def test_typingcom_finds_a_student_by_the_username_step():
+    student = (422, {"password": ["shared.login.password_required"]})   # exists: not the not-found answer
+    answer = _run(_check("typingcom"), "kid@gmail.com", _typing_client(TYPING_TEACHER_404, student))
+    assert answer.status == REGISTERED
+
+
+def test_typingcom_not_registered_when_neither_knows_the_address():
+    answer = _run(_check("typingcom"), "nobody@gmail.com", _typing_client(TYPING_TEACHER_404, TYPING_STUDENT_404))
+    assert answer.status == NOT_REGISTERED
 
 
 def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():

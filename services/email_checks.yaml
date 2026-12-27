@@ -299,37 +299,6 @@ checks:
     known: [test@gmail.com, test@test.com]
     cannot_create: The required first name, last name and password are all omitted. Both outcomes require the server to reject all three missing fields; only email uniqueness differs.
     note: Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live.
-  - id: typingcom
-    name: Typing.com (teachers)
-    site: typing.com
-    category: education
-    method: signin
-    request:
-      method: POST
-      url: https://api.typing.com/teachers/auth/find
-      json: {username: "{email}"}
-      headers: {Origin: "https://teachers.typing.com", Referer: "https://teachers.typing.com/"}
-    registered:
-      - status: 200
-        all:
-          - {json: data.teacher_id, gt: 0}
-          - {json: data.login_type, in: [username, google, microsoft, clever, clever_library, classlink, rapididentity]}
-      - status: 422
-        all:
-          - {json: message, equals: "login type selection required"}
-          - {json: "users[0].teacher_id", gt: 0}
-    not_registered:
-      status: 422
-      all:
-        - {json: message, equals: validations.username_does_not_exists}
-        - {json: errors.username, contains: validations.username_does_not_exists}
-    details:
-      Username: data.username
-      User ID: data.user_id
-      Joined: data.created_at|date
-      Last login: data.last_login|date
-    known: [test@gmail.com, test@test.com]
-    note: Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request.
   - id: wbgames
     name: Warner Bros. Games
     site: warnerbrosgames.com
