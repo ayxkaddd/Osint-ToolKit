@@ -678,6 +678,7 @@ async function expandCard(id, silent = false) {
     loadResultEntities(id);
     loadResultReferences(id);
     loadResultChanges(id);
+    loadResultCustody(id);
     if (!silent) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
@@ -735,6 +736,7 @@ function renderDetail(record) {
                 <h4 class="text-sm font-bold text-gray-300 mb-2"><i class="fas fa-fingerprint mr-2 text-purple-400"></i>Identifiers in this result</h4>
                 <div class="result-entities text-sm text-gray-500" data-entities-for="${escapeAttr(record.result_id)}">Loading…</div>
             </section>
+            <div class="mt-6 pt-3 border-t border-gray-800 text-xs text-gray-500" data-custody-for="${escapeAttr(record.result_id)}"></div>
         </div>
     `;
 }
@@ -921,11 +923,14 @@ async function deleteResult(resultId) {
               snapshots ? '\nSnapshots attached to notes are kept.' : '',
           ].join('')
         : '';
-    const sure = await appConfirm(`Any follow-ups grouped under it are deleted too. This cannot be undone.${warning}`, {
-        title: 'Delete this result?',
-        confirmLabel: 'Delete',
-        danger: true,
-    });
+    const sure = await appConfirm(
+        `It goes to the trash with any follow-ups grouped under it, and can be restored from Investigations for 30 days.${warning}`,
+        {
+            title: 'Delete this result?',
+            confirmLabel: 'Delete',
+            danger: true,
+        }
+    );
     if (!sure) return;
     try {
         const response = await fetch(`/api/investigations/${investigationId}/results/${encodeURIComponent(resultId)}`, {
@@ -933,7 +938,7 @@ async function deleteResult(resultId) {
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         removeResultsFromView([resultId]);
-        showTemporaryNotification('Result deleted', 'success');
+        showTemporaryNotification('Result moved to the trash', 'success');
     } catch (e) {
         showTemporaryNotification(`Failed to delete result: ${e.message}`, 'error');
     }
@@ -989,7 +994,7 @@ async function bulkDelete() {
     const ids = [...selectedResults];
     const warning = await referencesWarning(ids, 'deleting');
     const sure = await appConfirm(
-        `Any follow-ups grouped under them are deleted too. This cannot be undone.${warning ? `\n\n${warning}` : ''}`,
+        `They go to the trash with any follow-ups grouped under them, and can be restored from Investigations for 30 days.${warning ? `\n\n${warning}` : ''}`,
         { title: `Delete ${resultsWord(ids.length)}?`, confirmLabel: 'Delete', danger: true }
     );
     if (!sure) return;
@@ -997,7 +1002,7 @@ async function bulkDelete() {
         const { done } = await bulkRequest({ action: 'delete', result_ids: ids });
         removeResultsFromView(done);
         showTemporaryNotification(
-            `${resultsWord(done.length)} deleted`,
+            `${resultsWord(done.length)} moved to the trash`,
             done.length === ids.length ? 'success' : 'error'
         );
     } catch (e) {

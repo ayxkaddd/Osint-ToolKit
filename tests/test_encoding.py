@@ -76,7 +76,7 @@ def _needs_encoding(call):
     if name == "popen" and owner == "os":
         return "os.popen"
     if name == "open":
-        if owner in ("Image", "tarfile", "zipfile", "webbrowser", "os"):  # binary, or not files
+        if owner in ("Image", "tarfile", "zipfile", "archive", "webbrowser", "os"):  # binary (a zip's members too), or not files
             return None
         if owner in ("gzip", "bz2", "lzma"):
             return "text mode" if _mode_is_text(_arg(call, 1, "mode"), "rb", "t") else None

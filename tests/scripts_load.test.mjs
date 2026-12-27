@@ -98,6 +98,30 @@ test('the case page draws what the server sends', () => {
     assert.ok(lyon[0] < kyiv[0] && lyon[1] > kyiv[1] && lyon[1] < run('MAP_HEIGHT') && kyiv[1] > 0);
 });
 
+test('the case says whether its originals are unchanged', () => {
+    const { context } = page('investigation_results.html');
+    Object.assign(context, helpers, { fmtDateTime: String });
+    const run = (code) => vm.runInContext(code, context);
+    const at = '2026-12-27T00:00:00.000+00:00';
+    assert.ok(drawn(run('custodyCheckHtml(null)')).includes('not checked yet'));
+    context.check = { at, originals: 412, files: 1, lines: 900, problems_count: 0, problems: [] };
+    assert.ok(drawn(run('custodyCheckHtml(check)')).includes('412 originals and 1 added file, all unchanged'));
+    const what = ['changed', 'missing', 'unreadable', 'not_logged', 'no_original'];
+    context.check = { ...context.check, problems_count: 30, problems: [
+        ...what.map((w) => ({ what: w, file: 'originals/<img src=x>.json.gz', result_id: 'x', module: 'whois' })),
+        ...['log_changed', 'log_missing', 'log_unreadable'].map((w) => ({ what: w, line: 3 }))] };
+    const wrong = drawn(run('custodyCheckHtml(check)'));
+    assert.ok(wrong.includes('30 problems found') && wrong.includes('and 22 more') && wrong.includes('Line 3 of the log'));
+    context.lines = [
+        { n: 1, at, action: 'log_started', toolkit: '1.0.0', note: 'Results sealed here' }, { n: 2, at, action: 'collected', module: 'whois', method: 'lookup' },
+        { n: 3, at, action: 'assessed', module: 'whois', before: 'none', after: 'false_positive', note_changed: true },
+        { n: 4, at, action: 'no_answer', module: 'whois', method: 'lookup', query: '<img src=x>', why: 'HTTP 502' },
+        { n: 5, at, action: 'checked', originals_checked: 1, files_checked: 0, problems: 0 }, { n: 6, at, action: 'something_new' }];
+    const log = drawn(run('custodyLinesHtml(lines)'));
+    for (const said of ['not assessed → false positive', 'note changed', 'HTTP 502', '1 original unchanged', 'something new'])
+        assert.ok(log.includes(said), said);
+});
+
 test('the lookup page draws a list and a recipe', () => {
     const { context } = page('lookup.html');
     Object.assign(context, helpers, { VIEWS });

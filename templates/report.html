@@ -105,6 +105,7 @@
         {% if summary %}
         <h2>Summary</h2>
         <p class="summary">{{ summary | join(' ') }}</p>
+        <p class="muted">What each source said is listed below as it was found. That two accounts or records are one person's is an assessment, not something a source stated.</p>
         {% endif %}
 
         {% if key_entities and 'key' in chosen %}
@@ -268,6 +269,37 @@
         </table>
         {% endif %}
 
+        {% if method %}
+        <h2>How this was collected</h2>
+        <p>Every lookup was made with the OSINT Toolkit {{ method.toolkit }}, which asks public sources and the services named here and saves what they answer. Times are {{ method.timezone }} unless they say UTC.</p>
+        <table>
+            <tr><th>Module</th><th>Results</th><th>First</th><th>Last</th></tr>
+            {% for service, m in method.modules.items() %}
+            <tr>
+                <td>{{ module_names.get(service, service | replace('_', ' ')) }}</td>
+                <td>{{ m.lookups }}</td>
+                <td style="white-space:nowrap">{{ (m.first or '')[:16] | replace('T', ' ') }}</td>
+                <td style="white-space:nowrap">{{ (m.last or '')[:16] | replace('T', ' ') }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        <h3>Originals</h3>
+        <p>Each answer is kept as it was saved, with its SHA-256 hash and a log of what happened to it since.
+            {% if method.check %}{% if method.check.problems_count %}<b>The last check, {{ method.check.at[:16] | replace('T', ' ') }} UTC, found {{ method.check.problems_count }} problem{{ '' if method.check.problems_count == 1 else 's' }}: files or log lines that are missing or were changed.</b>{% else %}At the last check, {{ method.check.at[:16] | replace('T', ' ') }} UTC, all {{ method.check.originals }} were unchanged.{% endif %}{% else %}They were not checked yet.{% endif %}
+            {% if method.sealed %}{{ method.sealed }} result{{ ' was' if method.sealed == 1 else 's were' }} collected before originals were kept: for {{ 'it' if method.sealed == 1 else 'them' }} this holds since {{ method.sealed_at[:10] }}.{% endif %}</p>
+        <h3>What is missing</h3>
+        {% if method.partial or method.could_not_tell or method.no_answer or method.deleted %}
+        <ul>
+            {% if method.partial %}<li>{{ method.partial }} result{{ ' is' if method.partial == 1 else 's are' }} partial: the lookup ended before it was done.</li>{% endif %}
+            {% if method.could_not_tell %}<li>{{ method.could_not_tell }} site{{ '' if method.could_not_tell == 1 else 's' }} could not say whether there is an account. That is not the same as no account.</li>{% endif %}
+            {% for n in method.no_answer %}<li>{{ module_names.get(n.module, n.module | replace('_', ' ')) }}: {{ n.count }} lookup{{ '' if n.count == 1 else 's' }} without a result ({{ n.why }}).</li>{% endfor %}
+            {% if method.deleted %}<li>{{ method.deleted }} result{{ ' was' if method.deleted == 1 else 's were' }} deleted from the case.</li>{% endif %}
+        </ul>
+        {% else %}
+        <p>Nothing that the toolkit knows of. Sources that were not asked are not listed.</p>
+        {% endif %}
+        {% endif %}
+
         {% if 'log' in chosen %}
         <h2>Lookup log</h2>
         <table>
@@ -285,7 +317,8 @@
 
         <footer>
             Every result lists the exact query, module and time it was run. Raw data for each result is kept in the
-            investigation; Export downloads all of it as a .zip, with the files that were added.
+            investigation; Export downloads all of it as a .zip, with the originals, the files that were added and
+            a list of their SHA-256 hashes (manifest.sha256).
         </footer>
     </div>
 <script src="{{ static_url('js/report.js') }}"></script>

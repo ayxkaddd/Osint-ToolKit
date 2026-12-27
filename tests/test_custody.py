@@ -1,12 +1,17 @@
 """Originals are kept as they were collected, and the log says what happened to them since."""
 import gzip
+import io
 import json
+import shutil
+import subprocess
+import zipfile
 from uuid import UUID
 
 import pytest
 
 from services.investigation_service import InvestigationService
 from services.investigations.custody import read_log, sha256
+from services.investigations.transfer import CaseImportMismatch
 
 
 @pytest.fixture
@@ -130,7 +135,6 @@ def test_an_original_whose_line_was_lost_gets_one(store, case):
 
 
 def test_cases_from_before_are_sealed_as_they_are(store, case):
-    import shutil
     rid = lookup(store, case)
     store.add_manual_result(case, "A file", files=[("a.txt", b"as it was")])
     store.set_result_triage(case, rid, "confirmed", None)
@@ -312,3 +316,139 @@ def test_the_endpoints(client, investigation):
     [item] = [i for i in client.get("/api/investigations/trash").json()["items"] if i["investigation_id"] == investigation]
     assert client.delete(f"/api/investigations/trash/{item['trash_id']}").status_code == 200
     assert client.delete(f"/api/investigations/trash/{item['trash_id']}").status_code == 404
+
+
+# ---- export, import, report, saved pages ----
+
+def exported(store, inv):
+    path = store.export_archive(inv, store.export_data(inv))
+    data = path.read_bytes()
+    path.unlink()
+    return data
+
+
+def rezipped(data, change):
+    """The export with ``change({name: bytes})`` made to it."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    change(files)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return out.getvalue()
+
+
+@pytest.fixture
+def full(store, case):
+    rid = lookup(store, case)
+    store.save_investigation_result(case, "whois", "more", {}, {"a": 1}, parent_result_id=rid)
+    store.add_manual_result(case, "A file", files=[("a.txt", b"as it was")])
+    return case
+
+
+def test_an_export_can_be_checked_without_the_toolkit(store, full, tmp_path):
+    with zipfile.ZipFile(io.BytesIO(exported(store, full))) as archive:
+        archive.extractall(tmp_path / "out")
+        listed = dict(reversed(line.split("  ", 1)) for line in archive.read("manifest.sha256").decode().splitlines())
+        assert set(listed) == set(archive.namelist()) - {"manifest.sha256"}
+        assert all(sha256(archive.read(name)) == digest for name, digest in listed.items())
+        assert {n.partition("/")[2] for n in listed if n.startswith("originals/")} == set(originals(store, full))
+        assert json.loads(archive.read("manifest.json"))["check"]["problems_count"] == 0
+        last = store.read_case_log(full)[0][-1]
+        assert last["action"] == "exported" and last["hash_list"] == sha256(archive.read("manifest.sha256"))
+    if shutil.which("sha256sum"):
+        subprocess.run(["sha256sum", "-c", "--quiet", "manifest.sha256"], cwd=tmp_path / "out", check=True)
+
+
+def test_an_import_keeps_the_originals_and_their_hashes(store, full):
+    new = store.import_case(io.BytesIO(exported(store, full)))
+    assert originals(store, new) == originals(store, full) and problems(store, new) == []
+    assert actions(store, new) == ["log_started", "imported", "imported", "imported"]
+    assert (store._inv_dir(new) / "log-imported.jsonl").is_file()
+    rid = next(r["result_id"] for r in store.get_investigation_results(new) if r["service_name"] == "whois")
+    assert len(store.result_custody(new, rid)["originals"]) == 2
+    again = store.import_case(io.BytesIO(exported(store, new)))      # and once more
+    assert originals(store, again) == originals(store, full) and problems(store, again) == []
+
+
+def test_a_changed_export_says_what_changed(store, full, client):
+    [name, *_] = sorted(originals(store, full))
+
+    def change(files):
+        files[f"originals/{name}"] = gzip.compress(b"{}")
+        files["files/" + "0" * 32 + ".txt"] = b"new"
+        del files["log.jsonl"]
+    data = rezipped(exported(store, full), change)
+    with pytest.raises(CaseImportMismatch) as raised:
+        store.import_case(io.BytesIO(data))
+    assert sorted(raised.value.problems) == sorted([f"originals/{name} was changed", "log.jsonl is missing", f"files/{'0' * 32}.txt was added"])
+    data = rezipped(exported(store, full), lambda files: files.update({f"originals/{name}": gzip.compress(b"{}")}))
+    refused = client.post("/api/investigations/import", files={"file": ("c.zip", data)})
+    assert refused.status_code == 409 and refused.json()["problems"] == [f"originals/{name} was changed"]
+    assert client.post("/api/investigations/import?force=true", files={"file": ("c.zip", data)}).status_code == 201
+    # imported all the same: its own log still has the hash it should have
+    new = store.import_case(io.BytesIO(data), force=True)
+    assert problems(store, new) == ["changed"] and store.read_case_log(new)[0][1]["changed"] == [f"originals/{name} was changed"]
+    with pytest.raises(CaseImportMismatch):
+        store.import_case(io.BytesIO(rezipped(exported(store, full), lambda files: files.pop("manifest.sha256"))))
+
+
+def test_an_export_from_before_there_were_hashes(store, full):
+    def older(files):
+        for name in [n for n in files if n.startswith(("originals/", "manifest", "log."))]:
+            del files[name]
+    new = store.import_case(io.BytesIO(rezipped(exported(store, full), older)))
+    assert problems(store, new) == [] and actions(store, new) == ["log_started", "imported", "sealed", "sealed"]
+    assert "without hashes" in store.read_case_log(new)[0][1]["note"]
+
+
+def test_the_report_says_how_it_was_collected_and_what_is_missing(client, investigation):
+    from services.investigation_service import investigation_service as live
+    inv = UUID(investigation)
+    gone = lookup(live, inv)
+    lookup(live, inv, "b.test", partial=True)
+    live.save_investigation_result(inv, "email_accounts", "check_email", {"email": "a@b.co"},
+                                   {"email": "a@b.co", "accounts": [], "checks": {"error": [{"id": "x"}, {"id": "y"}]}, "stats": {}})
+    live.log_no_answer(inv, "whois", "lookup", "<b>who</b>", "HTTP 502")
+    url = f"/api/investigations/{investigation}/report?show=method"
+    assert "They were not checked yet" in client.get(url).text
+    live.check_case(inv)
+    live.delete_result(inv, gone)
+    page = client.get(url).text
+    for said in ("How this was collected</h2>", "all 3 were unchanged", "1 result is partial", "2 sites could not say",
+                 "1 lookup without a result (HTTP 502)", "1 result was deleted", "UTC+" if "UTC+" in page else "UTC-"):
+        assert said in page, said
+    assert "How this was collected</h2>" not in client.get(f"/api/investigations/{investigation}/report?show=log").text
+
+
+def test_what_a_saved_page_keeps_of_the_servers_answer():
+    import asyncio
+    from types import SimpleNamespace as Obj
+
+    from services import page_capture
+
+    async def answered(value):
+        return value
+    first = Obj(url="http://a.test/", redirected_from=None, response=lambda: answered(Obj(status=301)))
+    second = Obj(url="https://a.test/", redirected_from=first, response=lambda: answered(None))
+    response = Obj(status=200, request=Obj(redirected_from=second), headers_array=lambda: answered([{"name": "server", "value": "x"}]),
+                   security_details=lambda: answered({"issuer": "CA"}), body=lambda: answered(b"<html>"))
+    assert asyncio.run(page_capture._answer(response)) == {
+        "status": 200, "redirects": [{"url": "http://a.test/", "status": 301}, {"url": "https://a.test/", "status": None}],
+        "headers": [{"name": "server", "value": "x"}], "certificate": {"issuer": "CA"}}
+    assert asyncio.run(page_capture._source(response)) == b"<html>"
+    response.body = lambda: answered(b"")
+    assert asyncio.run(page_capture._source(response)) is None
+
+
+def test_the_version_names_the_commit(tmp_path):
+    from utils import version
+    git = tmp_path / ".git"
+    (git / "refs/heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    assert version._commit(tmp_path) is None and version._commit(tmp_path / "nowhere") is None
+    (git / "packed-refs").write_text("# pack-refs\n1234567890abcdef refs/heads/main\n", encoding="utf-8")
+    assert version._commit(tmp_path) == "1234567890ab"
+    (git / "refs/heads/main").write_text("abcdef1234567890\n", encoding="utf-8")
+    assert version._commit(tmp_path) == "abcdef123456"

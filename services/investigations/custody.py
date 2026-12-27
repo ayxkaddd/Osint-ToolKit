@@ -37,6 +37,8 @@ CHECK_EVERY = timedelta(days=7)
 TAIL = 64 * 1024            # a line is far shorter (QUERY_MAX)
 QUERY_MAX = 300
 PROBLEMS_MAX = 200
+# modules that ask many sites, some of which can't tell
+SITE_CHECKS = {"email_accounts", "phone_accounts", "username", "email_finder"}
 FIRST = ""                  # what the first line has for the hash of the one before
 
 # log file -> (its version, number of its last line, hash of that line)
@@ -247,6 +249,45 @@ class CustodyMixin:
         """A lookup that was made and left no result."""
         self._log(investigation_id, {"action": "no_answer", "module": service_name, "method": method_name,
                                      "query": str(query)[:QUERY_MAX] if query else None, "why": why})
+
+    def log_export(self, investigation_id: UUID) -> None:
+        self._log(investigation_id, {"action": "exported", "note": "Only the .json, without the originals"})
+
+    def case_method(self, investigation_id: UUID, results: list[dict[str, Any]]) -> dict[str, Any]:
+        """How the case was collected and what is missing from it, for the report."""
+        entries, _ = self.read_case_log(investigation_id)
+        modules: dict[str, dict[str, Any]] = {}
+        partial, could_not_tell = 0, 0
+        for summary in results:
+            partial += bool(summary.get("partial"))
+            for part in [summary, *(summary.get("children") or [])]:
+                module = modules.setdefault(part.get("service_name") or "", {"lookups": 0, "first": None, "last": None})
+                at = part.get("timestamp") or summary.get("timestamp") or ""
+                module["lookups"] += 1
+                module["first"], module["last"] = min(module["first"] or at, at), max(module["last"] or at, at)
+            if summary.get("service_name") in SITE_CHECKS:
+                found = (self._stored_result(investigation_id, summary["result_id"]) or {}).get("result")
+                found = found if isinstance(found, dict) else {}
+                errors = (found.get("checks") or {}).get("error") or (found.get("stats") or {}).get("errors") or 0
+                could_not_tell += errors if isinstance(errors, int) else len(errors)
+        without: dict[tuple[str, str], int] = {}
+        gone, sealed, since = set(), 0, None
+        for entry in entries:
+            action = entry.get("action")
+            if action == "no_answer":
+                key = (entry.get("module") or "", entry.get("why") or "")
+                without[key] = without.get(key, 0) + 1
+            elif action == "deleted":
+                gone.add(entry.get("result_id"))
+            elif action == "restored":
+                gone.discard(entry.get("result_id"))
+            elif action == "sealed":
+                sealed, since = sealed + 1, since or entry.get("at")
+        now = datetime.now().astimezone()
+        return {"modules": modules, "timezone": f"{now.tzname()} (UTC{now:%z})", "toolkit": toolkit_version(),
+                "check": self.last_check(investigation_id), "partial": partial, "could_not_tell": could_not_tell,
+                "no_answer": [{"module": module, "why": why, "count": count} for (module, why), count in sorted(without.items())],
+                "deleted": len(gone), "sealed": sealed, "sealed_at": since}
 
     def _files_by_result(self, investigation_id) -> dict[str, dict[str, str]]:
         """{result id: {path: SHA-256}}: what the log has for each result, its follow-ups and retries."""

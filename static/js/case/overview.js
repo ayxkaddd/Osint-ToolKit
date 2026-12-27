@@ -26,6 +26,7 @@ async function loadOverview() {
     try {
         const data = await caseRequest('overview');
         replaceKeepingImages(panel, overviewHtml(data));
+        loadCaseCustody();
     } catch (error) {
         overviewState.loaded = false;
         panel.innerHTML = `<p class="text-red-400 text-sm">The overview could not be loaded: ${escapeHtml(error.message)}</p>`;
@@ -237,7 +238,7 @@ function overviewHtml(data) {
         <div class="space-y-4 min-w-0">${overviewNews(overviewState.watches)}${overviewWho(data)}${overviewFound(data)}</div>
         <div class="space-y-4 min-w-0">${overviewLeads(data.leads)}${overviewWatches(overviewState.watches)}
             ${overviewCard('Last lookups', recent ? `<div class="divide-y divide-gray-800">${recent}</div>` : '', { action: tabLink('timeline', 'All results') })}</div>
-    </div>`;
+    </div><div data-case-custody class="mt-4"></div>`;
 }
 
 document.addEventListener('click', (event) => {

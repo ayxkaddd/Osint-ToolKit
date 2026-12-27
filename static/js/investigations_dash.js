@@ -104,7 +104,7 @@ async function loadDashboardInvestigations() {
     }
 }
 
-// Deleted investigations, restorable for some days (investigation_results/.trash)
+// Deleted investigations, results and notes, restorable for some days
 async function loadDashboardTrash() {
     const section = document.getElementById('dashboardTrash');
     const list = document.getElementById('dashboardTrashList');
@@ -119,17 +119,26 @@ async function loadDashboardTrash() {
     }
     section.classList.toggle('hidden', !data.items.length);
     document.getElementById('dashboardTrashDays').textContent = data.days;
+    const about = (item) =>
+        item.kind === 'case'
+            ? resultsCountText(item.results_count)
+            : `${item.kind === 'note' ? 'note' : moduleInfo(item.module || 'result').name} in ${item.investigation || 'Untitled'}`;
     list.innerHTML = data.items
         .map(
             (item) => `
         <li class="flex items-center justify-between gap-3 py-2 border-t border-gray-800 first:border-t-0">
             <div class="min-w-0">
                 <span class="text-gray-200">${escapeHtml(item.name || 'Untitled')}</span>
-                <span class="text-xs text-gray-500 ml-2">${escapeHtml(resultsCountText(item.results_count))} · deleted ${escapeHtml(timeAgo(item.deleted_at))}</span>
+                <span class="text-xs text-gray-500 ml-2">${escapeHtml(about(item))} · deleted ${escapeHtml(timeAgo(item.deleted_at))}</span>
             </div>
-            <button type="button" data-click="restoreDashboardInvestigation" data-args="${clickArgs(item.trash_id)}" class="btn-ghost text-sm shrink-0">
-                <i class="fas fa-rotate-left mr-1.5"></i>Restore
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-click="restoreDashboardInvestigation" data-args="${clickArgs(item.trash_id)}" class="btn-ghost text-sm">
+                    <i class="fas fa-rotate-left mr-1.5"></i>Restore
+                </button>
+                <button type="button" data-click="purgeFromTrash" data-args="${clickArgs(item.trash_id, item.name || 'Untitled')}" class="btn-ghost text-sm">
+                    <i class="fas fa-trash-can mr-1.5"></i>Delete for good
+                </button>
+            </div>
         </li>`
         )
         .join('');
@@ -146,12 +155,34 @@ async function restoreDashboardInvestigation(trashId) {
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
-        showDashboardNotification(`Restored "${data.investigation.name}"`, 'success');
+        const name = data.restored ? data.restored.name || 'Untitled' : data.investigation.name;
+        showDashboardNotification(
+            `Restored "${name}"${data.restored ? ` in "${data.investigation.name}"` : ''}`,
+            'success'
+        );
         await loadDashboardInvestigations();
         if (window.loadInvestigationsDropdown) window.loadInvestigationsDropdown();
     } catch (error) {
         showDashboardNotification(`Could not restore it: ${error.message}`, 'error');
     }
+}
+
+async function purgeFromTrash(trashId, name) {
+    const sure = await appConfirm('Its data and files are removed from this computer. This cannot be undone.', {
+        title: `Delete "${name}" for good?`,
+        confirmLabel: 'Delete for good',
+        danger: true,
+    });
+    if (!sure) return;
+    try {
+        const response = await fetch(`/api/investigations/trash/${encodeURIComponent(trashId)}`, { method: 'DELETE' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+        showDashboardNotification('Deleted for good', 'success');
+    } catch (error) {
+        showDashboardNotification(`Could not delete it: ${error.message}`, 'error');
+    }
+    loadDashboardTrash();
 }
 
 // Import: a case exported from this toolkit (.zip with its files, or the .json)
@@ -163,12 +194,30 @@ document.getElementById('investigationImportInput')?.addEventListener('change', 
     const file = event.target.files && event.target.files[0];
     event.target.value = '';
     if (!file) return;
+    await importInvestigation(file);
+});
+
+async function importInvestigation(file, force = false) {
     showDashboardNotification(`Importing ${file.name}…`, 'info');
     try {
         const form = new FormData();
         form.append('file', file);
-        const response = await fetch('/api/investigations/import', { method: 'POST', body: form });
+        const response = await fetch(`/api/investigations/import${force ? '?force=true' : ''}`, {
+            method: 'POST',
+            body: form,
+        });
         const data = await response.json().catch(() => ({}));
+        if (response.status === 409 && data.problems) {
+            const shown = data.problems.slice(0, 12).map((p) => `  • ${p}`);
+            if (data.problems.length > shown.length) shown.push(`  and ${data.problems.length - shown.length} more`);
+            const sure = await appConfirm(`${data.detail}:\n${shown.join('\n')}`, {
+                title: 'Import it anyway?',
+                confirmLabel: 'Import anyway',
+                danger: true,
+            });
+            if (sure) await importInvestigation(file, true);
+            return;
+        }
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
         showDashboardNotification(`Imported as "${data.investigation.name}"`, 'success');
         await loadDashboardInvestigations();
@@ -176,7 +225,7 @@ document.getElementById('investigationImportInput')?.addEventListener('change', 
     } catch (error) {
         showDashboardNotification(`Import failed: ${error.message}`, 'error');
     }
-});
+}
 
 function updateDashboardStatistics() {
     const total = dashboardInvestigations.length;
@@ -570,5 +619,6 @@ registerActions({
     submitEditInvestigation,
     deleteDashboardInvestigation,
     restoreDashboardInvestigation,
+    purgeFromTrash,
     pickInvestigationImport,
 });

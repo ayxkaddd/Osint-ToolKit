@@ -348,7 +348,8 @@ def _data_uri(data, media_type: str):
 REPORT_SECTIONS = {
     "summary": "Summary", "key": "Key identifiers", "graph": "Graph", "picture": "Graph as you arranged it (dark picture)",
     "searched": "Identifiers looked up", "findings": "Findings", "manual": "Added manually", "tracking": "Tracking IDs",
-    "identifiers": "Other identifiers", "notes": "Notes", "timeline": "Timeline", "log": "Lookup log",
+    "identifiers": "Other identifiers", "notes": "Notes", "timeline": "Timeline", "method": "How this was collected",
+    "log": "Lookup log",
 }
 
 
@@ -410,6 +411,7 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
         "graph_image": _data_uri(investigation_service.graph_image(investigation_id), "image/webp") if "picture" in chosen else None,
         "graph": report_graph.figures(investigation_service.get_graph(investigation_id, noise=False)) if "graph" in chosen else None,
         "summary": investigation_service.case_words(investigation_id, results, module_names) if "summary" in chosen and results else [],
+        "method": investigation_service.case_method(investigation_id, results) if "method" in chosen and results else None,
         "sections": REPORT_SECTIONS, "chosen": chosen, "include": include,
         "counts": {"results": len(results), "entities": len(entities), "notes": len(notes),
                    "modules": len({r["service_name"] for r in results})},

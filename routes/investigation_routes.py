@@ -13,7 +13,7 @@ from utils.static_assets import make_templates
 from services.entities import browser_regions, extract_entities, phone_suggestions
 from services.investigations.constants import TRASH_DAYS
 from services.investigations.notes import NoteConflict
-from services.investigations.transfer import CaseImportError
+from services.investigations.transfer import CaseImportError, CaseImportMismatch
 from services.investigations.graph import GraphConflict, GraphState
 from services.investigation_service import (
     MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD, find_target,
@@ -160,12 +160,15 @@ def list_all_investigations() -> JSONResponse:
 
 
 @router.post("/import", status_code=201)
-def import_investigation(request: Request, file: UploadFile = File(...)) -> JSONResponse:
-    """A new investigation from an export of this toolkit (.zip, or its .json)."""
+def import_investigation(request: Request, file: UploadFile = File(...), force: bool = False) -> JSONResponse:
+    """A new investigation from an export of this toolkit (.zip, or its .json). One whose files
+    changed since it was made answers 409 with what did; ``force`` imports it all the same."""
     if int(request.headers.get("content-length") or 0) > IMPORT_UPLOAD_MAX:
         raise HTTPException(status_code=413, detail="The file is larger than 4 GB")
     try:
-        investigation_id = investigation_service.import_case(file.file)
+        investigation_id = investigation_service.import_case(file.file, force)
+    except CaseImportMismatch as e:
+        return JSONResponse(status_code=409, content={"detail": str(e), "problems": e.problems[:50]})
     except CaseImportError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return JSONResponse(status_code=201, content={
@@ -467,8 +470,8 @@ def expand_graph_node(investigation_id: UUID, node: str = Query(..., max_length=
 @router.get("/{investigation_id}/export")
 def export_investigation(investigation_id: UUID, format: Literal["json", "zip"] = "json"):
     """Export the investigation: its data and results as JSON, or (``format=zip``) a .zip
-    with that JSON as investigation.json plus the files added manually, note images and
-    the picture."""
+    with that JSON as investigation.json plus the originals and the log, the files added
+    manually, note images and the picture, and the SHA-256 of each (manifest.sha256)."""
     info = _require_investigation(investigation_id)
     export_data = investigation_service.export_data(investigation_id)
     clean_name = "".join(c for c in info.get("name", "investigation") if c.isalnum() or c in (" ", "-", "_")).strip().replace(" ", "_")
@@ -477,6 +480,7 @@ def export_investigation(investigation_id: UUID, format: Literal["json", "zip"] 
         return FileResponse(archive, media_type="application/zip",
                             filename=f"{clean_name or 'investigation'}_{investigation_id}.zip",
                             background=BackgroundTask(archive.unlink, missing_ok=True))
+    investigation_service.log_export(investigation_id)
     filename = f"{clean_name or 'investigation'}_{investigation_id}.json"
     return JSONResponse(
         content=export_data,
