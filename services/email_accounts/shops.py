@@ -422,6 +422,14 @@ async def typingcom(email: str, http: BrowserClient) -> Answer:
             student_absent = True
         elif status in (200, 422):     # any other answer means the username step accepted it
             student_found = True
+            if not details:            # a student (the teacher find had nothing); keep its record
+                if sd.get("username"):
+                    details["Username"] = sd["username"]
+                if sd.get("user_id"):
+                    details["User ID"] = sd["user_id"]
+                if sd.get("login_type"):
+                    details["Signs in with"] = sd["login_type"]
+                details["Account type"] = "student"
 
     if teacher_found or student_found:
         return Answer(REGISTERED, details=details)

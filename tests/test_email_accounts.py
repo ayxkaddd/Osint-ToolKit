@@ -2236,9 +2236,10 @@ def test_typingcom_finds_a_teacher():
 
 
 def test_typingcom_finds_a_student_by_the_username_step():
-    student = (422, {"password": ["shared.login.password_required"]})   # exists: not the not-found answer
+    student = (200, {"user_id": "161401922", "username": "5b50cae95dc33bf6197b2e6bcd6d6deb", "login_type": "google"})
     answer = _run(_check("typingcom"), "kid@gmail.com", _typing_client(TYPING_TEACHER_404, student))
     assert answer.status == REGISTERED
+    assert answer.details["User ID"] == "161401922" and answer.details["Account type"] == "student"
 
 
 def test_typingcom_not_registered_when_neither_knows_the_address():
