@@ -1,4 +1,5 @@
 """Free Samsung policy: bounded attempts, no paid fallback, and safe classifications."""
+import re
 import asyncio
 import json
 from types import SimpleNamespace
@@ -224,7 +225,54 @@ def test_rate_limit_stops_retries_and_cools_down_later_lookups(monkeypatch):
     assert len(calls) == 1
 
 
-def test_saved_proxies_never_fall_back_to_direct_and_failed_proxies_cool_down(monkeypatch):
+def test_a_rate_limit_is_forgotten_when_the_proxies_change(monkeypatch):
+    saved = ["http://one:8080"]
+    monkeypatch.setattr(samsung, "saved_proxies", lambda: list(saved))
+    runtime = samsung.Runtime()
+    runtime.limit()
+    assert runtime.limited()
+    saved[:] = ["http://two:8080"]
+    assert not runtime.limited()
+
+
+@pytest.mark.parametrize("saved, sessions", [
+    ("http://one:8080", False),
+    ("http://user-country-us-session-ab12cd34:secret@one:8080", True),
+])
+def test_one_saved_proxy_gets_every_attempt_and_the_next_lookup_still_runs(monkeypatch, saved, sessions):
+    asked = []
+
+    async def healthy(proxy):
+        return True
+
+    async def attempt(account, proxy, runtime):
+        asked.append(proxy)
+        raise samsung.Retryable("blocked")
+    monkeypatch.setattr(samsung, "saved_proxies", lambda: [saved])
+    monkeypatch.setattr(samsung, "_healthy", healthy)
+    monkeypatch.setattr(samsung, "_attempt", attempt)
+
+    async def scenario():
+        for _ in range(2):
+            with pytest.raises(CheckError, match="after 3 free browser attempt"):
+                await samsung.lookup("test@example.com")
+    asyncio.run(scenario())
+    assert len(asked) == 6
+    if not sessions:
+        assert set(asked) == {saved}
+        return
+    # the saved session first; in the next lookup, just after it failed, a new one first
+    assert asked[0] == saved and asked[3] != saved and asked[4] == saved and len(set(asked)) == 5
+    shape = re.compile(r"http://user-country-us-session-[a-z0-9]{8}:secret@one:8080")
+    assert all(shape.fullmatch(proxy) for proxy in asked)
+
+
+@pytest.mark.parametrize("proxy", ["http://one:8080", "http://user:pass@one:8080", "socks5://session-host:1080"])
+def test_a_proxy_without_a_session_in_its_login_is_left_as_it_is(proxy):
+    assert samsung.new_session(proxy) == proxy
+
+
+def test_saved_proxies_never_fall_back_to_direct_and_failed_proxies_only_go_last(monkeypatch):
     proxies = ["http://one:8080", "http://two:8080"]
     monkeypatch.setattr(samsung, "saved_proxies", lambda: proxies)
     async def unhealthy(proxy):
@@ -235,8 +283,17 @@ def test_saved_proxies_never_fall_back_to_direct_and_failed_proxies_cool_down(mo
         with pytest.raises(samsung.Retryable, match="no direct fallback"):
             await samsung.candidates(runtime)
         assert set(runtime.cooldowns) == set(proxies)
-        with pytest.raises(CheckError, match="cooling down"):
-            await samsung.candidates(runtime)
+        # changed or not, they are asked again
+        async def back(proxy):
+            return proxy == proxies[1]
+        monkeypatch.setattr(samsung, "_healthy", back)
+        assert set(await samsung.candidates(runtime)) == {proxies[1]}
+        # one that failed lately goes after the others
+        async def healthy(proxy):
+            return True
+        monkeypatch.setattr(samsung, "_healthy", healthy)
+        runtime.cooldowns = {proxies[0]: samsung.time.monotonic() + 100}
+        assert (await samsung.candidates(runtime))[:2] == [proxies[1], proxies[0]]
     asyncio.run(scenario())
 
 

@@ -1,7 +1,9 @@
 """Free Samsung lookup using its selected native browser mode and local speech.
 
 Three browser attempts at most, in TOTAL_SECONDS; a configured proxy stays pinned for the whole
-attempt, including audio. CAPTCHA/network failures never establish absence.
+attempt, including audio. A proxy that failed is tried after the others, never refused: with one
+saved proxy, the next attempts go through it again, in a new session when its login names one.
+CAPTCHA/network failures never establish absence.
 Only bootstrap, reset-identifier and one CAPTCHA assessment POST are allowed.
 """
 from __future__ import annotations
@@ -52,6 +54,8 @@ CAPTCHA_HOSTS = {"www.google.com", "google.com", "www.recaptcha.net", "recaptcha
 # Shared with the paid flow: Samsung answers an unknown account with "BadRequest" here, which
 # its own sign-in client treats as "No accounts found with that ID".
 ABSENT = NOT_FOUND
+# A proxy provider's session in the login (user-country-us-session-ab12): another name, another address
+SESSION = re.compile(r"((?:^|[-_.:])sess(?:ion|id)[-_])([A-Za-z0-9]{1,64})", re.I)
 _model = None
 
 
@@ -70,6 +74,17 @@ class Runtime:
     cooldowns: dict[str, float] = field(default_factory=dict)
     last_success: str | None = None
     limited_until: float = 0
+    limited_with: list[str] = field(default_factory=list)
+
+    def limit(self):
+        """Samsung said "too many": no lookups for a while, unless the saved proxies change."""
+        self.limited_until, self.limited_with = time.monotonic() + 120, saved_proxies()
+
+    def limited(self) -> bool:
+        return self.limited_until > time.monotonic() and self.limited_with == saved_proxies()
+
+    def resting(self, proxy) -> bool:
+        return self.cooldowns.get(proxy, 0) > time.monotonic()
 
 
 _runtimes: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
@@ -139,6 +154,30 @@ def proxy_options(value: str) -> dict | None:
     return result
 
 
+def new_session(proxy: str) -> str:
+    """The same proxy under a new session name of the same shape; unchanged when its login has none."""
+    login, at, server = proxy.rpartition("@")
+    scheme, sep, login = login.partition("://")
+
+    def other(match):
+        letters = "0123456789" if match[2].isdigit() else "abcdefghijklmnopqrstuvwxyz0123456789"
+        return match[1] + "".join(random.choices(letters, k=len(match[2])))
+    return scheme + sep + SESSION.sub(other, login, count=1) + at + server
+
+
+def _attempts(good: list[str], runtime: Runtime) -> list[str]:
+    """Which proxy each attempt goes through: every working one, then those again in new sessions."""
+    out = []
+    for proxy in good:
+        # its address just failed: a new one first
+        if runtime.resting(proxy) and (fresh := new_session(proxy)) != proxy:
+            out.append(fresh)
+        out.append(proxy)
+    for n in range(MAX_ATTEMPTS):
+        out.append(new_session(good[n % len(good)]))
+    return out[:MAX_ATTEMPTS]
+
+
 async def _healthy(proxy: str) -> bool:
     try:
         async with httpx.AsyncClient(proxy=proxy, timeout=8, trust_env=False, follow_redirects=False) as client:
@@ -153,17 +192,13 @@ async def candidates(runtime: Runtime) -> list[str | None]:
     saved = saved_proxies()
     if not saved:
         return [None]
-    now = time.monotonic()
     compatible = [p for p in saved if proxy_options(p) is not None]
     if not compatible:
         raise CheckError("Samsung needs an HTTP proxy or an unauthenticated SOCKS5 proxy from the saved list")
-    usable = [p for p in compatible if runtime.cooldowns.get(p, 0) <= now]
-    if not usable:
-        raise CheckError("Samsung's saved proxy sessions are cooling down after failed verification; try again later")
-    random.shuffle(usable)
-    if runtime.last_success in usable:
-        usable.remove(runtime.last_success)
-        usable.insert(0, runtime.last_success)
+    runtime.cooldowns = {p: until for p, until in runtime.cooldowns.items() if until > time.monotonic()}
+    # Those that failed lately go last, the longest ago first; the last one that worked goes first
+    random.shuffle(compatible)
+    usable = sorted(compatible, key=lambda p: (runtime.cooldowns.get(p, 0), p != runtime.last_success))
 
     async def probe(proxy):
         ok = await _healthy(proxy)
@@ -186,7 +221,7 @@ async def candidates(runtime: Runtime) -> list[str | None]:
         await asyncio.gather(*probes, return_exceptions=True)
     if not good:
         raise Retryable("Samsung's saved proxies could not reach Samsung and reCAPTCHA; no direct fallback was used")
-    return sorted(good, key=lambda p: p != runtime.last_success)
+    return _attempts(sorted(good, key=lambda p: (runtime.resting(p), p != runtime.last_success)), runtime)
 
 
 async def _speech_model(runtime: Runtime):
@@ -579,7 +614,7 @@ async def _attempt(account: str, proxy: str | None, runtime: Runtime, *, headed=
                     except _VerificationSent:
                         raise
                     except RateLimited:
-                        runtime.limited_until = time.monotonic() + 120
+                        runtime.limit()
                         result.warning = "Account found, but Samsung is rate limiting its masked phone options"
                     except (asyncio.TimeoutError, CheckError, BrowserError):
                         result.warning = "Account found, but Samsung's masked phone options could not be read"
@@ -589,7 +624,8 @@ async def _attempt(account: str, proxy: str | None, runtime: Runtime, *, headed=
                         task.cancel()
                     await asyncio.gather(*tasks, return_exceptions=True)
                     await context.close()
-    except BrowserError:
+    except BrowserError as error:
+        logger.debug("Samsung's browser stopped: %s", error)
         if flow.reply.done() and not flow.reply.cancelled():
             if isinstance(flow.reply.exception(), CheckError):
                 raise flow.reply.exception() from None
@@ -612,7 +648,7 @@ async def lookup(account: str, http=None, *, headed=False) -> Lookup:
         raise CheckError(problem)
 
     async def run():
-        if runtime.limited_until > time.monotonic():
+        if runtime.limited():
             raise RateLimited("Samsung is rate limiting lookups; try again later")
         options = await candidates(runtime)
         for index, proxy in enumerate(options):
@@ -625,12 +661,13 @@ async def lookup(account: str, http=None, *, headed=False) -> Lookup:
                 logger.info("Samsung free browser check completed after %d attempt(s)", index + 1)
                 return result
             except RateLimited:
-                runtime.limited_until = time.monotonic() + 120
+                runtime.limit()
                 raise
-            except (Retryable, asyncio.TimeoutError):
+            except (Retryable, asyncio.TimeoutError) as error:
                 if proxy:
                     runtime.cooldowns[proxy] = time.monotonic() + 120
-                logger.info("Samsung free browser attempt %d could not complete verification", index + 1)
+                logger.info("Samsung free browser attempt %d of %d could not complete verification: %s",
+                            index + 1, len(options), error if isinstance(error, Retryable) else "it took too long")
         raise CheckError(f"Samsung verification could not be completed after {len(options)} free browser attempt(s); "
                          "registration is unknown; try again later") from None
 
