@@ -3,6 +3,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import logging
 import re
 import time
 import uuid
@@ -19,6 +20,8 @@ from services.proxy_pool import other_addresses
 from utils.browser_client import BrowserClient, BrowserResponse, RequestError
 
 from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, setting_on
+
+logger = logging.getLogger(__name__)
 
 # SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
 # throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
@@ -484,8 +487,8 @@ async def apple(email: str, http: BrowserClient) -> Answer:
             result = await apple_iforgot.lookup(email)
             if result.phones:
                 details["Phone (masked)"] = result.phones
-        except CheckError:
-            pass
+        except CheckError as error:      # the account is still found; why there is no phone is in the log
+            logger.info("Apple's masked phones: %s", error)
     return Answer(REGISTERED, details=details)
 
 

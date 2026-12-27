@@ -76,6 +76,12 @@
           "label": "Also look up the data breaches the address is in",
           "help": "With each search, the breaches the address appears in, from XposedOrNot and LeakCheck's free public lookups: each breach's site and date, what it exposed, how its passwords were kept. Free, no key; only the address is sent to them."
         },
+        "APPLE_PHONES": {
+          "type": "checkbox",
+          "default": "false",
+          "label": "Read the masked phone numbers of Apple accounts (slower)",
+          "help": "Shared by Email accounts and Phone accounts. Whether an Apple account exists is always checked, in a second. Turn this on to also read its masked phone numbers from Apple's account recovery page: a hidden Chrome window passes Apple's checks and stops at the list, nothing is sent. Takes 25 seconds to 3 minutes for each Apple account found, and often gives no number: Apple lets an address in once or twice, then refuses it for a while. With residential or mobile proxies saved under Proxies, up to six addresses are tried. Needs Chrome, a graphics card and the packages in requirements.txt."
+        },
         "ZENOTI_ALL_STORES": {
           "type": "checkbox",
           "default": "false",

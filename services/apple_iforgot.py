@@ -11,8 +11,9 @@ Why a browser: iforgot is behind Apple's "shield" (``/iforgot/shld/v2/verify.js`
 canvas/WebGL fingerprint) that rejects plain HTTP and headless browsers, so a real
 Chrome is driven with patchright under a display. The CAPTCHA (4-5 distorted
 characters) is read locally with rapidocr-onnxruntime and retried on rejection;
-Apple's audio CAPTCHA resists vosk/whisper, so the image is used. Datacenter IPs
-get 503, so a residential/mobile proxy from the pool is required.
+Apple's audio CAPTCHA resists vosk/whisper, so the image is used. Apple answers 503 to
+datacenter addresses, and to any address after a visit or two for a while: the lookup then
+goes on through the saved proxies, each in a new session.
 
 A request guard allows only the shield assets, the CAPTCHA image, the single
 account-validation POST and the masked-phone GET; every other request is blocked,
@@ -37,7 +38,7 @@ from urllib.parse import urlsplit
 import weakref
 
 from services.mailbox_service import CheckError
-from services.proxy_pool import pool
+from services.proxy_pool import other_addresses, pool
 from utils.config import get_setting
 
 logger = logging.getLogger(__name__)
@@ -45,9 +46,15 @@ logger = logging.getLogger(__name__)
 ORIGIN = "https://iforgot.apple.com"
 VERIFY = "/password/verify/appleid"
 PHONE = "/password/verify/phone"
-MAX_BROWSER_ATTEMPTS = 3
+# Apple counts visits: an address gets one or two, then 503 for a while. So each attempt has a new one, and
+# none is asked beforehand whether it gets in (that is a visit too). A refusal costs about 3 s.
+MAX_BROWSER_ATTEMPTS = 6
+TOTAL_SECONDS = 150         # no new attempt after this
 MAX_CAPTCHA_TRIES = 14
-ATTEMPT_SECONDS = 150
+ATTEMPT_SECONDS = 60
+READ_SIDE = 128             # px: the reader's own 736 makes a small CAPTCHA huge first, 1 s a look instead of 0.05
+SETTLE = 8                  # s from the form to the first answer, and between answers: sooner ones mostly get a 503
+BETWEEN = 3                 # s before asking for another CAPTCHA
 _ocr = None
 _ocr_lock: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
 # the one state-changing call we allow (account validation); everything else that
@@ -93,6 +100,11 @@ async def federate_exists(email: str, http) -> bool:
     raise CheckError("Apple's sign-in lookup gave an unexpected answer")
 
 
+# why an attempt ended without an answer
+ENDED = {"busy": "Apple is turning this address down for now (503)", "shield": "Apple's shield refused the browser",
+         "noform": "the form did not load", "nocaptcha": "no CAPTCHA was read right", "browser": "the browser stopped"}
+
+
 @dataclass
 class AppleResult:
     registered: bool
@@ -128,11 +140,15 @@ async def _ocr_engine():
         if _ocr is None:
             from rapidocr_onnxruntime import RapidOCR
             _ocr = await asyncio.to_thread(RapidOCR)
+            for step in getattr(getattr(_ocr, "text_detector", None), "preprocess_op", None) or []:
+                if hasattr(step, "limit_side_len"):
+                    step.limit_side_len = READ_SIDE
     return _ocr
 
 
 def _read_captcha(datauri: str, engine) -> str:
-    """The CAPTCHA characters from the image's data URI (its base64 carries whitespace)."""
+    """The CAPTCHA characters from the image's data URI (its base64 carries whitespace): what most
+    looks at it, enlarged and cleaned in different ways, agree on."""
     import numpy as np
     from PIL import Image, ImageFilter
     try:
@@ -142,13 +158,15 @@ def _read_captcha(datauri: str, engine) -> str:
         return ""
     best: dict[str, float] = {}
     for variant in (img, img.resize((img.width * 4, img.height * 4)).filter(ImageFilter.SHARPEN),
-                    img.resize((img.width * 3, img.height * 3))):
+                    img.resize((img.width * 3, img.height * 3)), img.filter(ImageFilter.MedianFilter(3))):
         result, _ = engine(np.array(variant.convert("RGB")))
         if not result:
             continue
-        text = re.sub(r"[^A-Za-z0-9]", "", "".join(row[1] for row in result)).upper()
+        # found in pieces, in any order: left to right
+        pieces = sorted(result, key=lambda row: min(point[0] for point in row[0]))
+        text = re.sub(r"[^A-Za-z0-9]", "", "".join(row[1] for row in pieces)).upper()
         if 4 <= len(text) <= 6:
-            best[text] = max(best.get(text, 0.0), sum(float(row[2]) for row in result) / len(result))
+            best[text] = best.get(text, 0.0) + sum(float(row[2]) for row in result) / len(result)
     return max(best, key=lambda k: best[k]) if best else ""
 
 
@@ -189,8 +207,8 @@ async def _ensure_appleid(page, appleid: str):
             await field.click()
             await field.press("ControlOrMeta+a")
             await field.press("Delete")
-            await field.press_sequentially(appleid, delay=45)
-            await page.wait_for_timeout(600)
+            await field.press_sequentially(appleid, delay=25)
+            await page.wait_for_timeout(200)
         if (await field.input_value()) == appleid:
             return field
     return None
@@ -250,24 +268,28 @@ async def _attempt(appleid: str, proxy: str | None) -> AppleResult | str:
                 context.on("response", lambda r: asyncio.create_task(on_response(r)))
 
                 page = context.pages[0] if context.pages else await context.new_page()
-                await page.goto(ORIGIN + VERIFY, wait_until="domcontentloaded", timeout=40000)
+                first = await page.goto(ORIGIN + VERIFY, wait_until="domcontentloaded", timeout=40000)
+                if first and first.status == 503:
+                    return "busy"
                 # the shield navigates/reloads before the form is real; wait for it to settle,
                 # then make sure the Apple ID is actually in the box
-                for _ in range(30):
-                    await page.wait_for_timeout(1000)
-                    if await _nonsearch_inputs(page):
-                        break
+                for _ in range(120):
+                    await page.wait_for_timeout(250)
                     body = ""
-                    with contextlib.suppress(Exception):
+                    with contextlib.suppress(Exception):     # the shield's reload is under way
+                        if await _nonsearch_inputs(page):
+                            break
                         body = (await page.inner_text("body")).lower()
                     if "can't be displayed" in body or "not authorized" in body:
-                        await context.close()
                         return "shield"
+                    if "503 service" in body:
+                        return "busy"
                 if not await _ensure_appleid(page, appleid):
-                    await context.close()
                     return "noform"
 
                 prev_src = None
+                missing = 0
+                not_before = time.monotonic() + SETTLE
                 for _ in range(MAX_CAPTCHA_TRIES):
                     if time.monotonic() > deadline:
                         break
@@ -277,19 +299,24 @@ async def _attempt(appleid: str, proxy: str | None) -> AppleResult | str:
                     # only the fully-loaded challenge image (alt="Image challenge", 160x70), and
                     # only once it differs from the last one we tried (a New Code reload)
                     src = None
-                    for _ in range(12):
+                    for look in range(50):
                         src = await page.evaluate(
                             "()=>{for(const e of document.querySelectorAll('img')){"
                             "if(e.alt==='Image challenge'&&e.complete&&e.naturalWidth===160&&e.naturalHeight===70)return e.src;}return null;}")
                         if src and src != prev_src:
                             break
-                        await page.wait_for_timeout(500)
-                    if len(fields) < 2 or not src:
-                        await page.wait_for_timeout(800)
+                        if src and look == 25:       # the page didn't bring another by itself
+                            await _new_code(page)
+                        await page.wait_for_timeout(150)
+                    if len(fields) < 2 or not src or src == prev_src:
+                        missing += 1
+                        if missing >= 2:         # Apple stopped giving this address CAPTCHAs
+                            return "busy"
                         continue
                     prev_src = src
                     code = await asyncio.to_thread(_read_captcha, src, engine)
                     if not code:
+                        await asyncio.sleep(BETWEEN)
                         await _new_code(page)
                         continue
                     captcha = fields[1]
@@ -297,28 +324,34 @@ async def _attempt(appleid: str, proxy: str | None) -> AppleResult | str:
                         await captcha.click()
                         await captcha.press("ControlOrMeta+a")
                         await captcha.press("Delete")
-                        await captcha.press_sequentially(code, delay=45)
-                        await page.wait_for_timeout(400)
+                        await captcha.press_sequentially(code, delay=25)
                     button = page.locator("button:has-text('Continue')").last
                     enabled = False
                     for _ in range(10):
                         if await button.is_enabled():
                             enabled = True
                             break
-                        await page.wait_for_timeout(300)
+                        await page.wait_for_timeout(100)
                     if not enabled:
+                        await _new_code(page)
                         continue
                     captured.pop("verify", None)
                     captured.pop("phone", None)
+                    await asyncio.sleep(max(0.0, not_before - time.monotonic()))
+                    not_before = time.monotonic() + SETTLE
                     await button.click()
-                    await page.wait_for_timeout(6500)
+                    # a refusal comes as the POST's own answer, an accepted one leads on to the phones
+                    for _ in range(80):
+                        await page.wait_for_timeout(100)
+                        if captured.get("verify") or "phone" in captured:
+                            break
                     verify = captured.get("verify", "")
+                    if "503 service" in verify.lower():
+                        return "busy"
                     if "appleidnotsupported" in verify.lower() or "not valid or not supported" in verify.lower():
-                        await context.close()
                         return AppleResult(registered=False)
                     if "captchaanswer.invalid" in verify.lower():
-                        await _new_code(page)
-                        continue
+                        continue       # the page loads the next one itself; asking for more at once gets a 503
                     phone = captured.get("phone")
                     if phone is None:        # give the phone GET a moment to arrive
                         for _ in range(12):
@@ -327,18 +360,14 @@ async def _attempt(appleid: str, proxy: str | None) -> AppleResult | str:
                                 break
                         phone = captured.get("phone")
                     if isinstance(phone, dict):
-                        await context.close()
                         return _result_from_phone(phone)
                     # validated (302) but the phone list did not arrive: still registered
                     if verify == "" and captured.get("verify_status_ok", True) and await _looks_past_captcha(page):
-                        await context.close()
                         return AppleResult(registered=True)
-                await context.close()
                 return "nocaptcha"
-            except Exception:
+            finally:
                 with contextlib.suppress(Exception):
                     await context.close()
-                raise
 
 
 async def _looks_past_captcha(page) -> bool:
@@ -353,7 +382,7 @@ async def _new_code(page):
         nc = page.locator("text=New Code")
         if await nc.count():
             await nc.first.click()
-    await page.wait_for_timeout(1600)
+    await page.wait_for_timeout(150)
 
 
 def _result_from_phone(phone: dict) -> AppleResult:
@@ -367,22 +396,28 @@ def _result_from_phone(phone: dict) -> AppleResult:
 
 
 async def lookup(appleid: str) -> AppleResult:
-    """Validate an Apple ID and read its masked trusted phones, through the proxy pool."""
-    proxies = []
-    if pool.enabled():
-        with contextlib.suppress(Exception):
-            proxies = [p for p in (pool.pick() for _ in range(MAX_BROWSER_ATTEMPTS)) if p]
-    tried = list(dict.fromkeys(proxies)) or [None]
+    """Validate an Apple ID and read its masked trusted phones: from this computer's address
+    first (only when the proxy pool is off), then through the saved proxies."""
+    tried: list[str | None] = [] if pool.enabled() else [None]
+    tried += [p for p in other_addresses(MAX_BROWSER_ATTEMPTS) if _proxy_options(p)]
+    begun = time.monotonic()
     last = None
-    for proxy in tried[:MAX_BROWSER_ATTEMPTS]:
+    for number, proxy in enumerate(tried[:MAX_BROWSER_ATTEMPTS], 1):
+        started = time.monotonic()
+        if started - begun > TOTAL_SECONDS:
+            break
         try:
             result = await _attempt(appleid, proxy)
         except Exception as error:   # noqa: BLE001 - a crashed attempt may still retry
-            last = error
-            continue
+            logger.debug("Apple's browser stopped: %s", error)
+            last, result = error, "browser"
+        took = time.monotonic() - started
         if isinstance(result, AppleResult):
+            logger.info("Apple's recovery page answered at attempt %d, %.0f s", number, took)
             return result
-        last = Retryable(f"Apple's recovery page could not be driven ({result})")
+        logger.info("Apple's recovery page, attempt %d %s: %s, %.0f s", number,
+                    "through a proxy" if proxy else "direct", ENDED.get(result, result), took)
+        last = Retryable(f"Apple's recovery page could not be driven ({ENDED.get(result, result)})")
     if isinstance(last, CheckError):
         raise last
     raise CheckError("Apple's recovery lookup could not be completed (shield or CAPTCHA)")

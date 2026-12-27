@@ -59,7 +59,7 @@ CODE_CHECKS = [
           direct=True, self_test=False, timeout=600.0,
           returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
           needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
-                "rapidocr-onnxruntime packages, and a residential/mobile proxy in the pool (a GPU for headless Chrome)",
+                "rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps",
           note="Existence comes fast and browser-free from the Sign in with Apple identifier step "
                "(idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a "
                "registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's "
