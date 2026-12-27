@@ -175,3 +175,12 @@ def test_other_addresses_are_the_saved_proxies_in_new_sessions(monkeypatch, tmp_
     saved.write_text("# mine\nhttp://user-session-ab12cd34:pw@one:8080\n", encoding="utf-8")
     urls = proxy_pool.other_addresses(3)
     assert len(set(urls)) == 3 and all(u.startswith("http://user-session-") and u.endswith(":pw@one:8080") for u in urls)
+
+
+def test_cli_proxies_flag_is_parsed_out_of_the_args():
+    from services.email_accounts.tools import _pop_proxies
+    assert _pop_proxies(["check", "a@b.com"]) == (["check", "a@b.com"], None)
+    assert _pop_proxies(["check", "a@b.com", "--proxies"]) == (["check", "a@b.com"], "")
+    # a real file path is taken as the source; a bare word stays a site filter
+    assert _pop_proxies(["check", "a@b.com", "--proxies", "assets/proxies.txt"]) == (["check", "a@b.com"], "assets/proxies.txt")
+    assert _pop_proxies(["check", "a@b.com", "--proxies", "gravatar"]) == (["check", "a@b.com", "gravatar"], "")

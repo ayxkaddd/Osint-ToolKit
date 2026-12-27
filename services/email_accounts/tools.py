@@ -1,6 +1,8 @@
 """For developing checks: recording answers for the tests, docs/email_modules.md, the command line."""
 import json
+import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -188,7 +190,38 @@ def docs() -> str:
     return "\n".join(out) + "\n"
 
 
+def _pop_proxies(args: list[str]) -> tuple[list[str], str | None]:
+    """Pull out ``--proxies [file]``. Returns (remaining args, path): None = not given, "" = use the
+    toolkit's own list (assets/proxies.txt), otherwise the file path to load proxies from."""
+    if "--proxies" not in args:
+        return args, None
+    i = args.index("--proxies")
+    nxt = args[i + 1] if i + 1 < len(args) else None
+    # a following token is the file only if it names one (not another flag or a site filter)
+    if nxt and not nxt.startswith("-") and (os.path.exists(nxt) or nxt.endswith(".txt") or "/" in nxt):
+        return args[:i] + args[i + 2:], nxt
+    return args[:i] + args[i + 1:], ""
+
+
+async def _prime_proxies(path: str) -> None:
+    """Turn the proxy pool on for this CLI run and fill it from the operator's list (or ``path``),
+    the same pool the running app uses. No public proxies are fetched - only the given list."""
+    from services import proxy_pool
+    os.environ["PROXY_ENABLED"] = "true"
+    os.environ["PROXY_FETCH_PUBLIC"] = "false"
+    if path:
+        proxy_pool.PROXY_FILE = Path(path)
+    await proxy_pool.pool.refresh(force=True)
+    healthy = proxy_pool.pool.status()["healthy"]
+    where = path or str(proxy_pool.PROXY_FILE)
+    print(f"proxy pool: {healthy} healthy from {where}"
+          + ("" if healthy else " - running direct"), file=sys.stderr)
+
+
 async def _cli(args: list[str]) -> None:
+    args, proxy_path = _pop_proxies(args)
+    if proxy_path is not None:
+        await _prime_proxies(proxy_path)
     if args[:1] == ["check"] and len(args) > 1 and valid_email(args[1]):
         async for event in search(args[1], args[2:] or None):
             if event["event_type"] == "site_result":

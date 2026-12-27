@@ -28,6 +28,8 @@ written again in this format; the ones there that reset a password, send a remin
 login or send a sign-up form that could succeed are not used.
 
 Run from the command line: python -m services.email_accounts check EMAIL [CHECK-ID...]
+                           (add --proxies to route checks through the toolkit's proxy list,
+                            or --proxies FILE to load proxies from FILE)
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
                            python -m services.email_accounts docs (writes docs/email_modules.md)
