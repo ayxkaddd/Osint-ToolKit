@@ -545,7 +545,7 @@ class GraphMixin:
             searched = min((began(lid) for lid in info["searched_in"]), default=None)
             followed = {lookups[lid]["parent"] for lid in info["searched_in"]}     # followed up from there
 
-            def before(when: str, lookup_ids) -> bool:
+            def before(when: str, lookup_ids, searched=searched, followed=followed) -> bool:
                 return searched is None or when < searched or not followed.isdisjoint(lookup_ids)
 
             found: list[tuple[str, int, str, str, Optional[str]]] = []     # (when, rank, id, owner, lookup)
