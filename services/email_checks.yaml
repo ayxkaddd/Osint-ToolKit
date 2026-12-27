@@ -6408,12 +6408,6 @@ checks:
     category: travel
     clerk: clerk.evolve.com
     known: [test@gmail.com]
-  - id: propfirmmatch
-    name: Propfirmmatch
-    site: propfirmmatch.com
-    category: tech
-    clerk: clerk.propfirmmatch.com
-    known: [test@gmail.com]
   - id: campercontact
     name: Campercontact
     site: campercontact.com
@@ -8025,33 +8019,6 @@ checks:
       contains: disposable
       say: Neocities refuses addresses it takes for disposable ones, so it doesn't say
     reason: error
-    known:
-    - test@gmail.com
-  - id: kandideeri
-    name: Kandideeri.ee
-    site: kandideeri.ee
-    category: work
-    method: signup
-    cannot_create: 'validate_username: the form only checks the field'
-    tokens:
-      csrf:
-        url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-        pattern: <meta name="csrf-token" content="([^"]+)"
-    request:
-      method: POST
-      url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-      form:
-        username: '{email}'
-        validate_username: ✓
-      headers:
-        X-CSRF-Token: '{csrf}'
-        X-Requested-With: XMLHttpRequest
-        Referer: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-    registered:
-      body: NOT_UNIQUE_VALUE
-    not_registered:
-      status: 200
-      body: ''
     known:
     - test@gmail.com
   - id: periodtracker
@@ -9905,7 +9872,6 @@ checks:
   - {id: domiu_data_studio, name: Domiu Data Studio, site: domiu.com, category: tech, clerk: clerk.domiu.com, known: [hello@domiu.com]}
   - {id: drivebest, name: DriveBest, site: drivebest.app, category: tech, clerk: clerk.drivebest.app, known: [support@drivebest.app]}
   - {id: dsplay, name: DSPLAY, site: dsplay.tv, category: other, clerk: clerk.dsplay.tv, known: [admin@dsplay.tv]}
-  - {id: dugoutdata, name: DugoutData, site: dugoutdata.co, category: tech, clerk: clerk.dugoutdata.co, known: [admin@dugoutdata.co]}
   - {id: durable, name: Durable, site: durable.com, category: other, clerk: clerk.durable.com, known: [info@durable.com]}
   - {id: dutch, name: Dutch, site: dutch.com, category: other, clerk: clerk.dutch.com, known: [test@dutch.com]}
   - {id: dyogene, name: Dyogene, site: dyogene.ai, category: tech, clerk: clerk.dyogene.ai, known: [info@dyogene.ai]}
@@ -9944,7 +9910,6 @@ checks:
   - {id: ghostcv, name: GhostCV, site: ghostcv.ai, category: tech, clerk: clerk.ghostcv.ai, known: [contact@ghostcv.ai]}
   - {id: giggidy, name: Giggidy, site: giggidy.live, category: other, clerk: clerk.giggidy.live, known: [hello@giggidy.live]}
   - {id: clear_flow, name: Clear Flow, site: goclearflow.io, category: other, clerk: clerk.goclearflow.io, known: [support@goclearflow.io]}
-  - {id: good_grief, name: Good Grief, site: goodgriefrelief.co, category: other, clerk: clerk.goodgriefrelief.co, known: [admin@goodgriefrelief.co]}
   - {id: marz, name: Marz, site: go-marz.com, category: other, clerk: clerk.go-marz.com, known: [hello@go-marz.com]}
   - {id: gooni, name: Gooni, site: gooni.ai, category: tech, clerk: clerk.gooni.ai, known: [hello@gooni.ai]}
   - {id: guided, name: Guided, site: guided.co, category: other, clerk: clerk.guided.co, known: [admin@guided.co]}
@@ -10154,7 +10119,6 @@ checks:
   - {id: shopeasy, name: ShopEasy, site: shopeasy.fi, category: shopping, clerk: clerk.shopeasy.fi, known: [info@shopeasy.fi]}
   - {id: shulsearch, name: ShulSearch, site: shulsearch.com, category: other, clerk: clerk.shulsearch.com, known: [info@shulsearch.com]}
   - {id: shuru_2, name: Shuru, site: shuru.io, category: other, clerk: clerk.shuru.io, known: [hello@shuru.io]}
-  - {id: sigma_crm, name: Sigma CRM, site: sigmafactory.fr, category: work, clerk: clerk.sigmafactory.fr, known: [contact@sigmafactory.fr]}
   - {id: siteseer, name: SiteSeer, site: siteseer.tech, category: other, clerk: clerk.siteseer.tech, known: [test@siteseer.tech]}
   - {id: skedyul, name: Skedyul, site: skedyul.it, category: other, clerk: clerk.skedyul.it, known: [support@skedyul.it]}
   - {id: smartmemory, name: SmartMemory, site: smartmemory.ai, category: tech, clerk: clerk.smartmemory.ai, known: [admin@smartmemory.ai]}

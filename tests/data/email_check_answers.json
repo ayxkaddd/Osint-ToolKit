@@ -4105,16 +4105,6 @@
    }
   ]
  },
- "kandideeri": {
-  "registered": [
-   200,
-   "NOT_UNIQUE_VALUE"
-  ],
-  "not_registered": [
-   200,
-   ""
-  ]
- },
  "kaze": {
   "registered": [
    200,
@@ -6083,31 +6073,6 @@
    200,
    {
     "registered": false
-   }
-  ]
- },
- "propfirmmatch": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor",
-     "supported_first_factors": [
-      {
-       "strategy": "password"
-      }
-     ]
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
    }
   ]
  },
@@ -13592,26 +13557,6 @@
    }
   ]
  },
- "dugoutdata": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
  "durable": {
   "registered": [
    200,
@@ -14353,26 +14298,6 @@
   ]
  },
  "clear_flow": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
- "good_grief": {
   "registered": [
    200,
    {
@@ -18857,26 +18782,6 @@
   ]
  },
  "shuru_2": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
- "sigma_crm": {
   "registered": [
    200,
    {

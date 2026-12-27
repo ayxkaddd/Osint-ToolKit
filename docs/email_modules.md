@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1386 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1381 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -544,7 +544,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (395)
+### Other (394)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -679,7 +679,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Getplanta](https://getplanta.com) | `getplanta` | Firebase sign-in | Signs in with |  |
 | [Getrepeat](https://getrepeat.in) | `getrepeat` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Giggidy](https://giggidy.live) | `giggidy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Good Grief](https://goodgriefrelief.co) | `good_grief` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Goodmoves](https://goodmoves.org) | `goodmoves` | Firebase sign-in | Signs in with |  |
 | [Googlefeud](https://googlefeud.com) | `googlefeud` | Firebase sign-in | Signs in with |  |
 | [Goworkship](https://goworkship.com) | `goworkship` | Firebase sign-in | Signs in with |  |
@@ -1224,7 +1223,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (198)
+### Tech (196)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1277,7 +1276,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [DriveBest](https://drivebest.app) | `drivebest` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Driverdb](https://driverdb.com) | `driverdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dropbox](https://dropbox.com) | `dropbox` | Sign-in step | Account's own address, Recovery address of an account, Passkey; then name, picture and Dropbox ID | With your Dropbox session, the name on the account and its Dropbox ID; needs `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name |
-| [DugoutData](https://dugoutdata.co) | `dugoutdata` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dyogene](https://dyogene.ai) | `dyogene` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [EasyComment](https://easycomment.ai) | `easycomment` | Sign-in step | Registered or not |  |
 | [Edge](https://getperformance.ai) | `edge` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1365,7 +1363,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Postmatic](https://hyperflow.cloud) | `postmatic` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ProHost](https://prohost.ai) | `prohost` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [PromptPerfect (Jina AI)](https://jina.ai) | `promptperfect` | Firebase sign-in | Signs in with |  |
-| [Propfirmmatch](https://propfirmmatch.com) | `propfirmmatch` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [RamAIn Auth](https://ramain.ai) | `ramain_auth` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Remini](https://remini.ai) | `remini` | Firebase sign-in | Signs in with |  |
 | [Rephraseai](https://rephraseai.com) | `rephraseai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1455,7 +1452,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (89)
+### Work (87)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1503,7 +1500,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Jamku](https://jamku.app) | `jamku` | Firebase sign-in | Signs in with |  |
 | [JioMeet](https://jiomeetpro.jio.com) | `jiomeet` | Sign-in step | Registered or not | Current official web client's isOTTUser identifier step. Its success path proceeds to password or SSO; USERNOTFOUND is explicit absence. Positive and negative email responses verified directly without auth, proxy or browser. OTP, signup, login, SSO and recovery calls are separate and are never made. |
 | [Jotform](https://jotform.com) | `jotform_email` | Sign-up form | Registered or not | Only the signup page's email eligibility check; no registration or email-delivery action. |
-| [Kandideeri.ee](https://kandideeri.ee) | `kandideeri` | Sign-up form | Registered or not |  |
 | [Kommodo](https://kommodo.ai) | `kommodo` | Firebase sign-in | Signs in with |  |
 | [Lawdie](https://lawdie.ai) | `lawdie` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Lawli](https://lawli.ai) | `lawli` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1532,7 +1528,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [SendX](https://sendx.io) | `sendx` | Firebase sign-in | Signs in with |  |
 | [Shipd](https://shipd.ai) | `shipd` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SideHustle](https://sidehustlerbaby.com) | `sidehustle` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Sigma CRM](https://sigmafactory.fr) | `sigma_crm` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SocialSight](https://socialsight.ai) | `socialsight` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Station Paye](https://stationpaye.com) | `stationpaye` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Sunday](https://sundayapp.io) | `sundayapp` | Firebase sign-in | Signs in with |  |
