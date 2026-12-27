@@ -524,11 +524,106 @@ async def computrabajo(email: str, http: BrowserClient) -> Answer:
     raise CheckError("Computrabajo didn't answer (all country sign-in pages failed)")
 
 
+# Launchpad (Ubuntu's). The YAML check's getByEmail already says registered and names the account;
+# this reads the public collections a Launchpad profile exposes (all open, no key, nothing sent).
+LP_API = "https://api.launchpad.net/devel"
+
+
+def _emails_in(text: str) -> list[str]:
+    """Addresses in an SSH/GPG comment, found by splitting on spaces (no regex backtracking)."""
+    out = []
+    for word in text.replace(",", " ").split():
+        local, _, domain = word.strip("<>").partition("@")
+        if local and "." in domain and " " not in domain:
+            out.append(word.strip("<>").lower())
+    return out
+
+
+async def _lp_entries(http: BrowserClient, url: str) -> list[dict[str, Any]]:
+    try:
+        answer = await http.request("GET", url, headers={"Accept": "application/json"})
+    except Exception:          # noqa: BLE001 - any fetch failure means "no extra detail"
+        return []
+    if answer.status_code != 200:
+        return []
+    try:
+        data = json.loads(answer.content)
+    except ValueError:
+        return []
+    entries = data.get("entries") if isinstance(data, dict) else None
+    return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+
+async def launchpad_profile(email: str, http: BrowserClient) -> tuple[dict[str, Any], Optional[str]]:
+    person_url = f"{LP_API}/people?ws.op=getByEmail&email=" + quote(email, safe="@")
+    try:
+        got = await http.request("GET", person_url, headers={"Accept": "application/json"})
+        person = json.loads(got.content) if got.status_code == 200 else None
+    except Exception:     # noqa: BLE001 - any fetch/parse failure leaves the base answer
+        person = None
+    if not isinstance(person, dict) or not person.get("name"):
+        return {}, None
+    name = person["name"]
+    base = f"{LP_API}/~{quote(name, safe='')}"
+    ssh, gpg, wiki, irc, langs, teams, repos = await asyncio.gather(
+        _lp_entries(http, f"{base}/sshkeys"),
+        _lp_entries(http, f"{base}/gpg_keys"),
+        _lp_entries(http, f"{base}/wiki_names"),
+        _lp_entries(http, f"{base}/irc_nicknames"),
+        _lp_entries(http, f"{base}/languages"),
+        _lp_entries(http, f"{base}/memberships_details"),
+        _lp_entries(http, f"{LP_API}/+git?ws.op=getRepositories&target=" + quote(f"/~{name}", safe="")),
+    )
+    details: dict[str, Any] = {}
+    if isinstance(person.get("description"), str) and person["description"].strip():
+        details["Bio"] = person["description"].strip()
+    langs_named = [e["english_name"] for e in langs if isinstance(e.get("english_name"), str)]
+    if langs_named:
+        details["Languages"] = langs_named
+    comments = [e["comment"].strip() for e in ssh if isinstance(e.get("comment"), str) and e["comment"].strip()]
+    ssh_lines = []
+    for e in ssh:
+        text = (e.get("keytext") or "").strip()
+        label = e.get("keytype") or "SSH"
+        if isinstance(e.get("comment"), str) and e["comment"].strip():
+            label += " " + e["comment"].strip()
+        if text:
+            label += " \u2026" + text[-16:]
+        ssh_lines.append(label)
+    if ssh_lines:
+        details["SSH keys"] = ssh_lines
+    exposed = sorted({addr for c in comments for addr in _emails_in(c)})
+    if exposed:
+        details["Exposed emails"] = exposed
+    gpg_fp = [e["fingerprint"] for e in gpg if isinstance(e.get("fingerprint"), str)]
+    if gpg_fp:
+        details["GPG fingerprints"] = gpg_fp
+    wikis = [e["url"] for e in wiki if isinstance(e.get("url"), str)]
+    if wikis:
+        details["Wiki pages"] = wikis
+    ircs = [f'{e["nickname"]} on {e.get("network") or "IRC"}'
+            for e in irc if isinstance(e.get("nickname"), str)]
+    if ircs:
+        details["IRC nicknames"] = ircs
+    team_names = []
+    for e in teams:
+        link = e.get("team_link") or ""
+        if "/~" in link:
+            team_names.append(link.rstrip("/").rsplit("/~", 1)[-1])
+    if team_names:
+        details["Teams"] = team_names[:25]
+    repo_names = [e["unique_name"] for e in repos if isinstance(e.get("unique_name"), str)]
+    if repo_names:
+        details["Code repos"] = repo_names[:25]
+    return details, None
+
+
 ENRICHERS: dict[str, Callable[[str, BrowserClient], Awaitable[tuple[dict[str, Any], Optional[str]]]]] = {
     "flickr": flickr_profile,
     "dropbox": dropbox_profile,
     "fiton_profile": fiton_profile,
     "argus": argus_profile,
+    "launchpad": launchpad_profile,
 }
 # what each adds, and what it needs (docs/email_modules.md)
 ENRICH_DOCS = {
@@ -538,4 +633,6 @@ ENRICH_DOCS = {
     "dropbox": ("name, picture and Dropbox ID", "`DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name"),
     "fiton_profile": ("username, picture, city, birthday, gender and FitOn ID", "`FITON_TOKEN` for the profile"),
     "argus": ("name, gender, join date, picture and Azumio ID (via a throwaway session the toolkit makes)", ""),
+    "launchpad": ("bio, languages, SSH keys (with comments), GPG fingerprints, wiki pages, IRC nicknames, "
+                  "teams and Git repositories the profile exposes publicly", ""),
 }

@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1389 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1390 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -97,7 +97,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Ruangguru](https://ruangguru.com) | `ruangguru_email` | Sign-in step | Verified, Profile complete | Both email outcomes verified live. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation. |
 | [Silid](https://silid.co) | `silid` | Firebase sign-in | Signs in with |  |
-| [Typing.com (teachers)](https://typing.com) | `typingcom` | Sign-in step | Registered or not | Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request. |
+| [Typing.com (teachers)](https://typing.com) | `typingcom` | Sign-in step | Username, User ID, Joined, Last login | Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request. |
 
 ### Email (5)
 
@@ -215,7 +215,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Rappi](https://rappi.com) | `rappi` | Sign-in step | Registered or not | Rappi answers a handful of addresses per connection, then says to wait |
 | [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 
-### Gaming (37)
+### Gaming (38)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -256,6 +256,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [TheGamer](https://thegamer.com) | `thegamer` | Sign-up form | Registered or not |  |
 | [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
+| [Warner Bros. Games](https://warnerbrosgames.com) | `wbgames` | Sign-in step | Avatar, Picture, Has password, Soft locked | The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent |
 
 ### Health (183)
 
@@ -1327,7 +1328,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Kings Portal](https://thekings.ai) | `kings_portal` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Kodi forum](https://forum.kodi.tv) | `kodi_forum` | Sign-up form | Registered or not |  |
 | [LastPass](https://lastpass.com) | `lastpass` | Sign-up form | Registered or not |  |
-| [Launchpad](https://launchpad.net) | `launchpad` | Sign-in step | Username, Name, Joined, Karma, Team, Time zone, link to the account | Only an account that shows its address (Launchpad hides them unless the owner chose otherwise) |
+| [Launchpad](https://launchpad.net) | `launchpad` | Sign-in step | Username, Name, Joined, Karma, Team, Time zone, link to the account; then bio, languages, SSH keys (with comments), GPG fingerprints, wiki pages, IRC nicknames, teams and Git repositories the profile exposes publicly | Only an account that shows its address (Launchpad hides them unless the owner chose otherwise); the public profile's keys, teams and repositories are read too |
 | [LexAlign](https://lexalign.ai) | `lexalign` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [LimaCharlie](https://limacharlie.io) | `limacharlie` | Firebase sign-in | Signs in with |  |
 | [Lockedinai](https://lockedinai.com) | `lockedinai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |

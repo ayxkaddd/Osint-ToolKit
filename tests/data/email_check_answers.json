@@ -24659,5 +24659,29 @@
     "registered": false
    }
   ]
+ },
+ "wbgames": {
+  "registered": [
+   200,
+   {
+    "has_password": true,
+    "is_soft_locked": false,
+    "avatar": {
+     "name": "Subzero",
+     "image_url": "https://d3tex00qsove6i.cloudfront.net/network/account-wbgames-com/network-configuration-public/avatars/subzero-6533663264376436336133313830373938383837646562633661616437623333.jpg",
+     "slug": "subzero"
+    }
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "code": 404,
+    "msg": "Account not found",
+    "hydra_error": 0,
+    "relying_party_error": 0,
+    "body": {}
+   }
+  ]
  }
 }

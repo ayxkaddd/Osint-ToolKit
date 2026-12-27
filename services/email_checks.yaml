@@ -323,8 +323,32 @@ checks:
       all:
         - {json: message, equals: validations.username_does_not_exists}
         - {json: errors.username, contains: validations.username_does_not_exists}
+    details:
+      Username: data.username
+      User ID: data.user_id
+      Joined: data.created_at|date
+      Last login: data.last_login|date
     known: [test@gmail.com, test@test.com]
     note: Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request.
+  - id: wbgames
+    name: Warner Bros. Games
+    site: warnerbrosgames.com
+    category: gaming
+    method: signin
+    note: The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent
+    request:
+      method: POST
+      url: https://prod-network-api.wbagora.com/accounts/login_info
+      json: {email: "{email}"}
+      headers: {x-hydra-api-key: "15189024601c48fa94e7dfe62a6a3cb6", Accept: application/json, Origin: "https://account.wbgames.com", Referer: "https://account.wbgames.com/"}
+    registered: {status: 200, json: has_password, exists: true}
+    not_registered: {status: 404, json: msg, equals: "Account not found"}
+    details:
+      Avatar: avatar.name
+      Picture: avatar.image_url
+      Has password: has_password
+      Soft locked: is_soft_locked
+    known: [test@test.com]
   - id: bdjobs_email
     name: Bdjobs (email user ID)
     site: bdjobs.com
@@ -1003,13 +1027,14 @@ checks:
     site: launchpad.net
     category: tech
     method: signin
-    note: Only an account that shows its address (Launchpad hides them unless the owner chose otherwise)
+    note: Only an account that shows its address (Launchpad hides them unless the owner chose otherwise); the public profile's keys, teams and repositories are read too
     request:
       url: https://api.launchpad.net/devel/people
       query: {ws.op: getByEmail, email: "{email}"}
     registered: {status: 200, json: name, exists: true}
     not_registered: {status: 200, body: "null"}
     details: {Username: name, Name: display_name, Joined: date_created|date, Karma: karma, Team: '[is_team=true].is_team', Time zone: time_zone}
+    enrich: launchpad
     profile: "{web_link}"
     known: [security@ubuntu.com]
   - id: orcid
