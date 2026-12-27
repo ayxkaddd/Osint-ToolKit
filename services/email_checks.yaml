@@ -1092,18 +1092,6 @@ checks:
     reason: "errors[0][1]"
     known: [test@gmail.com]
 
-  - id: gitbook
-    name: GitBook
-    site: gitbook.com
-    category: tech
-    method: signin
-    request: {method: GET, url: "https://api.gitbook.com/v1/internal/signin/{email}/methods"}
-    registered: {json: "methods[0]", exists: true}
-    not_registered: {json: methods, empty: true}
-    details: {Signs in with: methods}
-    known: [test@gmail.com]
-
-  # found by watching each site's own login page check a made-up address
   - id: typeform
     name: Typeform
     site: typeform.com
@@ -5786,38 +5774,6 @@ checks:
       contains: available
     known:
     - test@gmail.com
-  - id: babbel
-    name: Babbel
-    site: babbel.com
-    category: learning
-    method: signup
-    request:
-      method: POST
-      url: https://api.babbel.io/gamma/v2/en/users/
-      json:
-        user:
-          email: '{email}'
-          locale: ''
-          learn_language_alpha3: QMS
-          email_validated: false
-          privacy_policy: false
-          terms_and_conditions: false
-          password: ''
-          firstname: nopi
-          captcha: {}
-      headers:
-        Accept: application/json
-        x-device-udid: '{random}'
-    cannot_create: no password, and the privacy policy and terms are not accepted, so the site refuses (422)
-    registered:
-      status: 422
-      contains: already r
-    not_registered:
-      status: 422
-      contains: '"attribute":"password"'
-    known:
-    - test@gmail.com
-
   - id: alison
     name: Alison
     site: alison.com
@@ -5867,12 +5823,6 @@ checks:
     category: gaming
     firebase: {key: AIzaSyBKtYUafFcgqlYmUTz6HTRKuJhJsHHRPsU, page: 'https://dreamborn.ink/'}
     known: [test@hotmail.com]
-  - id: gondola
-    name: Gondola
-    site: gondola.cc
-    category: other
-    firebase: {key: AIzaSyBov3Ig0EbTSM-R4ZDAz7Y9Zttivcedb3g, page: 'https://gondola.cc/'}
-    known: [test@gmail.com]
   - id: coefont
     name: CoeFont
     site: coefont.cloud
@@ -7535,13 +7485,6 @@ checks:
       Signs in with: responses[0].data.validateEmail.existingAccount
     known:
     - test@gmail.com
-  - id: speak
-    name: Speak
-    site: speak.com
-    category: learning
-    firebase: {key: AIzaSyAbB_C9TGxqWryYcmx74MeTTeUXdUB4HU4, page: 'https://www.speak.com/us-en/register/email', headers: {Origin: 'https://www.speak.com'}}
-    known:
-    - test@gmail.com
   - id: aljazeera
     name: Al Jazeera
     site: aljazeera.com
@@ -8677,12 +8620,6 @@ checks:
     category: work
     firebase: {key: AIzaSyB0GqupnUAFsQxGrnCr21tveRypcUSephA, page: 'https://echowave.io/'}
     known: [test@gmail.com]
-  - id: topdeck
-    name: Topdeck
-    site: topdeck.gg
-    category: gaming
-    firebase: {key: AIzaSyBISF4HIfUsepAAqqYHte2NE_L8eaT6iwI, page: 'https://topdeck.gg/'}
-    known: [test@test.com]
   - id: textable
     name: Textable
     site: textable.app

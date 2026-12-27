@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1391 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1386 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -216,7 +216,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Rappi](https://rappi.com) | `rappi` | Sign-in step | Registered or not | Rappi answers a handful of addresses per connection, then says to wait |
 | [Sonic Drive-In](https://sonicdrivein.com) | `sonic` | Sign-in step | Name, Signs in with, Phone sign-in, Email verified (MFA), Phone verified (MFA) |  |
 
-### Gaming (38)
+### Gaming (37)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -255,7 +255,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Smash Karts](https://smashkarts.io) | `smashkarts` | Firebase sign-in | Signs in with |  |
 | [Stabfish2](https://stabfish2.io) | `stabfish2` | Firebase sign-in | Signs in with |  |
 | [TheGamer](https://thegamer.com) | `thegamer` | Sign-up form | Registered or not |  |
-| [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 | [Warner Bros. Games](https://warnerbrosgames.com) | `wbgames` | Sign-in step | Avatar, Picture, Has password, Soft locked | The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent |
 
@@ -447,7 +446,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Winklaserstudio](https://winklaserstudio.zenoti.com) | `zenoti_winklaserstudio` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Zenest](https://zenest.zenoti.com) | `zenoti_zenest` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 
-### Learning (39)
+### Learning (37)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -458,7 +457,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Anywhere Learning](https://anywherelearning.co) | `anywhere_learning` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Aparsclassroom](https://aparsclassroom.com) | `aparsclassroom` | Firebase sign-in | Signs in with |  |
 | [ASL Bloom](https://aslbloom.com) | `aslbloom` | Sign-in step | Registered or not |  |
-| [Babbel](https://babbel.com) | `babbel` | Sign-up form | Registered or not |  |
 | [BetterMen Academy Team HQ](https://bettermen.io) | `bettermen_academy_team_hq` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [BONT Academy](https://bont.academy) | `bont` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Boostcamp](https://boostcamp.app) | `boostcamp` | Firebase sign-in | Signs in with |  |
@@ -485,7 +483,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Quizlet](https://quizlet.com) | `quizlet` | Sign-up form | Signs in with |  |
 | [Selfstudys](https://selfstudys.com) | `selfstudys` | Firebase sign-in | Signs in with |  |
 | [Solvely](https://solvely.ai) | `solvely` | Firebase sign-in | Signs in with |  |
-| [Speak](https://speak.com) | `speak` | Firebase sign-in | Signs in with |  |
 | [TED](https://ted.com) | `ted` | Sign-in step | Password, Google, Facebook, Apple |  |
 | [Tennessee SGO](https://tnsgo.org) | `tnsgo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Treehouse](https://teamtreehouse.com) | `treehouse` | Sign-up form | Registered or not |  |
@@ -547,7 +544,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (396)
+### Other (395)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -682,7 +679,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Getplanta](https://getplanta.com) | `getplanta` | Firebase sign-in | Signs in with |  |
 | [Getrepeat](https://getrepeat.in) | `getrepeat` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Giggidy](https://giggidy.live) | `giggidy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Gondola](https://gondola.cc) | `gondola` | Firebase sign-in | Signs in with |  |
 | [Good Grief](https://goodgriefrelief.co) | `good_grief` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Goodmoves](https://goodmoves.org) | `goodmoves` | Firebase sign-in | Signs in with |  |
 | [Googlefeud](https://googlefeud.com) | `googlefeud` | Firebase sign-in | Signs in with |  |
@@ -1228,7 +1224,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (199)
+### Tech (198)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1301,7 +1297,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Gentube](https://gentube.app) | `gentube` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [GEO Stellar](https://geostellar.ai) | `geo_stellar` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [GhostCV](https://ghostcv.ai) | `ghostcv` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [GitBook](https://gitbook.com) | `gitbook` | Sign-in step | Signs in with |  |
 | [GitHub](https://github.com) | `github` | Code (sign-in step) | Username, picture, profile (name, company, place, bio, website, X, public email, repositories, followers, join date), names on commits, repositories committed to, other accounts | The account its public commits with the address are linked to (verified addresses only) |
 | [GitLab](https://gitlab.com) | `gitlab` | Code (sign-in step) | Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers | With your GitLab token: the account showing the address as its public email, and its profile; needs `GITLAB_TOKEN`; not asked without it |
 | [Google](https://google.com) | `google` | Code (sign-in step) | Registered or not, Gaia ID | Uses your GHunt session, once allowed in Email finder; needs The GHunt session, once allowed in Email finder |

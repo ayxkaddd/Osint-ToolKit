@@ -628,16 +628,6 @@
    }
   ]
  },
- "babbel": {
-  "registered": [
-   422,
-   "already r"
-  ],
-  "not_registered": [
-   422,
-   "\"attribute\":\"password\""
-  ]
- },
  "barricade": {
   "registered": [
    200,
@@ -3325,36 +3315,6 @@
   "not_registered": [
    200,
    "Password is required"
-  ]
- },
- "gitbook": {
-  "registered": [
-   200,
-   {
-    "methods": [
-     "x"
-    ]
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "methods": []
-   }
-  ]
- },
- "gondola": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
   ]
  },
  "goodmoves": {
@@ -7263,20 +7223,6 @@
    }
   ]
  },
- "speak": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "sportstracker": {
   "registered": [
    200,
@@ -8148,20 +8094,6 @@
   ]
  },
  "topaitools": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
- "topdeck": {
   "registered": [
    200,
    {
