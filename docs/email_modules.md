@@ -1168,7 +1168,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Happenstance](https://happenstance.ai) | `happenstance` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [IMVU](https://imvu.com) | `imvu` | Sign-up form | Registered or not | The registration page's email validation. An address IMVU refuses (invalid, banned) is reported as couldn't tell |
 | [Inkitt](https://inkitt.com) | `inkitt` | Firebase sign-in | Signs in with |  |
-| [Instagram](https://instagram.com) | `instagram` | Sign-up form | Registered or not |  |
+| [Instagram](https://instagram.com) | `instagram` | Code (recovery options (send-free)) | Registered or not; the account's masked recovery options and picture when shown | The lookup step of Instagram's web password-recovery flow names whether an address has an account and lists its masked recovery options. Nothing is sent: selecting a delivery option and its reCAPTCHA are a separate step this never performs. Confirmed silent |
 | [Libravatar](https://libravatar.org) | `libravatar` | Code (sign-in step) | Picture | A picture on the open, federated Gravatar alternative, asked without its Gravatar fallback. Picture only: no profile is public. Only the central service, not an address's own domain's avatar server |
 | [Locket](https://locket.camera) | `locket` | Sign-in step | Registered or not |  |
 | [Magic](https://magic.ly) | `magic` | Firebase sign-in | Signs in with |  |

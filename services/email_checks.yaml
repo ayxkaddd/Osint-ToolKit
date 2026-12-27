@@ -8351,30 +8351,6 @@ checks:
     registered: {status: 404, contains: '"payload"'}
     not_registered: {status: 200, body: ""}
     known: [test@gmail.com]
-  - id: instagram
-    name: Instagram
-    site: instagram.com
-    category: social
-    method: signup
-    # the sign-up form's email check, with the CSRF cookie Instagram's homepage sets
-    tokens:
-      csrf: {url: "https://www.instagram.com/", cookie: csrftoken}
-    request:
-      method: POST
-      url: https://www.instagram.com/api/v1/users/check_email/
-      form: {email: "{email}", sign_up_code: ""}
-      headers: {x-csrftoken: "{csrf}", X-IG-App-ID: "936619743392459", X-Requested-With: XMLHttpRequest, Origin: "https://www.instagram.com", Referer: "https://www.instagram.com/"}
-    registered: {json: error_type, equals: email_is_taken}
-    not_registered: {all: [{json: available, equals: true}, {json: valid, equals: true}]}
-    unclear:
-      - json: spam
-        equals: true
-        say: Instagram's anti-spam answered instead of saying whether the address is registered
-      - status: 400
-        json: message
-        equals: This request could not be processed
-        say: Instagram no longer says whether an address is registered (it refuses this question)
-    known: [test@gmail.com]
   - id: pinterest
     name: Pinterest
     site: pinterest.com

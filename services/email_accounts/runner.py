@@ -21,7 +21,8 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
-from .shops import (caratlane, doordash, eighteen_birdies, facebook, lidl_email, runtastic, samsclub,
+from .shops import (caratlane, doordash, eighteen_birdies, facebook, instagram, lidl_email,
+    runtastic, samsclub,
     samsung, siriusxm, snapchat_browser, upwork, yahoo)
 
 CODE_CHECKS = [
@@ -49,6 +50,12 @@ CODE_CHECKS = [
           returns="Name, picture, number of matching accounts",
           note="Anonymous account search only. No recovery link is opened or delivery option selected; "
                "no code is requested. Hidden profiles can limit the details returned"),
+    Check("instagram", "Instagram", "instagram.com", "social", "recovery_options", instagram,
+          steps=True, self_test=False,
+          returns="Registered or not; the account's masked recovery options and picture when shown",
+          note="The lookup step of Instagram's web password-recovery flow names whether an address has an "
+               "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
+               "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",

@@ -162,7 +162,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "doordash", "facebook", "instagram", "snapchat_browser", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "notion"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -2159,11 +2159,59 @@ def test_notion_is_asked_only_with_the_operators_session(monkeypatch):
     assert _run(_check("notion"), "test@gmail.com", FakeClient(lambda *a: _response(401, {}))).status == ERROR
 
 
-def test_instagram_says_it_cant_tell_when_the_question_is_refused():
-    client = FakeClient(lambda *a: _response(400, {"message": "This request could not be processed",
-                                                   "status": "fail"}), cookies={"csrftoken": "t"})
-    answer = _run(_check("instagram"), "test@gmail.com", client)
-    assert answer.status == ERROR and "no longer says" in answer.reason
+_IG_HOME = '<html><script>...,"LSD",[],{"token":"lsd-tok"},99],...,"csrf_token":"csrf-tok",...</script></html>'
+_IG_CHALLENGE = {"data": {"caa_account_recovery_content": {"lox_pow_challenge": {
+    "base": "1b", "modulus": "1f", "iterations": 8, "mac": "mac-xyz", "token": "tok-abc"}}}}
+
+
+def _ig_client(search_body, *, home=_IG_HOME, home_status=200):
+    """A fake of Instagram's homepage → timelock challenge → account-search flow."""
+    def answer(method, url, body, form):
+        if method == "GET":
+            return _response(home_status, home)
+        name = (form or {}).get("fb_api_req_friendly_name")
+        if name == "ScriptedTimelockChallengeQuery":
+            return _response(200, _IG_CHALLENGE)
+        if name == "CAAIGAccountSearchViewQuery":
+            return _response(200, search_body)
+        return _response(400, {})
+    return FakeClient(answer, cookies={"csrftoken": "csrf-tok"})
+
+
+def test_instagram_not_registered_from_the_recovery_lookup():
+    body = {"data": {"caa_ar_ig_account_search": {"search_type": "EMAIL", "contact_points": [], "profiles": [],
+            "error_content": {"description_localized_text": "No account found. Check your username, email or "
+                              "mobile number and try again."}}}}
+    answer = _run(_check("instagram"), "nobody@gmail.com", _ig_client(body))
+    assert answer.status == NOT_REGISTERED
+
+
+def test_instagram_registered_surfaces_masked_recovery_options():
+    body = {"data": {"caa_ar_ig_account_search": {"search_type": "EMAIL", "email_send_deferred": False,
+            "recaptcha_required": True,
+            "contact_points": [{"title": "Get link via email", "type": "EMAIL", "contact_point": "ja***@gmail.com"},
+                               {"title": "Send code to +1 ******89", "type": "SMS", "contact_point": "+1 ******89"}],
+            "profiles": [{"name": "someone", "platform": "INSTAGRAM",
+                          "profile_pic_url": "https://scontent.cdninstagram.com/a.jpg"}]}}}
+    answer = _run(_check("instagram"), "test@gmail.com", _ig_client(body))
+    assert answer.status == REGISTERED
+    assert answer.details["Recovery options"] == ["Get link via email", "Send code to +1 ******89"]
+    assert answer.details["Phone (masked)"] == "+1 ******89"
+    assert answer.details["Picture"] == "https://scontent.cdninstagram.com/a.jpg"
+
+
+def test_instagram_says_it_cant_tell_when_the_page_is_blocked():
+    answer = _run(_check("instagram"), "test@gmail.com", _ig_client({}, home_status=403))
+    assert answer.status == ERROR
+
+
+def test_instagram_rejects_an_unreasonable_proof_of_work():
+    from services.instagram_accounts import _solve_timelock
+    _solve_timelock("1b", "1f", 8)                       # a normal challenge solves
+    with pytest.raises(email_accounts.CheckError):
+        _solve_timelock("1b", "1f", 10_000_000)          # a changed answer can't make us hang
+    with pytest.raises(email_accounts.CheckError):
+        _solve_timelock("nothex", "1f", 8)
 
 
 def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():

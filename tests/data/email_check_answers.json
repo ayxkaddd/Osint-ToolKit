@@ -3970,23 +3970,6 @@
    }
   ]
  },
- "instagram": {
-  "registered": [
-   200,
-   {
-    "error_type": "email_is_taken",
-    "available": false,
-    "valid": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "available": true,
-    "valid": true
-   }
-  ]
- },
  "introdb": {
   "registered": [
    200,

@@ -357,6 +357,11 @@ async def facebook(email: str, http: BrowserClient) -> Answer:
     return await lookup(email, http, phone=False)
 
 
+async def instagram(email: str, http: BrowserClient) -> Answer:
+    from services.instagram_accounts import lookup
+    return await lookup(email, http)
+
+
 async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
     from services.snapchat_accounts import lookup_email
     return await lookup_email(email, http)
