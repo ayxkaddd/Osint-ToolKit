@@ -56,8 +56,42 @@ _ocr_lock: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" 
 _ALLOWED_POST = re.compile(r"^/password/verify/appleid/?$")
 
 
+FEDERATE = "https://idmsa.apple.com/appleauth/auth/federate"
+# appleid.apple.com's public sign-in widget key; federate needs it but nothing account-specific
+WIDGET_KEY = "d39ba9916b7251055b22c7f910e2ea796ee65e98b2ddecea8f5dddd3d1d35385"
+
+
 class Retryable(CheckError):
     """A fresh browser/proxy session may still complete this lookup."""
+
+
+async def federate_exists(email: str, http) -> bool:
+    """Whether an Apple Account exists, from the sign-in identifier step (idmsa federate).
+
+    Browser-free, fast, and silent: it is the first step of Sign in with Apple, before any
+    password or 2FA, so nothing is sent. A real account answers with its auth options
+    (``hasSWP`` / ``primaryAuthOptions``) or a federated-IdP request; an unknown address gets a
+    bare ``{"federated": false}``.
+    """
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/javascript",
+               "X-Apple-Widget-Key": WIDGET_KEY, "X-Requested-With": "XMLHttpRequest",
+               "Origin": "https://idmsa.apple.com", "Referer": "https://idmsa.apple.com/",
+               "X-Apple-I-FD-Client-Info": '{"U":"Mozilla/5.0","L":"en-US","Z":"GMT+00:00","V":"1.1","F":""}'}
+    response = await http.request("POST", FEDERATE, json={"accountName": email, "rememberMe": False},
+                                  headers=headers)
+    if response.status_code != 200:
+        raise CheckError(f"Apple's sign-in lookup answered HTTP {response.status_code}")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        raise CheckError("Apple's sign-in lookup gave a non-JSON answer") from None
+    if not isinstance(data, dict):
+        raise CheckError("Apple's sign-in lookup gave an unexpected answer")
+    if data.get("hasSWP") or data.get("primaryAuthOptions") or data.get("federatedIdpRequest"):
+        return True
+    if "federated" in data:                 # bare {showFederatedIdpConfirmation, federated:false} = no account
+        return False
+    raise CheckError("Apple's sign-in lookup gave an unexpected answer")
 
 
 @dataclass

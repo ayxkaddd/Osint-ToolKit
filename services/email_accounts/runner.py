@@ -57,14 +57,15 @@ CODE_CHECKS = [
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
     Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
           direct=True, self_test=False, timeout=600.0,
-          returns="Registered or not; the account's masked trusted phone numbers",
-          needs="Chrome, the patchright and rapidocr-onnxruntime packages, a display (or Xvfb), and a "
-                "residential/mobile proxy in the pool (Apple blocks datacenter IPs)",
-          note="iforgot.apple.com's account-recovery lookup: validates the Apple ID (passing Apple's shield "
-               "with a real browser and solving the image CAPTCHA locally) and reads the masked trusted phone "
-               "numbers Apple lists to confirm. Nothing is sent - confirming a number or sending a code is a "
-               "separate step a request guard blocks and the flow never takes. Confirmed silent; no guaranteed "
-               "success rate (shield and CAPTCHA). Never automatically self-tested"),
+          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
+          needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
+                "rapidocr-onnxruntime packages, a display (or Xvfb), and a residential/mobile proxy in the pool",
+          note="Existence comes fast and browser-free from the Sign in with Apple identifier step "
+               "(idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a "
+               "registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's "
+               "recovery lookup (a real browser passes Apple's shield and a local CAPTCHA solve; a request "
+               "guard blocks every send, and the flow stops at the listing - confirmed silent). The phones "
+               "step is slow with no guaranteed success. Never automatically self-tested"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",

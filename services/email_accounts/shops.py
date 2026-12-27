@@ -16,7 +16,7 @@ from services import cloudflare_solver, mailbox_service, samsung_solver
 from services.mailbox_service import CheckError, _unexpected
 from utils.browser_client import BrowserClient, BrowserResponse
 
-from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _pause
+from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _pause, setting_on
 
 # SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
 # throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
@@ -363,15 +363,22 @@ async def instagram(email: str, http: BrowserClient) -> Answer:
 
 
 async def apple(email: str, http: BrowserClient) -> Answer:
+    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step),
+    and - only when APPLE_PHONES is on - its masked trusted phones via the slow iForgot flow."""
     from services import apple_iforgot
-    if not apple_iforgot.configured():
-        return Answer(SKIPPED, "Needs Chrome plus the patchright and rapidocr-onnxruntime packages (requirements.txt)")
-    result = await apple_iforgot.lookup(email)
-    if not result.registered:
+    registered = await apple_iforgot.federate_exists(email, http)
+    if not registered:
         return Answer(NOT_REGISTERED)
     details = {}
-    if result.phones:
-        details["Phone (masked)"] = result.phones
+    # masked trusted phones are an opt-in extra: they need a real browser (Apple's shield) and a
+    # local CAPTCHA solve, so they are off by default to keep the check fast.
+    if setting_on("APPLE_PHONES") and apple_iforgot.configured():
+        try:
+            result = await apple_iforgot.lookup(email)
+            if result.phones:
+                details["Phone (masked)"] = result.phones
+        except CheckError:
+            pass
     return Answer(REGISTERED, details=details)
 
 
