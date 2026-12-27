@@ -30,7 +30,6 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -117,37 +116,7 @@ def configured() -> bool:
             and browser_binary() is not None)
 
 
-def _display_problem() -> str | None:
-    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
-        return None
-    if shutil.which("Xvfb") or shutil.which("xvfb-run"):
-        return None
-    return ("Apple's lookup drives a real browser and needs a display; run the app on a desktop "
-            "or install Xvfb (the shield rejects a headless browser)")
 
-
-@contextlib.contextmanager
-def _display():
-    """A virtual X display when the host has none (the shield needs a headful browser)."""
-    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or not shutil.which("Xvfb"):
-        yield
-        return
-    num = f":{98 + int(time.time()) % 20}"
-    proc = subprocess.Popen(["Xvfb", num, "-screen", "0", "1280x1024x24", "-nolisten", "tcp"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    old = os.environ.get("DISPLAY")
-    os.environ["DISPLAY"] = num
-    try:
-        time.sleep(1.2)
-        yield
-    finally:
-        if old is None:
-            os.environ.pop("DISPLAY", None)
-        else:
-            os.environ["DISPLAY"] = old
-        proc.terminate()
-        with contextlib.suppress(Exception):
-            proc.wait(timeout=5)
 
 
 async def _ocr_engine():
@@ -255,9 +224,13 @@ async def _attempt(appleid: str, proxy: str | None) -> AppleResult | str:
     deadline = time.monotonic() + ATTEMPT_SECONDS
     async with async_playwright() as pw:
         with tempfile.TemporaryDirectory(prefix="apple-iforgot-") as profile:
+            # Headless works if Chrome uses the real GPU - Apple's shield checks the WebGL
+            # renderer and rejects SwiftShader (software GL). These flags expose the host GPU,
+            # so no visible window or Xvfb is needed.
             context = await pw.chromium.launch_persistent_context(
-                profile, executable_path=browser_binary(), headless=False, no_viewport=True,
-                locale="en-US", proxy=_proxy_options(proxy) if proxy else None)
+                profile, executable_path=browser_binary(), headless=True, no_viewport=True,
+                locale="en-US", proxy=_proxy_options(proxy) if proxy else None,
+                args=["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"])
             try:
                 await context.route("**/*", _guard_factory())
 
@@ -395,25 +368,21 @@ def _result_from_phone(phone: dict) -> AppleResult:
 
 async def lookup(appleid: str) -> AppleResult:
     """Validate an Apple ID and read its masked trusted phones, through the proxy pool."""
-    problem = _display_problem()
-    if problem:
-        raise CheckError(problem)
     proxies = []
     if pool.enabled():
         with contextlib.suppress(Exception):
             proxies = [p for p in (pool.pick() for _ in range(MAX_BROWSER_ATTEMPTS)) if p]
     tried = list(dict.fromkeys(proxies)) or [None]
     last = None
-    with _display():
-        for proxy in tried[:MAX_BROWSER_ATTEMPTS]:
-            try:
-                result = await _attempt(appleid, proxy)
-            except Exception as error:   # noqa: BLE001 - a crashed attempt may still retry
-                last = error
-                continue
-            if isinstance(result, AppleResult):
-                return result
-            last = Retryable(f"Apple's recovery page could not be driven ({result})")
+    for proxy in tried[:MAX_BROWSER_ATTEMPTS]:
+        try:
+            result = await _attempt(appleid, proxy)
+        except Exception as error:   # noqa: BLE001 - a crashed attempt may still retry
+            last = error
+            continue
+        if isinstance(result, AppleResult):
+            return result
+        last = Retryable(f"Apple's recovery page could not be driven ({result})")
     if isinstance(last, CheckError):
         raise last
     raise CheckError("Apple's recovery lookup could not be completed (shield or CAPTCHA)")
