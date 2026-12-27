@@ -174,13 +174,27 @@ def import_investigation(request: Request, file: UploadFile = File(...)) -> JSON
 
 @router.get("/trash")
 def list_trash() -> JSONResponse:
-    """Deleted investigations that can still be restored."""
-    return JSONResponse(content={"items": investigation_service.list_trash(), "days": TRASH_DAYS})
+    """Deleted investigations, results and notes that can still be restored, newest first."""
+    items = [{"kind": "case", **i} for i in investigation_service.list_trash()] + investigation_service.list_deleted()
+    items.sort(key=lambda i: i["deleted_at"], reverse=True)
+    return JSONResponse(content={"items": items, "days": TRASH_DAYS})
+
+
+@router.delete("/trash/{trash_id}")
+def purge_from_trash(trash_id: str) -> JSONResponse:
+    """Delete it for good."""
+    if not (investigation_service.purge_deleted(trash_id) or investigation_service.purge_case(trash_id)):
+        raise HTTPException(status_code=404, detail="Not in the trash")
+    return JSONResponse(content={"status": "success"})
 
 
 @router.post("/trash/{trash_id}/restore")
 def restore_from_trash(trash_id: str) -> JSONResponse:
     try:
+        restored = investigation_service.restore_deleted(trash_id)
+        if restored:
+            return JSONResponse(content={"restored": restored, "investigation":
+                                         investigation_service.get_investigation_info(restored["investigation_id"])})
         investigation_id = investigation_service.restore_investigation(trash_id)
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
@@ -656,6 +670,45 @@ def add_manual_identifier(investigation_id: UUID, result_id: str, body: ManualId
     if entity is None:
         raise HTTPException(status_code=404, detail="Not something added by hand")
     return JSONResponse(content={"status": "success", "type": entity.type, "value": entity.value}, status_code=201)
+
+
+# ==================== ORIGINALS AND THE LOG (services/investigations/custody.py) ====================
+
+LOG_SHOWN = 500
+
+
+@router.get("/{investigation_id}/custody")
+def get_custody(investigation_id: UUID, log: bool = False) -> JSONResponse:
+    """The last check of the case's originals; with ``log`` also its last lines, newest first."""
+    _require_investigation(investigation_id)
+    found = {"check": investigation_service.last_check(investigation_id)}
+    if log:
+        lines, _ = investigation_service.read_case_log(investigation_id)
+        found.update(total=len(lines), lines=[{k: v for k, v in line.items() if k not in ("files", "gone", "prev", "hash")}
+                                              for line in reversed(lines[-LOG_SHOWN:])])
+    return JSONResponse(content=found)
+
+
+@router.post("/{investigation_id}/custody/check")
+def check_custody(investigation_id: UUID) -> JSONResponse:
+    _require_investigation(investigation_id)
+    return JSONResponse(content={"check": investigation_service.check_case(investigation_id)})
+
+
+@router.get("/{investigation_id}/results/{result_id}/custody")
+def get_result_custody(investigation_id: UUID, result_id: str) -> JSONResponse:
+    """A result's originals, and what happened to it since it was collected."""
+    _require_investigation(investigation_id)
+    return JSONResponse(content=investigation_service.result_custody(investigation_id, result_id))
+
+
+@router.get("/{investigation_id}/originals/{name}")
+def get_original(investigation_id: UUID, name: str):
+    path = investigation_service.get_original_path(investigation_id, name)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Original not found")
+    # the file itself, not unpacked on the way: its SHA-256 is the one in the log
+    return FileResponse(path, media_type="application/octet-stream", filename=name, content_disposition_type="attachment")
 
 
 @router.get("/{investigation_id}/files/{name}")

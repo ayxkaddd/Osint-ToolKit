@@ -7,7 +7,10 @@ Layout (all under ``investigation_results/``)::
     current_investigation.json      the active investigation id
     <investigation_id>/
         index.json                  {result_id: summary} - listing never opens result files
-        results/<result_id>.json.gz full result records (gzip-compressed JSON)
+        results/<result_id>.json.gz full result records (gzip-compressed JSON), the working copy
+        originals/<id>.json.gz      every answer as it was saved, written once (custody.py)
+        log.jsonl, check.json       what happened to them since, and the last check of their hashes
+        .deleted/<id>-<time>/       deleted results and notes, for TRASH_DAYS (trash.py)
         notes/<note_id>.json        analyst notes (markdown; [[result:<id>]] links a result)
         notes/snapshots/<id>.json.gz  copy of a result attached to a note (![[snapshot:<id>]]),
         notes/images/<id>.webp        image added to a note
@@ -37,6 +40,8 @@ from services.investigations.findings import FindingsMixin
 from services.investigations.people import PeopleMixin
 from services.investigations.watches import WatchesMixin
 from services.investigations.transfer import TransferMixin
+from services.investigations.custody import CustodyMixin
+from services.investigations.trash import TrashMixin
 # imported from here by routes and the saving decorator
 from services.investigations.constants import (  # noqa: F401
     INDEX_VERSION, MANUAL_FILE_MAX_UPLOAD, MANUAL_FILES_MAX, MANUAL_SERVICE, MANUAL_TEXT_MAX, NOTE_IMAGE_MAX_UPLOAD,
@@ -48,7 +53,7 @@ from services.investigations.images import process_note_image, process_picture  
 
 class InvestigationService(CaseStore, ResultsMixin, IdentifiersMixin, TimelineMixin, ManualResultsMixin, NotesMixin, MigrationMixin,
                            SearchMixin, GraphMixin, CardsMixin, FindingsMixin, PeopleMixin,
-                           WatchesMixin, TransferMixin):
+                           WatchesMixin, TransferMixin, CustodyMixin, TrashMixin):
     """Everything about investigations; each area is a mixin in services/investigations/."""
 
 

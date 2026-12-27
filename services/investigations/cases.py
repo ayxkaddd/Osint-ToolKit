@@ -1,26 +1,30 @@
 """Investigations themselves: create, list, update, delete, the current one, the .zip export."""
 import json
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
-from .constants import SERVICE_ALIASES, STORED_SUFFIXES, TRASH_DAYS
+from utils.config import owner_only
+from utils.version import toolkit_version
+from .constants import SERVICE_ALIASES, STORED_SUFFIXES
 from .images import process_picture
 from .storage import _STORE_LOCK, _read_json, _valid_id, _write_json_atomic, logger
+from .trash import restorable_until
 
 
 class CaseStore:
     def __init__(self, results_dir: str = "investigation_results"):
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(exist_ok=True)
+        owner_only(self.results_dir, 0o700)
         self.investigations_file = self.results_dir / "investigations.json"
         self.current_file = self.results_dir / "current_investigation.json"
         if not self.investigations_file.exists():
             _write_json_atomic(self.investigations_file, {})
         self._migrate_legacy_layout()
-        self._empty_old_trash()
+        self._empty_old_trash()     # trash.py
 
     def _inv_dir(self, investigation_id) -> Path:
         return self.results_dir / str(UUID(str(investigation_id)))
@@ -149,6 +153,7 @@ class CaseStore:
                 "status": "active"
             }
             self._save_investigations(investigations)
+            self._log(investigation_id, {"action": "log_started", "toolkit": toolkit_version()})
 
         return investigation_id
 
@@ -231,6 +236,7 @@ class CaseStore:
             target = self._trash_dir / f"{UUID(str(investigation_id))}-{now:%Y%m%d%H%M%S%f}"
             target.parent.mkdir(parents=True, exist_ok=True)
             if inv_dir.exists():
+                self._log(investigation_id, {"action": "case_deleted"})
                 shutil.move(str(inv_dir), str(target))
             target.mkdir(exist_ok=True)
             _write_json_atomic(target / "trash.json", {
@@ -256,14 +262,10 @@ class CaseStore:
                 continue
             info = meta["investigation"]
             deleted = meta.get("deleted_at") or ""
-            try:
-                until = (datetime.fromisoformat(deleted) + timedelta(days=TRASH_DAYS)).isoformat()
-            except ValueError:
-                until = None
             items.append({"trash_id": folder.name, "investigation_id": info.get("investigation_id"),
                           "name": info.get("name"), "description": info.get("description") or "",
                           "results_count": info.get("results_count") or 0, "deleted_at": deleted,
-                          "restorable_until": until})
+                          "restorable_until": restorable_until(deleted)})
         return sorted(items, key=lambda i: i["deleted_at"], reverse=True)
 
     def restore_investigation(self, trash_id: str) -> Optional[UUID]:
@@ -285,19 +287,10 @@ class CaseStore:
             shutil.move(str(folder), str(self._inv_dir(inv_id)))
             investigations[str(inv_id)] = {**info, "updated_at": datetime.now().isoformat()}
             self._save_investigations(investigations)
+            self._log(inv_id, {"action": "case_restored"})
+            self._catch_up_custody(inv_id)      # deleted before originals were kept
             self._touch(inv_id)
             return inv_id
-
-    def _empty_old_trash(self) -> None:
-        """Remove what was deleted more than TRASH_DAYS ago."""
-        cutoff = datetime.now() - timedelta(days=TRASH_DAYS)
-        for item in self.list_trash():
-            try:
-                old = datetime.fromisoformat(item["deleted_at"]) < cutoff
-            except ValueError:
-                continue
-            if old:
-                shutil.rmtree(self._trash_dir / item["trash_id"], ignore_errors=True)
 
     def get_investigation_result(self, investigation_id: UUID) -> Optional[dict[str, Any]]:
         """Investigation info + result summaries"""

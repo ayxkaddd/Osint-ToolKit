@@ -28,10 +28,11 @@ def _load() -> dict[str, Optional[str]]:
         return _cache
 
 
-def owner_only(path) -> None:
-    """Keys and sessions: not for other accounts on this computer (no effect on Windows)."""
+def owner_only(path, mode: int = 0o600) -> None:
+    """Keys, sessions and case data (a folder: 0o700): not for other accounts on this
+    computer (no effect on Windows)."""
     try:
-        os.chmod(path, 0o600)
+        os.chmod(path, mode)
     except OSError:
         pass        # not there, or not ours to change
 

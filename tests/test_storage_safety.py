@@ -98,7 +98,7 @@ def test_a_deleted_investigation_can_be_restored(store):
 
 def test_old_trash_is_emptied(store, monkeypatch):
     import json
-    from services.investigations import cases
+    from services.investigations import trash
     inv = _case(store, results=0)
     store.delete_investigation(inv)
     [item] = store.list_trash()
@@ -107,7 +107,7 @@ def test_old_trash_is_emptied(store, monkeypatch):
     data["deleted_at"] = "2000-01-01T00:00:00"
     meta.write_text(json.dumps(data), encoding="utf-8")
     store._empty_old_trash()
-    assert store.list_trash() == [] and cases.TRASH_DAYS == 30
+    assert store.list_trash() == [] and trash.TRASH_DAYS == 30
 
 
 def test_trash_endpoints(client, investigation):

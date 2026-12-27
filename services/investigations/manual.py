@@ -202,7 +202,7 @@ class ManualResultsMixin:
         if entity is None:
             raise ValueError(f"Not a valid {ENTITY_TYPES.get(entity_type, entity_type).lower()}")
         with _STORE_LOCK:
-            record = self.get_result(investigation_id, result_id)
+            record = self._stored_result(investigation_id, result_id)
             if record is None:
                 return None
             parts = [record] if not child_id else [c for c in record.get("children", []) if c.get("child_id") == child_id]
@@ -211,8 +211,12 @@ class ManualResultsMixin:
                 return None
             listed = part["result"].setdefault("entities", None) or {}
             values = listed.setdefault(entity.type, [])
-            if entity.value not in values:
+            new = entity.value not in values
+            if new:
                 values.append(entity.value)
             part["result"]["entities"] = listed
             self._write_result(investigation_id, record)
+            if new:
+                self._log(investigation_id, {"action": "identifier_added", "result_id": result_id, "id": child_id,
+                                             "module": MANUAL_SERVICE, "type": entity.type})
         return entity

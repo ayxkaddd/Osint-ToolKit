@@ -175,7 +175,7 @@ class WatchesMixin:
                             "more": sum(max(0, len(x) - NEWS_ITEMS) for x in (new_cards, new_ids, changed)), "seen": False}
                     watch["news"] = ([news] + watch.get("news", []))[:NEWS_MAX]
                 elif earlier:
-                    self.delete_result(investigation_id, result_id)
+                    self.delete_result(investigation_id, result_id, keep=False, why="a watch's run that found nothing new")
             self._save_watches(investigation_id, watches)
         return news
 
