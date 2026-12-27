@@ -44,6 +44,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    async function errorOf(response) {
+        const answer = await response.json().catch(() => null);
+        return typeof answer?.detail === 'string' ? answer.detail : `HTTP ${response.status}`;
+    }
+
     function handleFile(file) {
         if (!file.type.startsWith('image/')) {
             showTemporaryNotification('Please upload an image file.');
@@ -82,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: formData,
             });
 
-            if (!response.ok) throw new Error('Failed to detect faces');
+            if (!response.ok) throw new Error(await errorOf(response));
 
             const data = await response.json();
             detectedFaces = data.faces;
@@ -160,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: formData,
             });
 
-            if (!response.ok) throw new Error('Failed to search faces');
+            if (!response.ok) throw new Error(await errorOf(response));
 
             const results = await response.json();
             displayResults(results);

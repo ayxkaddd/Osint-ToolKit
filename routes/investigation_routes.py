@@ -1,15 +1,16 @@
 # routes/investigation_routes.py
 from typing import Literal, Optional
 from uuid import UUID
-from fastapi import APIRouter, HTTPException, Query, Form, File, UploadFile, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Form, UploadFile, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.concurrency import run_in_threadpool
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, ValidationError
-from starlette.datastructures import FormData, UploadFile as FormUpload
+from starlette.datastructures import UploadFile as FormUpload
 from utils.investigation_decorator import live_result
 from utils.json_codec import JSONResponse   # orjson when installed: large results and graphs
 from utils.static_assets import make_templates
+from utils.uploads import limited_file, limited_form
 from services.entities import browser_regions, extract_entities, phone_suggestions
 from services.investigations.constants import PICTURE_MAX_UPLOAD, TRASH_DAYS
 from services.investigations.notes import NoteConflict
@@ -30,8 +31,6 @@ GRAPH_STATE_MAX_BYTES = 2 * 1024 * 1024
 
 # One "add manually" request: several files together
 MANUAL_UPLOAD_MAX = 200 * 1024 * 1024
-# Room in an upload for the text fields and the multipart wrapping around the files
-FORM_ROOM = 1024 * 1024
 IMPORT_UPLOAD_MAX = 4 * 1024 * 1024 * 1024
 # Files added by hand that the browser may show; anything else is only downloaded
 INLINE_FILE_TYPES = {
@@ -75,32 +74,12 @@ def _require_investigation(investigation_id: UUID) -> dict:
     return info
 
 
-async def _limited_form(request: Request, limit: int, too_large: str, **limits) -> FormData:
-    """The request's form, refused (413) once more than ``limit`` bytes of it came in.
-    Counted on the stream: Content-Length can be missing, and by the time a route reads
-    an uploaded file, the parser has already written all of it to a temporary file."""
-    refusal = HTTPException(status_code=413, detail=too_large)
-    if int(request.headers.get("content-length") or 0) > limit:
-        raise refusal
-    received = 0
-
-    async def receive():
-        nonlocal received
-        message = await request.receive()
-        received += len(message.get("body", b""))
-        if received > limit:
-            raise refusal
-        return message
-
-    return await Request(request.scope, receive).form(**limits)
-
-
 PICTURE_TOO_LARGE = "Picture is too large (max 10 MB)"
 
 
 async def _picture_form(request: Request) -> tuple[dict[str, str], Optional[bytes]]:
     """A case's form: its text fields, and its ``picture`` when one was chosen."""
-    form = await _limited_form(request, PICTURE_MAX_UPLOAD + FORM_ROOM, PICTURE_TOO_LARGE)
+    form = await limited_form(request, PICTURE_MAX_UPLOAD, PICTURE_TOO_LARGE)
     picture = form.get("picture")
     data = None
     if isinstance(picture, FormUpload) and picture.filename:
@@ -129,7 +108,9 @@ async def create_investigation(request: Request) -> JSONResponse:
             raise HTTPException(status_code=400, detail="Invalid investigation_id format") from None
 
     try:
-        created_id = investigation_service.create_investigation(
+        # in a thread: a large picture takes a while to decode, and other requests go on
+        created_id = await run_in_threadpool(
+            investigation_service.create_investigation,
             name=name.strip(),
             description=fields.get("description", "").strip(),
             picture=picture,
@@ -189,11 +170,12 @@ def list_all_investigations() -> JSONResponse:
 
 
 @router.post("/import", status_code=201)
-def import_investigation(request: Request, file: UploadFile = File(...), force: bool = False) -> JSONResponse:
+def import_investigation(
+    file: UploadFile = Depends(limited_file("file", IMPORT_UPLOAD_MAX, "The file is larger than 4 GB")),
+    force: bool = False,
+) -> JSONResponse:
     """A new investigation from an export of this toolkit (.zip, or its .json). One whose files
     changed since it was made answers 409 with what did; ``force`` imports it all the same."""
-    if int(request.headers.get("content-length") or 0) > IMPORT_UPLOAD_MAX:
-        raise HTTPException(status_code=413, detail="The file is larger than 4 GB")
     try:
         investigation_id = investigation_service.import_case(file.file, force)
     except CaseImportMismatch as e:
@@ -539,7 +521,8 @@ async def update_investigation(investigation_id: UUID, request: Request) -> JSON
         raise HTTPException(status_code=400, detail="Name cannot be empty")
 
     try:
-        success = investigation_service.update_investigation(
+        success = await run_in_threadpool(
+            investigation_service.update_investigation,
             investigation_id=investigation_id,
             name=str(name).strip() if name is not None else None,
             description=data.get("description"),
@@ -621,7 +604,7 @@ async def upload_note_image(investigation_id: UUID, request: Request) -> JSONRes
     """Add an image for notes. The form field is ``image``; its filename is not used."""
     _require_investigation(investigation_id)
     too_large = "Image is too large (max 20 MB)"
-    form = await _limited_form(request, NOTE_IMAGE_MAX_UPLOAD + FORM_ROOM, too_large)
+    form = await limited_form(request, NOTE_IMAGE_MAX_UPLOAD, too_large)
     upload = form.get("image")
     if not isinstance(upload, FormUpload):
         raise HTTPException(status_code=400, detail="No image in the request")
@@ -652,9 +635,9 @@ async def add_manual_result(investigation_id: UUID, request: Request) -> JSONRes
     """Save data found outside the toolkit: text, identifiers, a link, a date and files.
     With ``parent_result_id`` it is grouped under that result."""
     _require_investigation(investigation_id)
-    form = await _limited_form(request, MANUAL_UPLOAD_MAX + FORM_ROOM,
-                               "Too much at once (max 200 MB) - add the files in several steps",
-                               max_files=MANUAL_FILES_MAX, max_fields=20, max_part_size=MANUAL_TEXT_MAX + 64 * 1024)
+    form = await limited_form(request, MANUAL_UPLOAD_MAX,
+                              "Too much at once (max 200 MB) - add the files in several steps",
+                              max_files=MANUAL_FILES_MAX, max_fields=20, max_part_size=MANUAL_TEXT_MAX + 64 * 1024)
     fields = {key: form.get(key) if isinstance(form.get(key), str) else ""
               for key in ("title", "source", "url", "date", "text", "identifiers", "parent_result_id", "type")}
     files = []
