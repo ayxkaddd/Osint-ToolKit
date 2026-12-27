@@ -1,6 +1,6 @@
 # Samsung solver choices
 
-Choose **Settings → Modules → Samsung → Samsung solver**. This choice is shared
+Choose **Settings → Advanced → Samsung → Samsung solver**. This choice is shared
 by Samsung in Email accounts and Phone accounts and applies to new lookups.
 
 | Choice | Cost and setup | Behavior |
