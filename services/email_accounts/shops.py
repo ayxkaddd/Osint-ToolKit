@@ -364,7 +364,6 @@ async def instagram(email: str, http: BrowserClient) -> Answer:
 
 TYPING_TEACHER = "https://api.typing.com/teachers/auth/find"
 TYPING_STUDENT = "https://www.typing.com/apiv1/student/login-username"
-_TYPING_LOGIN_TYPES = {"username", "google", "microsoft", "clever", "clever_library", "classlink", "rapididentity"}
 
 
 async def typingcom(email: str, http: BrowserClient) -> Answer:
@@ -383,17 +382,24 @@ async def typingcom(email: str, http: BrowserClient) -> Answer:
     if isinstance(td, dict):
         data = td.get("data") if isinstance(td.get("data"), dict) else {}
         users = td.get("users") if isinstance(td.get("users"), list) else []
+        # the find returns any account on the address (teacher, school admin, student); take the
+        # first real record, whatever its role
         record = None
-        if data.get("teacher_id") and data.get("login_type") in _TYPING_LOGIN_TYPES:
+        if data.get("teacher_id") or data.get("id"):
             record = data
-        elif td.get("message") == "login type selection required" and users and isinstance(users[0], dict) and users[0].get("teacher_id"):
-            record = users[0]
+        elif users:
+            record = next((u for u in users if isinstance(u, dict) and (u.get("teacher_id") or u.get("id"))), None)
         if record:
             teacher_found = True
             if record.get("username"):
                 details["Username"] = record["username"]
-            if record.get("user_id"):
-                details["User ID"] = record["user_id"]
+            uid = record.get("teacher_id") or record.get("id") or record.get("user_id")
+            if uid:
+                details["User ID"] = uid
+            if record.get("role"):
+                details["Role"] = record["role"]
+            if record.get("login_type"):
+                details["Signs in with"] = record["login_type"]
             if record.get("created_at"):
                 details["Joined"] = _as_date(record["created_at"])
             if record.get("last_login"):
