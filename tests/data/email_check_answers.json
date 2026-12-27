@@ -628,16 +628,6 @@
    }
   ]
  },
- "babbel": {
-  "registered": [
-   422,
-   "already r"
-  ],
-  "not_registered": [
-   422,
-   "\"attribute\":\"password\""
-  ]
- },
  "barricade": {
   "registered": [
    200,
@@ -3327,36 +3317,6 @@
    "Password is required"
   ]
  },
- "gitbook": {
-  "registered": [
-   200,
-   {
-    "methods": [
-     "x"
-    ]
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "methods": []
-   }
-  ]
- },
- "gondola": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "goodmoves": {
   "registered": [
    200,
@@ -4143,16 +4103,6 @@
    {
     "registered": false
    }
-  ]
- },
- "kandideeri": {
-  "registered": [
-   200,
-   "NOT_UNIQUE_VALUE"
-  ],
-  "not_registered": [
-   200,
-   ""
   ]
  },
  "kaze": {
@@ -6126,31 +6076,6 @@
    }
   ]
  },
- "propfirmmatch": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor",
-     "supported_first_factors": [
-      {
-       "strategy": "password"
-      }
-     ]
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
  "prosto": {
   "registered": [
    200,
@@ -7263,20 +7188,6 @@
    }
   ]
  },
- "speak": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "sportstracker": {
   "registered": [
    200,
@@ -8148,20 +8059,6 @@
   ]
  },
  "topaitools": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
- "topdeck": {
   "registered": [
    200,
    {
@@ -13660,26 +13557,6 @@
    }
   ]
  },
- "dugoutdata": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
  "durable": {
   "registered": [
    200,
@@ -14421,26 +14298,6 @@
   ]
  },
  "clear_flow": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
- "good_grief": {
   "registered": [
    200,
    {
@@ -18925,26 +18782,6 @@
   ]
  },
  "shuru_2": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
- "sigma_crm": {
   "registered": [
    200,
    {
@@ -24090,39 +23927,6 @@
    }
   ]
  },
- "typingcom": {
-  "registered": [
-   200,
-   {
-    "data": {
-     "teacher_id": 57654411,
-     "login_type": "username"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "message": "validations.username_does_not_exists",
-    "errors": {
-     "username": [
-      "validations.username_does_not_exists"
-     ]
-    }
-   }
-  ],
-  "multiple_accounts": [
-   422,
-   {
-    "message": "login type selection required",
-    "users": [
-     {
-      "teacher_id": 50671220
-     }
-    ]
-   }
-  ]
- },
  "swingu": {
   "registered": [
    422,
@@ -24657,6 +24461,30 @@
    200,
    {
     "registered": false
+   }
+  ]
+ },
+ "wbgames": {
+  "registered": [
+   200,
+   {
+    "has_password": true,
+    "is_soft_locked": false,
+    "avatar": {
+     "name": "Subzero",
+     "image_url": "https://d3tex00qsove6i.cloudfront.net/network/account-wbgames-com/network-configuration-public/avatars/subzero-6533663264376436336133313830373938383837646562633661616437623333.jpg",
+     "slug": "subzero"
+    }
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "code": 404,
+    "msg": "Account not found",
+    "hydra_error": 0,
+    "relying_party_error": 0,
+    "body": {}
    }
   ]
  }

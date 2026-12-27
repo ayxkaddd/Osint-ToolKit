@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1389 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1381 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -17,6 +17,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
 - **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
+- **Apple** (`apple`): Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a residential/mobile proxy in the pool (a GPU for headless Chrome)
 - **Dropbox** (`dropbox`): `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
@@ -97,7 +98,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [Ruangguru](https://ruangguru.com) | `ruangguru_email` | Sign-in step | Verified, Profile complete | Both email outcomes verified live. Uses the current web client anonymous guest token and basic-info-by-identifier GET only. Public client settings are read fresh from its page; no operator credentials, browser, OTP delivery, login, recovery or account creation. |
 | [Silid](https://silid.co) | `silid` | Firebase sign-in | Signs in with |  |
-| [Typing.com (teachers)](https://typing.com) | `typingcom` | Sign-in step | Registered or not | Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request. |
+| [Typing.com](https://typing.com) | `typingcom` | Code (sign-in step) | A teacher's username, user ID, join and last-login dates | Any Typing.com account: teacher/school/district via the sign-in find endpoint, and students via the student sign-in's username step (existence before any password). No login is attempted and nothing is sent |
 
 ### Email (5)
 
@@ -254,8 +255,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Smash Karts](https://smashkarts.io) | `smashkarts` | Firebase sign-in | Signs in with |  |
 | [Stabfish2](https://stabfish2.io) | `stabfish2` | Firebase sign-in | Signs in with |  |
 | [TheGamer](https://thegamer.com) | `thegamer` | Sign-up form | Registered or not |  |
-| [Topdeck](https://topdeck.gg) | `topdeck` | Firebase sign-in | Signs in with |  |
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
+| [Warner Bros. Games](https://warnerbrosgames.com) | `wbgames` | Sign-in step | Avatar, Picture, Has password, Soft locked | The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent |
 
 ### Health (183)
 
@@ -445,7 +446,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Winklaserstudio](https://winklaserstudio.zenoti.com) | `zenoti_winklaserstudio` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Zenest](https://zenest.zenoti.com) | `zenoti_zenest` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 
-### Learning (39)
+### Learning (37)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -456,7 +457,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Anywhere Learning](https://anywherelearning.co) | `anywhere_learning` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Aparsclassroom](https://aparsclassroom.com) | `aparsclassroom` | Firebase sign-in | Signs in with |  |
 | [ASL Bloom](https://aslbloom.com) | `aslbloom` | Sign-in step | Registered or not |  |
-| [Babbel](https://babbel.com) | `babbel` | Sign-up form | Registered or not |  |
 | [BetterMen Academy Team HQ](https://bettermen.io) | `bettermen_academy_team_hq` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [BONT Academy](https://bont.academy) | `bont` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Boostcamp](https://boostcamp.app) | `boostcamp` | Firebase sign-in | Signs in with |  |
@@ -483,7 +483,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Quizlet](https://quizlet.com) | `quizlet` | Sign-up form | Signs in with |  |
 | [Selfstudys](https://selfstudys.com) | `selfstudys` | Firebase sign-in | Signs in with |  |
 | [Solvely](https://solvely.ai) | `solvely` | Firebase sign-in | Signs in with |  |
-| [Speak](https://speak.com) | `speak` | Firebase sign-in | Signs in with |  |
 | [TED](https://ted.com) | `ted` | Sign-in step | Password, Google, Facebook, Apple |  |
 | [Tennessee SGO](https://tnsgo.org) | `tnsgo` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Treehouse](https://teamtreehouse.com) | `treehouse` | Sign-up form | Registered or not |  |
@@ -545,7 +544,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (396)
+### Other (394)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -680,8 +679,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Getplanta](https://getplanta.com) | `getplanta` | Firebase sign-in | Signs in with |  |
 | [Getrepeat](https://getrepeat.in) | `getrepeat` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Giggidy](https://giggidy.live) | `giggidy` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Gondola](https://gondola.cc) | `gondola` | Firebase sign-in | Signs in with |  |
-| [Good Grief](https://goodgriefrelief.co) | `good_grief` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Goodmoves](https://goodmoves.org) | `goodmoves` | Firebase sign-in | Signs in with |  |
 | [Googlefeud](https://googlefeud.com) | `googlefeud` | Firebase sign-in | Signs in with |  |
 | [Goworkship](https://goworkship.com) | `goworkship` | Firebase sign-in | Signs in with |  |
@@ -1226,7 +1223,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (198)
+### Tech (196)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1237,6 +1234,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [AITuber](https://aituber.app) | `aituber` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [anchorapp](https://getanchor.help) | `anchorapp` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Android Police](https://androidpolice.com) | `androidpolice` | Sign-up form | Registered or not |  |
+| [Apple](https://apple.com) | `apple` | Code (recovery options (send-free)) | Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers | Existence comes fast and browser-free from the Sign in with Apple identifier step (idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request guard blocks every send, and the flow stops at the listing - confirmed silent). The phones step is slow with no guaranteed success. Never automatically self-tested; needs Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a residential/mobile proxy in the pool (a GPU for headless Chrome) |
 | [Arkopilot](https://arkopilot.app) | `arkopilot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Assurance AI](https://assuranceaigroup.com) | `assurance_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Atlassian (Jira, Trello, Bitbucket)](https://atlassian.com) | `atlassian` | Sign-in step | Signs in with |  |
@@ -1278,7 +1276,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [DriveBest](https://drivebest.app) | `drivebest` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Driverdb](https://driverdb.com) | `driverdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dropbox](https://dropbox.com) | `dropbox` | Sign-in step | Account's own address, Recovery address of an account, Passkey; then name, picture and Dropbox ID | With your Dropbox session, the name on the account and its Dropbox ID; needs `DROPBOX_COOKIES` + `DROPBOX_USER_AGENT` for the name |
-| [DugoutData](https://dugoutdata.co) | `dugoutdata` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Dyogene](https://dyogene.ai) | `dyogene` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [EasyComment](https://easycomment.ai) | `easycomment` | Sign-in step | Registered or not |  |
 | [Edge](https://getperformance.ai) | `edge` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1298,7 +1295,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Gentube](https://gentube.app) | `gentube` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [GEO Stellar](https://geostellar.ai) | `geo_stellar` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [GhostCV](https://ghostcv.ai) | `ghostcv` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [GitBook](https://gitbook.com) | `gitbook` | Sign-in step | Signs in with |  |
 | [GitHub](https://github.com) | `github` | Code (sign-in step) | Username, picture, profile (name, company, place, bio, website, X, public email, repositories, followers, join date), names on commits, repositories committed to, other accounts | The account its public commits with the address are linked to (verified addresses only) |
 | [GitLab](https://gitlab.com) | `gitlab` | Code (sign-in step) | Username, user ID, name, picture, state, bot, join date, pronouns, bio, place, job, organization, website, LinkedIn, X, Discord, Mastodon, GitHub, followers | With your GitLab token: the account showing the address as its public email, and its profile; needs `GITLAB_TOKEN`; not asked without it |
 | [Google](https://google.com) | `google` | Code (sign-in step) | Registered or not, Gaia ID | Uses your GHunt session, once allowed in Email finder; needs The GHunt session, once allowed in Email finder |
@@ -1327,7 +1323,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Kings Portal](https://thekings.ai) | `kings_portal` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Kodi forum](https://forum.kodi.tv) | `kodi_forum` | Sign-up form | Registered or not |  |
 | [LastPass](https://lastpass.com) | `lastpass` | Sign-up form | Registered or not |  |
-| [Launchpad](https://launchpad.net) | `launchpad` | Sign-in step | Username, Name, Joined, Karma, Team, Time zone, link to the account | Only an account that shows its address (Launchpad hides them unless the owner chose otherwise) |
+| [Launchpad](https://launchpad.net) | `launchpad` | Sign-in step | Username, Name, Joined, Karma, Team, Time zone, link to the account; then bio, languages, SSH keys (with comments), GPG fingerprints, wiki pages, IRC nicknames, teams and Git repositories the profile exposes publicly | Only an account that shows its address (Launchpad hides them unless the owner chose otherwise); the public profile's keys, teams and repositories are read too |
 | [LexAlign](https://lexalign.ai) | `lexalign` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [LimaCharlie](https://limacharlie.io) | `limacharlie` | Firebase sign-in | Signs in with |  |
 | [Lockedinai](https://lockedinai.com) | `lockedinai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1367,7 +1363,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Postmatic](https://hyperflow.cloud) | `postmatic` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ProHost](https://prohost.ai) | `prohost` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [PromptPerfect (Jina AI)](https://jina.ai) | `promptperfect` | Firebase sign-in | Signs in with |  |
-| [Propfirmmatch](https://propfirmmatch.com) | `propfirmmatch` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [RamAIn Auth](https://ramain.ai) | `ramain_auth` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Remini](https://remini.ai) | `remini` | Firebase sign-in | Signs in with |  |
 | [Rephraseai](https://rephraseai.com) | `rephraseai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1457,7 +1452,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (89)
+### Work (87)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1505,7 +1500,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Jamku](https://jamku.app) | `jamku` | Firebase sign-in | Signs in with |  |
 | [JioMeet](https://jiomeetpro.jio.com) | `jiomeet` | Sign-in step | Registered or not | Current official web client's isOTTUser identifier step. Its success path proceeds to password or SSO; USERNOTFOUND is explicit absence. Positive and negative email responses verified directly without auth, proxy or browser. OTP, signup, login, SSO and recovery calls are separate and are never made. |
 | [Jotform](https://jotform.com) | `jotform_email` | Sign-up form | Registered or not | Only the signup page's email eligibility check; no registration or email-delivery action. |
-| [Kandideeri.ee](https://kandideeri.ee) | `kandideeri` | Sign-up form | Registered or not |  |
 | [Kommodo](https://kommodo.ai) | `kommodo` | Firebase sign-in | Signs in with |  |
 | [Lawdie](https://lawdie.ai) | `lawdie` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Lawli](https://lawli.ai) | `lawli` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1534,7 +1528,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [SendX](https://sendx.io) | `sendx` | Firebase sign-in | Signs in with |  |
 | [Shipd](https://shipd.ai) | `shipd` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SideHustle](https://sidehustlerbaby.com) | `sidehustle` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Sigma CRM](https://sigmafactory.fr) | `sigma_crm` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [SocialSight](https://socialsight.ai) | `socialsight` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Station Paye](https://stationpaye.com) | `stationpaye` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Sunday](https://sundayapp.io) | `sundayapp` | Firebase sign-in | Signs in with |  |

@@ -14,7 +14,7 @@ from services.email_accounts import ERROR, NOT_REGISTERED, REGISTERED, SKIPPED
 from services.mailbox_service import CheckError
 from services.entities import extract_entities
 from tests.test_email_accounts import FakeClient, _response
-from utils.browser_client import RequestError
+from utils.browser_client import BROWSER, RequestError
 
 SITE_KEY = "6L" + "a" * 38
 INTERACTIVE_KEY = "6L" + "b" * 38
@@ -410,7 +410,8 @@ def test_both_checks_use_fresh_sessions_without_redirects_or_background_solves(m
         caller = Session()
         assert run(caller, value, engine).status == REGISTERED
         assert not caller.asked
-        assert sessions[-1] == {"timeout": 15, "sticky": True, "direct": False, "follow_redirects": False}
+        assert sessions[-1] == {"timeout": 15, "sticky": True, "direct": False, "follow_redirects": False,
+                                    "impersonate": BROWSER}
 
 
 def test_both_modules_remain_free_even_with_a_legacy_paid_key(client):

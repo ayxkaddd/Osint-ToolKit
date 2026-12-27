@@ -199,7 +199,10 @@ async def _browser_lookup(identifier: str, region: str, national: str, *, email:
         browser = None
         guard = None
         try:
-            browser = await playwright.chromium.launch(executable_path=binary, headless=True)
+            # expose the real GPU: headless default (SwiftShader) gives a software-GL WebGL
+            # fingerprint that Snapchat's bot check tends to reject; the real renderer passes more often
+            browser = await playwright.chromium.launch(executable_path=binary, headless=True,
+                args=["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"])
             context = await browser.new_context(locale="en-US", service_workers="block")
             page = await context.new_page()
             page.set_default_timeout(20000)

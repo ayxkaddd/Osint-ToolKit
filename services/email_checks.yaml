@@ -299,32 +299,25 @@ checks:
     known: [test@gmail.com, test@test.com]
     cannot_create: The required first name, last name and password are all omitted. Both outcomes require the server to reject all three missing fields; only email uniqueness differs.
     note: Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live.
-  - id: typingcom
-    name: Typing.com (teachers)
-    site: typing.com
-    category: education
+  - id: wbgames
+    name: Warner Bros. Games
+    site: warnerbrosgames.com
+    category: gaming
     method: signin
+    note: The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent
     request:
       method: POST
-      url: https://api.typing.com/teachers/auth/find
-      json: {username: "{email}"}
-      headers: {Origin: "https://teachers.typing.com", Referer: "https://teachers.typing.com/"}
-    registered:
-      - status: 200
-        all:
-          - {json: data.teacher_id, gt: 0}
-          - {json: data.login_type, in: [username, google, microsoft, clever, clever_library, classlink, rapididentity]}
-      - status: 422
-        all:
-          - {json: message, equals: "login type selection required"}
-          - {json: "users[0].teacher_id", gt: 0}
-    not_registered:
-      status: 422
-      all:
-        - {json: message, equals: validations.username_does_not_exists}
-        - {json: errors.username, contains: validations.username_does_not_exists}
-    known: [test@gmail.com, test@test.com]
-    note: Teacher, school and district accounts only; students without email are outside this lookup. Only the identifier step is called, with no login, password or email-delivery request.
+      url: https://prod-network-api.wbagora.com/accounts/login_info
+      json: {email: "{email}"}
+      headers: {x-hydra-api-key: "15189024601c48fa94e7dfe62a6a3cb6", Accept: application/json, Origin: "https://account.wbgames.com", Referer: "https://account.wbgames.com/"}
+    registered: {status: 200, json: has_password, exists: true}
+    not_registered: {status: 404, json: msg, equals: "Account not found"}
+    details:
+      Avatar: avatar.name
+      Picture: avatar.image_url
+      Has password: has_password
+      Soft locked: is_soft_locked
+    known: [test@test.com]
   - id: bdjobs_email
     name: Bdjobs (email user ID)
     site: bdjobs.com
@@ -706,6 +699,7 @@ checks:
     site: tumblr.com
     category: social
     method: signup
+    client: android   # Cloudflare turns the desktop fingerprint down (403) but lets a phone through
     # the sign-up form's validation only (nothing is created): a registered address is refused
     # first ("User already exists"); a free one gets as far as the password, left too short
     tokens:
@@ -1003,13 +997,14 @@ checks:
     site: launchpad.net
     category: tech
     method: signin
-    note: Only an account that shows its address (Launchpad hides them unless the owner chose otherwise)
+    note: Only an account that shows its address (Launchpad hides them unless the owner chose otherwise); the public profile's keys, teams and repositories are read too
     request:
       url: https://api.launchpad.net/devel/people
       query: {ws.op: getByEmail, email: "{email}"}
     registered: {status: 200, json: name, exists: true}
     not_registered: {status: 200, body: "null"}
     details: {Username: name, Name: display_name, Joined: date_created|date, Karma: karma, Team: '[is_team=true].is_team', Time zone: time_zone}
+    enrich: launchpad
     profile: "{web_link}"
     known: [security@ubuntu.com]
   - id: orcid
@@ -1098,18 +1093,6 @@ checks:
     reason: "errors[0][1]"
     known: [test@gmail.com]
 
-  - id: gitbook
-    name: GitBook
-    site: gitbook.com
-    category: tech
-    method: signin
-    request: {method: GET, url: "https://api.gitbook.com/v1/internal/signin/{email}/methods"}
-    registered: {json: "methods[0]", exists: true}
-    not_registered: {json: methods, empty: true}
-    details: {Signs in with: methods}
-    known: [test@gmail.com]
-
-  # found by watching each site's own login page check a made-up address
   - id: typeform
     name: Typeform
     site: typeform.com
@@ -5792,38 +5775,6 @@ checks:
       contains: available
     known:
     - test@gmail.com
-  - id: babbel
-    name: Babbel
-    site: babbel.com
-    category: learning
-    method: signup
-    request:
-      method: POST
-      url: https://api.babbel.io/gamma/v2/en/users/
-      json:
-        user:
-          email: '{email}'
-          locale: ''
-          learn_language_alpha3: QMS
-          email_validated: false
-          privacy_policy: false
-          terms_and_conditions: false
-          password: ''
-          firstname: nopi
-          captcha: {}
-      headers:
-        Accept: application/json
-        x-device-udid: '{random}'
-    cannot_create: no password, and the privacy policy and terms are not accepted, so the site refuses (422)
-    registered:
-      status: 422
-      contains: already r
-    not_registered:
-      status: 422
-      contains: '"attribute":"password"'
-    known:
-    - test@gmail.com
-
   - id: alison
     name: Alison
     site: alison.com
@@ -5873,12 +5824,6 @@ checks:
     category: gaming
     firebase: {key: AIzaSyBKtYUafFcgqlYmUTz6HTRKuJhJsHHRPsU, page: 'https://dreamborn.ink/'}
     known: [test@hotmail.com]
-  - id: gondola
-    name: Gondola
-    site: gondola.cc
-    category: other
-    firebase: {key: AIzaSyBov3Ig0EbTSM-R4ZDAz7Y9Zttivcedb3g, page: 'https://gondola.cc/'}
-    known: [test@gmail.com]
   - id: coefont
     name: CoeFont
     site: coefont.cloud
@@ -6463,12 +6408,6 @@ checks:
     site: evolve.com
     category: travel
     clerk: clerk.evolve.com
-    known: [test@gmail.com]
-  - id: propfirmmatch
-    name: Propfirmmatch
-    site: propfirmmatch.com
-    category: tech
-    clerk: clerk.propfirmmatch.com
     known: [test@gmail.com]
   - id: campercontact
     name: Campercontact
@@ -7541,13 +7480,6 @@ checks:
       Signs in with: responses[0].data.validateEmail.existingAccount
     known:
     - test@gmail.com
-  - id: speak
-    name: Speak
-    site: speak.com
-    category: learning
-    firebase: {key: AIzaSyAbB_C9TGxqWryYcmx74MeTTeUXdUB4HU4, page: 'https://www.speak.com/us-en/register/email', headers: {Origin: 'https://www.speak.com'}}
-    known:
-    - test@gmail.com
   - id: aljazeera
     name: Al Jazeera
     site: aljazeera.com
@@ -8088,33 +8020,6 @@ checks:
       contains: disposable
       say: Neocities refuses addresses it takes for disposable ones, so it doesn't say
     reason: error
-    known:
-    - test@gmail.com
-  - id: kandideeri
-    name: Kandideeri.ee
-    site: kandideeri.ee
-    category: work
-    method: signup
-    cannot_create: 'validate_username: the form only checks the field'
-    tokens:
-      csrf:
-        url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-        pattern: <meta name="csrf-token" content="([^"]+)"
-    request:
-      method: POST
-      url: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-      form:
-        username: '{email}'
-        validate_username: ✓
-      headers:
-        X-CSRF-Token: '{csrf}'
-        X-Requested-With: XMLHttpRequest
-        Referer: https://www.kandideeri.ee/registration/?user_group_id=JobSeeker
-    registered:
-      body: NOT_UNIQUE_VALUE
-    not_registered:
-      status: 200
-      body: ''
     known:
     - test@gmail.com
   - id: periodtracker
@@ -8683,12 +8588,6 @@ checks:
     category: work
     firebase: {key: AIzaSyB0GqupnUAFsQxGrnCr21tveRypcUSephA, page: 'https://echowave.io/'}
     known: [test@gmail.com]
-  - id: topdeck
-    name: Topdeck
-    site: topdeck.gg
-    category: gaming
-    firebase: {key: AIzaSyBISF4HIfUsepAAqqYHte2NE_L8eaT6iwI, page: 'https://topdeck.gg/'}
-    known: [test@test.com]
   - id: textable
     name: Textable
     site: textable.app
@@ -9974,7 +9873,6 @@ checks:
   - {id: domiu_data_studio, name: Domiu Data Studio, site: domiu.com, category: tech, clerk: clerk.domiu.com, known: [hello@domiu.com]}
   - {id: drivebest, name: DriveBest, site: drivebest.app, category: tech, clerk: clerk.drivebest.app, known: [support@drivebest.app]}
   - {id: dsplay, name: DSPLAY, site: dsplay.tv, category: other, clerk: clerk.dsplay.tv, known: [admin@dsplay.tv]}
-  - {id: dugoutdata, name: DugoutData, site: dugoutdata.co, category: tech, clerk: clerk.dugoutdata.co, known: [admin@dugoutdata.co]}
   - {id: durable, name: Durable, site: durable.com, category: other, clerk: clerk.durable.com, known: [info@durable.com]}
   - {id: dutch, name: Dutch, site: dutch.com, category: other, clerk: clerk.dutch.com, known: [test@dutch.com]}
   - {id: dyogene, name: Dyogene, site: dyogene.ai, category: tech, clerk: clerk.dyogene.ai, known: [info@dyogene.ai]}
@@ -10013,7 +9911,6 @@ checks:
   - {id: ghostcv, name: GhostCV, site: ghostcv.ai, category: tech, clerk: clerk.ghostcv.ai, known: [contact@ghostcv.ai]}
   - {id: giggidy, name: Giggidy, site: giggidy.live, category: other, clerk: clerk.giggidy.live, known: [hello@giggidy.live]}
   - {id: clear_flow, name: Clear Flow, site: goclearflow.io, category: other, clerk: clerk.goclearflow.io, known: [support@goclearflow.io]}
-  - {id: good_grief, name: Good Grief, site: goodgriefrelief.co, category: other, clerk: clerk.goodgriefrelief.co, known: [admin@goodgriefrelief.co]}
   - {id: marz, name: Marz, site: go-marz.com, category: other, clerk: clerk.go-marz.com, known: [hello@go-marz.com]}
   - {id: gooni, name: Gooni, site: gooni.ai, category: tech, clerk: clerk.gooni.ai, known: [hello@gooni.ai]}
   - {id: guided, name: Guided, site: guided.co, category: other, clerk: clerk.guided.co, known: [admin@guided.co]}
@@ -10223,7 +10120,6 @@ checks:
   - {id: shopeasy, name: ShopEasy, site: shopeasy.fi, category: shopping, clerk: clerk.shopeasy.fi, known: [info@shopeasy.fi]}
   - {id: shulsearch, name: ShulSearch, site: shulsearch.com, category: other, clerk: clerk.shulsearch.com, known: [info@shulsearch.com]}
   - {id: shuru_2, name: Shuru, site: shuru.io, category: other, clerk: clerk.shuru.io, known: [hello@shuru.io]}
-  - {id: sigma_crm, name: Sigma CRM, site: sigmafactory.fr, category: work, clerk: clerk.sigmafactory.fr, known: [contact@sigmafactory.fr]}
   - {id: siteseer, name: SiteSeer, site: siteseer.tech, category: other, clerk: clerk.siteseer.tech, known: [test@siteseer.tech]}
   - {id: skedyul, name: Skedyul, site: skedyul.it, category: other, clerk: clerk.skedyul.it, known: [support@skedyul.it]}
   - {id: smartmemory, name: SmartMemory, site: smartmemory.ai, category: tech, clerk: clerk.smartmemory.ai, known: [admin@smartmemory.ai]}

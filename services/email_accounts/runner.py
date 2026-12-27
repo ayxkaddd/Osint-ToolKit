@@ -11,7 +11,7 @@ import yaml
 
 from services import akamai_solver, cloudflare_solver, email_breaches
 from services.mailbox_service import CheckError
-from utils.browser_client import BrowserClient, RequestError, RequestTimeout
+from utils.browser_client import BROWSER, BrowserClient, RequestError, RequestTimeout
 from utils.errors import describe
 
 from .accounts import aliexpress, exploit_in, gitlab, google, microsoft, npm, stripe_link, vagaro
@@ -21,9 +21,8 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
-from .shops import (caratlane, doordash, eighteen_birdies, facebook, instagram, lidl_email,
-    runtastic, samsclub,
-    samsung, siriusxm, snapchat_browser, upwork, yahoo)
+from .shops import (apple, caratlane, doordash, eighteen_birdies, facebook, instagram,
+    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, typingcom, upwork, yahoo)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -56,6 +55,23 @@ CODE_CHECKS = [
           note="The lookup step of Instagram's web password-recovery flow names whether an address has an "
                "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
+    Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
+          direct=True, self_test=False, timeout=600.0,
+          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
+          needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
+                "rapidocr-onnxruntime packages, and a residential/mobile proxy in the pool (a GPU for headless Chrome)",
+          note="Existence comes fast and browser-free from the Sign in with Apple identifier step "
+               "(idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a "
+               "registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's "
+               "recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request "
+               "guard blocks every send, and the flow stops at the listing - confirmed silent). The phones "
+               "step is slow with no guaranteed success. Never automatically self-tested"),
+    Check("typingcom", "Typing.com", "typing.com", "education", "signin", typingcom,
+          self_test=False,
+          returns="A teacher's username, user ID, join and last-login dates",
+          note="Any Typing.com account: teacher/school/district via the sign-in find endpoint, and "
+               "students via the student sign-in's username step (existence before any password). No "
+               "login is attempted and nothing is sent"),
     Check("doordash", "DoorDash", "doordash.com", "food", "signin", doordash,
           steps=True, self_test=False, follow_redirects=False,
           returns="Registered or not; masked phone's last two digits and sign-in providers when available",
@@ -296,10 +312,12 @@ health = Health()
 
 
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
-    if check.steps and isinstance(http, BrowserClient):
-        # a page's token, then the question: fresh cookies, and both through one proxy (or direct)
+    if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
+        # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
+        # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
-                                 follow_redirects=check.follow_redirects) as own:
+                                 follow_redirects=check.follow_redirects,
+                                 impersonate=check.impersonate or BROWSER) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 

@@ -16,7 +16,7 @@ from services import cloudflare_solver, mailbox_service, samsung_solver
 from services.mailbox_service import CheckError, _unexpected
 from utils.browser_client import BrowserClient, BrowserResponse
 
-from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _pause
+from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, _pause, setting_on
 
 # SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
 # throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
@@ -360,6 +360,102 @@ async def facebook(email: str, http: BrowserClient) -> Answer:
 async def instagram(email: str, http: BrowserClient) -> Answer:
     from services.instagram_accounts import lookup
     return await lookup(email, http)
+
+
+TYPING_TEACHER = "https://api.typing.com/teachers/auth/find"
+TYPING_STUDENT = "https://www.typing.com/apiv1/student/login-username"
+
+
+async def typingcom(email: str, http: BrowserClient) -> Answer:
+    """Typing.com accounts of any kind. Teacher/school/district: the sign-in find endpoint.
+    Students: the student sign-in's username step, which names whether an account exists before any
+    password is entered (the only 'no account' answer is account_with_email_not_found; anything else
+    means the username is taken). No login is attempted and nothing is sent."""
+    details: dict[str, Any] = {}
+    teacher_found = teacher_absent = False
+    teachers = await http.request("POST", TYPING_TEACHER, json={"username": email},
+                                  headers={"Origin": "https://teachers.typing.com", "Referer": "https://teachers.typing.com/"})
+    try:
+        td = json.loads(teachers.content)
+    except ValueError:
+        td = None
+    if isinstance(td, dict):
+        data = td.get("data") if isinstance(td.get("data"), dict) else {}
+        users = td.get("users") if isinstance(td.get("users"), list) else []
+        # the find returns any account on the address (teacher, school admin, student); take the
+        # first real record, whatever its role
+        record = None
+        if data.get("teacher_id") or data.get("id"):
+            record = data
+        elif users:
+            record = next((u for u in users if isinstance(u, dict) and (u.get("teacher_id") or u.get("id"))), None)
+        if record:
+            teacher_found = True
+            if record.get("username"):
+                details["Username"] = record["username"]
+            uid = record.get("teacher_id") or record.get("id") or record.get("user_id")
+            if uid:
+                details["User ID"] = uid
+            if record.get("role"):
+                details["Role"] = record["role"]
+            if record.get("login_type"):
+                details["Signs in with"] = record["login_type"]
+            if record.get("created_at"):
+                details["Joined"] = _as_date(record["created_at"])
+            if record.get("last_login"):
+                details["Last login"] = _as_date(record["last_login"])
+        elif td.get("message") == "validations.username_does_not_exists":
+            teacher_absent = True
+
+    student_found = student_absent = False
+    sd = None
+    status = None
+    try:
+        student = await http.request("POST", TYPING_STUDENT, json={"district_id": None, "username": email},
+                                     headers={"Origin": "https://www.typing.com", "Referer": "https://www.typing.com/student/login"})
+        sd = json.loads(student.content)
+        status = student.status_code
+    except (ValueError, RequestException):
+        sd = None
+    if isinstance(sd, dict):
+        if sd.get("username") == "shared.login.account_with_email_not_found":
+            student_absent = True
+        elif status in (200, 422):     # any other answer means the username step accepted it
+            student_found = True
+            if not details:            # a student (the teacher find had nothing); keep its record
+                if sd.get("username"):
+                    details["Username"] = sd["username"]
+                if sd.get("user_id"):
+                    details["User ID"] = sd["user_id"]
+                if sd.get("login_type"):
+                    details["Signs in with"] = sd["login_type"]
+                details["Account type"] = "student"
+
+    if teacher_found or student_found:
+        return Answer(REGISTERED, details=details)
+    if teacher_absent and student_absent:
+        return Answer(NOT_REGISTERED)
+    raise CheckError("Typing.com didn't give a clear answer")
+
+
+async def apple(email: str, http: BrowserClient) -> Answer:
+    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step),
+    and - only when APPLE_PHONES is on - its masked trusted phones via the slow iForgot flow."""
+    from services import apple_iforgot
+    registered = await apple_iforgot.federate_exists(email, http)
+    if not registered:
+        return Answer(NOT_REGISTERED)
+    details = {}
+    # masked trusted phones are an opt-in extra: they need a real browser (Apple's shield) and a
+    # local CAPTCHA solve, so they are off by default to keep the check fast.
+    if setting_on("APPLE_PHONES") and apple_iforgot.configured():
+        try:
+            result = await apple_iforgot.lookup(email)
+            if result.phones:
+                details["Phone (masked)"] = result.phones
+        except CheckError:
+            pass
+    return Answer(REGISTERED, details=details)
 
 
 async def snapchat_browser(email: str, http: BrowserClient) -> Answer:

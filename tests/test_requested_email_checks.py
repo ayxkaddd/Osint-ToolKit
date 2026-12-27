@@ -279,30 +279,6 @@ def test_jotform_only_checks_email_eligibility(status, payload, expected):
     assert request["json"] is None
 
 
-@pytest.mark.parametrize("status, payload, expected", [
-    (*RECORDED["typingcom"]["registered"], REGISTERED),
-    (*RECORDED["typingcom"]["not_registered"], NOT_REGISTERED),
-    (*RECORDED["typingcom"]["multiple_accounts"], REGISTERED),
-    (422, {"message": "login type selection required", "users": []}, ERROR),
-    (422, {"message": "login type selection required", "users": [{"teacher_id": True}]}, ERROR),
-    (422, {"message": "validations.username_does_not_exists"}, ERROR),
-    (422, {"message": "validation failed", "errors": {"username": ["Invalid email"]}}, ERROR),
-    (200, {"data": {"teacher_id": 123}}, ERROR),
-    (200, {"data": {"teacher_id": 123, "login_type": "unknown"}}, ERROR),
-    (403, RECORDED["typingcom"]["registered"][1], ERROR),
-    (429, RECORDED["typingcom"]["not_registered"][1], ERROR),
-])
-def test_typing_teacher_identifier_step(status, payload, expected):
-    client = FakeClient(lambda *args: _response(status, payload))
-    [check] = email_accounts.find_checks(["typingcom"])
-    result = asyncio.run(email_accounts._ask(check, "jane+tag@example.com", client))
-    assert result.status == expected and len(client.asked) == 1
-    request = client.asked[0]
-    assert request["method"] == "POST"
-    assert request["url"] == "https://api.typing.com/teachers/auth/find"
-    assert request["json"] == {"username": "jane+tag@example.com"}
-    assert request["form"] is None
-
 
 @pytest.mark.parametrize("status, payload, expected", [
     (*RECORDED["bdjobs_email"]["registered"], REGISTERED),
