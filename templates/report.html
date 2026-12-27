@@ -53,6 +53,16 @@
         .graph { margin: 0; break-inside: avoid; }
         .graph img { display: block; max-width: 100%; border-radius: 8px; }
         .graph figcaption { font-size: 12px; margin-top: 4px; }
+        .finding.long { break-inside: auto; }
+        .finding.long .head, .records tr, .finding h4 { break-inside: avoid; }
+        .finding h4 { font-size: 12px; margin: 12px 0 2px; break-after: avoid; }
+        .records { margin-top: 6px; font-size: 12.5px; table-layout: fixed; }
+        .records td { overflow-wrap: anywhere; }
+        .records td:first-child { width: 30%; }
+        .records .url { font-size: 11px; }
+        .records .fact { margin-right: 12px; }
+        .originals { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; }
+        .changed { color: #b91c1c; font-weight: 600; }
         footer { margin-top: 36px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
         @media print {
             body { background: #fff; }
@@ -67,6 +77,10 @@
     </style>
 </head>
 <body>
+    {% macro identifiers(groups, more) %}
+    {% for g in groups %}<div><span class="muted">{{ g.type }}:</span> {{ g['values'] | join(', ') }}</div>{% endfor %}
+    {% if more %}<div class="muted">and {{ more }} more identifiers</div>{% endif %}
+    {% endmacro %}
     <div class="toolbar">
         <a href="/api/investigations/{{ investigation.investigation_id }}/view">&larr; Back to investigation</a>
         <details class="choose">
@@ -155,9 +169,11 @@
         {% if 'findings' in chosen %}
         <h2>{% if showing_all %}Results{% else %}Findings{% endif %}</h2>
         {% if not findings %}<p class="muted">No lookups recorded yet.</p>{% endif %}
+        {% if 'details' in chosen and findings %}<p class="muted">Under each result is what its source answered, unedited. Pictures from other sites are left out.</p>{% endif %}
         {% if not showing_all %}<p class="muted">Results marked confirmed or important. <a href="?include=all">Show every result</a>.</p>{% endif %}
         {% for r in findings %}
-        <div class="finding">
+        {% set found = details.get(r.result_id) %}
+        <div class="finding{% if found and found.groups %} long{% endif %}">
             <div class="head">
                 <div>
                     <b>{{ module_names.get(r.service_name, r.service_name | replace('_', ' ')) }}</b>
@@ -174,6 +190,45 @@
             <div class="children">Follow-ups: {% for c in r.children %}{{ c.method_name | replace('_', ' ') }}{% if c.summary %} ({{ c.summary }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</div>
             {% endif %}
             {% if r.triage and r.triage.note %}<div class="note">{{ r.triage.note }}</div>{% endif %}
+            {% if found %}
+            {% for g in found.groups %}
+            {% if g.title %}<h4>{{ g.title }}{% if g['rows'] | length > 1 %} ({{ g['rows'] | length }}){% endif %}</h4>{% endif %}
+            {% if g.reasons %}<div class="muted">{% for label, value in g.reasons %}{{ label }}: {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+            {% if g['rows'] %}
+            <table class="records">
+                {% for c in g['rows'] %}
+                <tr>
+                    <td><b>{{ c.title }}</b>{% if c.subtitle and c.subtitle != c.title %}<div>{{ c.subtitle }}</div>{% endif %}
+                        {% if c.date %}<div class="muted">{{ c.date }}</div>{% endif %}
+                        {% if c.via %}<div class="muted">followed from {{ c.via }}</div>{% endif %}</td>
+                    <td>{% for label, value in c.facts %}<span class="fact"><span class="muted">{{ label }}:</span> {{ value }}</span> {% endfor %}
+                        {{ identifiers(c.identifiers, c.more) }}
+                        {% if c.flags %}<div class="muted">Exposed: {{ c.flags | join(', ') }}</div>{% endif %}
+                        {% if c.url %}<div class="url"><a href="{{ c.url }}" rel="noopener noreferrer">{{ c.url }}</a></div>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </table>
+            {% endif %}
+            {{ identifiers(g.identifiers, g.more) }}
+            {% if g.fields %}
+            <table class="records">
+                {% for label, value in g.fields %}<tr><td class="muted">{{ label }}</td><td>{{ value }}</td></tr>{% endfor %}
+            </table>
+            {% if g.fields_left_out %}<p class="muted">{{ g.fields_left_out }} more values are in the original.</p>{% endif %}
+            {% endif %}
+            {% endfor %}
+            {% if found.left_out %}<p class="muted">{{ found.left_out }} more records are in the original.</p>{% endif %}
+            {% endif %}
+            {% if originals is not none %}
+            <div class="originals">
+                {% for o in originals.get(r.result_id, []) %}
+                <div>{% if o.method %}{{ o.method | replace('_', ' ') }}, {% endif %}{% if o.action == 'sealed' %}collected {{ (o.collected or '')[:19] | replace('T', ' ') }}, original kept since{% else %}original kept{% endif %} {{ o.at[:19] | replace('T', ' ') }} UTC{% if not o.unchanged %} <span class="changed">The file is missing or doesn't match this hash</span>{% endif %}</div>
+                <div class="hash">SHA-256 {{ o.sha256 }}<br>{{ o.file }}</div>
+                {% else %}
+                <div class="changed">No original of this result is in the log.</div>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
         {% endfor %}
         {% endif %}
@@ -316,8 +371,8 @@
         {% endif %}
 
         <footer>
-            Every result lists the exact query, module and time it was run. Raw data for each result is kept in the
-            investigation; Export downloads all of it as a .zip, with the originals, the files that were added and
+            Every result lists the exact query, module and time it was run. Long values are cut short here; the full
+            answer is in each result's original, named with its SHA-256 hash. Export downloads all of it as a .zip, with the originals, the files that were added and
             a list of their SHA-256 hashes (manifest.sha256).
         </footer>
     </div>

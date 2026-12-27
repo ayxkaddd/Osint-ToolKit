@@ -313,6 +313,25 @@ class CustodyMixin:
             history.append({k: v for k, v in entry.items() if k not in ("files", "gone", "prev", "hash", "result_id")})
         return {"originals": originals, "history": history}
 
+    def originals_of(self, investigation_id: UUID, result_ids: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
+        """{result id: [{"file", "sha256", "at", "action", "method", "collected", "unchanged"}]} for the
+        report: each original with its hash in the log, compared with the file as it is now."""
+        wanted = set(result_ids)
+        found: dict[str, list[dict[str, Any]]] = {}
+        with _STORE_LOCK:
+            for path, known in files_now(self.read_case_log(investigation_id)[0]).items():
+                entry = known["entry"]
+                if entry.get("result_id") not in wanted or not path.startswith("originals/"):
+                    continue
+                try:
+                    unchanged = sha256(read_file(self._inv_dir(investigation_id) / path)) == known["sha256"]
+                except OSError:
+                    unchanged = False
+                found.setdefault(entry["result_id"], []).append({
+                    "file": path, "sha256": known["sha256"], "at": entry["at"], "action": entry["action"],
+                    "method": entry.get("method"), "collected": entry.get("collected"), "unchanged": unchanged})
+        return found
+
     def get_original_path(self, investigation_id: UUID, name: str) -> Optional[Path]:
         if not ORIGINAL_NAME.fullmatch(name or ""):
             return None

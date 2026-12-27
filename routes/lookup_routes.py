@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from services import report_graph
+from services import report_graph, report_results
 from services.entities import browser_regions, detect, make_entity, norm_phone, phone_suggestions, type_label
 from services.investigation_service import investigation_service
 from services.investigations.constants import NOTE_REFERENCE
@@ -347,7 +347,8 @@ def _data_uri(data, media_type: str):
 # dark, and small on paper, so only when asked for.
 REPORT_SECTIONS = {
     "summary": "Summary", "key": "Key identifiers", "graph": "Graph", "picture": "Graph as you arranged it (dark picture)",
-    "searched": "Identifiers looked up", "findings": "Findings", "manual": "Added manually", "tracking": "Tracking IDs",
+    "searched": "Identifiers looked up", "findings": "Findings", "details": "What each result found",
+    "hashes": "SHA-256 of each result's original", "manual": "Added manually", "tracking": "Tracking IDs",
     "identifiers": "Other identifiers", "notes": "Notes", "timeline": "Timeline", "method": "How this was collected",
     "log": "Lookup log",
 }
@@ -360,6 +361,8 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
     results marked confirmed/important (falling back to all if none are).
     ``show`` names the sections it has (REPORT_SECTIONS); without it, the usual ones."""
     chosen = {s for s in show if s in REPORT_SECTIONS} or {s for s in REPORT_SECTIONS if s != "picture"}
+    if chosen & {"details", "hashes"}:
+        chosen.add("findings")      # they are part of it
     info = _require_investigation(investigation_id)
     results = investigation_service.get_investigation_results(investigation_id)
     results.sort(key=lambda r: r.get("timestamp", ""))
@@ -377,6 +380,15 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
     for entity in entities:
         if entity["key"] not in key_set:
             by_type[type_label(entity["type"])].append(entity)
+
+    details = {}
+    if "details" in chosen:
+        cards = investigation_service.get_cards(investigation_id)
+        display = {e["key"]: e.get("display") or e["value"] for e in investigation_service.get_entities(investigation_id)}
+        for r in findings:
+            details[r["result_id"]] = report_results.found(
+                r, cards.get(r["result_id"]) or [], display, manual_apart="manual" in chosen,
+                stored=lambda result_id=r["result_id"]: investigation_service.get_result(investigation_id, result_id))
 
     module_names = _service_names()
     # references in notes ([[email:a@b.c|label]], [[result:<id>|label]]) read as their label or value
@@ -412,6 +424,9 @@ def case_report(request: Request, investigation_id: UUID, include: str = Query("
         "graph": report_graph.figures(investigation_service.get_graph(investigation_id, noise=False)) if "graph" in chosen else None,
         "summary": investigation_service.case_words(investigation_id, results, module_names) if "summary" in chosen and results else [],
         "method": investigation_service.case_method(investigation_id, results) if "method" in chosen and results else None,
+        "details": details,
+        "originals": investigation_service.originals_of(investigation_id, [r["result_id"] for r in findings])
+        if "hashes" in chosen else None,
         "sections": REPORT_SECTIONS, "chosen": chosen, "include": include,
         "counts": {"results": len(results), "entities": len(entities), "notes": len(notes),
                    "modules": len({r["service_name"] for r in results})},
