@@ -233,6 +233,47 @@ checks:
         - {json: status, equals: true}
     known: [test@gmail.com, test@test.com]
     note: Current production account bundle's emailcheck field validator. Positive and negative verified live without a browser, token or proxy. Login, registration and password-recovery delivery are separate operations and are never called.
+  - id: blink
+    name: Blink
+    site: blink.com
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://rest-prod.immedia-semi.com/api/v7/users/register
+      json:
+        email: "{email}"
+        password: Str0ng!Pass9
+        password_confirm: Str0ng!Pass9-no-match
+        notification_key: null
+        unique_id: "{random}"
+        client_name: "{random}"
+        client_type: android
+        device_identifier: Google Pixel 6,google/oriole
+        os_version: "13"
+        app_version: 64.0 (29944474)
+        reauth: false
+        country: US
+        question_id: -1
+        answer: ""
+      headers: {Content-Type: application/json, Accept: application/json}
+    cannot_create: The two passwords never match (password_confirm differs from password), so the sign-up is rejected every time and no account is created or emailed. The server reports an already-registered address (code 201) before it checks the password match (code 231), so only email existence differs.
+    registered:
+      status: 400
+      json: code
+      equals: 201
+    not_registered:
+      status: 400
+      json: code
+      equals: 231
+    note: >-
+      Blink Home Monitor's own sign-up call (v7/users/register, from the current Android app)
+      sent with a deliberately mismatched password_confirm, so the sign-up can never succeed:
+      no account is created and nothing is emailed. The server checks whether the address is
+      already registered (code 201 "This email is already registered") before it checks that
+      the two passwords match (code 231 "Passwords do not match"), so the error code alone
+      tells a registered address from a free one. Verified live: registered addresses return
+      201, made-up ones return 231, with nothing sent. No login, password reset or code.
   - id: deliveroo
     name: Deliveroo
     site: deliveroo.co.uk

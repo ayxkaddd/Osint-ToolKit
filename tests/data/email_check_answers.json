@@ -23964,6 +23964,22 @@
    }
   ]
  },
+ "blink": {
+  "registered": [
+   400,
+   {
+    "code": 201,
+    "message": "This email is already registered"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "code": 231,
+    "message": "Passwords do not match"
+   }
+  ]
+ },
  "deliveroo": {
   "registered": [
    200,
