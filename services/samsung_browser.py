@@ -30,7 +30,7 @@ import zipfile
 import httpx
 
 from services.mailbox_service import CheckError
-from services.proxy_pool import PROXY_FILE, parse_proxy
+from services.proxy_pool import PROXY_FILE, new_session, parse_proxy
 from services.samsung_accounts import NOT_FOUND, Lookup, ORIGIN, _VerificationSent, _error_code, _sent
 from utils.config import get_setting
 
@@ -54,8 +54,6 @@ CAPTCHA_HOSTS = {"www.google.com", "google.com", "www.recaptcha.net", "recaptcha
 # Shared with the paid flow: Samsung answers an unknown account with "BadRequest" here, which
 # its own sign-in client treats as "No accounts found with that ID".
 ABSENT = NOT_FOUND
-# A proxy provider's session in the login (user-country-us-session-ab12): another name, another address
-SESSION = re.compile(r"((?:^|[-_.:])sess(?:ion|id)[-_])([A-Za-z0-9]{1,64})", re.I)
 _model = None
 
 
@@ -152,17 +150,6 @@ def proxy_options(value: str) -> dict | None:
     if parsed.username:
         result.update(username=unquote(parsed.username), password=unquote(parsed.password or ""))
     return result
-
-
-def new_session(proxy: str) -> str:
-    """The same proxy under a new session name of the same shape; unchanged when its login has none."""
-    login, at, server = proxy.rpartition("@")
-    scheme, sep, login = login.partition("://")
-
-    def other(match):
-        letters = "0123456789" if match[2].isdigit() else "abcdefghijklmnopqrstuvwxyz0123456789"
-        return match[1] + "".join(random.choices(letters, k=len(match[2])))
-    return scheme + sep + SESSION.sub(other, login, count=1) + at + server
 
 
 def _attempts(good: list[str], runtime: Runtime) -> list[str]:

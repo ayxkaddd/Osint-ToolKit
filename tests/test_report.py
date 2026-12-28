@@ -45,6 +45,19 @@ def test_sections_can_be_chosen(client, investigation):
     assert "<h2>Summary</h2>" in report(client, investigation, "?show=")
 
 
+def test_long_links_wrap_inside_the_page(client, investigation):
+    link = "https://checkout.stripe.com/c/pay/cs_live_" + "a1B2" * 60 + "#" + "fidkdWxOYHwnPyd1" * 30
+    save(investigation, "payment_link", "lookup", {"link": link}, {"link": link, "status": "paid"})
+    page = report(client, investigation, "?include=all")
+    assert "cs_live_a1B2" in re.search(r'<p class="summary">.*?</p>', page, re.S).group(0)
+    # the text of the page breaks long words, and so do the cells and headings that hold a link
+    assert re.search(r"\.page \{[^}]*overflow-wrap: break-word", page)
+    assert re.search(r"td\.any \{[^}]*overflow-wrap: anywhere", page)
+    assert re.search(r"\.finding \.head > :first-child \{[^}]*min-width: 0", page)
+    log = page[page.index("Lookup log</h2>"):]
+    assert re.search(r'<td class="v">https://checkout\.stripe\.com', log) and '<td class="any">' in log
+
+
 def test_an_empty_case_has_a_report(client, investigation):
     page = report(client, investigation)
     assert "<h2>Summary</h2>" not in page and "<h2>Graph</h2>" not in page

@@ -1,7 +1,9 @@
 """Checks in code for shops and apps: Sam's Club, SiriusXM, Upwork, DoorDash, adidas Running..."""
+import asyncio
 import base64
 import hashlib
 import json
+import logging
 import re
 import time
 import uuid
@@ -14,9 +16,12 @@ from curl_cffi.requests.exceptions import RequestException
 
 from services import cloudflare_solver, mailbox_service, samsung_solver
 from services.mailbox_service import CheckError, _unexpected
-from utils.browser_client import BrowserClient, BrowserResponse
+from services.proxy_pool import other_addresses
+from utils.browser_client import BrowserClient, BrowserResponse, RequestError
 
-from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, _pause, setting_on
+from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, setting_on
+
+logger = logging.getLogger(__name__)
 
 # SiriusXM's sign-in identifier step. The site mints an anonymous session with no login (register a
 # throwaway device, then open an anonymous session), then GETs identities/status for the typed handle
@@ -30,7 +35,7 @@ from .base import Answer, ERROR, NOT_REGISTERED, REGISTERED, SKIPPED, _as_date, 
 # is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
 # connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
 SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
-SAMS_TRIES = 3
+SAMS_AT_ONCE, SAMS_ROUNDS = 3, 2     # proxies asked at once when this address is turned down, and how often
 SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
 SAMS_LOGIN = ("https://identity.samsclub.com/account/login?client_id=" + SAMS_CLIENT +
               "&redirect_uri=https%3A%2F%2Fwww.samsclub.com%2Faccount%2FverifyToken"
@@ -63,24 +68,49 @@ def _sams_blocked(r: BrowserResponse) -> bool:
     return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
 
 
-async def samsclub(email: str, http: BrowserClient) -> Answer:
-    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
-    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
-    PerimeterX fronts the site, so each try warms up the page first and a block is retried."""
+async def _sams_ask(email: str, http: BrowserClient) -> Optional[BrowserResponse]:
+    """The answer, or None when PerimeterX (or the connection) turned the request down."""
     variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
         "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
         "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
-    r = None
-    for attempt in range(SAMS_TRIES):
-        await http.get(SAMS_LOGIN)       # the site's bot cookies, as its page does before the call
+    try:
         r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
                                headers=SAMS_HEADERS)
-        if not _sams_blocked(r):
-            break
-        if attempt < SAMS_TRIES - 1:
-            await _pause(1.5 * (attempt + 1))
-    else:
-        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again")
+    except RequestError:
+        return None
+    return None if _sams_blocked(r) else r
+
+
+async def _sams_through(email: str, proxy: str) -> Optional[BrowserResponse]:
+    async with BrowserClient(timeout=8, proxy=proxy) as client:
+        return await _sams_ask(email, client)
+
+
+async def _sams_elsewhere(email: str) -> Optional[BrowserResponse]:
+    """The first answer among a few other addresses asked at once."""
+    asking = [asyncio.create_task(_sams_through(email, proxy)) for proxy in other_addresses(SAMS_AT_ONCE)]
+    try:
+        for done in asyncio.as_completed(asking):
+            if r := await done:
+                return r
+        return None
+    finally:
+        for task in asking:
+            task.cancel()
+        await asyncio.gather(*asking, return_exceptions=True)
+
+
+async def samsclub(email: str, http: BrowserClient) -> Answer:
+    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
+    name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
+    The call answers in half a second without the page; PerimeterX turns an address down after
+    about ten in a row, for a while, so then it is asked from others instead of again."""
+    r = await _sams_ask(email, http)
+    for _ in range(SAMS_ROUNDS):
+        r = r or await _sams_elsewhere(email)
+    if r is None:
+        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again in a few "
+                         "minutes, or save a proxy in Settings to ask through")
     try:
         data = json.loads(r.content)
     except ValueError:
@@ -95,10 +125,14 @@ async def samsclub(email: str, http: BrowserClient) -> Answer:
         + (["phone code"] if options.get("canUsePhoneOTP") else []) \
         + (["email code"] if options.get("canUseEmailOTP") else []) \
         + (["passkey"] if options.get("hasPasskeyOnProfile") else [])
-    last4 = options.get("loginPhoneLastFour") or (options.get("maskedPhoneNumberDetails") or {}).get("loginPhoneLastFour")
+    phone = options.get("maskedPhoneNumberDetails") or {}
+    last4 = options.get("loginPhoneLastFour") or phone.get("loginPhoneLastFour")
+    # only +1 numbers all have one length, which the mask then shows
+    mask = "+1 \u2022\u2022\u2022\u2022\u2022\u2022" if str(phone.get("countryCode")) == "1" else "\u2022\u2022\u2022\u2022 "
     prefill = options.get("prefillData") if isinstance(options.get("prefillData"), dict) else {}
     name = " ".join(str(prefill.get(k) or "").strip() for k in ("firstName", "lastName")).strip()
-    details = {"Name": name or None, "Phone (masked)": ("\u2022\u2022\u2022\u2022 " + str(last4)) if last4 else None,
+    details = {"Name": name or None, "Phone (masked)": f"{mask}{last4}" if last4 else None,
+               "Phone country": phone.get("isoCountryCode") if last4 else None,
                "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
 
@@ -453,8 +487,8 @@ async def apple(email: str, http: BrowserClient) -> Answer:
             result = await apple_iforgot.lookup(email)
             if result.phones:
                 details["Phone (masked)"] = result.phones
-        except CheckError:
-            pass
+        except CheckError as error:      # the account is still found; why there is no phone is in the log
+            logger.info("Apple's masked phones: %s", error)
     return Answer(REGISTERED, details=details)
 
 

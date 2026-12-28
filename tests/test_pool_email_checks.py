@@ -66,7 +66,6 @@ def test_yahoo_asks_only_about_its_own_addresses(monkeypatch, email, status, exp
     assert asked == ([email.lower()] if status else [])
 
 
-
 def test_siriusxm_mints_a_token_then_reads_the_masked_hints():
     from tests.test_email_accounts import FakeClient, _response
     def route(method, url, asked, form):
@@ -111,7 +110,7 @@ def test_samsclub_reads_the_login_options_hints():
     from tests.test_email_accounts import FakeClient, _response
     reg = {"data": {"getLoginOptions": {"loginOptions": {
         "loginId": "jane@gmail.com", "canUsePassword": True, "canUsePhoneOTP": True, "canUseEmailOTP": True,
-        "loginPhoneLastFour": "7810", "maskedPhoneNumberDetails": {"loginPhoneLastFour": "7810"},
+        "loginPhoneLastFour": "7810", "maskedPhoneNumberDetails": {"loginPhoneLastFour": "7810", "countryCode": "1", "isoCountryCode": "US"},
         "loginMaskedEmailId": None, "signInPreference": "CHOICE", "loginPreference": "CHOICE",
         "hasPasskeyOnProfile": False, "prefillData": {"firstName": "Jane", "lastName": "Doe"}}, "errors": []}}}
     free = {"data": {"getLoginOptions": {"loginOptions": {
@@ -127,33 +126,61 @@ def test_samsclub_reads_the_login_options_hints():
         return FakeClient(route)
     a = asyncio.run(email_accounts.samsclub("jane@gmail.com", mk(reg)))
     assert a.status == email_accounts.REGISTERED
-    assert a.details == {"Name": "Jane Doe", "Phone (masked)": "\u2022\u2022\u2022\u2022 7810",
+    assert a.details == {"Name": "Jane Doe", "Phone (masked)": "+1 \u2022\u2022\u2022\u2022\u2022\u20227810", "Phone country": "US",
                          "Signs in with": ["password", "phone code", "email code"]}
     assert asyncio.run(email_accounts.samsclub("nobody@gmail.com", mk(free))).status == email_accounts.NOT_REGISTERED
-    # the warm-up GET runs before the GraphQL POST
+    # one call, no page before it
     client = mk(reg)
     asyncio.run(email_accounts.samsclub("jane@gmail.com", client))
-    assert client.asked[0]["method"] == "GET" and client.asked[1]["method"] == "POST"
+    assert [asked["method"] for asked in client.asked] == ["POST"]
 
 
-def test_samsclub_retries_a_perimeterx_block_then_gives_up(monkeypatch):
+def test_samsclub_asks_other_addresses_at_once_when_this_one_is_turned_down(monkeypatch):
     from tests.test_email_accounts import FakeClient, _response
-    async def no_pause(seconds):
-        return None
-    patch_accounts(monkeypatch, "_pause", no_pause)
+    from utils.browser_client import RequestError
     px = {"appId": "PXsLC3j22K", "redirectUrl": "/blocked"}
-    calls = {"n": 0}
     reg = {"data": {"getLoginOptions": {"loginOptions": {"canUsePassword": True, "signInPreference": "CHOICE",
            "loginPreference": "CHOICE", "loginPhoneLastFour": "7810"}, "errors": []}}}
+    turned_down = FakeClient(lambda *asked: _response(412, px))
+    used = []
 
-    def route(method, url, asked, form):
-        if "graphql" not in url:
-            return _response(200, "<html></html>")
-        calls["n"] += 1
-        return _response(412, px) if calls["n"] == 1 else _response(200, reg)   # blocked once, then ok
-    a = asyncio.run(email_accounts.samsclub("jane@gmail.com", FakeClient(route)))
-    assert a.status == email_accounts.REGISTERED and calls["n"] == 2
+    def refuse(*asked):
+        raise RequestError("no route")
+    answers = {"one": lambda *a: _response(412, px), "two": refuse, "three": lambda *a: _response(200, reg)}
 
-    blocked = asyncio.run(email_accounts._ask(email_accounts.find_checks(["samsclub"])[0], "jane@gmail.com",
-              FakeClient(lambda m, u, *a: _response(200, "<html></html>") if "graphql" not in u else _response(412, px))))
-    assert blocked.status == email_accounts.ERROR and "bot check" in blocked.reason
+    def through(*, timeout, proxy):
+        used.append(proxy)
+        return FakeClient(answers[proxy])
+    patch_accounts(monkeypatch, "BrowserClient", through)
+    patch_accounts(monkeypatch, "other_addresses", lambda count: ["one", "two", "three"][:count])
+    a = asyncio.run(email_accounts.samsclub("jane@gmail.com", turned_down))
+    assert a.status == email_accounts.REGISTERED and a.details["Phone (masked)"].endswith("7810")
+    assert used == ["one", "two", "three"] and len(turned_down.asked) == 1
+
+    # every address turned down, or none to ask through: couldn't tell, never "not registered"
+    for others in (["one", "two"], []):
+        used.clear()
+        patch_accounts(monkeypatch, "other_addresses", lambda count, others=others: others)
+        blocked = asyncio.run(email_accounts._ask(email_accounts.find_checks(["samsclub"])[0], "jane@gmail.com",
+                                                  turned_down))
+        assert blocked.status == email_accounts.ERROR and "bot check" in blocked.reason
+        assert len(used) == 2 * len(others)
+
+
+def test_other_addresses_are_the_saved_proxies_in_new_sessions(monkeypatch, tmp_path):
+    from services import proxy_pool
+    saved = tmp_path / "proxies.txt"
+    monkeypatch.setattr(proxy_pool, "PROXY_FILE", saved)
+    assert proxy_pool.other_addresses(3) == []      # none saved, pool off
+    saved.write_text("# mine\nhttp://user-session-ab12cd34:pw@one:8080\n", encoding="utf-8")
+    urls = proxy_pool.other_addresses(3)
+    assert len(set(urls)) == 3 and all(u.startswith("http://user-session-") and u.endswith(":pw@one:8080") for u in urls)
+
+
+def test_cli_proxies_flag_is_parsed_out_of_the_args():
+    from services.email_accounts.tools import _pop_proxies
+    assert _pop_proxies(["check", "a@b.com"]) == (["check", "a@b.com"], None)
+    assert _pop_proxies(["check", "a@b.com", "--proxies"]) == (["check", "a@b.com"], "")
+    # a real file path is taken as the source; a bare word stays a site filter
+    assert _pop_proxies(["check", "a@b.com", "--proxies", "assets/proxies.txt"]) == (["check", "a@b.com"], "assets/proxies.txt")
+    assert _pop_proxies(["check", "a@b.com", "--proxies", "gravatar"]) == (["check", "a@b.com", "gravatar"], "")

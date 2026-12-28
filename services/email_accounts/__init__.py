@@ -28,6 +28,8 @@ written again in this format; the ones there that reset a password, send a remin
 login or send a sign-up form that could succeed are not used.
 
 Run from the command line: python -m services.email_accounts check EMAIL [CHECK-ID...]
+                           (add --proxies to route checks through the toolkit's proxy list,
+                            or --proxies FILE to load proxies from FILE)
                            python -m services.email_accounts selftest [CHECK-ID...]
                            python -m services.email_accounts record CHECK-ID... (answers for the tests)
                            python -m services.email_accounts docs (writes docs/email_modules.md)
@@ -81,8 +83,8 @@ from .accounts import (  # noqa: F401
     _npm_dict, _npm_people, npm, microsoft, google,
 )
 from .shops import (  # noqa: F401
-    SAMS_GQL, SAMS_TRIES, SAMS_CLIENT, SAMS_LOGIN, SAMS_QUERY,
-    SAMS_HEADERS, _sams_blocked, samsclub, SXM_GATEWAY, SXM_HEADERS, SXM_DEVICE, _sxm_token, siriusxm_status,
+    SAMS_GQL, SAMS_AT_ONCE, SAMS_ROUNDS, SAMS_CLIENT, SAMS_LOGIN, SAMS_QUERY,
+    SAMS_HEADERS, _sams_blocked, other_addresses, samsclub, SXM_GATEWAY, SXM_HEADERS, SXM_DEVICE, _sxm_token, siriusxm_status,
     siriusxm, YAHOO_DOMAINS, yahoo, UPWORK_SIGNUP, UPWORK_GQL, UPWORK_PLAIN_TRIES, _upwork_answer, _upwork_plain,
     upwork, samsung, DOORDASH_ORIGIN, DOORDASH_CLIENT_ID, doordash, facebook, snapchat_browser, lidl_email,
     caratlane, RUNTASTIC_APP_KEY, RUNTASTIC_APP_SECRET, runtastic, BIRDIES_KEY, BIRDIES_IV, BIRDIES_VERSION,
