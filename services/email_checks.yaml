@@ -274,6 +274,35 @@ checks:
       the two passwords match (code 231 "Passwords do not match"), so the error code alone
       tells a registered address from a free one. Verified live: registered addresses return
       201, made-up ones return 231, with nothing sent. No login, password reset or code.
+  - id: ring
+    name: Ring
+    site: ring.com
+    category: tech
+    method: signin
+    request:
+      method: GET
+      url: https://ring.com/users/check-email
+      query: {email: "{email}"}
+      headers: {Accept: application/json, Referer: "https://ring.com/users/sign_up", Sec-Fetch-Site: same-origin, Sec-Fetch-Mode: cors}
+    registered:
+      status: 200
+      json: exists
+      equals: true
+    not_registered:
+      status: 200
+      json: exists
+      equals: false
+    details:
+      Account type: result[0].account_type
+    note: >-
+      Ring's own web sign-up email-availability check (ring.com/users/check-email, the call
+      the Create-Account email step makes). A read-only GET: nothing is sent to the address
+      and no account is created. Registered -> {"exists":true,"result":[{account_type,...}]};
+      free -> {"exists":false,"result":[]}. account_type tells a native Ring account from an
+      Amazon-linked one. Verified live: a registered address returns exists:true, made-up ones
+      exists:false, with nothing sent. No login, sign-up submit, reset or code. The Ring Android
+      app has no such call (it only discovers "taken" by attempting account creation, which emails
+      the target); this web endpoint is the silent one.
   - id: deliveroo
     name: Deliveroo
     site: deliveroo.co.uk

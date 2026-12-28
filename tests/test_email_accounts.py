@@ -181,7 +181,7 @@ def test_the_check_list_is_quiet_and_complete():
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
             "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "libravatar",
             "meetyou", "redtube", "youporn", "tube8", "letsporn",
-            "letterboxd", "hackthebox", "qiita", "blink")   # no throwaway account
+            "letterboxd", "hackthebox", "qiita", "blink", "ring")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact", "team", "hi", "help", "sales")

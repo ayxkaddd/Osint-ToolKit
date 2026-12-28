@@ -23980,6 +23980,30 @@
    }
   ]
  },
+ "ring": {
+  "registered": [
+   200,
+   {
+    "success": true,
+    "exists": true,
+    "result": [
+     {
+      "email": "test@gmail.com",
+      "status": 2,
+      "account_type": "ring"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "exists": false,
+    "result": []
+   }
+  ]
+ },
  "deliveroo": {
   "registered": [
    200,
