@@ -24487,5 +24487,313 @@
     "body": {}
    }
   ]
+ },
+ "tatacliq": {
+  "registered": [
+   200,
+   {
+    "emailEnrolled": true,
+    "emailVerified": false,
+    "userType": "existing"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "emailEnrolled": false,
+    "emailVerified": false,
+    "userType": "new",
+    "message": "User is not found"
+   }
+  ]
+ },
+ "gumroad": {
+  "registered": [
+   200,
+   {
+    "props": {
+     "flash": {
+      "message": "An account already exists with this email."
+     }
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "props": {
+     "flash": {
+      "message": "Password is too short (minimum is 4 characters)"
+     }
+    }
+   }
+  ]
+ },
+ "hackerone": {
+  "registered": [
+   200,
+   {
+    "errors": {
+     "email": [
+      "has already been taken"
+     ],
+     "password_confirmation": [
+      "doesn't match Password"
+     ]
+    }
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "errors": {
+     "password_confirmation": [
+      "doesn't match Password"
+     ]
+    }
+   }
+  ]
+ },
+ "thegay": {
+  "registered": [
+   200,
+   {
+    "error": 1,
+    "errors": [
+     {
+      "field": "usr",
+      "code": "usr_required"
+     },
+     {
+      "field": "pwd",
+      "code": "pwd_minimum_5_symbols"
+     },
+     {
+      "field": "tok",
+      "code": "tok_required"
+     },
+     {
+      "field": "eml",
+      "code": "eml_occupied"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "error": 1,
+    "errors": [
+     {
+      "field": "usr",
+      "code": "usr_required"
+     },
+     {
+      "field": "pwd",
+      "code": "pwd_minimum_5_symbols"
+     },
+     {
+      "field": "tok",
+      "code": "tok_required"
+     }
+    ]
+   }
+  ]
+ },
+ "fapfolder": {
+  "registered": [
+   200,
+   {
+    "error": true,
+    "message": "Sorry, it looks like test@gmail.com belongs to an existing account"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "error": true,
+    "message": "Your password must be at least 6 characters long. Please try another"
+   }
+  ]
+ },
+ "meetyou": {
+  "registered": [
+   200,
+   {
+    "code": 11001130,
+    "message": "registered"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "code": 0,
+    "data": [],
+    "message": ""
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "redtube": {
+  "registered": [
+   200,
+   {
+    "email": "create_account_failed",
+    "error_message": "Email does not meet our registration requirements"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "email": "create_account_passed",
+    "error_message": ""
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "youporn": {
+  "registered": [
+   200,
+   {
+    "success": false,
+    "messages": [
+     "Email does not meet our registration requirements"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "tube8": {
+  "registered": [
+   200,
+   {
+    "success": false,
+    "messages": [
+     "Email does not meet our registration requirements"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "letsporn": {
+  "registered": [
+   200,
+   {
+    "status": "failure",
+    "errors": [
+     {
+      "code": "required",
+      "field": "username"
+     },
+     {
+      "code": "minimum",
+      "field": "pass"
+     },
+     {
+      "code": "invalid",
+      "field": "pass2"
+     },
+     {
+      "code": "exists",
+      "field": "email"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "status": "failure",
+    "errors": [
+     {
+      "code": "required",
+      "field": "username"
+     },
+     {
+      "code": "minimum",
+      "field": "pass"
+     },
+     {
+      "code": "invalid",
+      "field": "pass2"
+     }
+    ]
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "letterboxd": {
+  "registered": [
+   200,
+   {
+    "result": false,
+    "messages": [
+     "This email address is already associated with an account.",
+     "Please complete your username.",
+     "Please accept the Terms of use.",
+     "Please complete the Captcha.",
+     "Invalid captcha response."
+    ],
+    "errorFields": [
+     "emailAddress"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": false,
+    "messages": [
+     "Please complete your username.",
+     "Please accept the Terms of use.",
+     "Please complete the Captcha.",
+     "Invalid captcha response."
+    ],
+    "errorCodes": [
+     "missing",
+     "custom",
+     "custom",
+     "custom"
+    ],
+    "errorFields": []
+   }
+  ],
+  "_provenance": "registered: the words the check matched live on 2026-12-28; the rest of that answer is synthetic"
+ },
+ "hackthebox": {
+  "registered": [
+   422,
+   {
+    "message": "You cannot use this email address."
+   }
+  ],
+  "not_registered": [
+   204,
+   ""
+  ],
+  "_provenance": "registered: the words the check matched live on 2026-12-28; the rest of that answer is synthetic"
+ },
+ "qiita": {
+  "registered": [
+   200,
+   "\"errors\":{\"email\":[\"Email has already been taken\"],\"otherErrors\":[],\"password\":[\"Password is too short (minimum is 8 characters)\"]}"
+  ],
+  "not_registered": [
+   200,
+   "\"errors\":{\"email\":[],\"otherErrors\":[],\"password\":[\"Password is too short (minimum is 8 characters)\"]}"
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
  }
 }

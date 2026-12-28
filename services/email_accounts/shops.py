@@ -1,4 +1,4 @@
-"""Checks in code for shops and apps: Sam's Club, SiriusXM, Upwork, DoorDash, adidas Running..."""
+"""Checks in code for shops and apps: Sam's Club, Walmart, SiriusXM, Upwork, DoorDash, adidas Running..."""
 import asyncio
 import base64
 import hashlib
@@ -7,7 +7,8 @@ import logging
 import re
 import time
 import uuid
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import quote, unquote, urlencode
 
 import pyaes
@@ -60,6 +61,30 @@ SAMS_HEADERS = {"Accept": "application/json", "Content-Type": "application/json"
                 "x-o-gql-query": "query GetLoginOptions", "WM_MP": "true", "WM_PAGE_URL": SAMS_LOGIN}
 
 
+# Walmart's own sign-in is the same call on the same platform. It answers without its page too.
+WALMART_CLIENT = "5f3fb121-076a-45f6-9587-249f0bc160ff"
+WALMART_LOGIN = ("https://identity.walmart.com/account/login?client_id=" + WALMART_CLIENT +
+                 "&redirect_uri=https%3A%2F%2Fwww.walmart.com%2Faccount%2FverifyToken"
+                 "&scope=openid+email+offline_access&tenant_id=elh9ie&state=%2F")
+
+
+@dataclass(frozen=True)
+class Shop:
+    """A shop on Walmart's identity platform, as its GetLoginOptions step wants it."""
+    name: str
+    url: str
+    client: str
+    callback: str
+    headers: dict[str, str]
+
+
+SAMS = Shop("Sam's Club", SAMS_GQL, SAMS_CLIENT, "https://www.samsclub.com/account/verifyToken", SAMS_HEADERS)
+WALMART = Shop("Walmart", "https://identity.walmart.com/orchestra/idp/graphql", WALMART_CLIENT,
+               "https://www.walmart.com/account/verifyToken",
+               {**SAMS_HEADERS, "Origin": "https://identity.walmart.com", "Referer": WALMART_LOGIN,
+                "tenant-id": "elh9ie", "x-o-bu": "WALMART-US", "WM_PAGE_URL": WALMART_LOGIN})
+
+
 def _sams_blocked(r: BrowserResponse) -> bool:
     """A PerimeterX interstitial in place of the answer (status or the px JSON body)."""
     if r.status_code in (403, 412, 429):
@@ -68,31 +93,30 @@ def _sams_blocked(r: BrowserResponse) -> bool:
     return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
 
 
-async def _sams_ask(email: str, http: BrowserClient) -> Optional[BrowserResponse]:
+async def _login_options(email: str, shop: Shop, http: BrowserClient) -> Optional[BrowserResponse]:
     """The answer, or None when PerimeterX (or the connection) turned the request down."""
     variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
-        "wasConsentCaptured": True, "callbackUrl": "https://www.samsclub.com/account/verifyToken",
-        "clientId": SAMS_CLIENT, "scope": "openid email offline_access", "state": "/"}}}
+        "wasConsentCaptured": True, "callbackUrl": shop.callback,
+        "clientId": shop.client, "scope": "openid email offline_access", "state": "/"}}}
     try:
-        r = await http.request("POST", SAMS_GQL, json={"query": SAMS_QUERY, "variables": variables},
-                               headers=SAMS_HEADERS)
+        r = await http.request("POST", shop.url, json={"query": SAMS_QUERY, "variables": variables},
+                               headers=shop.headers)
     except RequestError:
         return None
     return None if _sams_blocked(r) else r
 
 
-async def _sams_through(email: str, proxy: str) -> Optional[BrowserResponse]:
-    async with BrowserClient(timeout=8, proxy=proxy) as client:
-        return await _sams_ask(email, client)
+async def _elsewhere(ask: Callable[[BrowserClient], Awaitable[Any]]) -> Any:
+    """The first answer of ``ask`` among a few other addresses asked at once; None when none got one."""
+    async def through(proxy: str) -> Any:
+        async with BrowserClient(timeout=8, proxy=proxy) as client:
+            return await ask(client)
 
-
-async def _sams_elsewhere(email: str) -> Optional[BrowserResponse]:
-    """The first answer among a few other addresses asked at once."""
-    asking = [asyncio.create_task(_sams_through(email, proxy)) for proxy in other_addresses(SAMS_AT_ONCE)]
+    asking = [asyncio.create_task(through(proxy)) for proxy in other_addresses(SAMS_AT_ONCE)]
     try:
         for done in asyncio.as_completed(asking):
-            if r := await done:
-                return r
+            if (answer := await done) is not None:
+                return answer
         return None
     finally:
         for task in asking:
@@ -100,24 +124,28 @@ async def _sams_elsewhere(email: str) -> Optional[BrowserResponse]:
         await asyncio.gather(*asking, return_exceptions=True)
 
 
-async def samsclub(email: str, http: BrowserClient) -> Answer:
-    """Whether a Sam's Club account signs in with the address, with its masked phone, masked email,
+async def _shop_account(email: str, shop: Shop, http: BrowserClient) -> Answer:
+    """Whether an account signs in with the address, with its masked phone, masked email,
     name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
     The call answers in half a second without the page; PerimeterX turns an address down after
     about ten in a row, for a while, so then it is asked from others instead of again."""
-    r = await _sams_ask(email, http)
+    r = await _login_options(email, shop, http)
     for _ in range(SAMS_ROUNDS):
-        r = r or await _sams_elsewhere(email)
+        if r is None:
+            r = await _elsewhere(lambda client: _login_options(email, shop, client))
     if r is None:
-        raise CheckError("Sam's Club's bot check (PerimeterX) turned this connection down - try again in a few "
+        raise CheckError(f"{shop.name}'s bot check (PerimeterX) turned this connection down - try again in a few "
                          "minutes, or save a proxy in Settings to ask through")
     try:
         data = json.loads(r.content)
     except ValueError:
-        raise _unexpected(r, "Sam's Club") from None
-    options = (((data or {}).get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
-    if r.status_code != 200 or not isinstance(data, dict) or ("data" not in data):
-        raise _unexpected(r, "Sam's Club")
+        raise _unexpected(r, shop.name) from None
+    if r.status_code != 200 or not isinstance(data, dict) or "data" not in data:
+        raise _unexpected(r, shop.name)
+    options = ((data.get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
+    if shop is WALMART and not isinstance(options, dict):
+        # its answer always has the options, for an address without an account too
+        raise _unexpected(r, shop.name)
     if not isinstance(options, dict) or options.get("loginPreference") == "CREATE_BLOCK" \
             or options.get("signInPreference") == "CREATE":
         return Answer(NOT_REGISTERED)
@@ -133,8 +161,66 @@ async def samsclub(email: str, http: BrowserClient) -> Answer:
     name = " ".join(str(prefill.get(k) or "").strip() for k in ("firstName", "lastName")).strip()
     details = {"Name": name or None, "Phone (masked)": f"{mask}{last4}" if last4 else None,
                "Phone country": phone.get("isoCountryCode") if last4 else None,
-               "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways}
+               "Email (masked)": options.get("loginMaskedEmailId"), "Signs in with": ways,
+               "Country": (options.get("residencyRegion") or {}).get("residencyCountryCode")}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def samsclub(email: str, http: BrowserClient) -> Answer:
+    return await _shop_account(email, SAMS, http)
+
+
+async def walmart(email: str, http: BrowserClient) -> Answer:
+    return await _shop_account(email, WALMART, http)
+
+
+# Troc-Vélo's sign-up form asks whether an address is taken with a token its page carries, padded
+# with characters its script cuts off. Cloudflare challenges some addresses, so then others are asked.
+# Found through user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif).
+TROC_PAGE = "https://www.troc-velo.com/fr-fr/creation-de-compte/particulier"
+TROC_CHECK = "https://api.troc-velo.com/api/users/check_email"
+
+
+async def _troc_ask(email: str, http: BrowserClient) -> Optional[BrowserResponse]:
+    """The answer, or None when Cloudflare (or the connection) turned the request down."""
+    try:
+        page = await http.request("GET", TROC_PAGE)
+        if page.status_code in (403, 429, 503):
+            return None
+        found = [re.search(name + r'\\?"\s*:\s*\\?"([^"\\]+)', page.text)
+                 for name in ("apiCsrfToken", "routeIdentifier", "clientIp")]
+        if not all(found):
+            raise CheckError("The sign-up page no longer hands out what the check needs: the check needs updating")
+        padded, route, address = (m.group(1) for m in found)
+        token = padded[24:-48]
+        try:
+            token = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
+        except ValueError:
+            raise CheckError("The sign-up page's token has changed: the check needs updating") from None
+        r = await http.request("POST", TROC_CHECK, json={"email": email.strip()}, headers={
+            "Accept": "application/json",       # without it: 406
+            "Origin": "https://www.troc-velo.com", "Referer": "https://www.troc-velo.com/",
+            "token-signature": token, "route-identifier": route, "ip-forward": address})
+    except RequestError:
+        return None
+    return None if r.status_code in (403, 429, 503) else r
+
+
+async def trocvelo(email: str, http: BrowserClient) -> Answer:
+    r = await _troc_ask(email, http)
+    if r is None:
+        r = await _elsewhere(lambda client: _troc_ask(email, client))
+    if r is None:
+        raise CheckError("Blocked by a bot check (Cloudflare) - try again, or save a proxy in Settings to ask through")
+    try:
+        exists = json.loads(r.content).get("exists")
+    except (ValueError, AttributeError):
+        exists = None
+    if exists is True:
+        return Answer(REGISTERED)
+    if exists is False:
+        return Answer(NOT_REGISTERED)
+    raise _unexpected(r, "Troc-Vélo")
 
 
 SXM_GATEWAY = "https://api.edge-gateway.siriusxm.com"
@@ -500,6 +586,11 @@ async def snapchat_browser(email: str, http: BrowserClient) -> Answer:
 async def lidl_email(email: str, http: BrowserClient) -> Answer:
     from services.lidl_accounts import email_lookup
     return await email_lookup(email, http)
+
+
+async def bbc(email: str, http: BrowserClient) -> Answer:
+    from services.bbc_accounts import lookup
+    return await lookup(email, http)
 
 
 async def caratlane(email: str, http: BrowserClient) -> Answer:

@@ -135,6 +135,54 @@ def test_samsclub_reads_the_login_options_hints():
     assert [asked["method"] for asked in client.asked] == ["POST"]
 
 
+def test_walmart_is_asked_on_its_own_host_and_reads_the_same_hints():
+    from tests.test_email_accounts import FakeClient, _response
+
+    def options(**changed):
+        return {"data": {"getLoginOptions": {"loginOptions": {
+            "canUsePassword": False, "canUsePhoneOTP": False, "canUseEmailOTP": True, "loginPhoneLastFour": None,
+            "signInPreference": "PASSWORD", "loginPreference": "CHOICE", "prefillData": None,
+            "residencyRegion": {"residencyCountryCode": "US"}, **changed},
+            "errors": [{"code": "FYP_REQUIRED"}]}}}
+    client = FakeClient(lambda *a: _response(200, options(loginPhoneLastFour="7810",
+                                                          maskedPhoneNumberDetails={"countryCode": "1", "isoCountryCode": "US"})))
+    a = asyncio.run(email_accounts.walmart("test@gmail.com", client))
+    assert a.status == email_accounts.REGISTERED and a.details["Phone (masked)"].endswith("7810")
+    assert a.details["Signs in with"] == ["email code"] and a.details["Country"] == "US"
+    [asked] = client.asked
+    assert asked["url"].startswith("https://identity.walmart.com/") and asked["headers"]["tenant-id"] == "elh9ie"
+    assert "samsclub" not in str(asked)
+    free = FakeClient(lambda *a: _response(200, options(signInPreference="CREATE", loginPreference="CREATE")))
+    assert asyncio.run(email_accounts.walmart("nobody@gmail.com", free)).status == email_accounts.NOT_REGISTERED
+    # an answer without the options says nothing
+    [check] = email_accounts.find_checks(["walmart"])
+    none = FakeClient(lambda *a: _response(200, {"data": {"getLoginOptions": None}}))
+    assert asyncio.run(email_accounts._ask(check, "x@gmail.com", none)).status == email_accounts.ERROR
+
+
+def test_trocvelo_reads_the_pages_token_and_asks_elsewhere_when_challenged(monkeypatch):
+    import base64
+    from tests.test_email_accounts import FakeClient, _response
+    padded = "a" * 24 + base64.urlsafe_b64encode(b"the-token").decode().rstrip("=") + "b" * 48
+    page = ('self.__next_f.push([1,"{\\"apiCsrfToken\\":\\"' + padded + '\\",\\"routeIdentifier\\":\\"r1\\",'
+            '\\"clientIp\\":\\"192.0.2.1\\"}"])')
+
+    def site(exists):
+        return FakeClient(lambda method, url, *a: _response(200, {"exists": exists} if "check_email" in url else page))
+    client = site(True)
+    assert asyncio.run(email_accounts.trocvelo("jane@gmail.com", client)).status == email_accounts.REGISTERED
+    assert client.asked[-1]["headers"]["token-signature"] == "the-token"
+    assert client.asked[-1]["json"] == {"email": "jane@gmail.com"}
+    assert client.asked[-1]["headers"]["Accept"] == "application/json"
+    challenged = FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>"))
+    patch_accounts(monkeypatch, "BrowserClient", lambda *, timeout, proxy: site(False))
+    patch_accounts(monkeypatch, "other_addresses", lambda count: ["one"])
+    assert asyncio.run(email_accounts.trocvelo("jane@gmail.com", challenged)).status == email_accounts.NOT_REGISTERED
+    patch_accounts(monkeypatch, "other_addresses", lambda count: [])
+    [check] = email_accounts.find_checks(["trocvelo"])
+    assert asyncio.run(email_accounts._ask(check, "x@gmail.com", challenged)).status == email_accounts.ERROR
+
+
 def test_samsclub_asks_other_addresses_at_once_when_this_one_is_turned_down(monkeypatch):
     from tests.test_email_accounts import FakeClient, _response
     from utils.browser_client import RequestError

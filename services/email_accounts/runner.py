@@ -21,8 +21,9 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
-from .shops import (apple, caratlane, doordash, eighteen_birdies, facebook, instagram,
-    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, typingcom, upwork, yahoo)
+from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
+    lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
+    walmart, yahoo)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -200,6 +201,22 @@ CODE_CHECKS = [
                "masked email and name. Asked on your own connection; when PerimeterX turns that down, through "
                "your saved proxies, in new sessions. "
                "The pass code it can send is a separate call, never made"),
+    Check("walmart", "Walmart", "walmart.com", "shopping", "signin", walmart, direct=True, self_test=False,
+          known=["test@gmail.com", "test@test.com"],
+          returns="Masked phone and its country, masked email, name, how the account signs in, country",
+          note="Walmart's sign-in GetLoginOptions step: the account's masked phone, masked email and name. "
+               "Asked on your own connection; when PerimeterX turns that down, through your saved proxies, "
+               "in new sessions. The code it can send is a separate call, never made"),
+    Check("trocvelo", "Troc-Vélo", "troc-velo.com", "shopping", "signup", trocvelo, steps=True,
+          self_test=False,
+          returns="Registered or not",
+          note="The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some "
+               "connections, then it is asked through your saved proxies"),
+    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0,
+          returns="Registered or not, whether it has a password",
+          needs="Chrome or Chromium",
+          note="The sign-in page's own address check, asked from a headless browser: without the pass its "
+               "bot protection gives a real browser, BBC says every address is free. Takes 10 to 20 seconds"),
     Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
           returns="Masked recovery email and phone, how the account signs in",
           note="SiriusXM's sign-in identifier step on the open edge gateway (care.siriusxm.com is behind "
