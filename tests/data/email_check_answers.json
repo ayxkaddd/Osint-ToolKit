@@ -24799,7 +24799,7 @@
     "errorFields": []
    }
   ],
-  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+  "_provenance": "registered: the words the check matched live on 2026-12-28; the rest of that answer is synthetic"
  },
  "hackthebox": {
   "registered": [
@@ -24812,7 +24812,7 @@
    204,
    ""
   ],
-  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+  "_provenance": "registered: the words the check matched live on 2026-12-28; the rest of that answer is synthetic"
  },
  "qiita": {
   "registered": [
