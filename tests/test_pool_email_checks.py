@@ -164,8 +164,8 @@ def test_trocvelo_reads_the_pages_token_and_asks_elsewhere_when_challenged(monke
     import base64
     from tests.test_email_accounts import FakeClient, _response
     padded = "a" * 24 + base64.urlsafe_b64encode(b"the-token").decode().rstrip("=") + "b" * 48
-    page = ('self.__next_f.push([1,"{\\"apiCsrfToken\\":\\"%s\\",\\"routeIdentifier\\":\\"r1\\",'
-            '\\"clientIp\\":\\"192.0.2.1\\"}"])' % padded)
+    page = ('self.__next_f.push([1,"{\\"apiCsrfToken\\":\\"' + padded + '\\",\\"routeIdentifier\\":\\"r1\\",'
+            '\\"clientIp\\":\\"192.0.2.1\\"}"])')
 
     def site(exists):
         return FakeClient(lambda method, url, *a: _response(200, {"exists": exists} if "check_email" in url else page))
