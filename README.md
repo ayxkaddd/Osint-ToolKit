@@ -13,7 +13,7 @@ Self-hosted, free and open source. Runs on your own computer.
 
 [**Try the demo in your browser**](https://ayxkaddd.github.io/Osint-ToolKit-demo/) · [Install](#install) · [What it looks up](#what-it-looks-up) · [Screenshots](#screenshots) · [Docs](#docs)
 
-<img width="1000" alt="An email is checked on about 1,380 sites, the username it gives is searched, and each step is added to the case's graph" src="docs/images/demo.webp" />
+<img width="1000" alt="An email is checked on about 1,400 sites, the username it gives is searched, and each step is added to the case's graph" src="docs/images/demo.webp" />
 
 <sub>The person and everything found here are made up. So is everything in the demo: it looks nothing up.</sub>
 
@@ -49,7 +49,7 @@ Open http://localhost:8000, create your login, and paste a username or an email 
 
 | Module | What you get | Cost |
 | --- | --- | --- |
-| Email accounts | Which of [about 1,380 sites](docs/email_modules.md) an email is registered on, with names, pictures and masked phones where a site shows them, and the breaches it is in. No code or password reset is sent | Free |
+| Email accounts | Which of [about 1,400 sites](docs/email_modules.md) an email is registered on, with names, pictures and masked phones where a site shows them, and the breaches it is in. No code or password reset is sent | Free |
 | Phone accounts | The same for a phone number, on [about 420 sites](docs/phone_modules.md) | Free |
 | Username search | Accounts on about 900 sites, or 11,000 with deep search, with names, photos and bios | Free |
 | Email finder | Which of 24 mail providers have a mailbox with that username | Free |

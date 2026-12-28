@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1381 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1397 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -15,6 +15,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
+- **BBC** (`bbc`): Chrome or Chromium
 - **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
 - **Apple** (`apple`): Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps
@@ -28,16 +29,22 @@ Credentials are never sent through the proxy pool. These checks are never used b
 
 ## By category
 
-### Adult (6)
+### Adult (12)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
+| [FapFolder](https://fapfolder.club) | `fapfolder` | Sign-up form | Registered or not |  |
 | [FapRoulette](https://faproulette.co) | `faproulette` | Sign-up form | Registered or not |  |
+| [LetsPorn](https://letsporn.com) | `letsporn` | Sign-up form | Registered or not |  |
 | [Pornhub](https://pornhub.com) | `pornhub` | Sign-up form | Registered or not | Says nothing about addresses it treats as undeliverable (test@gmail.com among them) |
+| [RedTube](https://redtube.com) | `redtube` | Sign-up form | Registered or not |  |
 | [SuperPorn](https://superporn.com) | `superporn` | Sign-up form | Registered or not |  |
+| [TheGay](https://thegay.com) | `thegay` | Sign-up form | Registered or not |  |
+| [Tube8](https://tube8.com) | `tube8` | Sign-up form | Registered or not |  |
 | [XNXX](https://xnxx.com) | `xnxx` | Sign-up form | Registered or not |  |
 | [XVideos](https://xvideos.com) | `xvideos` | Sign-up form | Registered or not |  |
 | [Xxxtik](https://xxxtik.com) | `xxxtik` | Firebase sign-in | Signs in with |  |
+| [YouPorn](https://youporn.com) | `youporn` | Sign-up form | Registered or not |  |
 
 ### Communication (16)
 
@@ -110,7 +117,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Yahoo / AOL](https://yahoo.com) | `yahoo` | Code (sign-up form) | Registered or not | Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check |
 | [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
 
-### Entertainment (35)
+### Entertainment (36)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -129,6 +136,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Dreamina](https://dreamina.capcut.com) | `dreamina` | Sign-in step | Registered or not |  |
 | [Goodreads](https://goodreads.com) | `goodreads` | Sign-up form | Registered or not |  |
 | [JustWatch](https://justwatch.com) | `justwatch` | Firebase sign-in | Signs in with |  |
+| [Letterboxd](https://letterboxd.com) | `letterboxd` | Sign-up form | Registered or not |  |
 | [MovieWeb](https://movieweb.com) | `movieweb` | Sign-up form | Registered or not |  |
 | [Muah AI](https://muah.ai) | `muah` | Firebase sign-in | Signs in with |  |
 | [MyAnimeList](https://myanimelist.net) | `myanimelist` | Sign-up form | Registered or not |  |
@@ -258,7 +266,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 | [Warner Bros. Games](https://warnerbrosgames.com) | `wbgames` | Sign-in step | Avatar, Picture, Has password, Soft locked | The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent |
 
-### Health (183)
+### Health (184)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -356,6 +364,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Medemo](https://medemo.zenoti.com) | `zenoti_medemo` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Medicinal na Web](https://medicinalnaweb.com.br) | `medicinalnaweb` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Medisearch](https://medisearch.io) | `medisearch` | Firebase sign-in | Signs in with |  |
+| [MeetYou](https://meetyouintl.com) | `meetyou` | Sign-up form | Registered or not | Period and pregnancy tracker |
 | [Mekobfill](https://mekobfill.zenoti.com) | `zenoti_mekobfill` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [MGM Resorts Spa](https://mgmresorts.com) | `zenoti_mgmresorts` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Mifarma](https://mifarma.com.pe) | `mifarma` | Firebase sign-in | Signs in with |  |
@@ -503,11 +512,12 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Smule](https://smule.com) | `smule` | Sign-up form | Registered or not |  |
 | [Spotify](https://spotify.com) | `spotify` | Sign-up form | Registered or not |  |
 
-### News (16)
+### News (17)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Al Jazeera](https://aljazeera.com) | `aljazeera` | Firebase sign-in | Signs in with |  |
+| [BBC](https://bbc.com) | `bbc` | Code (sign-in step) | Registered or not, whether it has a password | The sign-in page's own address check, asked from a headless browser: without the pass its bot protection gives a real browser, BBC says every address is free. Takes 10 to 20 seconds; needs Chrome or Chromium |
 | [El Mundo, Marca, Expansión](https://elmundo.es) | `elmundo` | Sign-up form | Registered or not |  |
 | [Europapress](https://europapress.es) | `europapress` | Firebase sign-in | Signs in with |  |
 | [Flipboard](https://flipboard.com) | `flipboard` | Sign-up form | Registered or not |  |
@@ -943,7 +953,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ハコボウズ](https://hakobozu.com) | `hakobozu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Shopping (197)
+### Shopping (201)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1028,6 +1038,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Gandhi](https://gandhi.com.mx) | `gandhi_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Gigatron](https://gigatron.rs) | `gigatron` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [GoWish](https://gowish.com) | `gowish` | Sign-up form | Registered or not |  |
+| [Gumroad](https://gumroad.com) | `gumroad` | Sign-up form | Registered or not |  |
 | [Halfords](https://halfords.com) | `halfords` | Sign-up form | Registered or not |  |
 | [Hardcore Footwear](https://hardcorefootwear.com.br) | `hardcorefootwear` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Hering](https://hering.com.br) | `hering` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -1108,6 +1119,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [SplitMarket](https://splitmarket.es) | `splitmarket` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Sporting](https://sporting.com.ar) | `sporting_ar` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [StoreNextDoor](https://storenextdoor.com.au) | `storenextdoor` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Tata CLiQ](https://tatacliq.com) | `tatacliq` | Sign-in step | Phone (masked), Email verified | The account is Tata's shared one (Tata Neu, BigBasket, Croma, 1mg...) |
 | [Telhanorte](https://telhanorte.com.br) | `telhanorte` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [TENA México](https://tena.com.mx) | `tena_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Tennis](https://tennis.com.co) | `tennis_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -1119,6 +1131,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Todo Moda](https://todomoda.com) | `todomoda_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Todolivro](https://todolivro.com.br) | `todolivro` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Track&Field](https://tf.com.br) | `trackfield` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Troc-Vélo](https://troc-velo.com) | `trocvelo` | Code (sign-up form) | Registered or not | The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some connections, then it is asked through your saved proxies |
 | [Tudo que eu amo](https://tudoqueeuamo.com.br) | `tudoqueeuamo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Tugó](https://tugo.co) | `tugo` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Umbro Brasil](https://umbro.com.br) | `umbro_br` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -1134,6 +1147,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Vollo](https://vollo.com.br) | `vollo_email` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) | Checkout profile lookup; the negative response was verified live. Positive classification follows the shared VTEX API contract and has not been confirmed live for this store. |
 | [Vélez](https://velez.com.co) | `velez` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Walita](https://walita.com.br) | `walita` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
+| [Walmart](https://walmart.com) | `walmart` | Code (sign-in step) | Masked phone and its country, masked email, name, how the account signs in, country | Walmart's sign-in GetLoginOptions step: the account's masked phone, masked email and name. Asked on your own connection; when PerimeterX turns that down, through your saved proxies, in new sessions. The code it can send is a separate call, never made |
 | [Walmart Costa Rica](https://walmart.co.cr) | `walmart_cr` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Walmart Guatemala](https://walmart.com.gt) | `walmart_gt` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Wayfair](https://wayfair.com) | `wayfair` | Sign-in step | Signs in with, Marketing emails | The sign-in page's first step. The sign-in link and codes are separate calls that are never made. PerimeterX or Cloudflare may turn it down without the proxy pool |
@@ -1223,7 +1237,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (196)
+### Tech (199)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1301,6 +1315,8 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Gooni](https://gooni.ai) | `gooni` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Goonlinetools](https://goonlinetools.com) | `goonlinetools` | Firebase sign-in | Signs in with |  |
 | [GridStatus](https://gridstatus.io) | `gridstatus` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Hack The Box](https://hackthebox.com) | `hackthebox` | Sign-up form | Registered or not |  |
+| [HackerOne](https://hackerone.com) | `hackerone` | Sign-up form | Registered or not |  |
 | [HackerRank](https://hackerrank.com) | `hackerrank` | Sign-up form | Registered or not |  |
 | [HDR auto bot](https://hdrautobot.com) | `hdr_auto_bot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [HelpWire](https://helpwire.app) | `helpwire` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1363,6 +1379,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Postmatic](https://hyperflow.cloud) | `postmatic` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ProHost](https://prohost.ai) | `prohost` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [PromptPerfect (Jina AI)](https://jina.ai) | `promptperfect` | Firebase sign-in | Signs in with |  |
+| [Qiita](https://qiita.com) | `qiita` | Sign-up form | Registered or not | Japanese community for developers |
 | [RamAIn Auth](https://ramain.ai) | `ramain_auth` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Remini](https://remini.ai) | `remini` | Firebase sign-in | Signs in with |  |
 | [Rephraseai](https://rephraseai.com) | `rephraseai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
