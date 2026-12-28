@@ -10530,3 +10530,204 @@ checks:
     details:
       Signs in with: platform|methods
     known: [test@gmail.com]
+  # --- found through user-scanner (https://github.com/kaifcodec/user-scanner, MIT License, copyright Kaif),
+  # December 2026; the sign-up forms are cut down to what the site refuses ---
+  # sendOtp: false is the app's own way to ask without the code
+  - id: tatacliq
+    name: Tata CLiQ
+    site: tatacliq.com
+    category: shopping
+    method: signin
+    note: The account is Tata's shared one (Tata Neu, BigBasket, Croma, 1mg...)
+    request:
+      method: POST
+      url: https://api.tatadigital.com/api/v2/sso/check-email
+      json: {email: "{email}", sendOtp: false}
+      headers: {client_id: TATACLIQ-ANDROID-APP, appversion: "103.22.0", appplatform: android}
+    registered: {json: userType, in: [existing, migrated]}
+    not_registered: {json: userType, equals: new}
+    reason: message
+    details: {Phone (masked): phoneMasked, Email verified: emailVerified}
+    known: [test@gmail.com, example@gmail.com]
+  - id: gumroad
+    name: Gumroad
+    site: gumroad.com
+    category: shopping
+    method: signup
+    tokens:
+      csrf: {url: "https://gumroad.com/signup", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://gumroad.com/signup
+      json: {user: {email: "{email}", password: "Q7~"}}
+      headers: {Accept: "text/html, application/xhtml+xml", Origin: "https://gumroad.com", Referer: "https://gumroad.com/signup", x-csrf-token: "{csrf}", x-inertia: "true", X-Requested-With: XMLHttpRequest}
+    registered: {json: props.flash.message, contains: account already exists}
+    not_registered: {json: props.flash.message, contains: Password is too short}
+    reason: props.flash.message
+    known: [test@gmail.com, example@gmail.com]
+    cannot_create: The password has three characters and Gumroad wants at least four
+  - id: hackerone
+    name: HackerOne
+    site: hackerone.com
+    category: tech
+    method: signup
+    tokens:
+      csrf: {url: "https://hackerone.com/sign_up", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://hackerone.com/users
+      form: {"user[email]": "{email}", "user[password]": x, "user[password_confirmation]": y}
+      headers: {Accept: "application/json, text/javascript, */*; q=0.01", X-Requested-With: XMLHttpRequest, x-csrf-token: "{csrf}", Origin: "https://hackerone.com", Referer: "https://hackerone.com/users/sign_up"}
+    registered: {json: "errors.email[0]", contains: already been taken}
+    not_registered: {all: [{json: errors.password_confirmation, exists: true}, {json: errors.email, exists: false}]}
+    reason: "errors.email[0]"
+    known: [test@gmail.com, example@gmail.com]
+    cannot_create: No name or username, and two different one-character passwords
+  - id: thegay
+    name: TheGay
+    site: thegay.com
+    category: adult
+    method: signup
+    request:
+      method: POST
+      url: https://thegay.com/api/signup.php
+      form: {act: signup, usr: "", eml: "{email}", pwd: x}
+      headers: {Origin: "https://thegay.com", Referer: "https://thegay.com/signup/"}
+    registered: {all: [{json: error, equals: 1}, {contains: eml_occupied}]}
+    not_registered: {all: [{json: error, equals: 1}, {contains: usr_required}, {contains: tok_required}]}
+    unclear: [{contains: '"eml"', say: TheGay doesn't accept this address}]
+    known: [test@test.com]
+    cannot_create: No username, a one-character password and no CAPTCHA answer
+  - id: fapfolder
+    name: FapFolder
+    site: fapfolder.club
+    category: adult
+    method: signup
+    request:
+      method: POST
+      url: https://fapfolder.club/includes/ajax/core/signup.php
+      form: {username: "{random}", email: "{email}", email2: "{email}", password: "1", field1: "", privacy_agree: "on"}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://fapfolder.club", Referer: "https://fapfolder.club/signup"}
+    registered: {json: message, contains: belongs to an existing account}
+    not_registered: {json: message, contains: password must be at least}
+    reason: message
+    known: [test@gmail.com, test@test.com]
+    cannot_create: The password has one character and the site wants at least six
+  # The rest answer "free" for a made-up address; "registered" is as user-scanner reads it, no
+  # throwaway address is registered there to see it
+  - id: envato
+    name: Envato
+    site: envato.com
+    category: tech
+    method: signup
+    note: ThemeForest, CodeCanyon, Envato Elements and the other Envato markets
+    request:
+      method: POST
+      url: https://account.envato.com/api/public/validate_email
+      json: {language_code: en, email: "{email}"}
+      headers: {Accept: application/json, x-client-version: "3.6.0", Origin: "https://elements.envato.com", Referer: "https://elements.envato.com/"}
+    registered: {status: 422, json: error_message, contains: already in use}
+    not_registered: {status: 204}
+    reason: error_message
+  - id: bbc
+    name: BBC
+    site: bbc.com
+    category: news
+    method: signin
+    tokens:
+      nonce:
+        url: https://account.bbc.com/auth/identifier/signin?realm=%2F&clientId=Account&action=register&ptrt=https%3A%2F%2Fwww.bbc.com%2F&userOrigin=BBCS_BBC&purpose=free
+        pattern: '"?nonce"?[=:]"?([A-Za-z0-9_-]{8,})'
+    request:
+      method: POST
+      url: https://account.bbc.com/auth/identifier/check
+      query: {action: sign-in, clientId: Account, context: international, isCasso: "false", journeyGroupType: sign-in, nonce: "{nonce}", ptrt: "https://www.bbc.com/", purpose: free, realm: /, redirectUri: "https://session.bbc.com/session/callback?realm=/", service: IdRegisterService, userOrigin: BBCS_BBC}
+      json: {userIdentifier: "{email}"}
+      headers: {Accept: application/json, Origin: "https://account.bbc.com"}
+    registered: {json: exists, equals: true}
+    not_registered: {json: exists, equals: false}
+  - id: meetyou
+    name: MeetYou
+    site: meetyouintl.com
+    category: health
+    method: signup
+    note: Period and pregnancy tracker
+    request:
+      url: https://users.meetyouintl.com/v2/email_check
+      query: {email: "{email}", v: "5.0.1", platform: android}
+      headers: {bundleid: "201", platform: android, v: "5.0.1", version: "5.0.1", myclient: "2930501020100000", channel_id: "201"}
+    registered: {json: code, equals: 11001130}
+    not_registered: {json: code, equals: 0}
+    reason: message
+  # a taken address gets the words an unwanted one gets, so a made-up one at its domain is asked too
+  - id: redtube
+    name: RedTube
+    site: redtube.com
+    category: adult
+    method: signup
+    control: same_domain
+    tokens:
+      token: {url: "https://www.redtube.com/register", pattern: 'page_params\.token\s*=\s*"([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.redtube.com/user/create_account_check
+      query: {token: "{token}"}
+      form: {token: "{token}", check_what: email, email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://www.redtube.com", Referer: "https://www.redtube.com/register"}
+    registered: [{contains: does not meet our registration requirements}, {contains: already registered}]
+    not_registered: {json: email, equals: create_account_passed}
+    reason: error_message
+    cannot_create: Only the address field is asked; no username or password is sent
+  # a taken address gets the words an unwanted one gets, so a made-up one at its domain is asked too
+  - id: youporn
+    name: YouPorn
+    site: youporn.com
+    category: adult
+    method: signup
+    control: same_domain
+    tokens:
+      token: {url: "https://www.youporn.com/register/", pattern: 'page_params\.token\s*=\s*"([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.youporn.com/register/verify_email
+      query: {token: "{token}"}
+      form: {token: "{token}", email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://www.youporn.com", Referer: "https://www.youporn.com/register/"}
+    registered: [{contains: does not meet our registration requirements}, {contains: already registered}]
+    not_registered: {json: success, equals: true}
+    reason: "messages[0]"
+    cannot_create: Only the address field is asked; no username or password is sent
+  # a taken address gets the words an unwanted one gets, so a made-up one at its domain is asked too
+  - id: tube8
+    name: Tube8
+    site: tube8.com
+    category: adult
+    method: signup
+    control: same_domain
+    tokens:
+      token: {url: "https://www.tube8.com/register/", pattern: 'page_params\.token\s*=\s*"([^"]+)"'}
+    request:
+      method: POST
+      url: https://www.tube8.com/register/verify_email
+      query: {token: "{token}"}
+      form: {token: "{token}", email: "{email}"}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://www.tube8.com", Referer: "https://www.tube8.com/register/"}
+    registered: [{contains: does not meet our registration requirements}, {contains: already registered}]
+    not_registered: {json: success, equals: true}
+    reason: "messages[0]"
+    cannot_create: Only the address field is asked; no username or password is sent
+  - id: letsporn
+    name: LetsPorn
+    site: letsporn.com
+    category: adult
+    method: signup
+    request:
+      method: POST
+      url: https://letsporn.com/
+      query: {mode: async, function: get_block, block_id: signup_signup_form_simple, global: "true"}
+      form: {format: json, mode: async, action: signup, email_link: "https://letsporn.com/email", email: "{email}", username: "", pass: x, pass2: y}
+      headers: {X-Requested-With: XMLHttpRequest, Origin: "https://letsporn.com", Referer: "https://letsporn.com/"}
+    registered: {all: [{json: status, equals: failure}, {json: "errors[field=email].code", equals: exists}]}
+    not_registered: {all: [{json: status, equals: failure}, {json: "errors[field=email].code", exists: false}, {json: "errors[field=username].code", equals: required}]}
+    reason: "errors[field=email].message"
+    cannot_create: No username and two different one-character passwords

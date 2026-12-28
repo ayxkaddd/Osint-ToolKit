@@ -88,7 +88,7 @@ from .shops import (  # noqa: F401
     siriusxm, YAHOO_DOMAINS, yahoo, UPWORK_SIGNUP, UPWORK_GQL, UPWORK_PLAIN_TRIES, _upwork_answer, _upwork_plain,
     upwork, samsung, DOORDASH_ORIGIN, DOORDASH_CLIENT_ID, doordash, facebook, snapchat_browser, lidl_email,
     caratlane, RUNTASTIC_APP_KEY, RUNTASTIC_APP_SECRET, runtastic, BIRDIES_KEY, BIRDIES_IV, BIRDIES_VERSION,
-    _birdies_aes, eighteen_birdies,
+    _birdies_aes, eighteen_birdies, walmart, trocvelo,
 )
 from .runner import (  # noqa: F401
     CODE_CHECKS, _loaded, all_checks, find_checks, gate_ok, Health, health, _run, _ask, test_check, self_test,
