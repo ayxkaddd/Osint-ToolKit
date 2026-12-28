@@ -24762,5 +24762,67 @@
    }
   ],
   "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "letterboxd": {
+  "registered": [
+   200,
+   {
+    "result": false,
+    "messages": [
+     "This email address is already associated with an account.",
+     "Please complete your username.",
+     "Please accept the Terms of use.",
+     "Please complete the Captcha.",
+     "Invalid captcha response."
+    ],
+    "errorFields": [
+     "emailAddress"
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "result": false,
+    "messages": [
+     "Please complete your username.",
+     "Please accept the Terms of use.",
+     "Please complete the Captcha.",
+     "Invalid captcha response."
+    ],
+    "errorCodes": [
+     "missing",
+     "custom",
+     "custom",
+     "custom"
+    ],
+    "errorFields": []
+   }
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "hackthebox": {
+  "registered": [
+   422,
+   {
+    "message": "You cannot use this email address."
+   }
+  ],
+  "not_registered": [
+   204,
+   ""
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "qiita": {
+  "registered": [
+   200,
+   "\"errors\":{\"email\":[\"Email has already been taken\"],\"otherErrors\":[],\"password\":[\"Password is too short (minimum is 8 characters)\"]}"
+  ],
+  "not_registered": [
+   200,
+   "\"errors\":{\"email\":[],\"otherErrors\":[],\"password\":[\"Password is too short (minimum is 8 characters)\"]}"
+  ],
+  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
  }
 }

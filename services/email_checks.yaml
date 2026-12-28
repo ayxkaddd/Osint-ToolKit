@@ -10731,3 +10731,60 @@ checks:
     not_registered: {all: [{json: status, equals: failure}, {json: "errors[field=email].code", exists: false}, {json: "errors[field=username].code", equals: required}]}
     reason: "errors[field=email].message"
     cannot_create: No username and two different one-character passwords
+  # an empty form token is refused with a fresh one, which the form then takes
+  - id: letterboxd
+    name: Letterboxd
+    site: letterboxd.com
+    category: entertainment
+    method: signup
+    tokens:
+      csrf:
+        method: POST
+        url: https://letterboxd.com/user/standalone/register.do
+        form: {__csrf: "", emailAddress: "", username: "", password: ""}
+        headers: {Accept: "application/json, text/plain, */*", X-Requested-With: XMLHttpRequest, Origin: "https://letterboxd.com", Referer: "https://letterboxd.com/register/standalone/"}
+        json: csrf
+    request:
+      method: POST
+      url: https://letterboxd.com/user/standalone/register.do
+      form: {__csrf: "{csrf}", token: "", emailAddress: "{email}", username: "", password: x, termsAndAge: "", g-recaptcha-response: "", h-captcha-response: ""}
+      headers: {Accept: "application/json, text/plain, */*", X-Requested-With: XMLHttpRequest, Origin: "https://letterboxd.com", Referer: "https://letterboxd.com/register/standalone/"}
+    registered: {json: messages, contains: already associated with an account}
+    not_registered: {all: [{json: messages, contains: complete your username}, {json: errorFields, empty: true}]}
+    reason: "messages[0]"
+    cannot_create: No username, a one-character password, the terms not accepted and no CAPTCHA answer
+  # an address it won't take gets the same words as a taken one, so a made-up one at its domain is asked too
+  - id: hackthebox
+    name: Hack The Box
+    site: hackthebox.com
+    category: tech
+    method: signup
+    control: same_domain
+    tokens:
+      xsrf: {url: "https://account.hackthebox.com/register", cookie: XSRF-TOKEN}
+    request:
+      method: POST
+      url: https://account.hackthebox.com/api/v1/user/email/verify
+      json: {email: "{email}"}
+      headers: {Accept: application/json, X-Requested-With: XMLHttpRequest, x-xsrf-token: "{xsrf}", Origin: "https://account.hackthebox.com", Referer: "https://account.hackthebox.com/register"}
+    registered: {status: 422, contains: cannot use this email address}
+    not_registered: {status: 204}
+    reason: message
+  # its page carries every field's errors as JSON
+  - id: qiita
+    name: Qiita
+    site: qiita.com
+    category: tech
+    method: signup
+    note: Japanese community for developers
+    tokens:
+      csrf: {url: "https://qiita.com/signup?callback_action=login_or_signup&redirect_to=%2F&realm=qiita", pattern: 'name="csrf-token" content="([^"]+)"'}
+    request:
+      method: POST
+      url: https://qiita.com/registration
+      form: {authenticity_token: "{csrf}", "user[url_name]": "", "user[email]": "{email}", "user[password]": x, g-recaptcha-response: "", commit: register, redirect_to: /}
+      headers: {Origin: "https://qiita.com", Referer: "https://qiita.com/signup", Accept-Language: "en-US,en;q=0.9"}
+    registered: {contains: '"errors":{"email":["Email has already been taken'}
+    not_registered: {all: [{contains: '"errors":{"email":[],'}, {contains: Password is too short}]}
+    unclear: [{contains: '"errors":{"email":["Email is invalid', say: Qiita doesn't accept this address}]
+    cannot_create: No username, a one-character password and no CAPTCHA answer
