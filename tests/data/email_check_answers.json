@@ -24616,35 +24616,6 @@
    }
   ]
  },
- "envato": {
-  "registered": [
-   422,
-   {
-    "error_message": "Email is already in use"
-   }
-  ],
-  "not_registered": [
-   204,
-   ""
-  ],
-  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
- },
- "bbc": {
-  "registered": [
-   200,
-   {
-    "exists": true
-   }
-  ],
-  "not_registered": [
-   404,
-   {
-    "exists": false,
-    "dns": true
-   }
-  ],
-  "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
- },
  "meetyou": {
   "registered": [
    200,

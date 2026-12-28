@@ -21,7 +21,7 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
 from .profiles import computrabajo
-from .shops import (apple, caratlane, doordash, eighteen_birdies, facebook, instagram,
+from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
     walmart, yahoo)
 
@@ -212,6 +212,11 @@ CODE_CHECKS = [
           returns="Registered or not",
           note="The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some "
                "connections, then it is asked through your saved proxies"),
+    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0,
+          returns="Registered or not, whether it has a password",
+          needs="Chrome or Chromium",
+          note="The sign-in page's own address check, asked from a headless browser: without the pass its "
+               "bot protection gives a real browser, BBC says every address is free. Takes 10 to 20 seconds"),
     Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
           returns="Masked recovery email and phone, how the account signs in",
           note="SiriusXM's sign-in identifier step on the open edge gateway (care.siriusxm.com is behind "

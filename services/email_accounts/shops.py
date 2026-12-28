@@ -588,6 +588,11 @@ async def lidl_email(email: str, http: BrowserClient) -> Answer:
     return await email_lookup(email, http)
 
 
+async def bbc(email: str, http: BrowserClient) -> Answer:
+    from services.bbc_accounts import lookup
+    return await lookup(email, http)
+
+
 async def caratlane(email: str, http: BrowserClient) -> Answer:
     from services.caratlane_accounts import lookup
     return await lookup(email, http)

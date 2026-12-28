@@ -10615,37 +10615,6 @@ checks:
     cannot_create: The password has one character and the site wants at least six
   # The rest answer "free" for a made-up address; "registered" is as user-scanner reads it, no
   # throwaway address is registered there to see it
-  - id: envato
-    name: Envato
-    site: envato.com
-    category: tech
-    method: signup
-    note: ThemeForest, CodeCanyon, Envato Elements and the other Envato markets
-    request:
-      method: POST
-      url: https://account.envato.com/api/public/validate_email
-      json: {language_code: en, email: "{email}"}
-      headers: {Accept: application/json, x-client-version: "3.6.0", Origin: "https://elements.envato.com", Referer: "https://elements.envato.com/"}
-    registered: {status: 422, json: error_message, contains: already in use}
-    not_registered: {status: 204}
-    reason: error_message
-  - id: bbc
-    name: BBC
-    site: bbc.com
-    category: news
-    method: signin
-    tokens:
-      nonce:
-        url: https://account.bbc.com/auth/identifier/signin?realm=%2F&clientId=Account&action=register&ptrt=https%3A%2F%2Fwww.bbc.com%2F&userOrigin=BBCS_BBC&purpose=free
-        pattern: '"?nonce"?[=:]"?([A-Za-z0-9_-]{8,})'
-    request:
-      method: POST
-      url: https://account.bbc.com/auth/identifier/check
-      query: {action: sign-in, clientId: Account, context: international, isCasso: "false", journeyGroupType: sign-in, nonce: "{nonce}", ptrt: "https://www.bbc.com/", purpose: free, realm: /, redirectUri: "https://session.bbc.com/session/callback?realm=/", service: IdRegisterService, userOrigin: BBCS_BBC}
-      json: {userIdentifier: "{email}"}
-      headers: {Accept: application/json, Origin: "https://account.bbc.com"}
-    registered: {json: exists, equals: true}
-    not_registered: {json: exists, equals: false}
   - id: meetyou
     name: MeetYou
     site: meetyouintl.com
