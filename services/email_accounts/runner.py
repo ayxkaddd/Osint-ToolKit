@@ -23,7 +23,7 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, trello, voxer
 from .profiles import computrabajo
-from .shops import (amazon, apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
+from .shops import (amazon, apple, bbc, tripcom, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
     walmart, yahoo, zillow)
 
@@ -234,6 +234,12 @@ CODE_CHECKS = [
           needs="Chrome or Chromium",
           note="The sign-in page's first step (the address only), from a headless browser: AWS WAF turns "
                "plain requests down. Nothing is sent. Takes about 10 seconds"),
+    Check("tripcom", "Trip.com", "trip.com", "travel", "signin", tripcom, self_test=False, timeout=90.0,
+          browser=True, known=["test@gmail.com"],
+          returns="Registered or not, how the account signs in",
+          needs="Chrome, and a display (Xvfb is started by the check)",
+          note="The sign-in box's own identifier step, from a headed Chrome on a private virtual display "
+               "(Trip.com's bot defence turns headless browsers down). Nothing is sent. Takes 15 to 30 seconds"),
     Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0, browser=True,
           returns="Registered or not, whether it has a password",
           needs="Chrome or Chromium",

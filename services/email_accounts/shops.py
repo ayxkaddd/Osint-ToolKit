@@ -614,6 +614,11 @@ async def amazon(email: str, http: BrowserClient) -> Answer:
     return await lookup(email, http)
 
 
+async def tripcom(email: str, http: BrowserClient) -> Answer:
+    from services.tripcom_accounts import lookup
+    return await lookup(email, http)
+
+
 async def caratlane(email: str, http: BrowserClient) -> Answer:
     from services.caratlane_accounts import lookup
     return await lookup(email, http)
