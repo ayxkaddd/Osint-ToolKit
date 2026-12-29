@@ -168,7 +168,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "zillow"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "trello", "zillow"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -2186,6 +2186,32 @@ def test_notion_is_asked_only_with_the_operators_session(monkeypatch):
     assert _run(_check("notion"), "nobody@gmail.com",
                 FakeClient(lambda *a: _response(400, {"name": "UserValidationError"}))).status == ERROR
     assert _run(_check("notion"), "test@gmail.com", FakeClient(lambda *a: _response(401, {}))).status == ERROR
+
+
+def test_trello_is_asked_only_with_the_operators_session(monkeypatch):
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    silent = FakeClient(lambda *a: _response(200, []))
+    assert _run(_check("trello"), "test@gmail.com", silent).status == SKIPPED and not silent.asked
+    settings["TRELLO_SESSION"] = "cloud.session.token=made-up-token;"
+    member = {"id": "000000000000000000000001", "username": "janeexample", "fullName": "Jane Example",
+              "avatarUrl": "https://example.com/jane", "memberType": "normal", "email": None,
+              "dateLastActive": "2026-05-04T15:15:00.809Z"}
+    client = FakeClient(lambda *a: _response(200, [member]))
+    answer = _run(_check("trello"), "jane+x@gmail.com", client)
+    assert answer.status == REGISTERED and answer.url == "https://trello.com/u/janeexample"
+    assert answer.details == {"Name": "Jane Example", "Username": "janeexample",
+                              "Picture": "https://example.com/jane/170.png",
+                              "Last active": "2026-05-04", "User ID": "000000000000000000000001"}
+    assert client.asked[0]["headers"]["Cookie"] == "cloud.session.token=made-up-token"
+    assert "jane%2Bx%40gmail.com" in client.asked[0]["url"]
+    ghost = [{"email": "nobody@gmail.com", "similarity": 0, "active": False, "memberType": "ghost"}]
+    assert _run(_check("trello"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, ghost))).status == NOT_REGISTERED
+    # no entry, several, or a session turned down: couldn't tell, never "not registered"
+    for status, body in ((200, []), (200, [member, member]), (200, {"message": "new"}), (401, {})):
+        assert _run(_check("trello"), "nobody@gmail.com",
+                    FakeClient(lambda *a: _response(status, body))).status == ERROR
 
 
 _IG_HOME = '<html><script>...,"LSD",[],{"token":"lsd-tok"},99],...,"csrf_token":"csrf-tok",...</script></html>'

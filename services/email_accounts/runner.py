@@ -19,7 +19,7 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
     NOT_REGISTERED, OK, REGISTERED, RETEST_DAYS, ROUND_EVERY, SAYS_YES, SELF_TESTING, SKIPPED, SLOW_AFTER,
     START_DELAY, data_check, logger, made_up_address, own_domains, setting_on)
 from .contacts import duolingo
-from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
+from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, trello, voxer
 from .profiles import computrabajo
 from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
@@ -148,6 +148,10 @@ CODE_CHECKS = [
           returns="Name, picture, user ID",
           needs="`NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it",
           note="With your Notion session: the name and picture its invite box shows for an address"),
+    Check("trello", "Trello", "trello.com", "work", "signin", trello, direct=True, self_test=False,
+          returns="Name, username, picture, last active, user ID",
+          needs="`TRELLO_SESSION` (your Trello `cloud.session.token` cookie); not asked without it",
+          note="With your Trello session: the member behind an address, from the search its Share box makes"),
     Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
           returns="Name, username, picture, user ID",
           needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; "

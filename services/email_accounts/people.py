@@ -484,3 +484,43 @@ async def notion(email: str, http: BrowserClient) -> Answer:
                "Picture": picture if picture.startswith("https://") else None,
                "User ID": str(record["id"])}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v})
+
+
+TRELLO_FIND = "https://trello.com/1/search/members/"
+
+
+async def trello(email: str, http: BrowserClient) -> Answer:
+    """With the operator's own Trello session (TRELLO_SESSION, the ``cloud.session.token``
+    cookie), the member search behind a board's Share box: it invites nobody and sends nothing.
+    An address without an account comes back as a "ghost" entry holding only the address."""
+    token = str(get_setting("TRELLO_SESSION") or "").strip()
+    token = token.removeprefix("cloud.session.token=").strip("\"' ;")
+    if not token:
+        return Answer(SKIPPED, "Needs your Trello session (Settings, Sessions)")
+    response = await http.request("GET", f"{TRELLO_FIND}?query={quote(email)}", headers={
+        "Cookie": f"cloud.session.token={token}", "Accept": "application/json"})
+    if response.status_code in (401, 403):
+        raise CheckError("Trello turned your session down: copy a new cloud.session.token cookie "
+                         "into TRELLO_SESSION in Settings")
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        data = None
+    if response.status_code != 200 or not isinstance(data, list):
+        raise _unexpected(response, "Trello")
+    # one address, one entry: anything else (a search by name, a new shape) says nothing
+    member = data[0] if len(data) == 1 and isinstance(data[0], dict) else None
+    if member is None:
+        raise _unexpected(response, "Trello")
+    if member.get("memberType") == "ghost" and not member.get("id"):
+        return Answer(NOT_REGISTERED)
+    if not member.get("id") or not member.get("username"):
+        raise _unexpected(response, "Trello")
+    picture = str(member.get("avatarUrl") or "")
+    details = {"Name": str(member.get("fullName") or "").strip(),
+               "Username": str(member["username"]),
+               "Picture": f"{picture}/170.png" if picture.startswith("https://") else None,
+               "Last active": str(member.get("dateLastActive") or "")[:10],
+               "User ID": str(member["id"])}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v},
+                  url=f"https://trello.com/u/{quote(str(member['username']), safe='')}")

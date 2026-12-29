@@ -35,6 +35,7 @@ const CARDS = [
     ['sessions', 'Microsoft Teams', 'microsoft', ['TEAMS_TOKEN', 'TEAMS_SKYPE_TOKEN', 'TEAMS_REGION']],
     ['sessions', 'Dropbox', 'dropbox', ['DROPBOX_COOKIES', 'DROPBOX_USER_AGENT']],
     ['sessions', 'Notion', 'book', ['NOTION_TOKEN']],
+    ['sessions', 'Trello', 'trello', ['TRELLO_SESSION']],
     ['sessions', 'Duolingo', 'language', ['DUOLINGO_JWT', 'DUOLINGO_AUTOCREATE']],
     ['sessions', 'FitOn', 'dumbbell', ['FITON_TOKEN']],
     ['sessions', 'MapMyWalk', 'person-walking', ['MAPMY_TOKEN', 'MAPMY_API_KEY']],

@@ -67,6 +67,7 @@ from .people import (  # noqa: F401
     _pandora_answer, pandora, MAPMY_API, _mapmy_details, mapmywalk, TEAMS_SEARCH, TEAMS_PRESENCE, TEAMS_REGIONS,
     TEAMS_LIVE_SEARCH, _teams_token, teams, VOXER_SEARCH, VOXER_STOCK, _voxer_router, voxer_lookup, voxer,
     NOTION_FIND, notion,
+    TRELLO_FIND, trello,
 )
 from .contacts import (  # noqa: F401
     DUOLINGO_CONTACTS, DUOLINGO_ASSOC, DUOLINGO_USER, DUOLINGO_SIGNUP, DUOLINGO_UPDATE, DUOLINGO_UA, DUOLINGO_CACHE,
