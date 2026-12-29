@@ -10827,3 +10827,35 @@ checks:
     not_registered: {all: [{contains: '"errors":{"email":[],'}, {contains: Password is too short}]}
     unclear: [{contains: '"errors":{"email":["Email is invalid', say: Qiita doesn't accept this address}]
     cannot_create: No username, a one-character password and no CAPTCHA answer
+  - id: nextdoor
+    name: Nextdoor
+    site: nextdoor.com
+    category: social
+    method: signup
+    note: Neighbourhood social network. The sign-up form's own email-availability validator, sent with no name or password. A US IP is used (the endpoint is geo-restricted elsewhere); the proxy pool provides one.
+    tokens:
+      csrf: {url: "https://nextdoor.com/login/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://nextdoor.com/ajax/account/validate/
+      json: {email_address: "{email}"}
+      headers: {Accept: application/json, Content-Type: application/json, X-CSRFToken: "{csrf}", Origin: "https://nextdoor.com", Referer: "https://nextdoor.com/register/"}
+    registered: {status: 400, json: validated_data.email_address.error_message, contains: "already associated with a Nextdoor account"}
+    not_registered: {status: 200, json: validated_data.email_address.success, equals: true}
+    known: [support@nextdoor.com]
+    cannot_create: Only the sign-up email-field validator is called, with no name, password or any other field; the create-account form is never submitted, so no account is made and nothing is emailed.
+  - id: beachbody
+    name: Beachbody (BODi)
+    site: bodi.com
+    category: health
+    method: signin
+    self_test: false
+    note: Beachbody/BODi membership check (the app's own email-verify step, used to greet a returning member). Returns whether the address is a member, the membership state, and the member's first and last name. A read-only GET; nothing is sent. The embedded API key may need refreshing from the app config if it ever rotates.
+    request:
+      method: GET
+      url: https://api.prod.cd.beachbodyondemand.com/bbconnect-user/v1/api/user/verify
+      query: {email: "{email}"}
+      headers: {x-api-key: "RsFsLi06lt4elC1LHs9fd5PVgLkMUD4GTxE9VGP8", platform: android, Accept: application/json}
+    registered: {status: 200, json: userMembershipState, in: [ACTIVE, CANCELLED, INACTIVE, EXPIRED, REGISTERED, GUEST, LEAD]}
+    not_registered: {status: 200, json: userMembershipState, equals: UNKNOWN}
+    details: {Name: [firstName, lastName], Membership: userMembershipState}

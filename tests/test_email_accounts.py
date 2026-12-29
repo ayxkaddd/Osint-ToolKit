@@ -102,6 +102,12 @@ TOKEN_ANSWERS = {
     "eventbrite": ({"csrftoken": "CSRF6"}, "CSRF6",
                    (200, {"user_id": "7744837", "can_login": True, "exists": True, "sign_in_methods": ["password"]}),
                    (200, {"can_login": False, "exists": False, "sign_in_methods": []})),
+    "nextdoor": ({"csrftoken": "CSRFND"}, "CSRFND",
+                 (400, {"validated_data": {"email_address": {"success": False, "error_code": 16,
+                        "error_message": "support@nextdoor.com is already associated with a Nextdoor account.",
+                        "data": {"clean_email": "support@nextdoor.com", "suggestions": []}}}}),
+                 (200, {"validated_data": {"email_address": {"success": True, "error_code": None,
+                        "error_message": None, "data": {"clean_email": "nobody@gmail.com", "suggestions": []}}}})),
 }
 
 GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
@@ -162,7 +168,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "zillow"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -262,6 +268,27 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
     if isinstance(TOKEN_ANSWERS[check_id][0], tuple):
         answer = _run(check, "nobody@gmail.com", gone)
         assert answer.status == ERROR and "needs updating" in answer.reason
+
+
+def _protobuf(hexbytes):
+    return BrowserResponse(status_code=200, headers={"content-type": "application/x-protobuf"},
+                           content=bytes.fromhex(hexbytes))
+
+
+def test_zillow_reads_the_mobile_status_protobuf():
+    # GetUserStatusResult: field4 userStatus (1 password, 2 passwordless, 3 external, 4 NO_ACCOUNT, 0 unknown),
+    # field5 externalAuthTypes packed enum (0 Facebook, 1 Google), field6 isCanadian
+    check = _check("zillow")
+    assert _run(check, "nobody@gmail.com",
+                FakeClient(lambda *a: _protobuf("0800100020043000"))).status == NOT_REGISTERED
+    pw = _run(check, "test@gmail.com", FakeClient(lambda *a: _protobuf("0800100020013001")))
+    assert pw.status == REGISTERED and "password" in str(pw.details).lower() and pw.details.get("Region") == "Canada"
+    ext = _run(check, "test@gmail.com", FakeClient(lambda *a: _protobuf("0800100020032a0200013000")))
+    assert ext.status == REGISTERED and ext.details["External sign-in"] == ["Facebook", "Google"]
+    # STATUS_UNKNOWN (0) and anything new is "couldn't tell", never "not registered"
+    assert _run(check, "x@gmail.com", FakeClient(lambda *a: _protobuf("0800100020003000"))).status == ERROR
+    # a bot page or any non-protobuf answer is an error, not "not registered"
+    assert _run(check, "x@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>"))).status == ERROR
 
 
 def test_a_token_page_behind_a_bot_check_says_so():

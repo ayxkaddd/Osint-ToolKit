@@ -693,3 +693,93 @@ async def eighteen_birdies(email: str, http: BrowserClient) -> Answer:
     if code in (None, 0):      # SUCCESS: the address is free
         return Answer(NOT_REGISTERED)
     raise _unexpected(response, "18Birdies")   # UNKNOWN (1) / EMAIL_FORMAT_ERROR (2)
+
+
+# Zillow's mobile app (com.zillow.android.zillowmap) checks whether an address has an account
+# before it shows the password or sign-up screen: POST /web-services/GetUserStatus with the
+# address, which answers a small protobuf (GetUserStatusResult) naming the account's status and,
+# for a social account, how it signs in. Nothing is sent - it is the pre-login status step.
+# Zillow's website sits behind PerimeterX (every auth call 403s), but the mobile web-services host
+# is not challenged from a clean US mobile IP, so the check runs through the proxy pool.
+ZILLOW_URL = "https://zm.zillow.com/web-services/GetUserStatus"
+ZILLOW_ZWSID = "X1-ZWz1c2fz2pfk7f_6r0dc"            # the app's embedded Zillow Web Services id
+# GetUserStatusResult.UserStatus (from the app's auth/GetUserStatusResult.proto)
+ZILLOW_STATUS = {1: "Zillow account (password)", 2: "Zillow account (passwordless)",
+                 3: "External sign-in account"}
+ZILLOW_EXTERNAL = {0: "Facebook", 1: "Google"}
+ZILLOW_NO_ACCOUNT = 4                                # NO_ACCOUNT; 0 is STATUS_UNKNOWN
+
+
+def _protobuf_fields(data: bytes) -> dict[int, list]:
+    """A flat protobuf into {field_number: [values]}: varints as ints, length-delimited as bytes.
+    Small and total - enough for GetUserStatusResult (a few varints and one packed enum list)."""
+    out: dict[int, list] = {}
+    i, n = 0, len(data)
+
+    def varint() -> Optional[int]:
+        nonlocal i
+        val = shift = 0
+        while i < n:
+            b = data[i]
+            i += 1
+            val |= (b & 0x7F) << shift
+            if not b & 0x80:
+                return val
+            shift += 7
+        return None
+
+    while i < n:
+        tag = varint()
+        if tag is None:
+            break
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            v = varint()
+            if v is None:
+                break
+            out.setdefault(field, []).append(v)
+        elif wire == 2:
+            ln = varint()
+            if ln is None or i + ln > n:
+                break
+            out.setdefault(field, []).append(data[i:i + ln])
+            i += ln
+        elif wire == 5:
+            i += 4
+        elif wire == 1:
+            i += 8
+        else:
+            break
+    return out
+
+
+async def zillow(email: str, http: BrowserClient) -> Answer:
+    query = urlencode({"locale": "en_US", "zws-id": ZILLOW_ZWSID,
+                       "client": "com.zillow.android.zillowmap",
+                       "device": str(uuid.uuid4()), "deviceType": "gcm"})
+    try:
+        r = await http.request("POST", f"{ZILLOW_URL}?{query}", data={"email": email},
+                               headers={"Accept": "application/x-protobuf",
+                                        "User-Agent": "ZillowMap/9.10 (Android)"})
+    except RequestError as e:
+        raise CheckError(f"Zillow's mobile web-services host couldn't be reached ({e}) - a US "
+                         "mobile or residential proxy is needed") from None
+    if r.status_code != 200 or "protobuf" not in (r.headers.get("content-type") or ""):
+        raise _unexpected(r, "Zillow")
+    fields = _protobuf_fields(r.content)
+    status = (fields.get(4) or [None])[0]            # userStatus enum
+    if status is None or not isinstance(status, int):
+        raise _unexpected(r, "Zillow")
+    if status == ZILLOW_NO_ACCOUNT:
+        return Answer(NOT_REGISTERED)
+    if status not in ZILLOW_STATUS:                  # 0 STATUS_UNKNOWN or anything new: couldn't tell
+        raise _unexpected(r, "Zillow")
+    ways = ZILLOW_STATUS[status]
+    external = []
+    for item in fields.get(5, []):                   # externalAuthTypes: packed or repeated enum
+        vals = [b for b in item] if isinstance(item, (bytes, bytearray)) else [item]
+        external += [ZILLOW_EXTERNAL.get(v, f"type {v}") for v in vals]
+    details = {"Signs in with": ways,
+               "External sign-in": external or None,
+               "Region": "Canada" if (fields.get(6) or [0])[0] else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})

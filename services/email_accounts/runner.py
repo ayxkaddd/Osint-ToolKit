@@ -23,7 +23,7 @@ from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pg
 from .profiles import computrabajo
 from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
-    walmart, yahoo)
+    walmart, yahoo, zillow)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -207,6 +207,12 @@ CODE_CHECKS = [
           note="Walmart's sign-in GetLoginOptions step: the account's masked phone, masked email and name. "
                "Asked on your own connection; when PerimeterX turns that down, through your saved proxies, "
                "in new sessions. The code it can send is a separate call, never made"),
+    Check("zillow", "Zillow", "zillow.com", "other", "signin", zillow, self_test=False,
+          returns="Registered or not; how the account signs in (password, passwordless, or Facebook/Google) and whether it is Canadian",
+          note="Zillow's mobile app pre-login status step (GetUserStatus): whether an address has a Zillow "
+               "account and how it signs in. Nothing is sent. Zillow's website is behind PerimeterX, but the "
+               "mobile web-services host answers from a clean US mobile IP, so it runs through the proxy pool; "
+               "a US mobile or residential proxy is needed"),
     Check("trocvelo", "Troc-Vélo", "troc-velo.com", "shopping", "signup", trocvelo, steps=True,
           self_test=False,
           returns="Registered or not",
