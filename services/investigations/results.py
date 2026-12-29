@@ -51,8 +51,9 @@ class ResultsMixin:
         saved_id, child_id = self._store_result(investigation_id, service_name, method_name, parameters, result,
                                                 result_id, parent_result_id, partial, collection)
         # the share links it found are read in the background (services/share_link_auto.py)
-        from services import share_link_auto
+        from services import apple_phones_auto, share_link_auto
         share_link_auto.after_save(investigation_id, saved_id, child_id, service_name, partial)
+        apple_phones_auto.after_save(investigation_id, saved_id, child_id, service_name, partial, result)
         return saved_id
 
     def save_retry(self, investigation_id: UUID, retry_of: str, service_name: str, method_name: str,
@@ -90,8 +91,10 @@ class ResultsMixin:
             self._log(investigation_id, {"action": "retried", "result_id": retry_of, "id": original_id, "module": service_name,
                                          "method": method_name, "partial": partial or None, "files": files})
             self._touch(investigation_id)
-        from services import share_link_auto
+        from services import apple_phones_auto, share_link_auto
         share_link_auto.after_save(investigation_id, retry_of, None, service_name, record.get("partial", False))
+        apple_phones_auto.after_save(investigation_id, retry_of, None, service_name,
+                                     record.get("partial", False), record.get("result"))
         return retry_of
 
     def _store_result(self, investigation_id, service_name, method_name, parameters, result,

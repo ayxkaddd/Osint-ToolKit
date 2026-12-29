@@ -58,16 +58,20 @@ CODE_CHECKS = [
                "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
     Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
-          direct=True, self_test=False, timeout=600.0, browser=True,
-          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
+          direct=True, self_test=False,
+          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers, "
+                  "once found",
           needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
                 "rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps",
           note="Existence comes fast and browser-free from the Sign in with Apple identifier step "
                "(idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a "
-               "registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's "
+               "registered account, the masked trusted phone numbers are then read from iforgot.apple.com's "
                "recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request "
-               "guard blocks every send, and the flow stops at the listing - confirmed silent). The phones "
-               "step is slow with no guaranteed success. Never automatically self-tested"),
+               "guard blocks every send, and the flow stops at the listing - confirmed silent) in the "
+               "background once this search is saved (services/apple_phones_auto.py), so the slow, not-"
+               "always-successful phone step never holds up the search itself; the account shows as "
+               "registered at once and the result updates with the phones (or why there weren't any) when "
+               "that finishes. Never automatically self-tested"),
     Check("typingcom", "Typing.com", "typing.com", "education", "signin", typingcom,
           self_test=False,
           returns="A teacher's username, user ID, join and last-login dates",
@@ -242,7 +246,7 @@ CODE_CHECKS = [
           note="Uses your GHunt session, once allowed in Email finder"),
     # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
     Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, steps=True, self_test=False,
-          known=["test@gmail.com"], timeout=60.0,
+          known=["test@gmail.com"], timeout=45.0,  # a slow Cloudflare solve shouldn't hold up a whole search
           returns="Registered or not",
           needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page",
           note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA); asked directly, and "

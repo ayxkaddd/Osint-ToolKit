@@ -6,8 +6,10 @@ import hashlib
 import json
 import re
 import time
+from unittest.mock import AsyncMock
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import pytest
 
@@ -2214,6 +2216,75 @@ def test_trello_is_asked_only_with_the_operators_session(monkeypatch):
                     FakeClient(lambda *a: _response(status, body))).status == ERROR
 
 
+def test_apple_is_fast_and_only_leaves_a_placeholder_for_the_phones(monkeypatch):
+    from services import apple_iforgot
+    from services.apple_phones_auto import PENDING
+
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    monkeypatch.setattr(apple_iforgot, "federate_exists", AsyncMock(return_value=False))
+
+    def never(*a, **k):
+        raise AssertionError("the slow iForgot flow must never run inside the check itself")
+    monkeypatch.setattr(apple_iforgot, "lookup", never)
+    silent = FakeClient(lambda *a: _response(200, {}))
+    assert _run(_check("apple"), "nobody@gmail.com", silent).status == NOT_REGISTERED
+
+    apple_iforgot.federate_exists = AsyncMock(return_value=True)
+    answer = _run(_check("apple"), "jane@gmail.com", silent)
+    assert answer.status == REGISTERED and not answer.details    # not configured: no placeholder
+
+    settings["APPLE_PHONES"] = "true"
+    monkeypatch.setattr(apple_iforgot, "configured", lambda: False)
+    assert _run(_check("apple"), "jane@gmail.com", silent).details == {}
+    monkeypatch.setattr(apple_iforgot, "configured", lambda: True)
+    answer = _run(_check("apple"), "jane@gmail.com", silent)
+    assert answer.status == REGISTERED and answer.details == {"Phone (masked)": PENDING}
+
+
+def test_apples_phone_hint_is_fetched_once_the_search_is_saved(monkeypatch):
+    from services import apple_iforgot, apple_phones_auto
+
+    monkeypatch.setattr(apple_phones_auto, "get_setting", lambda key, default=None: "true" if key == "APPLE_PHONES" else default)
+    saved = []
+    monkeypatch.setattr(apple_phones_auto, "_service", lambda: type("S", (), {
+        "save_retry": staticmethod(lambda *a, **k: saved.append((a, k)))})())
+
+    pending_result = {"email": "jane@gmail.com", "accounts": [
+        {"id": "apple", "name": "Apple", "site": "apple.com", "category": "tech",
+         "method": "recovery_options", "status": "registered",
+         "details": {"Phone (masked)": apple_phones_auto.PENDING}}]}
+
+    case = "11111111-1111-4111-8111-111111111111"
+
+    async def run():
+        monkeypatch.setattr(apple_phones_auto, "_loop", asyncio.get_running_loop())
+        # none of these start a fetch: a retry, the wrong service, already resolved, or off
+        for kwargs in (dict(partial=True), dict(service_name="username"),
+                       dict(result={"email": "jane@gmail.com", "accounts": []})):
+            call = {"investigation_id": case, "result_id": "r1", "child_id": None,
+                    "service_name": "email_accounts", "partial": False, "result": pending_result}
+            call.update(kwargs)
+            apple_phones_auto.after_save(**call)
+        await asyncio.sleep(0)
+        assert not apple_phones_auto._runs and not saved
+
+        monkeypatch.setattr(apple_iforgot, "lookup", AsyncMock(
+            return_value=apple_iforgot.AppleResult(registered=True, phones=["+1 (***) ***-**99"])))
+        apple_phones_auto.after_save(case, "r1", None, "email_accounts", False, pending_result)
+        [task] = list(apple_phones_auto._runs.values())
+        await task
+
+    asyncio.run(run())
+    assert len(saved) == 1
+    (args, kwargs) = saved[0]
+    assert args[:3] == (UUID(case), "r1", "email_accounts")
+    merged = args[5] if len(args) > 5 else kwargs.get("result")
+    apple_entry = merged["accounts"][0]
+    assert apple_entry["id"] == "apple"
+    assert apple_entry["details"]["Phone (masked)"] == ["+1 (***) ***-**99"]
+
+
 _IG_HOME = '<html><script>...,"LSD",[],{"token":"lsd-tok"},99],...,"csrf_token":"csrf-tok",...</script></html>'
 _IG_CHALLENGE = {"data": {"caa_account_recovery_content": {"lox_pow_challenge": {
     "base": "1b", "modulus": "1f", "iterations": 8, "mac": "mac-xyz", "token": "tok-abc"}}}}
@@ -2335,5 +2406,7 @@ def test_browser_checks_do_not_wait_for_a_slot(monkeypatch):
 
     asyncio.run(run())
     assert finished[0] == "slow_browser"
+    # Apple itself is browser-free (fast); its slow phone step runs after the search is
+    # saved (services/apple_phones_auto.py), not inside this check
     assert {c.id for c in email_accounts.all_checks() if c.browser} == {
-        "apple", "samsung", "snapchat_browser", "bbc", "caratlane"}
+        "samsung", "snapchat_browser", "bbc", "caratlane"}

@@ -579,22 +579,18 @@ async def typingcom(email: str, http: BrowserClient) -> Answer:
 
 
 async def apple(email: str, http: BrowserClient) -> Answer:
-    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step),
-    and - only when APPLE_PHONES is on - its masked trusted phones via the slow iForgot flow."""
+    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step).
+    With APPLE_PHONES on, the masked trusted phones are fetched after the search is saved
+    (services.apple_phones_auto): that flow is slow (a real browser, Apple's shield, a local
+    CAPTCHA solve), so it never holds up this check or the rest of the search."""
     from services import apple_iforgot
     registered = await apple_iforgot.federate_exists(email, http)
     if not registered:
         return Answer(NOT_REGISTERED)
     details = {}
-    # masked trusted phones are an opt-in extra: they need a real browser (Apple's shield) and a
-    # local CAPTCHA solve, so they are off by default to keep the check fast.
     if setting_on("APPLE_PHONES") and apple_iforgot.configured():
-        try:
-            result = await apple_iforgot.lookup(email)
-            if result.phones:
-                details["Phone (masked)"] = result.phones
-        except CheckError as error:      # the account is still found; why there is no phone is in the log
-            logger.info("Apple's masked phones: %s", error)
+        from services.apple_phones_auto import PENDING
+        details["Phone (masked)"] = PENDING
     return Answer(REGISTERED, details=details)
 
 
