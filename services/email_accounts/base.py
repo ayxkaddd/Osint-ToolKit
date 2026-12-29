@@ -68,6 +68,7 @@ class Check:
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
     browser: bool = False              # drives a browser: starts at once, without waiting for a slot
     follow_redirects: bool = True      # False for options flows that must not advance into verification
+    elsewhere: int = 0                 # turned down here: asked through this many saved proxies at once
     impersonate: Optional[str] = None  # a non-default browser fingerprint (client: android), for a
                                         # site that passes a mobile browser but blocks the desktop one
 
@@ -347,11 +348,11 @@ def _clerk(spec: dict[str, Any], clerk: Any) -> dict[str, Any]:
     host, origin = (clerk, None) if isinstance(clerk, str) else (clerk["host"], clerk.get("origin"))
     origin = origin or f"https://{spec['site']}"
     headers = {"Origin": origin, "Referer": origin + "/"}
-    request = {"method": "POST", "url": f"https://{host}/v1/client/sign_ins?_clerk_js_version=5.0.0",
+    request = {"method": "POST", "url": f"https://{host}/v1/client/sign_ins?_clerk_js_version=5",
                "form": {"identifier": "{email}"}, "headers": headers}
     # the client first, as Clerk's script does: a sign-in without one counts against a small budget
     # per IP shared by every Clerk site (20, then 429 for 10 minutes); with it all 43 answered, in parallel
-    before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5.0.0", "headers": headers}]
+    before = [{"url": f"https://{host}/v1/client?_clerk_js_version=5", "headers": headers}]
     # needs_identifier is no user: the address's domain signs in through its company's SSO there
     # (SalesApe answers it for any made-up address at salesape.ai)
     signed_in = ["needs_first_factor", "needs_second_factor", "needs_new_password", "complete"]
@@ -545,7 +546,7 @@ def own_domains(spec: dict[str, Any]) -> list[str]:
 # client: android - make this check's requests with a mobile Chrome fingerprint instead of the
 # default desktop one, for a site (some Cloudflare-fronted) that lets a phone browser through but
 # turns the desktop one down. The runner gives such a check its own client with this fingerprint.
-_FINGERPRINTS = {"android": "chrome_android"}
+_FINGERPRINTS = {"android": "chrome_android", "safari": "safari", "safari_ios": "safari_ios", "firefox": "firefox"}
 
 
 def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] = _values) -> Check:
@@ -666,7 +667,7 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
     return Check(spec["id"], spec["name"], spec["site"], spec.get("category", "other"), spec.get("method", "signup"),
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
                  direct=bool(spec.get("direct")), self_test=bool(spec.get("self_test", True)), spec=spec,
-                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT),
+                 timeout=float(spec.get("timeout") or CHECK_TIMEOUT), elsewhere=int(spec.get("elsewhere") or 0),
                  impersonate=_FINGERPRINTS.get(str(spec.get("client") or "").lower()) or None)
 
 

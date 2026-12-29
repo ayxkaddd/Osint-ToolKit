@@ -170,7 +170,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "trello", "zillow"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "trello", "zillow", "amazon"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -295,7 +295,7 @@ def test_zillow_reads_the_mobile_status_protobuf():
 
 def test_a_token_page_behind_a_bot_check_says_so():
     walled = FakeClient(lambda *a: _response(200, '<form action="/errors/validateCaptcha">captcha</form>'))
-    answer = _run(_check("amazon"), "nobody@gmail.com", walled)
+    answer = _run(_check("goodreads"), "nobody@gmail.com", walled)
     assert answer.status == ERROR and "bot check" in answer.reason
 
 
@@ -2409,4 +2409,4 @@ def test_browser_checks_do_not_wait_for_a_slot(monkeypatch):
     # Apple itself is browser-free (fast); its slow phone step runs after the search is
     # saved (services/apple_phones_auto.py), not inside this check
     assert {c.id for c in email_accounts.all_checks() if c.browser} == {
-        "samsung", "snapchat_browser", "bbc", "caratlane"}
+        "samsung", "snapchat_browser", "bbc", "caratlane", "amazon"}

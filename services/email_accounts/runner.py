@@ -12,6 +12,7 @@ import yaml
 
 from services import akamai_solver, cloudflare_solver, email_breaches
 from services.mailbox_service import CheckError
+from services.proxy_pool import other_addresses
 from utils.browser_client import BROWSER, BrowserClient, RequestError, RequestTimeout
 from utils.errors import describe
 
@@ -22,7 +23,7 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
 from .contacts import duolingo
 from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, trello, voxer
 from .profiles import computrabajo
-from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
+from .shops import (amazon, apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
     walmart, yahoo, zillow)
 
@@ -227,6 +228,12 @@ CODE_CHECKS = [
           returns="Registered or not",
           note="The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some "
                "connections, then it is asked through your saved proxies"),
+    Check("amazon", "Amazon", "amazon.com", "shopping", "signin", amazon, self_test=False, timeout=60.0,
+          browser=True, known=["test@gmail.com"],
+          returns="Registered or not",
+          needs="Chrome or Chromium",
+          note="The sign-in page's first step (the address only), from a headless browser: AWS WAF turns "
+               "plain requests down. Nothing is sent. Takes about 10 seconds"),
     Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0, browser=True,
           returns="Registered or not, whether it has a password",
           needs="Chrome or Chromium",
@@ -344,7 +351,38 @@ class Health:
 health = Health()
 
 
+async def _elsewhere_run(check: Check, email: str, turned_down: Exception) -> Answer:
+    """The whole check again through other saved proxies, all at once: the first that gets an answer.
+    A site that challenges most addresses (Cloudflare) lets a few through."""
+    async def through(proxy: str) -> Answer:
+        async with BrowserClient(timeout=12, proxy=proxy, follow_redirects=check.follow_redirects,
+                                 impersonate=check.impersonate or BROWSER) as client:
+            return await check.run(email, client)
+
+    asking = [asyncio.create_task(through(proxy)) for proxy in other_addresses(check.elsewhere)]
+    try:
+        for done in asyncio.as_completed(asking):
+            try:
+                return await done
+            except (CheckError, RequestError):
+                continue
+        raise turned_down
+    finally:
+        for task in asking:
+            task.cancel()
+        await asyncio.gather(*asking, return_exceptions=True)
+
+
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
+    if check.elsewhere and isinstance(http, BrowserClient):
+        try:
+            return await _run_once(check, email, http)
+        except (CheckError, RequestError) as e:
+            return await _elsewhere_run(check, email, e)
+    return await _run_once(check, email, http)
+
+
+async def _run_once(check: Check, email: str, http: BrowserClient) -> Answer:
     if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
         # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
