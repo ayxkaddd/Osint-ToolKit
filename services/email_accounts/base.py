@@ -29,7 +29,7 @@ HEALTH_FILE = Path("assets/email-check-health.json")
 
 REGISTERED, NOT_REGISTERED, ERROR, SKIPPED = "registered", "not_registered", "error", "skipped"
 CHECK_TIMEOUT = 30.0         # a check's whole run (token steps, retries); Check.timeout overrides it
-MAX_PARALLEL = 96           # checks asked at once in a search: ~1,200 sites in about 30 s
+MAX_PARALLEL = 160          # checks asked at once in a search (browser checks are on top of it)
 SLOW_AFTER = 32             # seconds a check runs before the page is told; most give up at CHECK_TIMEOUT
 
 # Self-test states
@@ -66,6 +66,7 @@ class Check:
     returns: str = ""                  # a code check's fields, in words (docs/email_modules.md)
     needs: str = ""                    # the settings it needs, in words
     timeout: float = CHECK_TIMEOUT     # its whole run; longer for one that tries several sessions
+    browser: bool = False              # drives a browser: starts at once, without waiting for a slot
     follow_redirects: bool = True      # False for options flows that must not advance into verification
     impersonate: Optional[str] = None  # a non-default browser fingerprint (client: android), for a
                                         # site that passes a mobile browser but blocks the desktop one

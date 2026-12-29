@@ -1,5 +1,6 @@
 """The list of checks, their self-test, and a search with all of them."""
 import asyncio
+import contextlib
 import json
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -27,7 +28,7 @@ from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook,
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
-          direct=True, self_test=False, timeout=75,
+          direct=True, self_test=False, timeout=75, browser=True,
           returns="Registered or not, available sign-in methods",
           needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
           note="Anonymous page bootstrap followed by one read-only userExistence query. "
@@ -38,7 +39,7 @@ CODE_CHECKS = [
           note="Anonymous Lidl ID sign-in-method lookup using the German storefront; "
                "runs directly without a key or proxy and never requests a code"),
     Check("snapchat_browser", "Snapchat (browser)", "snapchat.com", "social", "signin", snapchat_browser,
-          direct=True, self_test=False, timeout=90.0,
+          direct=True, self_test=False, browser=True,
           returns="Registered or not, from an explicit password challenge or account-not-found response",
           needs="SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; "
                 "optional SNAPCHAT_BROWSER_BIN",
@@ -57,7 +58,7 @@ CODE_CHECKS = [
                "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
     Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
-          direct=True, self_test=False, timeout=600.0,
+          direct=True, self_test=False, timeout=600.0, browser=True,
           returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
           needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
                 "rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps",
@@ -79,7 +80,7 @@ CODE_CHECKS = [
           note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
                "sending a code, authentication or sign-up; never automatically self-tested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=600.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=600.0, follow_redirects=False, browser=True,
           returns="Registered or not; masked phone options when available",
           needs="Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha",
           note="Samsung account's identifier and masked-phone options; the selected free browser mode uses local audio solving "
@@ -222,7 +223,7 @@ CODE_CHECKS = [
           returns="Registered or not",
           note="The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some "
                "connections, then it is asked through your saved proxies"),
-    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0,
+    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0, browser=True,
           returns="Registered or not, whether it has a password",
           needs="Chrome or Chromium",
           note="The sign-in page's own address check, asked from a headless browser: without the pass its "
@@ -497,7 +498,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         limit = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(check: Check):
-            async with limit:
+            # a browser check is slow and has its own queue: it neither waits for a slot nor holds one
+            async with contextlib.nullcontext() if check.browser else limit:
                 began = time.monotonic()
                 with tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
                     answer = await _ask(check, email, direct if check.direct else http)

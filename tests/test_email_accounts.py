@@ -2313,3 +2313,27 @@ def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():
 
     assert "Picture" not in ask([preset]).details
     assert ask([preset, own]).details["Picture"] == base + "made-up/photo/230"
+
+
+def test_browser_checks_do_not_wait_for_a_slot(monkeypatch):
+    finished = []
+
+    def check(name, wait, browser):
+        async def ask(email, http):
+            await asyncio.sleep(wait)
+            finished.append(name)
+            return email_accounts.Answer(NOT_REGISTERED)
+        return email_accounts.Check(name, name, f"{name}.example", "work", "signin", ask, direct=True,
+                                    self_test=False, browser=browser)
+
+    checks = [check("quick_one", 0.05, False), check("quick_two", 0.05, False), check("slow_browser", 0.01, True)]
+    patch_accounts(monkeypatch, "MAX_PARALLEL", 1)
+    patch_accounts(monkeypatch, "find_checks", lambda ids=None: checks)
+
+    async def run():
+        return [e async for e in email_accounts.search("test@gmail.com", ["x"])]
+
+    asyncio.run(run())
+    assert finished[0] == "slow_browser"
+    assert {c.id for c in email_accounts.all_checks() if c.browser} == {
+        "apple", "samsung", "snapchat_browser", "bbc", "caratlane"}
