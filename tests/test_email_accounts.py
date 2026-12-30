@@ -2213,7 +2213,7 @@ def test_trello_is_asked_only_with_the_operators_session(monkeypatch):
     # no entry, several, or a session turned down: couldn't tell, never "not registered"
     for status, body in ((200, []), (200, [member, member]), (200, {"message": "new"}), (401, {})):
         assert _run(_check("trello"), "nobody@gmail.com",
-                    FakeClient(lambda *a: _response(status, body))).status == ERROR
+                    FakeClient(lambda *a, status=status, body=body: _response(status, body))).status == ERROR
 
 
 def test_apple_is_fast_and_only_leaves_a_placeholder_for_the_phones(monkeypatch):

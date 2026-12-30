@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.email_accounts docs` from services/email_checks.yaml and the
      code checks in services/email_accounts/. Don't edit by hand: a test fails when it's out of step. -->
 
-The Email accounts module (`/email-accounts`) asks 1397 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
+The Email accounts module (`/email-accounts`) asks 1402 sites whether an address is registered there, through sign-up, sign-in, read-only recovery options or contact matching. No verification code, password reset, password attempt or target account sign-up is requested. Contact matching may suggest the session's account to the owner; use throwaways. Each answer is registered, not registered, couldn't tell (with why) or not asked. A full search also lists the data breaches the address is in (XposedOrNot and LeakCheck, free, no key; `EMAIL_BREACHES` turns it off).
 
 **Returns** is what a registered answer adds besides "registered". "Signs in with" is how the account signs in (password, Google, Apple, a code...). Firebase, Clerk and AWS Cognito sites are asked through those services' own sign-in first step, with the site's public key; Okta sites through its identify step, which names an account before the password. VTEX stores are asked through their checkout's first step, which fills in a buyer's profile from the address (masked).
 
@@ -16,6 +16,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
 - **BBC** (`bbc`): Chrome or Chromium
+- **Amazon** (`amazon`): Chrome or Chromium
 - **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
 - **Apple** (`apple`): Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps
@@ -23,8 +24,10 @@ Credentials are never sent through the proxy pool. These checks are never used b
 - **GitLab** (`gitlab`): `GITLAB_TOKEN`; not asked without it
 - **Google** (`google`): The GHunt session, once allowed in Email finder
 - **Samsung** (`samsung`): Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha
+- **Trip.com** (`tripcom`): Chrome, and a display (Xvfb is started by the check)
 - **Microsoft Teams** (`teams`): `TEAMS_TOKEN` (and `TEAMS_REGION`, or `TEAMS_SKYPE_TOKEN` for a personal account); not asked without it
 - **Notion** (`notion`): `NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it
+- **Trello** (`trello`): `TRELLO_SESSION` (your Trello `cloud.session.token` cookie); not asked without it
 - **Upwork** (`upwork`): The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page
 
 ## By category
@@ -158,7 +161,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [VinoLive](https://vinolive.chat) | `vinolive` | Firebase sign-in | Signs in with |  |
 | [Watchparty](https://watchparty.me) | `watchparty` | Firebase sign-in | Signs in with |  |
 
-### Finance (28)
+### Finance (27)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -174,7 +177,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [LEAK](https://leakfinance.com) | `leak` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Longhorn Houses Accounting](https://longhornhouses.com) | `longhorn_houses_accounting` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [MemoryBank](https://mymemorybank.app) | `memorybank` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Mypips](https://mypips.app) | `mypips` | Firebase sign-in | Signs in with |  |
 | [onebank](https://onebank.com.au) | `onebank` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [payments.namola](https://namola.com) | `payments_namola` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Realie](https://realie.ai) | `realie` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -266,7 +268,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Topia](https://topia.io) | `topia` | Firebase sign-in | Signs in with |  |
 | [Warner Bros. Games](https://warnerbrosgames.com) | `wbgames` | Sign-in step | Avatar, Picture, Has password, Soft locked | The WB Games network (wbagora) account sign-in email step names the account's avatar and whether it has a password; no login, code or password reset is sent |
 
-### Health (184)
+### Health (185)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -283,6 +285,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Avesta](https://avesta.eu.zenoti.com) | `zenoti_avesta_eu` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Bbd](https://bbd.zenoti.com) | `zenoti_bbd` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [BBlunt](https://bblunt.com) | `zenoti_bblunt` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
+| [Beachbody (BODi)](https://bodi.com) | `beachbody` | Sign-in step | Name, Membership | Beachbody/BODi membership check (the app's own email-verify step, used to greet a returning member). Returns whether the address is a member, the membership state, and the member's first and last name. A read-only GET; nothing is sent. The embedded API key may need refreshing from the app config if it ever rotates. |
 | [Beebrazilian](https://beebrazilian.zenoti.com) | `zenoti_beebrazilian` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [Bergamotmassage](https://bergamotmassage.zenoti.com) | `zenoti_bergamotmassage` | Sign-in step | Account, Has password, Suspended | Public booking-account lookup by email; the registered username and account flags. No session or API key to supply; the site issues an anonymous token automatically |
 | [BIOV8 Clinic Australia](https://biov8.com.au) | `biov8_clinic_australia` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -880,7 +883,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [steepleops](https://steepleops.com) | `steepleops` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [StereoVoid](https://stereovoid.com) | `stereovoid` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [StockTune](https://stocktune.com) | `stocktune` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [STR Holdco](https://strsearch.com) | `str_holdco` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Strandprint](https://strandprint.com) | `strandprint` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Studio](https://kelownaactorsstudio.com) | `studio` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Superb Support](https://superb.works) | `superb_support` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -950,6 +952,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [ZEMERC PMS](https://zemerc.com) | `zemerc_pms` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Zerohedge](https://zerohedge.com) | `zerohedge` | Firebase sign-in | Signs in with |  |
 | [ZeroSettle](https://zerosettle.io) | `zerosettle` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Zillow](https://zillow.com) | `zillow` | Code (sign-in step) | Registered or not; how the account signs in (password, passwordless, or Facebook/Google) and whether it is Canadian | Zillow's mobile app pre-login status step (GetUserStatus): whether an address has a Zillow account and how it signs in. Nothing is sent. Zillow's website is behind PerimeterX, but the mobile web-services host answers from a clean US mobile IP, so it runs through the proxy pool; a US mobile or residential proxy is needed |
 | [Zonos](https://zonos.com) | `zonos` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ハコボウズ](https://hakobozu.com) | `hakobozu` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
@@ -967,7 +970,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Alza.hu](https://alza.hu) | `alza_hu` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alza.sk](https://alza.sk) | `alza_sk` | Sign-in step | Account | Also an address only used for an order, without an account (Account: 2) |
 | [Alô Bebê](https://alobebe.com.br) | `alobebe` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
-| [Amazon](https://amazon.com) | `amazon` | Sign-in step | Registered or not |  |
+| [Amazon](https://amazon.com) | `amazon` | Code (sign-in step) | Registered or not | The sign-in page's first step (the address only), from a headless browser: AWS WAF turns plain requests down. Nothing is sent. Takes about 10 seconds; needs Chrome or Chromium |
 | [Americanas](https://americanas.com.br) | `americanas` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Amo Beleza](https://amobeleza.com.br) | `amobeleza` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Andrea](https://andrea.com) | `andrea_mx` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
@@ -1159,7 +1162,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
-### Social (38)
+### Social (39)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1186,6 +1189,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Mastodon (mastodon.social)](https://mastodon.social) | `mastodon` | Sign-up form | Registered or not |  |
 | [MeWe](https://mewe.com) | `mewe` | Sign-up form | Registered or not |  |
 | [Myspace](https://myspace.com) | `myspace` | Sign-up form | Registered or not |  |
+| [Nextdoor](https://nextdoor.com) | `nextdoor` | Sign-up form | Registered or not | Neighbourhood social network. The sign-up form's own email-availability validator, sent with no name or password. A US IP is used (the endpoint is geo-restricted elsewhere); the proxy pool provides one. |
 | [OFUSE](https://ofuse.me) | `ofuse` | Firebase sign-in | Signs in with |  |
 | [Patreon](https://patreon.com) | `patreon` | Sign-in step | Signs in with, Single sign-on, Phone ends in |  |
 | [Pinterest](https://pinterest.com) | `pinterest` | Sign-up form | Registered or not |  |
@@ -1237,7 +1241,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 |---|---|---|---|---|
 | [SwingU](https://swingu.com) | `swingu` | Sign-up form | Registered or not | Uses the current form's own CSRF and empty-field values, with its normal wait. No password, name, login or recovery request is submitted. Positive and negative validation errors recorded live. |
 
-### Tech (199)
+### Tech (201)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1248,7 +1252,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [AITuber](https://aituber.app) | `aituber` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [anchorapp](https://getanchor.help) | `anchorapp` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Android Police](https://androidpolice.com) | `androidpolice` | Sign-up form | Registered or not |  |
-| [Apple](https://apple.com) | `apple` | Code (recovery options (send-free)) | Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers | Existence comes fast and browser-free from the Sign in with Apple identifier step (idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request guard blocks every send, and the flow stops at the listing - confirmed silent). The phones step is slow with no guaranteed success. Never automatically self-tested; needs Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps |
+| [Apple](https://apple.com) | `apple` | Code (recovery options (send-free)) | Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers, once found | Existence comes fast and browser-free from the Sign in with Apple identifier step (idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a registered account, the masked trusted phone numbers are then read from iforgot.apple.com's recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request guard blocks every send, and the flow stops at the listing - confirmed silent) in the background once this search is saved (services/apple_phones_auto.py), so the slow, not-always-successful phone step never holds up the search itself; the account shows as registered at once and the result updates with the phones (or why there weren't any) when that finishes. Never automatically self-tested; needs Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps |
 | [Arkopilot](https://arkopilot.app) | `arkopilot` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Assurance AI](https://assuranceaigroup.com) | `assurance_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Atlassian (Jira, Trello, Bitbucket)](https://atlassian.com) | `atlassian` | Sign-in step | Signs in with |  |
@@ -1258,6 +1262,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [BeBooking](https://bebooking.app) | `bebooking` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Belli](https://belli.ai) | `belli` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Betboss](https://betboss.ai) | `betboss` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Blink](https://blink.com) | `blink` | Sign-up form | Registered or not | Blink Home Monitor's own sign-up call (v7/users/register, from the current Android app) sent with a deliberately mismatched password_confirm, so the sign-up can never succeed: no account is created and nothing is emailed. The server checks whether the address is already registered (code 201 "This email is already registered") before it checks that the two passwords match (code 231 "Passwords do not match"), so the error code alone tells a registered address from a free one. Verified live: registered addresses return 201, made-up ones return 231, with nothing sent. No login, password reset or code. |
 | [boqo.ai](https://boqo.ai) | `boqo_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Bourse](https://bourse.run) | `bourse` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Braintrust](https://braintrust.dev) | `braintrust` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1386,6 +1391,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Replit](https://replit.com) | `replit` | Sign-up form | Registered or not |  |
 | [Resso.ai](https://resso.ai) | `resso_ai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [RevenueStreamAI](https://revenuestream.ai) | `revenuestreamai` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Ring](https://ring.com) | `ring` | Sign-in step | Account type | Ring's own web sign-up email-availability check (ring.com/users/check-email, the call the Create-Account email step makes). A read-only GET: nothing is sent to the address and no account is created. Registered -> {"exists":true,"result":[{account_type,...}]}; free -> {"exists":false,"result":[]}. account_type tells a native Ring account from an Amazon-linked one. Verified live: a registered address returns exists:true, made-up ones exists:false, with nothing sent. No login, sign-up submit, reset or code. The Ring Android app has no such call (it only discovers "taken" by attempting account creation, which emails the target); this web endpoint is the silent one. |
 | [Roomsgpt](https://roomsgpt.io) | `roomsgpt` | Firebase sign-in | Signs in with |  |
 | [RubyGems](https://rubygems.org) | `rubygems` | Sign-up form | Registered or not |  |
 | [Sakiori](https://sakiori.app) | `sakiori` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1441,7 +1447,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Xenovia](https://xenovia.io) | `xenovia` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [ZLAR Wallet](https://zlar.ai) | `zlar_wallet` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 
-### Travel (14)
+### Travel (15)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1458,6 +1464,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Stippl](https://stippl.io) | `stippl` | Firebase sign-in | Signs in with |  |
 | [TheTravel](https://thetravel.com) | `thetravel` | Sign-up form | Registered or not |  |
 | [TourOperate](https://touroperate.com) | `touroperate` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
+| [Trip.com](https://trip.com) | `tripcom` | Code (sign-in step) | Registered or not, how the account signs in | The sign-in box's own identifier step, from a headed Chrome on a private virtual display (Trip.com's bot defence turns headless browsers down). Nothing is sent. Takes 15 to 30 seconds; needs Chrome, and a display (Xvfb is started by the check) |
 | [Vrbo (Expedia Group)](https://vrbo.com) | `vrbo` | Sign-in step | Registered or not |  |
 
 ### Hacking and fraud forums (4)
@@ -1469,7 +1476,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [HACK-FORUM](https://hack-forum.com) | `hackforum` | Sign-up form | Registered or not |  |
 | [RST Forums](https://rstforums.com) | `rstforums` | Invision registration form | Registered or not |  |
 
-### Work (87)
+### Work (88)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1549,6 +1556,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Station Paye](https://stationpaye.com) | `stationpaye` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Sunday](https://sundayapp.io) | `sundayapp` | Firebase sign-in | Signs in with |  |
 | [TrackBee](https://trackbee.ai) | `trackbee` | Firebase sign-in | Signs in with |  |
+| [Trello](https://trello.com) | `trello` | Code (sign-in step) | Name, username, picture, last active, user ID | With your Trello session: the member behind an address, from the search its Share box makes; needs `TRELLO_SESSION` (your Trello `cloud.session.token` cookie); not asked without it |
 | [Trutee](https://trutee.app) | `trutee` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Tuaagenda](https://tuaagenda.app) | `tuaagenda` | Firebase sign-in | Signs in with |  |
 | [Typeform](https://typeform.com) | `typeform` | Sign-in step | Name, Verified, SSO |  |
