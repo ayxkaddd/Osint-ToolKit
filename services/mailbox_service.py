@@ -352,37 +352,23 @@ async def check_mailde(local: str, http: BrowserClient) -> list[MailboxResult]:
     return [_missing("mail.de", email) if await available(email) else _found("mail.de", email)]
 
 
-RAMBLER_RETRY_PAUSE = 2.0
 RAMBLER_DOMAINS = ["rambler.ru", "lenta.ru", "autorambler.ru", "myrambler.ru", "ro.ru", "rambler.ua"]
 
 
 async def check_rambler(local: str, http: BrowserClient) -> list[MailboxResult]:
-    async def one(email: str) -> bool:
-        realm = email.split("@", 1)[1]
-        for attempt in range(2):
-            r = await http.request("POST", "https://id.rambler.ru/jsonrpc",
-                                   json={"method": "Rambler::Id::login_available",
-                                         "params": [{"username": local, "realm": realm}], "rpc": "2.0"},
-                                   headers={"Origin": "https://id.rambler.ru", "X-Client-Request-Id": _rand(20)})
-            d = _json(r, "Rambler")
-            result = d.get("result") if isinstance(d, dict) else None
-            if r.status_code != 200 or not isinstance(result, dict):
-                raise _unexpected(r, "Rambler")
-            if (result.get("profile") or {}).get("status") == "exist":
-                return True
-            # A free name comes back as an error: {"errno": -2000, "strerror": "user not exist"}
-            error = result.get("error") or {}
-            text = str(error.get("strerror") or "")
-            if error.get("errno") == -2000 or "not exist" in text.lower():
-                return False
-            # "Rate limit exceed, at least `LoginAvailCheck` is overflowed": once more after a pause
-            if "overflowed" not in text:
-                raise CheckError(f"Unexpected answer from Rambler ({str(text or result)[:80]})")
-            if not attempt:
-                await asyncio.sleep(RAMBLER_RETRY_PAUSE)
-        raise CheckError("Rate limited by Rambler - try again later")
-    # Rambler throttles bursts ("LoginAvailCheck is overflowed"): space the six realms out
-    return await _each_domain("Rambler", local, RAMBLER_DOMAINS, one, gap=BURST_GAP)
+    # its mail server is asked (services/rambler_smtp.py): the web lookups are gone
+    from services import rambler_smtp
+
+    emails = [f"{local}@{domain}" for domain in RAMBLER_DOMAINS]
+    if not rambler_smtp.LOCAL.fullmatch(local):
+        return [MailboxResult("Rambler", email, SKIPPED, "Rambler doesn't allow this name") for email in emails]
+    try:
+        answers = await rambler_smtp.mailboxes(emails)
+    except CheckError as e:
+        return [MailboxResult("Rambler", email, ERROR, str(e)) for email in emails]
+    return [_found("Rambler", email) if exists else _missing("Rambler", email) if exists is False
+            else MailboxResult("Rambler", email, ERROR, "Rambler's mail server didn't say")
+            for email, exists in zip(emails, answers, strict=True)]
 
 
 _INPUT_TAG = re.compile(r"<input\b[^>]*>")

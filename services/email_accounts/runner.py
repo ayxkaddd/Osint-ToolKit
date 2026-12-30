@@ -26,7 +26,7 @@ from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pg
 from .profiles import computrabajo
 from .shops import (amazon, apple, bbc, tripcom, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
-    walmart, yahoo, zillow)
+    walmart, nytimes, rambler, yahoo, zillow)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -235,6 +235,15 @@ CODE_CHECKS = [
           needs="Chrome or Chromium",
           note="The sign-in page's first step (the address only), from a headless browser: AWS WAF turns "
                "plain requests down. Nothing is sent. Takes about 10 seconds"),
+    Check("nytimes", "The New York Times", "nytimes.com", "news", "signin", nytimes, self_test=False, timeout=75.0,
+          browser=True, returns="Registered or not, how the account signs in",
+          needs="Chrome, and a display (Xvfb is started by the check)",
+          note="The sign-in page's first step, from a headed Chrome on a private virtual display (DataDome turns "
+               "plain requests down). Codes and links are separate calls that are never made"),
+    Check("rambler", "Rambler Mail", "rambler.ru", "email", "signup", rambler, direct=True, self_test=False,
+          returns="Whether the mailbox exists", needs="Outgoing port 25",
+          note="Rambler's mail server is asked whether it takes mail for the address; the session ends before "
+               "any message, so nothing is sent. Only for Rambler's own domains"),
     Check("tripcom", "Trip.com", "trip.com", "travel", "signin", tripcom, self_test=False, timeout=90.0,
           browser=True, known=["test@gmail.com"],
           returns="Registered or not, how the account signs in",

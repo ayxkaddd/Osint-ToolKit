@@ -789,3 +789,13 @@ async def zillow(email: str, http: BrowserClient) -> Answer:
                "External sign-in": external or None,
                "Region": "Canada" if (fields.get(6) or [0])[0] else None}
     return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})
+
+
+async def nytimes(email: str, http: BrowserClient) -> Answer:
+    from services.nytimes_accounts import lookup
+    return await lookup(email, http)
+
+
+async def rambler(email: str, http: BrowserClient) -> Answer:
+    from services.rambler_smtp import lookup
+    return await lookup(email, http)

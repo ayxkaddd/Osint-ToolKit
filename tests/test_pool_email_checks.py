@@ -258,3 +258,19 @@ def test_a_blocked_fingerprint_is_retried_with_others(monkeypatch):
     monkeypatch.setattr(check, "run", run)
     assert asyncio.run(runner._elsewhere_run(check, "a@b.co", ValueError())) == "answer"
     assert sorted(used) == sorted(check.fingerprints)
+
+
+def test_nytimes_sign_in_step_is_read():
+    from services.nytimes_accounts import read
+
+    assert read('{"data": {"further_action": "show-register"}}').status == "not_registered"
+    answer = read('{"data": {"further_action": "show-new-regilite"}}')
+    assert answer.status == "registered" and answer.details == {"Signs in with": ["email only (no password set)"]}
+
+
+def test_edx_is_not_asked_while_its_lookup_is_closed():
+    from tests.test_email_accounts import FakeClient, _response
+
+    [check] = email_accounts.find_checks(["edx"])
+    closed = FakeClient(lambda *a: _response(403, "<h1>Sorry, you have been blocked</h1>"))
+    assert asyncio.run(check.run("a@b.co", closed)).status == "skipped"

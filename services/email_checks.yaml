@@ -872,6 +872,21 @@ checks:
     not_registered: {status: 200, body: "true"}
     known: [test@gmail.com]
 
+  - id: edx
+    name: edX
+    site: edx.org
+    category: learning
+    method: signup
+    request:
+      method: POST
+      url: https://courses.edx.org/api/user/v1/validation/registration
+      form: {email: "{email}"}
+    registered: {json: validation_decisions.email, contains: existing account}
+    not_registered: {json: validation_decisions.email, equals: ""}
+    # its lookup is closed while sign-up is switched off: not asked then, rather than an error
+    blocked: "edX has sign-up switched off, so it can't be asked for now"
+    known: [test@gmail.com]
+
 
   - id: treehouse
     name: Treehouse

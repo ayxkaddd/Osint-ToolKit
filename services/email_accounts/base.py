@@ -654,6 +654,8 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
         said = _path(data, spec["reason"]) if spec.get("reason") else None
         if isinstance(said, str) and said.strip():
             raise CheckError(f"{spec['name']} says: " + re.sub(r"<[^<>]+>", "", said).strip()[:200])
+        if spec.get("blocked") and response.status_code == 403 and b"you have been blocked" in response.content:
+            return Answer(SKIPPED, spec["blocked"])
         raise _unexpected(response, spec["name"])
 
     domains = own_domains(spec)
