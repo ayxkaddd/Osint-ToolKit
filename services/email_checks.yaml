@@ -10778,6 +10778,21 @@ checks:
     not_registered: {all: [{contains: '"errors":{"email":[],'}, {contains: Password is too short}]}
     unclear: [{contains: '"errors":{"email":["Email is invalid', say: Qiita doesn't accept this address}]
     cannot_create: No username, a one-character password and no CAPTCHA answer
+  - id: life360
+    name: Life360
+    site: life360.com
+    category: social
+    method: signin
+    request:
+      method: GET
+      url: "https://api-cloudfront.life360.com/v3/users/lookup?email={email}"
+      headers: {Authorization: "Basic OWE5MDc4YTcxMjRkNjFkYjc1NGNjNzI4NjY2OTRkNWYwNDk2ODY2NDA6NjA2Nzk3MzkwODViYmMxZWY2ZjQyZjlmMDc3YjIwNTA", Accept: application/json}
+    registered: {status: 200, json: loginMethod, exists: true}
+    not_registered: {status: 404, json: errorMessage, contains: not found}
+    details: {First letters of the name: user.firstName, Signs in with: loginMethod}
+    known: [test@gmail.com]
+    note: Life360's own account-lookup endpoint, found on its sign-up page (a public client credential, not a login of the operator's). Registered or not, the first letters of the name and whether the account signs in by phone or email. Read-only; nothing is sent.
+
   - id: nextdoor
     name: Nextdoor
     site: nextdoor.com

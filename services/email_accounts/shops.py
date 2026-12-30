@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import quote, unquote, urlencode
 
+import phonenumbers
 import pyaes
 from curl_cffi.requests import AsyncSession
 from curl_cffi.requests.exceptions import RequestException
@@ -799,3 +800,38 @@ async def nytimes(email: str, http: BrowserClient) -> Answer:
 async def rambler(email: str, http: BrowserClient) -> Answer:
     from services.rambler_smtp import lookup
     return await lookup(email, http)
+
+
+LIFE360_LOOKUP = "https://api-cloudfront.life360.com/v3/users/lookup"
+# the public client credential baked into Life360's own sign-up page (not a login of the
+# operator's): valid on its own, with no bearer token, for every address or number
+LIFE360_BASIC = "Basic OWE5MDc4YTcxMjRkNjFkYjc1NGNjNzI4NjY2OTRkNWYwNDk2ODY2NDA6NjA2Nzk3MzkwODViYmMxZWY2ZjQyZjlmMDc3YjIwNTA"
+
+
+def _life360_read(response: BrowserResponse, data: Any) -> Answer:
+    if response.status_code == 200 and isinstance(data, dict) and isinstance(data.get("user"), dict):
+        name = str(data["user"].get("firstName") or "").strip()
+        return Answer(REGISTERED, details={k: v for k, v in {
+            "First letters of the name": name or None, "Signs in with": data.get("loginMethod")}.items()
+            if v is not None})
+    if response.status_code == 404 and isinstance(data, dict) and "not found" in str(data.get("errorMessage") or "").lower():
+        return Answer(NOT_REGISTERED)
+    if response.status_code == 400 and isinstance(data, dict) and "not valid" in str(data.get("errorMessage") or "").lower():
+        raise CheckError("Life360 didn't recognise this number's format")
+    raise _unexpected(response, "Life360")
+
+
+async def life360_phone(e164: str, http: BrowserClient) -> Answer:
+    """Life360's own account-lookup endpoint (its sign-up page's public client credential, not a
+    login of the operator's): registered or not, the first letters of the name and whether the
+    account signs in by phone or email. Read-only; nothing is sent."""
+    number = phonenumbers.parse(e164, None)
+    query = urlencode({"countryCode": str(number.country_code),
+                       "phone": phonenumbers.national_significant_number(number)})
+    response = await http.request("GET", f"{LIFE360_LOOKUP}?{query}",
+                                  headers={"Authorization": LIFE360_BASIC, "Accept": "application/json"})
+    try:
+        data = json.loads(response.content)
+    except ValueError:
+        data = None
+    return _life360_read(response, data)
