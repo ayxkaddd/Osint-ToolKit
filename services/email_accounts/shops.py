@@ -31,10 +31,14 @@ logger = logging.getLogger(__name__)
 # care.siriusxm.com is behind Imperva, but this runs on the open edge gateway (api.edge-gateway...).
 # Sam's Club sign-in "login options" (Walmart's identity GraphQL): typing an address and pressing
 # Continue asks GetLoginOptions, which names how the account signs in and shows its masked phone,
-# masked email and first/last name before any factor is chosen. A warm-up GET picks up the site's
-# bot cookies; the pass code it can send is a later, separate call, never made. identity.samsclub.com
-# is behind PerimeterX, which turns down the residential pool, so this runs on the operator's own
-# connection (direct). Email only: a phone handle comes back CREATE_BLOCK even for a real number.
+# masked email and first/last name before any factor is chosen; the pass code it can send is a
+# later, separate call, never made. Email only: a phone handle comes back CREATE_BLOCK even for a
+# real number. NOTE (December 2026): both Sam's Club and Walmart hardened identity.{samsclub,walmart}.com
+# behind PerimeterX/Akamai. The operator's own IP, once used a little, is turned down with HTTP 444
+# "Request Rejected" (and in a browser gets PerimeterX's press-and-hold challenge), but a clean US
+# mobile IP is not challenged and answers in ~2 s. So the call runs through the proxy pool in a fresh
+# mobile session, trying a few until one gets through (see _shop_account / _elsewhere); no browser is
+# used. Walmart no longer returns the options for a registered address - it answers STEP_UP_REQUIRED.
 SAMS_GQL = "https://identity.samsclub.com/orchestra/idp/graphql"
 SAMS_AT_ONCE, SAMS_ROUNDS = 3, 2     # proxies asked at once when this address is turned down, and how often
 SAMS_CLIENT = "257922ea-a4b8-4342-a251-e76744be5d6d"
@@ -86,21 +90,24 @@ WALMART = Shop("Walmart", "https://identity.walmart.com/orchestra/idp/graphql", 
 
 
 def _sams_blocked(r: BrowserResponse) -> bool:
-    """A PerimeterX interstitial in place of the answer (status or the px JSON body)."""
-    if r.status_code in (403, 412, 429):
+    """A bot interstitial in place of the answer, so the address is asked from a fresh session
+    instead: PerimeterX/Akamai turn a flagged IP down with 403/412/429, 444 "Request Rejected",
+    or 456 Forbidden (and sometimes a PerimeterX JSON body)."""
+    if r.status_code in (403, 412, 429, 444, 456):
         return True
     head = r.content[:400].lower()
-    return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha'))
+    return any(m in head for m in (b'"appid"', b'"redirecturl"', b'_px', b'perimeterx', b'px-captcha',
+                                   b'request rejected', b'support id'))
 
 
 async def _login_options(email: str, shop: Shop, http: BrowserClient) -> Optional[BrowserResponse]:
-    """The answer, or None when PerimeterX (or the connection) turned the request down."""
+    """The answer, or None when the bot check (or the connection) turned the request down."""
     variables = {"input": {"loginId": email.strip(), "loginIdType": "EMAIL", "ssoOptions": {
         "wasConsentCaptured": True, "callbackUrl": shop.callback,
         "clientId": shop.client, "scope": "openid email offline_access", "state": "/"}}}
+    body = {"query": SAMS_QUERY, "variables": variables}
     try:
-        r = await http.request("POST", shop.url, json={"query": SAMS_QUERY, "variables": variables},
-                               headers=shop.headers)
+        r = await http.request("POST", shop.url, json=body, headers=shop.headers)
     except RequestError:
         return None
     return None if _sams_blocked(r) else r
@@ -127,24 +134,37 @@ async def _elsewhere(ask: Callable[[BrowserClient], Awaitable[Any]]) -> Any:
 async def _shop_account(email: str, shop: Shop, http: BrowserClient) -> Answer:
     """Whether an account signs in with the address, with its masked phone, masked email,
     name and how it signs in, from the login page's own GetLoginOptions step. Nothing is sent.
-    The call answers in half a second without the page; PerimeterX turns an address down after
-    about ten in a row, for a while, so then it is asked from others instead of again."""
-    r = await _login_options(email, shop, http)
+
+    Both Sam's Club and Walmart sit behind PerimeterX/Akamai on their shared identity platform
+    (December 2026: the operator's own IP, once used a little, gets HTTP 444 "Request Rejected" and,
+    in a browser, a press-and-hold CAPTCHA). A clean US mobile IP is not challenged and answers in
+    ~2 s, so the call is made through the proxy pool in a fresh mobile session, trying a few until
+    one isn't turned down; the direct connection is only a fallback when no proxy is saved."""
+    r = None
     for _ in range(SAMS_ROUNDS):
         if r is None:
             r = await _elsewhere(lambda client: _login_options(email, shop, client))
     if r is None:
-        raise CheckError(f"{shop.name}'s bot check (PerimeterX) turned this connection down - try again in a few "
-                         "minutes, or save a proxy in Settings to ask through")
+        r = await _login_options(email, shop, http)    # no proxy pool: ask on the direct connection
+    if r is None:
+        raise CheckError(f"{shop.name}'s bot check (PerimeterX) turned every connection down - add a US mobile "
+                         "or residential proxy in Settings, or try again in a few minutes")
     try:
         data = json.loads(r.content)
     except ValueError:
         raise _unexpected(r, shop.name) from None
     if r.status_code != 200 or not isinstance(data, dict) or "data" not in data:
         raise _unexpected(r, shop.name)
-    options = ((data.get("data") or {}).get("getLoginOptions") or {}).get("loginOptions")
+    gql = (data.get("data") or {}).get("getLoginOptions") or {}
+    options = gql.get("loginOptions")
     if shop is WALMART and not isinstance(options, dict):
-        # its answer always has the options, for an address without an account too
+        # Walmart (December 2026) no longer returns options for a registered address: it answers
+        # STEP_UP_REQUIRED (the account exists but needs extra verification before any factor or
+        # hint is shown). A free address still comes back with loginOptions (signInPreference CREATE).
+        # Anything else is "couldn't tell".
+        codes = {e.get("code") for e in (gql.get("errors") or []) if isinstance(e, dict)}
+        if "STEP_UP_REQUIRED" in codes:
+            return Answer(REGISTERED)
         raise _unexpected(r, shop.name)
     if not isinstance(options, dict) or options.get("loginPreference") == "CREATE_BLOCK" \
             or options.get("signInPreference") == "CREATE":
@@ -559,22 +579,18 @@ async def typingcom(email: str, http: BrowserClient) -> Answer:
 
 
 async def apple(email: str, http: BrowserClient) -> Answer:
-    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step),
-    and - only when APPLE_PHONES is on - its masked trusted phones via the slow iForgot flow."""
+    """Whether an Apple Account exists (fast, browser-free, via the sign-in identifier step).
+    With APPLE_PHONES on, the masked trusted phones are fetched after the search is saved
+    (services.apple_phones_auto): that flow is slow (a real browser, Apple's shield, a local
+    CAPTCHA solve), so it never holds up this check or the rest of the search."""
     from services import apple_iforgot
     registered = await apple_iforgot.federate_exists(email, http)
     if not registered:
         return Answer(NOT_REGISTERED)
     details = {}
-    # masked trusted phones are an opt-in extra: they need a real browser (Apple's shield) and a
-    # local CAPTCHA solve, so they are off by default to keep the check fast.
     if setting_on("APPLE_PHONES") and apple_iforgot.configured():
-        try:
-            result = await apple_iforgot.lookup(email)
-            if result.phones:
-                details["Phone (masked)"] = result.phones
-        except CheckError as error:      # the account is still found; why there is no phone is in the log
-            logger.info("Apple's masked phones: %s", error)
+        from services.apple_phones_auto import PENDING
+        details["Phone (masked)"] = PENDING
     return Answer(REGISTERED, details=details)
 
 
@@ -590,6 +606,16 @@ async def lidl_email(email: str, http: BrowserClient) -> Answer:
 
 async def bbc(email: str, http: BrowserClient) -> Answer:
     from services.bbc_accounts import lookup
+    return await lookup(email, http)
+
+
+async def amazon(email: str, http: BrowserClient) -> Answer:
+    from services.amazon_accounts import lookup
+    return await lookup(email, http)
+
+
+async def tripcom(email: str, http: BrowserClient) -> Answer:
+    from services.tripcom_accounts import lookup
     return await lookup(email, http)
 
 
@@ -673,3 +699,93 @@ async def eighteen_birdies(email: str, http: BrowserClient) -> Answer:
     if code in (None, 0):      # SUCCESS: the address is free
         return Answer(NOT_REGISTERED)
     raise _unexpected(response, "18Birdies")   # UNKNOWN (1) / EMAIL_FORMAT_ERROR (2)
+
+
+# Zillow's mobile app (com.zillow.android.zillowmap) checks whether an address has an account
+# before it shows the password or sign-up screen: POST /web-services/GetUserStatus with the
+# address, which answers a small protobuf (GetUserStatusResult) naming the account's status and,
+# for a social account, how it signs in. Nothing is sent - it is the pre-login status step.
+# Zillow's website sits behind PerimeterX (every auth call 403s), but the mobile web-services host
+# is not challenged from a clean US mobile IP, so the check runs through the proxy pool.
+ZILLOW_URL = "https://zm.zillow.com/web-services/GetUserStatus"
+ZILLOW_ZWSID = "X1-ZWz1c2fz2pfk7f_6r0dc"            # the app's embedded Zillow Web Services id
+# GetUserStatusResult.UserStatus (from the app's auth/GetUserStatusResult.proto)
+ZILLOW_STATUS = {1: "Zillow account (password)", 2: "Zillow account (passwordless)",
+                 3: "External sign-in account"}
+ZILLOW_EXTERNAL = {0: "Facebook", 1: "Google"}
+ZILLOW_NO_ACCOUNT = 4                                # NO_ACCOUNT; 0 is STATUS_UNKNOWN
+
+
+def _protobuf_fields(data: bytes) -> dict[int, list]:
+    """A flat protobuf into {field_number: [values]}: varints as ints, length-delimited as bytes.
+    Small and total - enough for GetUserStatusResult (a few varints and one packed enum list)."""
+    out: dict[int, list] = {}
+    i, n = 0, len(data)
+
+    def varint() -> Optional[int]:
+        nonlocal i
+        val = shift = 0
+        while i < n:
+            b = data[i]
+            i += 1
+            val |= (b & 0x7F) << shift
+            if not b & 0x80:
+                return val
+            shift += 7
+        return None
+
+    while i < n:
+        tag = varint()
+        if tag is None:
+            break
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            v = varint()
+            if v is None:
+                break
+            out.setdefault(field, []).append(v)
+        elif wire == 2:
+            ln = varint()
+            if ln is None or i + ln > n:
+                break
+            out.setdefault(field, []).append(data[i:i + ln])
+            i += ln
+        elif wire == 5:
+            i += 4
+        elif wire == 1:
+            i += 8
+        else:
+            break
+    return out
+
+
+async def zillow(email: str, http: BrowserClient) -> Answer:
+    query = urlencode({"locale": "en_US", "zws-id": ZILLOW_ZWSID,
+                       "client": "com.zillow.android.zillowmap",
+                       "device": str(uuid.uuid4()), "deviceType": "gcm"})
+    try:
+        r = await http.request("POST", f"{ZILLOW_URL}?{query}", data={"email": email},
+                               headers={"Accept": "application/x-protobuf",
+                                        "User-Agent": "ZillowMap/9.10 (Android)"})
+    except RequestError as e:
+        raise CheckError(f"Zillow's mobile web-services host couldn't be reached ({e}) - a US "
+                         "mobile or residential proxy is needed") from None
+    if r.status_code != 200 or "protobuf" not in (r.headers.get("content-type") or ""):
+        raise _unexpected(r, "Zillow")
+    fields = _protobuf_fields(r.content)
+    status = (fields.get(4) or [None])[0]            # userStatus enum
+    if status is None or not isinstance(status, int):
+        raise _unexpected(r, "Zillow")
+    if status == ZILLOW_NO_ACCOUNT:
+        return Answer(NOT_REGISTERED)
+    if status not in ZILLOW_STATUS:                  # 0 STATUS_UNKNOWN or anything new: couldn't tell
+        raise _unexpected(r, "Zillow")
+    ways = ZILLOW_STATUS[status]
+    external = []
+    for item in fields.get(5, []):                   # externalAuthTypes: packed or repeated enum
+        vals = [b for b in item] if isinstance(item, (bytes, bytearray)) else [item]
+        external += [ZILLOW_EXTERNAL.get(v, f"type {v}") for v in vals]
+    details = {"Signs in with": ways,
+               "External sign-in": external or None,
+               "Region": "Canada" if (fields.get(6) or [0])[0] else None}
+    return Answer(REGISTERED, details={k: v for k, v in details.items() if v not in (None, "", [], {})})

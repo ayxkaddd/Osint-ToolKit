@@ -1,11 +1,12 @@
 """Email accounts: the sites an email address is registered on (services/email_accounts/)."""
 import logging
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from services import email_accounts
+from services import apple_phones_auto, email_accounts
 from utils.errors import describe
 from utils.investigation_decorator import save_investigation
 from utils.stream_reducers import reduce_email_accounts
@@ -36,6 +37,12 @@ async def check_email(
 
     return StreamingResponse(generate(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/phone-hints")
+def phone_hints(investigation_id: UUID, result_id: str = Query(..., max_length=64)):
+    """Apple's masked phones for a saved search (services/apple_phones_auto.py)."""
+    return apple_phones_auto.status(investigation_id, result_id)
 
 
 @router.get("/checks")

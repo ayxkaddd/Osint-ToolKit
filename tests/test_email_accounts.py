@@ -6,8 +6,10 @@ import hashlib
 import json
 import re
 import time
+from unittest.mock import AsyncMock
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import pytest
 
@@ -102,6 +104,12 @@ TOKEN_ANSWERS = {
     "eventbrite": ({"csrftoken": "CSRF6"}, "CSRF6",
                    (200, {"user_id": "7744837", "can_login": True, "exists": True, "sign_in_methods": ["password"]}),
                    (200, {"can_login": False, "exists": False, "sign_in_methods": []})),
+    "nextdoor": ({"csrftoken": "CSRFND"}, "CSRFND",
+                 (400, {"validated_data": {"email_address": {"success": False, "error_code": 16,
+                        "error_message": "support@nextdoor.com is already associated with a Nextdoor account.",
+                        "data": {"clean_email": "support@nextdoor.com", "suggestions": []}}}}),
+                 (200, {"validated_data": {"email_address": {"success": True, "error_code": None,
+                        "error_message": None, "data": {"clean_email": "nobody@gmail.com", "suggestions": []}}}})),
 }
 
 GRAVATAR = {"display_name": "Steve", "profile_url": "https://gravatar.com/steve88", "location": "Berlin",
@@ -162,7 +170,7 @@ def test_the_check_list_is_quiet_and_complete():
     # akamai-transport checks go through the solver, not http, so they aren't in the recorded
     # fixtures; they have their own test below.
     akamai_ids = {c.id for c in checks if c.spec and c.spec.get("akamai")}
-    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion"} == set(ids)
+    assert set(ANSWERS) | set(TOKEN_ANSWERS) | set(RECORDED) | akamai_ids | {"gravatar", "microsoft", "google", "github", "pgp", "pandora", "mapmywalk", "stripe_link", "aliexpress", "npm", "teams", "voxer", "runtastic", "18birdies", "duolingo", "gitlab", "vagaro", "exploit_in", "computrabajo", "upwork", "samsung", "apple", "doordash", "facebook", "instagram", "snapchat_browser", "typingcom", "lidl_email", "caratlane", "libravatar", "yahoo", "siriusxm", "samsclub", "walmart", "trocvelo", "bbc", "notion", "trello", "zillow", "amazon", "tripcom"} == set(ids)
     assert not set(ANSWERS) & set(RECORDED)
     # quiet: no check asks a password reset, recovery or reminder page
     urls = [c.spec["request"]["url"] for c in checks if c.spec]
@@ -181,7 +189,7 @@ def test_the_check_list_is_quiet_and_complete():
             "flameproxies", "foony", "lactualite", "piltoverarchive", "sherlockeye", "huntio", "merklemap",
             "adapta", "inngest", "opsis", "shipd", "t3code", "myhub", "onchain", "hackforum", "exploit_in", "keyscore", "revng", "atlos", "easycomment", "libravatar",
             "meetyou", "redtube", "youporn", "tube8", "letsporn",
-            "letterboxd", "hackthebox", "qiita")   # no throwaway account
+            "letterboxd", "hackthebox", "qiita", "blink", "ring")   # no throwaway account
         # throwaway or an organisation's role addresses, never a real person's
         assert all(k.split("@")[0] in ("test", "teste", "example", "support", "torbrowser", "security",
                                        "admin", "hello", "info", "contact", "team", "hi", "help", "sales")
@@ -264,9 +272,30 @@ def test_each_two_step_site_takes_its_token_then_asks(check_id):
         assert answer.status == ERROR and "needs updating" in answer.reason
 
 
+def _protobuf(hexbytes):
+    return BrowserResponse(status_code=200, headers={"content-type": "application/x-protobuf"},
+                           content=bytes.fromhex(hexbytes))
+
+
+def test_zillow_reads_the_mobile_status_protobuf():
+    # GetUserStatusResult: field4 userStatus (1 password, 2 passwordless, 3 external, 4 NO_ACCOUNT, 0 unknown),
+    # field5 externalAuthTypes packed enum (0 Facebook, 1 Google), field6 isCanadian
+    check = _check("zillow")
+    assert _run(check, "nobody@gmail.com",
+                FakeClient(lambda *a: _protobuf("0800100020043000"))).status == NOT_REGISTERED
+    pw = _run(check, "test@gmail.com", FakeClient(lambda *a: _protobuf("0800100020013001")))
+    assert pw.status == REGISTERED and "password" in str(pw.details).lower() and pw.details.get("Region") == "Canada"
+    ext = _run(check, "test@gmail.com", FakeClient(lambda *a: _protobuf("0800100020032a0200013000")))
+    assert ext.status == REGISTERED and ext.details["External sign-in"] == ["Facebook", "Google"]
+    # STATUS_UNKNOWN (0) and anything new is "couldn't tell", never "not registered"
+    assert _run(check, "x@gmail.com", FakeClient(lambda *a: _protobuf("0800100020003000"))).status == ERROR
+    # a bot page or any non-protobuf answer is an error, not "not registered"
+    assert _run(check, "x@gmail.com", FakeClient(lambda *a: _response(403, "<title>Just a moment...</title>"))).status == ERROR
+
+
 def test_a_token_page_behind_a_bot_check_says_so():
     walled = FakeClient(lambda *a: _response(200, '<form action="/errors/validateCaptcha">captcha</form>'))
-    answer = _run(_check("amazon"), "nobody@gmail.com", walled)
+    answer = _run(_check("goodreads"), "nobody@gmail.com", walled)
     assert answer.status == ERROR and "bot check" in answer.reason
 
 
@@ -2161,6 +2190,119 @@ def test_notion_is_asked_only_with_the_operators_session(monkeypatch):
     assert _run(_check("notion"), "test@gmail.com", FakeClient(lambda *a: _response(401, {}))).status == ERROR
 
 
+def test_trello_is_asked_only_with_the_operators_session(monkeypatch):
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    silent = FakeClient(lambda *a: _response(200, []))
+    assert _run(_check("trello"), "test@gmail.com", silent).status == SKIPPED and not silent.asked
+    settings["TRELLO_SESSION"] = "cloud.session.token=made-up-token;"
+    member = {"id": "000000000000000000000001", "username": "janeexample", "fullName": "Jane Example",
+              "avatarUrl": "https://example.com/jane", "memberType": "normal", "email": None,
+              "dateLastActive": "2026-05-04T15:15:00.809Z"}
+    client = FakeClient(lambda *a: _response(200, [member]))
+    answer = _run(_check("trello"), "jane+x@gmail.com", client)
+    assert answer.status == REGISTERED and answer.url == "https://trello.com/u/janeexample"
+    assert answer.details == {"Name": "Jane Example", "Username": "janeexample",
+                              "Picture": "https://example.com/jane/170.png",
+                              "Last active": "2026-05-04", "User ID": "000000000000000000000001"}
+    assert client.asked[0]["headers"]["Cookie"] == "cloud.session.token=made-up-token"
+    assert "jane%2Bx%40gmail.com" in client.asked[0]["url"]
+    ghost = [{"email": "nobody@gmail.com", "similarity": 0, "active": False, "memberType": "ghost"}]
+    assert _run(_check("trello"), "nobody@gmail.com",
+                FakeClient(lambda *a: _response(200, ghost))).status == NOT_REGISTERED
+    # no entry, several, or a session turned down: couldn't tell, never "not registered"
+    for status, body in ((200, []), (200, [member, member]), (200, {"message": "new"}), (401, {})):
+        assert _run(_check("trello"), "nobody@gmail.com",
+                    FakeClient(lambda *a, status=status, body=body: _response(status, body))).status == ERROR
+
+
+def test_apple_is_fast_and_only_leaves_a_placeholder_for_the_phones(monkeypatch):
+    from services import apple_iforgot
+    from services.apple_phones_auto import PENDING
+
+    settings = {}
+    patch_accounts(monkeypatch, "get_setting", lambda key, default=None: settings.get(key, default))
+    monkeypatch.setattr(apple_iforgot, "federate_exists", AsyncMock(return_value=False))
+
+    def never(*a, **k):
+        raise AssertionError("the slow iForgot flow must never run inside the check itself")
+    monkeypatch.setattr(apple_iforgot, "lookup", never)
+    silent = FakeClient(lambda *a: _response(200, {}))
+    assert _run(_check("apple"), "nobody@gmail.com", silent).status == NOT_REGISTERED
+
+    apple_iforgot.federate_exists = AsyncMock(return_value=True)
+    answer = _run(_check("apple"), "jane@gmail.com", silent)
+    assert answer.status == REGISTERED and not answer.details    # not configured: no placeholder
+
+    settings["APPLE_PHONES"] = "true"
+    monkeypatch.setattr(apple_iforgot, "configured", lambda: False)
+    assert _run(_check("apple"), "jane@gmail.com", silent).details == {}
+    monkeypatch.setattr(apple_iforgot, "configured", lambda: True)
+    answer = _run(_check("apple"), "jane@gmail.com", silent)
+    assert answer.status == REGISTERED and answer.details == {"Phone (masked)": PENDING}
+
+
+def test_apples_phone_hint_is_fetched_once_the_search_is_saved(monkeypatch):
+    from services import apple_iforgot, apple_phones_auto
+
+    monkeypatch.setattr(apple_phones_auto, "get_setting", lambda key, default=None: "true" if key == "APPLE_PHONES" else default)
+    saved = []
+    monkeypatch.setattr(apple_phones_auto, "_service", lambda: type("S", (), {
+        "save_retry": staticmethod(lambda *a, **k: saved.append((a, k)))})())
+
+    pending_result = {"email": "jane@gmail.com", "accounts": [
+        {"id": "apple", "name": "Apple", "site": "apple.com", "category": "tech",
+         "method": "recovery_options", "status": "registered",
+         "details": {"Phone (masked)": apple_phones_auto.PENDING}}]}
+
+    case = "11111111-1111-4111-8111-111111111111"
+
+    async def run():
+        monkeypatch.setattr(apple_phones_auto, "_loop", asyncio.get_running_loop())
+        # none of these start a fetch: a retry, the wrong service, already resolved, or off
+        for kwargs in (dict(partial=True), dict(service_name="username"),
+                       dict(result={"email": "jane@gmail.com", "accounts": []})):
+            call = {"investigation_id": case, "result_id": "r1", "child_id": None,
+                    "service_name": "email_accounts", "partial": False, "result": pending_result}
+            call.update(kwargs)
+            apple_phones_auto.after_save(**call)
+        await asyncio.sleep(0)
+        assert not apple_phones_auto._runs and not saved
+
+        monkeypatch.setattr(apple_iforgot, "lookup", AsyncMock(
+            return_value=apple_iforgot.AppleResult(registered=True, phones=["+1 (***) ***-**99"])))
+        apple_phones_auto.after_save(case, "r1", None, "email_accounts", False, pending_result)
+        [task] = list(apple_phones_auto._runs.values())
+        await task
+
+    asyncio.run(run())
+    assert len(saved) == 1
+    (args, kwargs) = saved[0]
+    assert args[:3] == (UUID(case), "r1", "email_accounts")
+    merged = args[5] if len(args) > 5 else kwargs.get("result")
+    apple_entry = merged["accounts"][0]
+    assert apple_entry["id"] == "apple"
+    assert apple_entry["details"]["Phone (masked)"] == ["+1 (***) ***-**99"]
+
+
+def test_the_page_can_ask_how_apples_phone_hint_is_going(monkeypatch):
+    from services import apple_phones_auto
+
+    record = {"result": {"accounts": [{"id": "apple", "details": {"Phone (masked)": apple_phones_auto.PENDING}}]}}
+    monkeypatch.setattr(apple_phones_auto, "_service", lambda: type("S", (), {
+        "get_result": staticmethod(lambda *a: record)})())
+    assert apple_phones_auto.status("case", "r1") == {"running": False, "phones": None}
+    monkeypatch.setitem(apple_phones_auto._runs, ("case", "r1"), None)
+    assert apple_phones_auto.status("case", "r1")["running"]
+    apple_phones_auto._runs.clear()
+    record["result"]["accounts"][0]["details"]["Phone (masked)"] = ["+1 **99"]
+    assert apple_phones_auto.status("case", "r1") == {"running": False, "phones": ["+1 **99"]}
+    # the page knows the placeholder by its words
+    page = Path("static/js/services/email_accounts.js")
+    source = (Path(__file__).parent.parent / page).read_text(encoding="utf-8")
+    assert f"APPLE_PENDING = '{apple_phones_auto.PENDING}'" in source
+
+
 _IG_HOME = '<html><script>...,"LSD",[],{"token":"lsd-tok"},99],...,"csrf_token":"csrf-tok",...</script></html>'
 _IG_CHALLENGE = {"data": {"caa_account_recovery_content": {"lox_pow_challenge": {
     "base": "1b", "modulus": "1f", "iterations": 8, "mac": "mac-xyz", "token": "tok-abc"}}}}
@@ -2260,3 +2402,29 @@ def test_adobe_keeps_an_uploaded_photo_and_drops_the_preset_avatars():
 
     assert "Picture" not in ask([preset]).details
     assert ask([preset, own]).details["Picture"] == base + "made-up/photo/230"
+
+
+def test_browser_checks_do_not_wait_for_a_slot(monkeypatch):
+    finished = []
+
+    def check(name, wait, browser):
+        async def ask(email, http):
+            await asyncio.sleep(wait)
+            finished.append(name)
+            return email_accounts.Answer(NOT_REGISTERED)
+        return email_accounts.Check(name, name, f"{name}.example", "work", "signin", ask, direct=True,
+                                    self_test=False, browser=browser)
+
+    checks = [check("quick_one", 0.05, False), check("quick_two", 0.05, False), check("slow_browser", 0.01, True)]
+    patch_accounts(monkeypatch, "MAX_PARALLEL", 1)
+    patch_accounts(monkeypatch, "find_checks", lambda ids=None: checks)
+
+    async def run():
+        return [e async for e in email_accounts.search("test@gmail.com", ["x"])]
+
+    asyncio.run(run())
+    assert finished[0] == "slow_browser"
+    # Apple itself is browser-free (fast); its slow phone step runs after the search is
+    # saved (services/apple_phones_auto.py), not inside this check
+    assert {c.id for c in email_accounts.all_checks() if c.browser} == {
+        "samsung", "snapchat_browser", "bbc", "caratlane", "amazon", "tripcom"}

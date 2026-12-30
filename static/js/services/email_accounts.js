@@ -38,6 +38,7 @@ const emailAccounts = {
     breaches: null,
     breachesPending: false,
     running: false,
+    hintsFor: null, // the saved result whose phone hints are being waited for
     following: false, // a lookup still running in the background (a job), followed through its saved result
     source: null,
     saved: null, // the saved result on screen (savedResult), which a retry adds to
@@ -55,6 +56,49 @@ function emailAccountsData() {
         else (data.checks[result.status] = data.checks[result.status] || []).push(result);
     });
     return data;
+}
+
+// Apple's masked phones are fetched after the search is saved (services/apple_phones_auto.py):
+// until then its detail is this, which the card leaves out and the corner box says
+const APPLE_PENDING = 'Fetching phone hints';
+const HINTS_POLL_MS = 3000;
+const HINTS_MISSES = 5; // the result may not be written yet
+
+const applePending = () => emailAccounts.results.get('apple')?.details?.['Phone (masked)'] === APPLE_PENDING;
+
+function followPhoneHints() {
+    const saved = emailAccounts.saved;
+    if (!applePending() || !saved?.result_id || emailAccounts.hintsFor === saved.result_id) return;
+    emailAccounts.hintsFor = saved.result_id;
+    let misses = 0;
+    const ask = async () => {
+        if (emailAccounts.hintsFor !== saved.result_id) return; // another search by now
+        let answer = null;
+        try {
+            const response = await fetch(
+                `/api/email-accounts/phone-hints?investigation_id=${encodeURIComponent(saved.investigation_id)}&result_id=${encodeURIComponent(saved.result_id)}`
+            );
+            if (response.ok) answer = await response.json();
+        } catch (error) {
+            // asked again below
+        }
+        if (emailAccounts.hintsFor !== saved.result_id) return;
+        misses = answer?.running ? 0 : misses + 1;
+        const apple = emailAccounts.results.get('apple');
+        if (answer?.phones) {
+            emailAccounts.results.set('apple', {
+                ...apple,
+                details: { ...apple.details, 'Phone (masked)': answer.phones },
+            });
+        }
+        if (answer?.phones || misses >= HINTS_MISSES) {
+            emailAccounts.hintsFor = null;
+            queueEmailAccounts();
+            return;
+        }
+        setTimeout(ask, HINTS_POLL_MS);
+    };
+    setTimeout(ask, HINTS_POLL_MS);
 }
 
 // Being used right now: text selected in it, or the mouse held down (a selection starting)
@@ -122,18 +166,28 @@ function updateAccountParts(container, html) {
     });
 }
 
-// New accounts are added after the others; the ones on screen are not touched. False when the
-// buttons over them couldn't be redrawn yet
+// New accounts are added after the others; the ones on screen are redrawn only when they say
+// something else. False when the buttons over them, or one of them, couldn't be redrawn yet
 function updateAccountCards(root, fresh) {
     const controls = root.querySelector('[data-accounts-controls]');
     const inUse = accountsPartInUse(controls);
     if (inUse) accountsHeldBack = true;
     else controls.replaceChildren(...fresh.querySelector('[data-accounts-controls]').childNodes);
     const shown = new Map([...root.querySelectorAll('[data-account-id]')].map((el) => [el.dataset.accountId, el]));
+    const said = (el) => el.textContent.replace(/\s+/g, '');
+    let waiting = false;
+    let redrawn = false;
     fresh.querySelectorAll('[data-account-id]').forEach((card) => {
         const old = shown.get(card.dataset.accountId);
         if (old) {
             old.dataset.accountIndex = card.dataset.accountIndex;
+            if (said(old) === said(card)) return;
+            if (accountsPartInUse(old)) {
+                accountsHeldBack = waiting = true;
+                return;
+            }
+            replaceKeepingImages(old, card.innerHTML);
+            redrawn = true;
             return;
         }
         if (root.dataset.view !== 'grouped') return masonryAppend(root.querySelector('.username-masonry'), card);
@@ -154,7 +208,18 @@ function updateAccountCards(root, fresh) {
         section.querySelector('.username-category-heading span').textContent =
             section.querySelectorAll('[data-account-id]').length;
     });
-    return !inUse;
+    if (redrawn) masonryPackAll(root);
+    return !inUse && !waiting;
+}
+
+// Without the placeholder: the corner box says it
+function withoutPending(data) {
+    const strip = (a) => {
+        if (a.id !== 'apple' || a.details?.['Phone (masked)'] !== APPLE_PENDING) return a;
+        const { 'Phone (masked)': pending, ...details } = a.details;
+        return { ...a, details };
+    };
+    return { ...data, accounts: (data.accounts || []).map(strip) };
 }
 
 function showEmailAccounts() {
@@ -163,7 +228,7 @@ function showEmailAccounts() {
     const shown = emailAccountsEls.result.querySelector('[data-accounts]')?.dataset || {};
     updateAccountParts(
         emailAccountsEls.result,
-        renderEmailAccounts(emailAccountsData(), {
+        renderEmailAccounts(withoutPending(emailAccountsData()), {
             retry: !emailAccounts.following,
             running,
             view: shown.view,
@@ -212,8 +277,10 @@ function slowSitesText() {
 
 function showSlowSites() {
     let box = document.getElementById('slowSites');
-    const sites = emailAccounts.running || emailAccounts.following ? [...emailAccounts.slow.values()] : [];
-    if (!sites.length) {
+    const running = emailAccounts.running || emailAccounts.following;
+    const sites = running ? [...emailAccounts.slow.values()] : [];
+    const hints = applePending() && (running || Boolean(emailAccounts.hintsFor));
+    if (!sites.length && !hints) {
         box?.remove();
         clearInterval(slowSitesTimer);
         slowSitesTimer = null;
@@ -230,20 +297,27 @@ function showSlowSites() {
             <div data-slow-body class="mt-2 space-y-2">
                 <div data-slow-icons class="flex flex-wrap gap-2"></div>
                 <p data-slow-longest class="text-xs text-gray-400"></p>
-                <p class="text-xs text-gray-500">You can already work with what was found.</p>
+                <p data-slow-hints class="text-xs text-gray-400">Fetching phone hints</p>
+                <p data-slow-note class="text-xs text-gray-500">You can already work with what was found.</p>
             </div>`;
         document.body.appendChild(box);
         slowSitesTimer = setInterval(() => {
             box.querySelector('[data-slow-longest]').textContent = slowSitesText();
         }, 1000);
     }
-    box.querySelector('[data-slow-title]').textContent =
-        `Still waiting for ${sites.length} slow site${sites.length === 1 ? '' : 's'}`;
+    box.querySelector('[data-slow-title]').textContent = sites.length
+        ? `Still waiting for ${sites.length} slow site${sites.length === 1 ? '' : 's'}`
+        : 'Fetching phone hints';
+    box.querySelector('[data-slow-hints]').classList.toggle('hidden', !(hints && sites.length));
+    box.querySelector('[data-slow-longest]').classList.toggle('hidden', !sites.length);
+    box.querySelector('[data-slow-note]').classList.toggle('hidden', !sites.length);
     box.querySelector('[data-slow-longest]').textContent = slowSitesText();
     const icons = box.querySelector('[data-slow-icons]');
     // the ones already there keep spinning
     const drawn = new Map([...icons.children].map((el) => [el.dataset.slow, el]));
-    sites.slice(0, SLOW_SITES_SHOWN).forEach((site) => {
+    // Apple first, so it is never among the ones only counted
+    const spinning = hints ? [{ id: 'apple-hints', name: 'Apple', site: 'apple.com' }, ...sites] : sites;
+    spinning.slice(0, SLOW_SITES_SHOWN).forEach((site) => {
         if (drawn.delete(site.id)) return;
         icons.insertAdjacentHTML(
             'beforeend',
@@ -254,7 +328,8 @@ function showSlowSites() {
         );
     });
     drawn.forEach((el) => el.remove());
-    const more = sites.length - SLOW_SITES_SHOWN;
+    icons.querySelector('[data-slow=""]')?.remove();
+    const more = spinning.length - SLOW_SITES_SHOWN;
     if (more > 0)
         icons.insertAdjacentHTML(
             'beforeend',
@@ -287,6 +362,7 @@ function runEmailAccounts(checks = null) {
         emailAccounts.breachesPending = false;
         emailAccounts.stats = {};
         emailAccounts.saved = null;
+        emailAccounts.hintsFor = null;
     }
     const only = (checks || []).map((id) => `&checks=${encodeURIComponent(id)}`).join('');
     const source = new EventSource(
@@ -305,6 +381,7 @@ function runEmailAccounts(checks = null) {
         emailAccounts.source = null;
         emailAccounts.running = false;
         emailAccountsEls.submit.disabled = false;
+        followPhoneHints();
         queueEmailAccounts();
         recheckEarlierEmailAccounts();
         if (problem) showTemporaryNotification(problem, 'error');
@@ -443,6 +520,8 @@ window.loadResultIntoView = (data, record) => {
     });
     emailAccountsEls.input.value = emailAccounts.subject;
     clearPhoneAccountSuggestions();
+    if (emailAccounts.hintsFor !== emailAccounts.saved?.result_id) emailAccounts.hintsFor = null;
+    if (!emailAccounts.following) followPhoneHints();
     showEmailAccounts();
 };
 

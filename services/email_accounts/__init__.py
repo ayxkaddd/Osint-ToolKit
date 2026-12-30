@@ -67,6 +67,7 @@ from .people import (  # noqa: F401
     _pandora_answer, pandora, MAPMY_API, _mapmy_details, mapmywalk, TEAMS_SEARCH, TEAMS_PRESENCE, TEAMS_REGIONS,
     TEAMS_LIVE_SEARCH, _teams_token, teams, VOXER_SEARCH, VOXER_STOCK, _voxer_router, voxer_lookup, voxer,
     NOTION_FIND, notion,
+    TRELLO_FIND, trello,
 )
 from .contacts import (  # noqa: F401
     DUOLINGO_CONTACTS, DUOLINGO_ASSOC, DUOLINGO_USER, DUOLINGO_SIGNUP, DUOLINGO_UPDATE, DUOLINGO_UA, DUOLINGO_CACHE,
@@ -88,7 +89,7 @@ from .shops import (  # noqa: F401
     siriusxm, YAHOO_DOMAINS, yahoo, UPWORK_SIGNUP, UPWORK_GQL, UPWORK_PLAIN_TRIES, _upwork_answer, _upwork_plain,
     upwork, samsung, DOORDASH_ORIGIN, DOORDASH_CLIENT_ID, doordash, facebook, snapchat_browser, lidl_email,
     caratlane, RUNTASTIC_APP_KEY, RUNTASTIC_APP_SECRET, runtastic, BIRDIES_KEY, BIRDIES_IV, BIRDIES_VERSION,
-    _birdies_aes, eighteen_birdies, walmart, trocvelo, bbc,
+    _birdies_aes, eighteen_birdies, walmart, trocvelo, bbc, amazon, tripcom,
 )
 from .runner import (  # noqa: F401
     CODE_CHECKS, _loaded, all_checks, find_checks, gate_ok, Health, health, _run, _ask, test_check, self_test,

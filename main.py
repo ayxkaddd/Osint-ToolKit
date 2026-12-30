@@ -143,6 +143,9 @@ async def lifespan(app: FastAPI):
     # Share links found in saved results are read on this loop (services/share_link_auto.py)
     from services import share_link_auto
     share_link_auto.bind(asyncio.get_running_loop())
+    # Apple's masked phones are fetched on this loop too (services/apple_phones_auto.py)
+    from services import apple_phones_auto
+    apple_phones_auto.bind(asyncio.get_running_loop())
     # Identifiers looked up again on a schedule (services/watches.py)
     from services import watches
     watches_task = asyncio.create_task(watches.run_forever(app))

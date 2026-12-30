@@ -233,6 +233,76 @@ checks:
         - {json: status, equals: true}
     known: [test@gmail.com, test@test.com]
     note: Current production account bundle's emailcheck field validator. Positive and negative verified live without a browser, token or proxy. Login, registration and password-recovery delivery are separate operations and are never called.
+  - id: blink
+    name: Blink
+    site: blink.com
+    category: tech
+    method: signup
+    request:
+      method: POST
+      url: https://rest-prod.immedia-semi.com/api/v7/users/register
+      json:
+        email: "{email}"
+        password: Str0ng!Pass9
+        password_confirm: Str0ng!Pass9-no-match
+        notification_key: null
+        unique_id: "{random}"
+        client_name: "{random}"
+        client_type: android
+        device_identifier: Google Pixel 6,google/oriole
+        os_version: "13"
+        app_version: 64.0 (29944474)
+        reauth: false
+        country: US
+        question_id: -1
+        answer: ""
+      headers: {Content-Type: application/json, Accept: application/json}
+    cannot_create: The two passwords never match (password_confirm differs from password), so the sign-up is rejected every time and no account is created or emailed. The server reports an already-registered address (code 201) before it checks the password match (code 231), so only email existence differs.
+    registered:
+      status: 400
+      json: code
+      equals: 201
+    not_registered:
+      status: 400
+      json: code
+      equals: 231
+    note: >-
+      Blink Home Monitor's own sign-up call (v7/users/register, from the current Android app)
+      sent with a deliberately mismatched password_confirm, so the sign-up can never succeed:
+      no account is created and nothing is emailed. The server checks whether the address is
+      already registered (code 201 "This email is already registered") before it checks that
+      the two passwords match (code 231 "Passwords do not match"), so the error code alone
+      tells a registered address from a free one. Verified live: registered addresses return
+      201, made-up ones return 231, with nothing sent. No login, password reset or code.
+  - id: ring
+    name: Ring
+    site: ring.com
+    category: tech
+    method: signin
+    request:
+      method: GET
+      url: https://ring.com/users/check-email
+      query: {email: "{email}"}
+      headers: {Accept: application/json, Referer: "https://ring.com/users/sign_up", Sec-Fetch-Site: same-origin, Sec-Fetch-Mode: cors}
+    registered:
+      status: 200
+      json: exists
+      equals: true
+    not_registered:
+      status: 200
+      json: exists
+      equals: false
+    details:
+      Account type: result[0].account_type
+    note: >-
+      Ring's own web sign-up email-availability check (ring.com/users/check-email, the call
+      the Create-Account email step makes). A read-only GET: nothing is sent to the address
+      and no account is created. Registered -> {"exists":true,"result":[{account_type,...}]};
+      free -> {"exists":false,"result":[]}. account_type tells a native Ring account from an
+      Amazon-linked one. Verified live: a registered address returns exists:true, made-up ones
+      exists:false, with nothing sent. No login, sign-up submit, reset or code. The Ring Android
+      app has no such call (it only discovers "taken" by attempting account creation, which emails
+      the target); this web endpoint is the silent one.
   - id: deliveroo
     name: Deliveroo
     site: deliveroo.co.uk
@@ -870,6 +940,8 @@ checks:
     site: smule.com
     category: music
     method: signup
+    client: safari_ios    # Cloudflare turns most addresses down: Safari's fingerprint passes most
+    elsewhere: 8          # turned down: asked again through this many saved proxies at once
     tokens:
       csrf: {url: "https://www.smule.com/user/check_email", pattern: 'name="csrf-param" />\s*<meta content="([^"]+)"'}
     request:
@@ -5510,6 +5582,8 @@ checks:
     site: zapier.com
     category: work
     method: signin
+    # the login page's cookie, else 403 browser_check_required
+    before: [{url: "https://zapier.com/app/login"}]
     request:
       method: GET
       url: https://zapier.com/api/v4/account-discovery
@@ -5525,8 +5599,7 @@ checks:
       contains: '"account":null'
     details:
       Single sign-on: account.sso_url
-    known:
-    - test@gmail.com
+    self_test: false   # no throwaway or role address is registered there to confirm the positive path
   - id: box
     name: Box
     site: box.com
@@ -6133,7 +6206,7 @@ checks:
     site: nationalreview.com
     category: other
     clerk: clerk.nationalreview.com
-    known: [test@gmail.com]
+    self_test: false   # every address at its own domain signs in through SSO and reads as registered
   - id: yenisafak
     name: Yenisafak
     site: yenisafak.com
@@ -6833,25 +6906,6 @@ checks:
         say: Goodreads asks for a puzzle after several checks from this IP - try again later
     known: [test@gmail.com]
 
-  - id: amazon
-    name: Amazon
-    site: amazon.com
-    category: shopping
-    method: signin
-    # The sign-in page's first step (the address only): the password page, or "looks like
-    # you're new to Amazon" (nothing is created until that page's button is pressed)
-    tokens:
-      csrf: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'name="anti-csrftoken-a2z" value="([^"]+)"'}
-      arb: {url: "https://www.amazon.com/ap/signin?openid.pape.max_auth_age=0&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.assoc_handle=usflex&openid.mode=checkid_setup&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0", pattern: 'ap_login_form"[^>]*action="[^"]*arb=([0-9a-f-]+)'}
-    request:
-      method: POST
-      url: "https://www.amazon.com/ax/claim?openid.assoc_handle=usflex&openid.mode=checkid_setup&policy_handle=Retail-Checkout&openid.return_to=https%3A%2F%2Fwww.amazon.com%2F&openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&arb={arb}"
-      form: {appAction: SIGNIN_CLAIM_COLLECT, subPageType: FullPageUnifiedClaimCollect, claimCollectionWorkflow: unified, isServerSideRouting: "true", anti-csrftoken-a2z: "{csrf}", email: "{email}"}
-      headers: {Origin: "https://www.amazon.com", Referer: "https://www.amazon.com/ap/signin"}
-    registered: {contains: SIGNIN_PWD_COLLECT}
-    not_registered: {contains: new to Amazon}
-    known: [test@gmail.com]
-
   - id: airtable
     name: Airtable
     site: airtable.com
@@ -6915,7 +6969,7 @@ checks:
       equals: 1
     reason: error
     known:
-    - test@gmail.com
+    - admin@faproulette.co
   - id: superporn
     name: SuperPorn
     site: superporn.com
@@ -6944,6 +6998,8 @@ checks:
     site: quora.com
     category: social
     method: signup
+    client: safari_ios    # Cloudflare turns most addresses down: Safari's fingerprint passes most
+    elsewhere: 8          # turned down: asked again through this many saved proxies at once
     tokens:
       formkey:
         url: https://www.quora.com
@@ -7107,6 +7163,7 @@ checks:
     method: signup
     request:
       url: https://api.happypancake.se/accounts/validateemail/{email}
+      headers: {Accept: application/json, Origin: "https://www.happypancake.se", Referer: "https://www.happypancake.se/"}
     registered:
       json: message
       equals: in-use
@@ -9498,12 +9555,6 @@ checks:
     category: tech
     firebase: {key: AIzaSyBqsDq4gA0PBeBMBygrpCH3QDllC8HHCts, page: 'https://avocaty.io/'}
     known: [test@gmail.com]
-  - id: mypips
-    name: Mypips
-    site: mypips.app
-    category: finance
-    firebase: {key: AIzaSyB_TlgEShaTgAEV9mulKZAjveQgDbO4bGg, page: 'https://mypips.app/'}
-    known: [test@gmail.com]
   - id: ninabet3
     name: Ninabet3
     site: ninabet3.co
@@ -10141,7 +10192,6 @@ checks:
   - {id: stocktune, name: StockTune, site: stocktune.com, category: other, clerk: clerk.stocktune.com, known: [support@stocktune.com]}
   - {id: storenextdoor, name: StoreNextDoor, site: storenextdoor.com.au, category: shopping, clerk: clerk.storenextdoor.com.au, known: [hello@storenextdoor.com.au]}
   - {id: strandprint, name: Strandprint, site: strandprint.com, category: other, clerk: clerk.strandprint.com, known: [info@strandprint.com]}
-  - {id: str_holdco, name: STR Holdco, site: strsearch.com, category: other, clerk: clerk.strsearch.com, known: [support@strsearch.com]}
   - {id: superb_support, name: Superb Support, site: superb.works, category: other, clerk: clerk.superb.works, known: [test@superb.works]}
   - {id: swedishembedded_com, name: swedishembedded.com, site: swedishembedded.com, category: other, clerk: clerk.swedishembedded.com, known: [info@swedishembedded.com]}
   - {id: prod, name: PROD, site: sylla.io, category: other, clerk: clerk.sylla.io, known: [info@sylla.io]}
@@ -10388,6 +10438,7 @@ checks:
     site: wayfair.com
     category: shopping
     method: signin
+    client: safari    # PerimeterX turns Chrome's fingerprint down (429), Safari's passes
     before:
       - {url: "https://www.wayfair.com/v/account/authentication/login"}
     request:
@@ -10757,3 +10808,35 @@ checks:
     not_registered: {all: [{contains: '"errors":{"email":[],'}, {contains: Password is too short}]}
     unclear: [{contains: '"errors":{"email":["Email is invalid', say: Qiita doesn't accept this address}]
     cannot_create: No username, a one-character password and no CAPTCHA answer
+  - id: nextdoor
+    name: Nextdoor
+    site: nextdoor.com
+    category: social
+    method: signup
+    note: Neighbourhood social network. The sign-up form's own email-availability validator, sent with no name or password. A US IP is used (the endpoint is geo-restricted elsewhere); the proxy pool provides one.
+    tokens:
+      csrf: {url: "https://nextdoor.com/login/", cookie: csrftoken}
+    request:
+      method: POST
+      url: https://nextdoor.com/ajax/account/validate/
+      json: {email_address: "{email}"}
+      headers: {Accept: application/json, Content-Type: application/json, X-CSRFToken: "{csrf}", Origin: "https://nextdoor.com", Referer: "https://nextdoor.com/register/"}
+    registered: {status: 400, json: validated_data.email_address.error_message, contains: "already associated with a Nextdoor account"}
+    not_registered: {status: 200, json: validated_data.email_address.success, equals: true}
+    known: [support@nextdoor.com]
+    cannot_create: Only the sign-up email-field validator is called, with no name, password or any other field; the create-account form is never submitted, so no account is made and nothing is emailed.
+  - id: beachbody
+    name: Beachbody (BODi)
+    site: bodi.com
+    category: health
+    method: signin
+    self_test: false
+    note: Beachbody/BODi membership check (the app's own email-verify step, used to greet a returning member). Returns whether the address is a member, the membership state, and the member's first and last name. A read-only GET; nothing is sent. The embedded API key may need refreshing from the app config if it ever rotates.
+    request:
+      method: GET
+      url: https://api.prod.cd.beachbodyondemand.com/bbconnect-user/v1/api/user/verify
+      query: {email: "{email}"}
+      headers: {x-api-key: "RsFsLi06lt4elC1LHs9fd5PVgLkMUD4GTxE9VGP8", platform: android, Accept: application/json}
+    registered: {status: 200, json: userMembershipState, in: [ACTIVE, CANCELLED, INACTIVE, EXPIRED, REGISTERED, GUEST, LEAD]}
+    not_registered: {status: 200, json: userMembershipState, equals: UNKNOWN}
+    details: {Name: [firstName, lastName], Membership: userMembershipState}

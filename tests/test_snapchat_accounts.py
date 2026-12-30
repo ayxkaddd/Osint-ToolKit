@@ -304,7 +304,7 @@ def test_snapchat_avoids_background_self_tests_and_uses_a_bounded_browser_timeou
     [check] = phone_accounts.find_checks(["snapchat"])
     assert check.direct and not check.self_test and check.timeout == 90
     [email] = email_accounts.find_checks(["snapchat_browser"])
-    assert email.direct and not email.self_test and email.timeout == 90
+    assert email.direct and not email.self_test and email.timeout == 30
     assert email.run is not email_accounts.find_checks(["snapchat"])[0].run
 
 

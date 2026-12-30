@@ -203,7 +203,9 @@ def test_samsclub_asks_other_addresses_at_once_when_this_one_is_turned_down(monk
     patch_accounts(monkeypatch, "other_addresses", lambda count: ["one", "two", "three"][:count])
     a = asyncio.run(email_accounts.samsclub("jane@gmail.com", turned_down))
     assert a.status == email_accounts.REGISTERED and a.details["Phone (masked)"].endswith("7810")
-    assert used == ["one", "two", "three"] and len(turned_down.asked) == 1
+    # the proxy pool is asked first (the direct connection is flagged now); a clean session answers,
+    # so the direct client is never used
+    assert used == ["one", "two", "three"] and len(turned_down.asked) == 0
 
     # every address turned down, or none to ask through: couldn't tell, never "not registered"
     for others in (["one", "two"], []):

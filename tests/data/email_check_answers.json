@@ -92,7 +92,7 @@
  "airtable": {
   "registered": [
    200,
-   "<title>Sign in - Airtable</title> \u2026 \"query\":{\"email\":"
+   "<title>Sign in - Airtable</title> … \"query\":{\"email\":"
   ],
   "not_registered": [
    200,
@@ -217,16 +217,6 @@
    {
     "LoginAvailabilityType": 0
    }
-  ]
- },
- "amazon": {
-  "registered": [
-   200,
-   "SIGNIN_PWD_COLLECT"
-  ],
-  "not_registered": [
-   200,
-   "new to Amazon"
   ]
  },
  "americanas": {
@@ -3310,7 +3300,7 @@
  "girlslife": {
   "registered": [
    200,
-   "The email you entered is incorrect \u2026 Password is required"
+   "The email you entered is incorrect … Password is required"
   ],
   "not_registered": [
    200,
@@ -3334,7 +3324,7 @@
  "goodreads": {
   "registered": [
    200,
-   "register-mase-inlineerror \u2026 already"
+   "register-mase-inlineerror … already"
   ],
   "not_registered": [
    200,
@@ -5005,20 +4995,6 @@
    }
   ]
  },
- "mypips": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "myrealfood": {
   "registered": [
    200,
@@ -6537,11 +6513,11 @@
  "rubygems": {
   "registered": [
    422,
-   "has already been taken \u2026 prohibited this user from being saved \u2026 Password can&#39;t be blank"
+   "has already been taken … prohibited this user from being saved … Password can&#39;t be blank"
   ],
   "not_registered": [
    422,
-   "prohibited this user from being saved \u2026 Password can&#39;t be blank"
+   "prohibited this user from being saved … Password can&#39;t be blank"
   ]
  },
  "rustlabs": {
@@ -19221,26 +19197,6 @@
    }
   ]
  },
- "str_holdco": {
-  "registered": [
-   200,
-   {
-    "response": {
-     "status": "needs_first_factor"
-    }
-   }
-  ],
-  "not_registered": [
-   422,
-   {
-    "errors": [
-     {
-      "code": "form_identifier_not_found"
-     }
-    ]
-   }
-  ]
- },
  "superb_support": {
   "registered": [
    200,
@@ -23964,6 +23920,46 @@
    }
   ]
  },
+ "blink": {
+  "registered": [
+   400,
+   {
+    "code": 201,
+    "message": "This email is already registered"
+   }
+  ],
+  "not_registered": [
+   400,
+   {
+    "code": 231,
+    "message": "Passwords do not match"
+   }
+  ]
+ },
+ "ring": {
+  "registered": [
+   200,
+   {
+    "success": true,
+    "exists": true,
+    "result": [
+     {
+      "email": "test@gmail.com",
+      "status": 2,
+      "account_type": "ring"
+     }
+    ]
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "success": true,
+    "exists": false,
+    "result": []
+   }
+  ]
+ },
  "deliveroo": {
   "registered": [
    200,
@@ -24795,5 +24791,31 @@
    "\"errors\":{\"email\":[],\"otherErrors\":[],\"password\":[\"Password is too short (minimum is 8 characters)\"]}"
   ],
   "_provenance": "synthetic: as user-scanner reads it; no throwaway address is registered there"
+ },
+ "beachbody": {
+  "registered": [
+   200,
+   {
+    "statusCode": 200,
+    "userMembershipState": "ACTIVE",
+    "userMessage": "",
+    "firstName": "Jane",
+    "lastName": "Doe"
+   }
+  ],
+  "not_registered": [
+   200,
+   {
+    "statusCode": 400,
+    "userMembershipState": "UNKNOWN",
+    "userMessage": "",
+    "firstName": "",
+    "lastName": ""
+   }
+  ],
+  "_provenance": {
+   "registered": "Synthetic: the exact BBVerify shape (userMembershipState + firstName/lastName) the app returns; a live positive has not been confirmed (no throwaway address is a BODi member). self_test is off.",
+   "not_registered": "Live negative recorded 2026-12-29 through a US mobile proxy (made-up address -> UNKNOWN)."
+  }
  }
 }

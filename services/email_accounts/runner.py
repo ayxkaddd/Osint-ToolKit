@@ -1,5 +1,6 @@
 """The list of checks, their self-test, and a search with all of them."""
 import asyncio
+import contextlib
 import json
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -11,6 +12,7 @@ import yaml
 
 from services import akamai_solver, cloudflare_solver, email_breaches
 from services.mailbox_service import CheckError
+from services.proxy_pool import other_addresses
 from utils.browser_client import BROWSER, BrowserClient, RequestError, RequestTimeout
 from utils.errors import describe
 
@@ -19,15 +21,15 @@ from .base import (Answer, BLOCKED, CHECKS_FILE, CHECK_TIMEOUT, Check, ERROR, HE
     NOT_REGISTERED, OK, REGISTERED, RETEST_DAYS, ROUND_EVERY, SAYS_YES, SELF_TESTING, SKIPPED, SLOW_AFTER,
     START_DELAY, data_check, logger, made_up_address, own_domains, setting_on)
 from .contacts import duolingo
-from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, voxer
+from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pgp_keys, teams, trello, voxer
 from .profiles import computrabajo
-from .shops import (apple, bbc, caratlane, doordash, eighteen_birdies, facebook, instagram,
+from .shops import (amazon, apple, bbc, tripcom, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
-    walmart, yahoo)
+    walmart, yahoo, zillow)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
-          direct=True, self_test=False, timeout=75,
+          direct=True, self_test=False, timeout=75, browser=True,
           returns="Registered or not, available sign-in methods",
           needs="Playwright and Lightpanda (python scripts/install_lightpanda.py)",
           note="Anonymous page bootstrap followed by one read-only userExistence query. "
@@ -38,7 +40,7 @@ CODE_CHECKS = [
           note="Anonymous Lidl ID sign-in-method lookup using the German storefront; "
                "runs directly without a key or proxy and never requests a code"),
     Check("snapchat_browser", "Snapchat (browser)", "snapchat.com", "social", "signin", snapchat_browser,
-          direct=True, self_test=False, timeout=90.0,
+          direct=True, self_test=False, browser=True,
           returns="Registered or not, from an explicit password challenge or account-not-found response",
           needs="SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; "
                 "optional SNAPCHAT_BROWSER_BIN",
@@ -57,16 +59,20 @@ CODE_CHECKS = [
                "account and lists its masked recovery options. Nothing is sent: selecting a delivery option "
                "and its reCAPTCHA are a separate step this never performs. Confirmed silent"),
     Check("apple", "Apple", "apple.com", "tech", "recovery_options", apple,
-          direct=True, self_test=False, timeout=600.0,
-          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers",
+          direct=True, self_test=False,
+          returns="Registered or not; with APPLE_PHONES on, the account's masked trusted phone numbers, "
+                  "once found",
           needs="Nothing for existence. The masked phones need APPLE_PHONES on, Chrome, the patchright and "
                 "rapidocr-onnxruntime packages, and a GPU for headless Chrome; a saved residential/mobile proxy helps",
           note="Existence comes fast and browser-free from the Sign in with Apple identifier step "
                "(idmsa federate), before any password or 2FA - nothing is sent. With APPLE_PHONES on and a "
-               "registered account, it then reads the masked trusted phone numbers from iforgot.apple.com's "
+               "registered account, the masked trusted phone numbers are then read from iforgot.apple.com's "
                "recovery lookup (a headless browser passes Apple's shield and a local CAPTCHA solve; a request "
-               "guard blocks every send, and the flow stops at the listing - confirmed silent). The phones "
-               "step is slow with no guaranteed success. Never automatically self-tested"),
+               "guard blocks every send, and the flow stops at the listing - confirmed silent) in the "
+               "background once this search is saved (services/apple_phones_auto.py), so the slow, not-"
+               "always-successful phone step never holds up the search itself; the account shows as "
+               "registered at once and the result updates with the phones (or why there weren't any) when "
+               "that finishes. Never automatically self-tested"),
     Check("typingcom", "Typing.com", "typing.com", "education", "signin", typingcom,
           self_test=False,
           returns="A teacher's username, user ID, join and last-login dates",
@@ -79,7 +85,7 @@ CODE_CHECKS = [
           note="Only the email-first lookup in a fresh session; stops before entering a phone number, "
                "sending a code, authentication or sign-up; never automatically self-tested"),
     Check("samsung", "Samsung", "account.samsung.com", "tech", "recovery_options", samsung,
-          steps=True, self_test=False, timeout=600.0, follow_redirects=False,
+          steps=True, self_test=False, timeout=600.0, follow_redirects=False, browser=True,
           returns="Registered or not; masked phone options when available",
           needs="Choose Samsung's solver in Settings: free headless (default), free headed browser, or paid Anti-captcha",
           note="Samsung account's identifier and masked-phone options; the selected free browser mode uses local audio solving "
@@ -148,6 +154,10 @@ CODE_CHECKS = [
           returns="Name, picture, user ID",
           needs="`NOTION_TOKEN` (your Notion `token_v2` cookie); not asked without it",
           note="With your Notion session: the name and picture its invite box shows for an address"),
+    Check("trello", "Trello", "trello.com", "work", "signin", trello, direct=True, self_test=False,
+          returns="Name, username, picture, last active, user ID",
+          needs="`TRELLO_SESSION` (your Trello `cloud.session.token` cookie); not asked without it",
+          note="With your Trello session: the member behind an address, from the search its Share box makes"),
     Check("voxer", "Voxer", "voxer.com", "communication", "signin", voxer, direct=True, self_test=False,
           returns="Name, username, picture, user ID",
           needs="`VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; "
@@ -207,12 +217,30 @@ CODE_CHECKS = [
           note="Walmart's sign-in GetLoginOptions step: the account's masked phone, masked email and name. "
                "Asked on your own connection; when PerimeterX turns that down, through your saved proxies, "
                "in new sessions. The code it can send is a separate call, never made"),
+    Check("zillow", "Zillow", "zillow.com", "other", "signin", zillow, self_test=False,
+          returns="Registered or not; how the account signs in (password, passwordless, or Facebook/Google) and whether it is Canadian",
+          note="Zillow's mobile app pre-login status step (GetUserStatus): whether an address has a Zillow "
+               "account and how it signs in. Nothing is sent. Zillow's website is behind PerimeterX, but the "
+               "mobile web-services host answers from a clean US mobile IP, so it runs through the proxy pool; "
+               "a US mobile or residential proxy is needed"),
     Check("trocvelo", "Troc-Vélo", "troc-velo.com", "shopping", "signup", trocvelo, steps=True,
           self_test=False,
           returns="Registered or not",
           note="The French second-hand bike marketplace's sign-up address check. Cloudflare challenges some "
                "connections, then it is asked through your saved proxies"),
-    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0,
+    Check("amazon", "Amazon", "amazon.com", "shopping", "signin", amazon, self_test=False, timeout=60.0,
+          browser=True, known=["test@gmail.com"],
+          returns="Registered or not",
+          needs="Chrome or Chromium",
+          note="The sign-in page's first step (the address only), from a headless browser: AWS WAF turns "
+               "plain requests down. Nothing is sent. Takes about 10 seconds"),
+    Check("tripcom", "Trip.com", "trip.com", "travel", "signin", tripcom, self_test=False, timeout=90.0,
+          browser=True, known=["test@gmail.com"],
+          returns="Registered or not, how the account signs in",
+          needs="Chrome, and a display (Xvfb is started by the check)",
+          note="The sign-in box's own identifier step, from a headed Chrome on a private virtual display "
+               "(Trip.com's bot defence turns headless browsers down). Nothing is sent. Takes 15 to 30 seconds"),
+    Check("bbc", "BBC", "bbc.com", "news", "signin", bbc, self_test=False, timeout=70.0, browser=True,
           returns="Registered or not, whether it has a password",
           needs="Chrome or Chromium",
           note="The sign-in page's own address check, asked from a headless browser: without the pass its "
@@ -231,7 +259,7 @@ CODE_CHECKS = [
           note="Uses your GHunt session, once allowed in Email finder"),
     # reached through the Cloudflare solver; not self-tested (each run does a ~few-second solve)
     Check("upwork", "Upwork", "upwork.com", "work", "signup", upwork, steps=True, self_test=False,
-          known=["test@gmail.com"], timeout=60.0,
+          known=["test@gmail.com"], timeout=45.0,  # a slow Cloudflare solve shouldn't hold up a whole search
           returns="Registered or not",
           needs="The Cloudflare solver (CLOUDFLARE_SOLVER_BIN) only when Cloudflare challenges the page",
           note="Upwork's sign-up email-availability check (login-less, no reCAPTCHA); asked directly, and "
@@ -329,7 +357,38 @@ class Health:
 health = Health()
 
 
+async def _elsewhere_run(check: Check, email: str, turned_down: Exception) -> Answer:
+    """The whole check again through other saved proxies, all at once: the first that gets an answer.
+    A site that challenges most addresses (Cloudflare) lets a few through."""
+    async def through(proxy: str) -> Answer:
+        async with BrowserClient(timeout=12, proxy=proxy, follow_redirects=check.follow_redirects,
+                                 impersonate=check.impersonate or BROWSER) as client:
+            return await check.run(email, client)
+
+    asking = [asyncio.create_task(through(proxy)) for proxy in other_addresses(check.elsewhere)]
+    try:
+        for done in asyncio.as_completed(asking):
+            try:
+                return await done
+            except (CheckError, RequestError):
+                continue
+        raise turned_down
+    finally:
+        for task in asking:
+            task.cancel()
+        await asyncio.gather(*asking, return_exceptions=True)
+
+
 async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
+    if check.elsewhere and isinstance(http, BrowserClient):
+        try:
+            return await _run_once(check, email, http)
+        except (CheckError, RequestError) as e:
+            return await _elsewhere_run(check, email, e)
+    return await _run_once(check, email, http)
+
+
+async def _run_once(check: Check, email: str, http: BrowserClient) -> Answer:
     if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
         # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
@@ -487,7 +546,8 @@ async def search(email: str, ids: Optional[list[str]] = None) -> AsyncIterator[d
         limit = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(check: Check):
-            async with limit:
+            # a browser check is slow and has its own queue: it neither waits for a slot nor holds one
+            async with contextlib.nullcontext() if check.browser else limit:
                 began = time.monotonic()
                 with tell_when_slow(check, lambda site: queue.put_nowait(("site_slow", site))):
                     answer = await _ask(check, email, direct if check.direct else http)
