@@ -2285,6 +2285,24 @@ def test_apples_phone_hint_is_fetched_once_the_search_is_saved(monkeypatch):
     assert apple_entry["details"]["Phone (masked)"] == ["+1 (***) ***-**99"]
 
 
+def test_the_page_can_ask_how_apples_phone_hint_is_going(monkeypatch):
+    from services import apple_phones_auto
+
+    record = {"result": {"accounts": [{"id": "apple", "details": {"Phone (masked)": apple_phones_auto.PENDING}}]}}
+    monkeypatch.setattr(apple_phones_auto, "_service", lambda: type("S", (), {
+        "get_result": staticmethod(lambda *a: record)})())
+    assert apple_phones_auto.status("case", "r1") == {"running": False, "phones": None}
+    monkeypatch.setitem(apple_phones_auto._runs, ("case", "r1"), None)
+    assert apple_phones_auto.status("case", "r1")["running"]
+    apple_phones_auto._runs.clear()
+    record["result"]["accounts"][0]["details"]["Phone (masked)"] = ["+1 **99"]
+    assert apple_phones_auto.status("case", "r1") == {"running": False, "phones": ["+1 **99"]}
+    # the page knows the placeholder by its words
+    page = Path("static/js/services/email_accounts.js")
+    source = (Path(__file__).parent.parent / page).read_text(encoding="utf-8")
+    assert f"APPLE_PENDING = '{apple_phones_auto.PENDING}'" in source
+
+
 _IG_HOME = '<html><script>...,"LSD",[],{"token":"lsd-tok"},99],...,"csrf_token":"csrf-tok",...</script></html>'
 _IG_CHALLENGE = {"data": {"caa_account_recovery_content": {"lox_pow_challenge": {
     "base": "1b", "modulus": "1f", "iterations": 8, "mac": "mac-xyz", "token": "tok-abc"}}}}

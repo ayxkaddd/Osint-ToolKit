@@ -16,8 +16,8 @@ from utils.config import get_setting
 
 logger = logging.getLogger(__name__)
 
-PENDING = ("Looking it up in the background (a browser and a CAPTCHA solve, so it can take a "
-           "few minutes) - this result updates once it's found")
+# The page hides this and says so in its corner box instead (static/js/services/email_accounts.js)
+PENDING = "Fetching phone hints"
 
 _loop: Optional[asyncio.AbstractEventLoop] = None
 _runs: dict[tuple, asyncio.Task] = {}      # (case, result_id) -> the fetch, while it runs
@@ -48,6 +48,19 @@ def _pending_apple(result: Any) -> Optional[dict[str, Any]]:
 
 def enabled() -> bool:
     return str(get_setting("APPLE_PHONES") or "false").strip().lower() in ("1", "true", "yes", "on")
+
+
+def status(investigation_id, result_id: str) -> dict[str, Any]:
+    """For the page waiting for the phones: whether they are being fetched, and what was saved
+    once they were (None while there is nothing yet)."""
+    if (str(investigation_id), result_id) in _runs:
+        return {"running": True, "phones": None}
+    record = _service().get_result(investigation_id, result_id) or {}
+    result = record.get("result")
+    accounts = result.get("accounts") if isinstance(result, dict) else None
+    apple = next((a for a in accounts or [] if a.get("id") == "apple"), {})
+    phones = (apple.get("details") or {}).get("Phone (masked)")
+    return {"running": False, "phones": None if phones == PENDING else phones}
 
 
 def after_save(investigation_id, result_id: str, child_id: Optional[str], service_name: str,
