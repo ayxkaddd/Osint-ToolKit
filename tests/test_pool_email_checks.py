@@ -20,7 +20,6 @@ def _details(check_id, data):
 
 
 @pytest.mark.parametrize("check_id,page,value", [
-    ("nytimes", "&quot;authToken&quot;:&quot;ab/c+1&#x3D;&#x3D;&quot;,&quot;x&quot;", "ab/c+1&#x3D;&#x3D;"),
     ("asana", "{&quot;xsrfToken&quot;:&quot;a1b2:1798&quot;}", "a1b2:1798"),
     ("halfords", '<input type="hidden" class="js-input" name="csrf_token" id="x" value="T0k=" />', "T0k="),
     ("naturabuy", '<input type="hidden" name="guard" value="g1">', "g1"),
@@ -38,8 +37,6 @@ def test_sign_in_methods_are_in_words():
     assert _details("asana", both) == {"Signs in with": ["password", "Microsoft"]}
     assert _details("wayfair", ANSWERS["wayfair"]["registered"][1]) == {
         "Signs in with": ["email", "password", "email link"], "Marketing emails": True}
-    assert _details("nytimes", {"data": {"further_action": "show-new-regilite"}}) == {
-        "Signs in with": ["email only (no password set)"]}
 
 
 def test_allen_shows_the_accounts_masked_phone():
@@ -234,3 +231,30 @@ def test_cli_proxies_flag_is_parsed_out_of_the_args():
     # a real file path is taken as the source; a bare word stays a site filter
     assert _pop_proxies(["check", "a@b.com", "--proxies", "assets/proxies.txt"]) == (["check", "a@b.com"], "assets/proxies.txt")
     assert _pop_proxies(["check", "a@b.com", "--proxies", "gravatar"]) == (["check", "a@b.com", "gravatar"], "")
+
+
+def test_a_blocked_fingerprint_is_retried_with_others(monkeypatch):
+    from services.email_accounts import runner
+
+    [check] = email_accounts.find_checks(["victoriassecret"])
+    assert check.elsewhere and len(set(check.fingerprints)) == len(check.fingerprints) >= check.elsewhere
+    used = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            used.append(kwargs["impersonate"])
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    async def run(email, client):
+        return "answer"
+
+    monkeypatch.setattr(runner, "BrowserClient", Client)
+    monkeypatch.setattr(runner, "other_addresses", lambda n: ["http://p:1"] * n)
+    monkeypatch.setattr(check, "run", run)
+    assert asyncio.run(runner._elsewhere_run(check, "a@b.co", ValueError())) == "answer"
+    assert sorted(used) == sorted(check.fingerprints)

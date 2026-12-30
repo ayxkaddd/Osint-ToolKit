@@ -872,18 +872,6 @@ checks:
     not_registered: {status: 200, body: "true"}
     known: [test@gmail.com]
 
-  - id: edx
-    name: edX
-    site: edx.org
-    category: learning
-    method: signup
-    request:
-      method: POST
-      url: https://courses.edx.org/api/user/v1/validation/registration
-      form: {email: "{email}"}
-    registered: {json: validation_decisions.email, contains: existing account}
-    not_registered: {json: validation_decisions.email, equals: ""}
-    known: [test@gmail.com]
 
   - id: treehouse
     name: Treehouse
@@ -5236,7 +5224,7 @@ checks:
   - {id: hinode, name: "Hinode", site: hinode.com.br, category: shopping, vtex: www.hinode.com.br, known: [teste@gmail.com]}
   - {id: liz, name: "Liz", site: liz.com.br, category: shopping, vtex: www.liz.com.br, known: [teste@gmail.com]}
   - {id: gamaitaly, name: "GA.MA Italy", site: gamaitaly.com.br, category: shopping, vtex: www.gamaitaly.com.br, known: [teste@teste.com]}
-  - {id: malwee, name: "Malwee", site: malwee.com.br, category: shopping, vtex: www.malwee.com.br, known: [teste@gmail.com]}
+  - {id: malwee, name: "Malwee", site: malwee.com.br, category: shopping, vtex: malwee.vtexcommercestable.com.br, known: [teste@gmail.com]}
   - {id: leatherlabs, name: "Leather Labs", site: leatherlabs.com, category: shopping, vtex: www.leatherlabs.com, known: [teste@teste.com.br]}
   - {id: pensedentrodacaixa, name: "Pense Dentro da Caixa", site: pensedentrodacaixa.com.br, category: shopping, vtex: www.pensedentrodacaixa.com.br, known: [teste@gmail.com]}
   - {id: philco, name: "Philco", site: philco.com.br, category: shopping, vtex: www.philco.com.br, known: [teste@gmail.com]}
@@ -6153,12 +6141,6 @@ checks:
     category: other
     firebase: {key: AIzaSyAzWb_e-hqxyWMWxj8Zcv-TbJuqg_dJacI, page: 'https://sondakika.com/'}
     known: [test@test.com]
-  - id: pewresearch
-    name: Pewresearch
-    site: pewresearch.org
-    category: other
-    firebase: {key: AIzaSyCrK2dKMxf9Fmhpym2M4dajfcKyMY4_MBA, page: 'https://pewresearch.org/'}
-    known: [test@gmail.com]
   - id: europapress
     name: Europapress
     site: europapress.es
@@ -8169,19 +8151,6 @@ checks:
       equals: 'NO'
     known:
     - test@gmail.com
-  - id: rambler
-    name: Rambler ID
-    site: rambler.ru
-    category: email
-    method: signup
-    request:
-      method: POST
-      url: https://id.rambler.ru/jsonrpc
-      json: {method: "Rambler::Id::get_email_account_info", params: [{email: "{email}"}], rpc: "2.0"}
-      headers: {Origin: "https://id.rambler.ru", Referer: "https://id.rambler.ru/champ/registration"}
-    registered: {json: result.exists, equals: 1}
-    not_registered: {json: result.exists, equals: 0}
-    known: [test@gmail.com]
   # Seznam.cz's mailbox sign-up asks "is this address free?" per full address; it only knows its own domains
   - id: seznam
     name: Seznam Email
@@ -10315,23 +10284,6 @@ checks:
     known: [test@hotmail.com]
 
   # Added 2026-12-23, most of them reached through the operator's proxy sessions
-  - id: nytimes
-    name: The New York Times
-    site: nytimes.com
-    category: news
-    method: signin
-    tokens:
-      auth: {url: "https://myaccount.nytimes.com/auth/enter-email", unescape: true, pattern: '(?:&quot;|")auth_?[tT]oken(?:&quot;|"):\s*(?:&quot;|")(.+?)(?:&quot;|")'}
-    request:
-      method: POST
-      url: https://myaccount.nytimes.com/svc/lire_ui/authorize-email/check
-      json: {email: "{email}", auth_token: "{auth}", form_view: enterEmail}
-      headers: {Accept: application/json, Origin: "https://myaccount.nytimes.com", Referer: "https://myaccount.nytimes.com/auth/enter-email?response_type=cookie&client_id=lgcl&redirect_uri=https%3A%2F%2Fwww.nytimes.com%2F", req-details: "[[it:lui]]"}
-    registered: {status: 200, json: data.further_action, in: [show-login, show-login-with-password-only, show-new-regilite, show-welcome-back, show-locked-account]}
-    not_registered: {status: 200, json: data.further_action, equals: show-register}
-    details: {Signs in with: "data.further_action|methods", Linked social sign-ins: data.ssoMethodsCount}
-    known: [test@example.com]
-    note: The sign-in page's first step. Codes and links are separate calls that are never made. Its bot check turns down a Referer without the page's query
   # Asana: the login page's first step says "login" or "signup" with the ways in
   - id: asana
     name: Asana
@@ -10536,6 +10488,9 @@ checks:
     site: victoriassecret.com
     category: shopping
     method: signin
+    # Cloudflare blocks Chrome, and each other fingerprint after about a dozen calls (from any address)
+    clients: [safari155, safari170, safari180, safari184, safari260, firefox133, firefox135, firefox147]
+    elsewhere: 8
     request:
       method: POST
       url: https://api.victoriassecret.com/auth/v27/accounts-held

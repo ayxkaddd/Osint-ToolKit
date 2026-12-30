@@ -50,8 +50,6 @@ ANSWERS = {
     "insightly": ((200, {"Status": "error", "Message": "An account exists for this address. Use another address or "
                                                        "<a href=\"https://login.insightly.com/User/Login\">Log in</a>"}),
                   (200, "true")),
-    "edx": ((200, {"validation_decisions": {"email": "This email is already associated with an existing account"}}),
-            (200, {"validation_decisions": {"email": ""}})),
     "devrant": ((200, {"success": False, "error": "The email specified is already registered to an account.",
                        "error_field": "email"}),
                 (200, {"success": False, "error": "You must enter a username.", "error_field": "username"})),

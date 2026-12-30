@@ -71,6 +71,7 @@ class Check:
     elsewhere: int = 0                 # turned down here: asked through this many saved proxies at once
     impersonate: Optional[str] = None  # a non-default browser fingerprint (client: android), for a
                                         # site that passes a mobile browser but blocks the desktop one
+    fingerprints: tuple = ()           # a site that blocks each fingerprint after some calls: any of these
 
     def info(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "site": self.site, "category": self.category,
@@ -668,7 +669,8 @@ def data_check(spec: dict[str, Any], values_of: Callable[[str], dict[str, str]] 
                  run, known=list(spec.get("known") or []), note=spec.get("note", ""), steps=bool(tokens or before),
                  direct=bool(spec.get("direct")), self_test=bool(spec.get("self_test", True)), spec=spec,
                  timeout=float(spec.get("timeout") or CHECK_TIMEOUT), elsewhere=int(spec.get("elsewhere") or 0),
-                 impersonate=_FINGERPRINTS.get(str(spec.get("client") or "").lower()) or None)
+                 impersonate=_FINGERPRINTS.get(str(spec.get("client") or "").lower()) or None,
+                 fingerprints=tuple(spec.get("clients") or ()))
 
 
 # ---------------------------------------------------------------------------

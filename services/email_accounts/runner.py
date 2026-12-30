@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import json
+import random
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
@@ -360,12 +361,15 @@ health = Health()
 async def _elsewhere_run(check: Check, email: str, turned_down: Exception) -> Answer:
     """The whole check again through other saved proxies, all at once: the first that gets an answer.
     A site that challenges most addresses (Cloudflare) lets a few through."""
-    async def through(proxy: str) -> Answer:
+    prints = random.sample(check.fingerprints, len(check.fingerprints)) or [check.impersonate or BROWSER]
+
+    async def through(proxy: str, fingerprint: str) -> Answer:
         async with BrowserClient(timeout=12, proxy=proxy, follow_redirects=check.follow_redirects,
-                                 impersonate=check.impersonate or BROWSER) as client:
+                                 impersonate=fingerprint) as client:
             return await check.run(email, client)
 
-    asking = [asyncio.create_task(through(proxy)) for proxy in other_addresses(check.elsewhere)]
+    asking = [asyncio.create_task(through(proxy, prints[i % len(prints)]))
+              for i, proxy in enumerate(other_addresses(check.elsewhere))]
     try:
         for done in asyncio.as_completed(asking):
             try:
@@ -389,12 +393,12 @@ async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
 
 
 async def _run_once(check: Check, email: str, http: BrowserClient) -> Answer:
-    if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
+    if (check.steps or check.impersonate or check.fingerprints) and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
         # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
                                  follow_redirects=check.follow_redirects,
-                                 impersonate=check.impersonate or BROWSER) as own:
+                                 impersonate=random.choice(check.fingerprints or (check.impersonate or BROWSER,))) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 

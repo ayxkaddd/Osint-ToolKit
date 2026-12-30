@@ -260,3 +260,24 @@ def test_when_dns_here_fails_curl_resolves_itself(fake_dns):
     fake_dns["replies"] = [dns.resolver.NXDOMAIN()]
     assert asyncio.run(bc.resolve_host("nope.test")) is None and fake_dns["asked"] == ["nope.test"]
     assert asyncio.run(bc._pinned("https://192.0.2.1/x")) is None   # an address needs no DNS
+
+
+def test_settings_saved_during_a_proxy_refresh_are_applied_after_it(monkeypatch):
+    from services.proxy_pool import ProxyPool
+
+    proxies = ProxyPool()
+    runs = []
+
+    async def run():
+        async def fake(force):
+            async with proxies._refreshing:
+                runs.append(force)
+                await asyncio.sleep(0.01)
+        monkeypatch.setattr(proxies, "_refresh", fake)
+        first = asyncio.create_task(proxies.refresh())
+        await asyncio.sleep(0)
+        await proxies.refresh(force=True)      # the Settings page saving
+        await first
+
+    asyncio.run(run())
+    assert runs == [False, True]
