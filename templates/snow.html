@@ -1,0 +1,5 @@
+{# Temporary New Year snow: see static/css/snow.css #}
+{% if snow_on() %}
+<link rel="stylesheet" href="{{ static_url('css/snow.css') }}">
+<div class="snow" aria-hidden="true"><i></i><i></i></div>
+{% endif %}

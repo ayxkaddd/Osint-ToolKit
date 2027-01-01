@@ -54,6 +54,7 @@ import phonenumbers
 import yaml
 
 from services import email_accounts, facebook_accounts, lidl_accounts, okru_accounts, snapchat_accounts
+from services.email_accounts.shops import life360_phone
 from services.email_accounts import (BLOCKED, ERROR, MISSES, NOT_REGISTERED, OK, REGISTERED, SAYS_YES, SKIPPED,
                                      Answer, Check, CheckError, Health, _ask, _result)
 from utils.browser_client import BrowserClient
@@ -383,6 +384,11 @@ CODE_CHECKS = [
           returns="The sign-in address when Microsoft shows it (masked or not), how the account signs in",
           note="A Microsoft account (Outlook, Skype, Xbox) with the number as a sign-in name; login.live.com's "
                "identifier step, every prompt off"),
+    Check("life360", "Life360", "life360.com", "social", "signin", life360_phone, direct=True, self_test=False,
+          returns="First letters of the name, Signs in with",
+          note="Life360's own account-lookup endpoint (a public client credential, not a login of the operator's). "
+               "Registered or not, the first letters of the name and whether the account signs in by phone or "
+               "email. Not self-tested: some of the fictional 555-01xx test numbers are real Life360 accounts"),
     Check("siriusxm", "SiriusXM", "siriusxm.com", "music", "signin", siriusxm, steps=True, self_test=False,
           returns="Masked recovery email and phone, how the account signs in",
           note="SiriusXM's sign-in identifier step with the number, on the open edge gateway: an anonymous "

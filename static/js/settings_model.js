@@ -40,6 +40,7 @@ const CARDS = [
     ['sessions', 'FitOn', 'dumbbell', ['FITON_TOKEN']],
     ['sessions', 'MapMyWalk', 'person-walking', ['MAPMY_TOKEN', 'MAPMY_API_KEY']],
     ['sessions', 'Voxer', 'microphone', ['VOXER_SESSION_KEY', 'VOXER_COOKIES', 'VOXER_ROUTER']],
+    ['modules', 'Snow', 'snowflake', ['SNOW']],
     ['modules', 'Data breaches', 'database', ['EMAIL_BREACHES']],
     ['modules', 'Share links', 'share-nodes', ['SHARE_LINKS_AUTO']],
     ['modules', 'Apple phone numbers', 'apple', ['APPLE_PHONES']],

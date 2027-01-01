@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import json
+import random
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
@@ -25,7 +26,7 @@ from .people import github, gravatar, libravatar, mapmywalk, notion, pandora, pg
 from .profiles import computrabajo
 from .shops import (amazon, apple, bbc, tripcom, caratlane, doordash, eighteen_birdies, facebook, instagram,
     lidl_email, runtastic, samsclub, samsung, siriusxm, snapchat_browser, trocvelo, typingcom, upwork,
-    walmart, yahoo, zillow)
+    walmart, nytimes, rambler, yahoo, zillow)
 
 CODE_CHECKS = [
     Check("caratlane", "CaratLane", "caratlane.com", "shopping", "signin", caratlane,
@@ -234,6 +235,15 @@ CODE_CHECKS = [
           needs="Chrome or Chromium",
           note="The sign-in page's first step (the address only), from a headless browser: AWS WAF turns "
                "plain requests down. Nothing is sent. Takes about 10 seconds"),
+    Check("nytimes", "The New York Times", "nytimes.com", "news", "signin", nytimes, self_test=False, timeout=75.0,
+          browser=True, returns="Registered or not, how the account signs in",
+          needs="Chrome, and a display (Xvfb is started by the check)",
+          note="The sign-in page's first step, from a headed Chrome on a private virtual display (DataDome turns "
+               "plain requests down). Codes and links are separate calls that are never made"),
+    Check("rambler", "Rambler Mail", "rambler.ru", "email", "signup", rambler, direct=True, self_test=False,
+          returns="Whether the mailbox exists", needs="Outgoing port 25",
+          note="Rambler's mail server is asked whether it takes mail for the address; the session ends before "
+               "any message, so nothing is sent. Only for Rambler's own domains"),
     Check("tripcom", "Trip.com", "trip.com", "travel", "signin", tripcom, self_test=False, timeout=90.0,
           browser=True, known=["test@gmail.com"],
           returns="Registered or not, how the account signs in",
@@ -360,12 +370,15 @@ health = Health()
 async def _elsewhere_run(check: Check, email: str, turned_down: Exception) -> Answer:
     """The whole check again through other saved proxies, all at once: the first that gets an answer.
     A site that challenges most addresses (Cloudflare) lets a few through."""
-    async def through(proxy: str) -> Answer:
+    prints = random.sample(check.fingerprints, len(check.fingerprints)) or [check.impersonate or BROWSER]
+
+    async def through(proxy: str, fingerprint: str) -> Answer:
         async with BrowserClient(timeout=12, proxy=proxy, follow_redirects=check.follow_redirects,
-                                 impersonate=check.impersonate or BROWSER) as client:
+                                 impersonate=fingerprint) as client:
             return await check.run(email, client)
 
-    asking = [asyncio.create_task(through(proxy)) for proxy in other_addresses(check.elsewhere)]
+    asking = [asyncio.create_task(through(proxy, prints[i % len(prints)]))
+              for i, proxy in enumerate(other_addresses(check.elsewhere))]
     try:
         for done in asyncio.as_completed(asking):
             try:
@@ -389,12 +402,12 @@ async def _run(check: Check, email: str, http: BrowserClient) -> Answer:
 
 
 async def _run_once(check: Check, email: str, http: BrowserClient) -> Answer:
-    if (check.steps or check.impersonate) and isinstance(http, BrowserClient):
+    if (check.steps or check.impersonate or check.fingerprints) and isinstance(http, BrowserClient):
         # a page's token, then the question: fresh cookies, and both through one proxy (or direct);
         # impersonate lets a check use a mobile fingerprint where the desktop one is turned down
         async with BrowserClient(timeout=15, sticky=not check.direct, direct=check.direct,
                                  follow_redirects=check.follow_redirects,
-                                 impersonate=check.impersonate or BROWSER) as own:
+                                 impersonate=random.choice(check.fingerprints or (check.impersonate or BROWSER,))) as own:
             return await check.run(email, own)
     return await check.run(email, http)
 

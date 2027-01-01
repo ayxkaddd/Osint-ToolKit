@@ -128,6 +128,7 @@ class ProxyPool:
         self._user_urls: list[str] = []
         self._user_mtime: Optional[float] = None
         self._refreshing = asyncio.Lock()
+        self._again = False     # settings were saved while a refresh was running
         self._last_refresh = 0.0
         self._last_size = 0     # healthy proxies right after the last refresh
         self._counts = {"user": 0, "public": 0, "healthy": 0}
@@ -293,9 +294,17 @@ class ProxyPool:
         return good
 
     async def refresh(self, force: bool = False) -> None:
-        """Rebuild the healthy set. Safe to call often; skips if already running."""
+        """Rebuild the healthy set. Safe to call often: while one is running it is skipped, or,
+        with ``force`` (new settings), run again afterwards so they are not lost."""
         if self._refreshing.locked():
+            self._again = self._again or force
             return
+        await self._refresh(force)
+        while self._again:
+            self._again = False
+            await self._refresh(True)
+
+    async def _refresh(self, force: bool) -> None:
         async with self._refreshing:
             if not force and not _flag("PROXY_ENABLED", ENABLED_BY_DEFAULT):
                 self._healthy = []

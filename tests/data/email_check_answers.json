@@ -5637,20 +5637,6 @@
    }
   ]
  },
- "pewresearch": {
-  "registered": [
-   200,
-   {
-    "registered": true
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "registered": false
-   }
-  ]
- },
  "pff": {
   "registered": [
    200,
@@ -6197,24 +6183,6 @@
    200,
    {
     "registered": false
-   }
-  ]
- },
- "rambler": {
-  "registered": [
-   200,
-   {
-    "result": {
-     "exists": 1
-    }
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "result": {
-     "exists": 0
-    }
    }
   ]
  },
@@ -24132,35 +24100,6 @@
    }
   ]
  },
- "nytimes": {
-  "registered": [
-   200,
-   {
-    "meta": {
-     "contract": "1.0"
-    },
-    "data": {
-     "action": "authorize-email",
-     "redirect_uri": "",
-     "further_action": "show-login",
-     "ssoMethodsCount": 0
-    }
-   }
-  ],
-  "not_registered": [
-   200,
-   {
-    "meta": {
-     "contract": "1.0"
-    },
-    "data": {
-     "action": "authorize-email",
-     "redirect_uri": "",
-     "further_action": "show-register"
-    }
-   }
-  ]
- },
  "asana": {
   "registered": [
    200,
@@ -24817,5 +24756,29 @@
    "registered": "Synthetic: the exact BBVerify shape (userMembershipState + firstName/lastName) the app returns; a live positive has not been confirmed (no throwaway address is a BODi member). self_test is off.",
    "not_registered": "Live negative recorded 2026-12-29 through a US mobile proxy (made-up address -> UNKNOWN)."
   }
+ },
+ "life360": {
+  "registered": [
+   200,
+   {
+    "user": {
+     "firstName": "Ky...",
+     "avatar": null,
+     "email": null,
+     "loginEmail": null,
+     "id": null,
+     "lastName": null
+    },
+    "loginMethod": "email"
+   }
+  ],
+  "not_registered": [
+   404,
+   {
+    "errorMessage": "This login was not found",
+    "url": "/v3/users/lookup?email=nobody%40gmail.com",
+    "status": 404
+   }
+  ]
  }
 }

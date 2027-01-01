@@ -94,40 +94,23 @@ def test_mailru_reads_exists_and_a_block_is_an_error(http):
     assert got["bob@mail.ru"] == "found" and got["bob@bk.ru"] == "error" and got["bob@inbox.ru"] == "not_found"
 
 
-def test_rambler_free_name_comes_back_as_an_error_object(http):
-    def answer(method, url, kwargs):
-        realm = kwargs["json"]["params"][0]["realm"]
-        if realm == "rambler.ru":
-            return resp(body={"result": {"profile": {"status": "exist"}, "status": "OK"}})
-        if realm == "lenta.ru":
-            return resp(body={"result": {"error": {"errno": -2000, "strerror": "user not exist"}, "status": "ERROR"}})
-        return resp(body={"result": {"error": {"strerror": "Rate limit exceed"}, "status": "ERROR"}})
-    http.routes = [("jsonrpc", answer)]
+def test_rambler_mailboxes_are_asked_of_its_mail_server(http, monkeypatch):
+    from services import rambler_smtp
+
+    def replies(addresses):
+        answers = {"bob@rambler.ru": (250, "2.1.5 recipient ok"),
+                   "bob@lenta.ru": (540, "5.7.1 <bob@lenta.ru>: recipient address rejected: Inactive")}
+        return [answers.get(a, (554, "5.7.1 client host blocked")) for a in addresses]
+    monkeypatch.setattr(rambler_smtp, "_ask", replies)
     got = statuses(run(m.check_rambler("bob", http)))
     assert got["bob@rambler.ru"] == "found" and got["bob@lenta.ru"] == "not_found" and got["bob@ro.ru"] == "error"
+    assert run(rambler_smtp.lookup("bob@rambler.ru")).status == "registered"
+    assert run(rambler_smtp.lookup("bob@gmail.com")).status == "skipped"
 
-
-OVERFLOWED = {"result": {"error": {"strerror": "Rate limit exceed, at least `LoginAvailCheck` is overflowed"},
-                          "status": "ERROR"}}
-
-
-def test_rambler_asks_again_once_after_its_rate_limit(http, monkeypatch):
-    monkeypatch.setattr(m, "RAMBLER_RETRY_PAUSE", 0)
-    asked = {}
-
-    def answer(method, url, kwargs):
-        realm = kwargs["json"]["params"][0]["realm"]
-        asked[realm] = asked.get(realm, 0) + 1
-        if realm == "rambler.ru" and asked[realm] == 1:
-            return resp(body=OVERFLOWED)   # then an answer
-        if realm == "lenta.ru":
-            return resp(body=OVERFLOWED)   # every time
-        return resp(body={"result": {"profile": {"status": "exist"}, "status": "OK"}})
-    http.routes = [("jsonrpc", answer)]
-    results = {r.email: r for r in run(m.check_rambler("bob", http))}
-    assert results["bob@rambler.ru"].status == "found" and asked["rambler.ru"] == 2
-    assert results["bob@lenta.ru"].status == "error" and "Rate limited" in results["bob@lenta.ru"].reason
-    assert asked["lenta.ru"] == 2
+    def closed(addresses):
+        raise TimeoutError
+    monkeypatch.setattr(rambler_smtp, "_ask", closed)
+    assert set(statuses(run(m.check_rambler("bob", http))).values()) == {"error"}
 
 
 SIGNUP_PAGE = ('<input type="hidden" name="crumb" value="c1"><input name="acrumb" value="a1">'
@@ -262,7 +245,7 @@ def test_microsoft_checks_regional_domains(http):
     assert got["bob@hotmail.fr"] == "found" and got["bob@live.co.uk"] == "not_found" and len(got) == len(m.MS_DOMAINS)
 
 
-HTTP_PROVIDERS = [p for p in m.PROVIDERS if p.id not in ("gmail", "icloud")]
+HTTP_PROVIDERS = [p for p in m.PROVIDERS if p.id not in ("gmail", "icloud", "rambler")]   # rambler: a mail server
 
 
 @pytest.mark.parametrize("provider", HTTP_PROVIDERS, ids=lambda p: p.id)
