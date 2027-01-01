@@ -1,0 +1,37 @@
+/* Temporary New Year snow (January 2027). To remove it: this file, templates/snow.html,
+   static/snow-*.png, the
+   lines that include it, snow_on() in utils/static_assets.py and SNOW in resources.json and
+   settings_model.js. */
+.snow {
+    position: fixed;
+    inset: 0;
+    z-index: 30; /* over the page, under the header, menus and dialogs */
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Two pre-drawn 600px tiles that slide down by exactly their height: a seamless loop, moved by
+   the compositor, with no script. steps() keeps it near 30 frames a second, half the work. */
+.snow i {
+    position: absolute;
+    inset: -600px 0 0;
+    will-change: transform;
+}
+
+.snow i:nth-child(1) {
+    background-image: url("../snow-far.png");
+    animation: snow-fall 30s steps(900) infinite;
+}
+
+.snow i:nth-child(2) {
+    background-image: url("../snow-near.png");
+    animation: snow-fall 18s steps(540) infinite;
+}
+
+@keyframes snow-fall {
+    to { transform: translate3d(0, 600px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+    .snow { display: none; }
+}

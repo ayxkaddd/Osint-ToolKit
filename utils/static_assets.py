@@ -12,6 +12,8 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from utils import config
+
 STATIC_DIR = Path("static")
 CACHE_FOREVER = "public, max-age=31536000, immutable"
 CACHE_CHECK = "no-cache"
@@ -43,10 +45,16 @@ def static_url(path: str) -> str:
     return f"/static/{path}?v={version}" if version else f"/static/{path}"
 
 
+def snow_on() -> bool:
+    """The temporary New Year snow (templates/snow.html), on unless Settings turned it off."""
+    return (config.get_setting("SNOW") or "true").lower() == "true"
+
+
 def make_templates() -> Jinja2Templates:
     """The app's templates, with ``static_url`` available in every one."""
     templates = Jinja2Templates(directory="templates")
     templates.env.globals["static_url"] = static_url
+    templates.env.globals["snow_on"] = snow_on
     return templates
 
 

@@ -2,6 +2,12 @@
   "toolkit": {
     "name": "Toolkit",
     "settings": {
+      "SNOW": {
+        "type": "checkbox",
+        "default": "true",
+        "label": "Falling snow",
+        "help": "A New Year decoration for a week or so. It shows on the next page you open."
+      },
       "DEBUG_LOG": {
         "type": "checkbox",
         "label": "Write a debug log (debug.log in the toolkit's folder)",
