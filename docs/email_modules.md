@@ -12,10 +12,12 @@ The Email accounts module (`/email-accounts`) asks 1402 sites whether an address
 Credentials are never sent through the proxy pool. These checks are never used by the background self-test.
 
 - **Voxer** (`voxer`): `VOXER_SESSION_KEY` + `VOXER_ROUTER` (your Voxer web session); optional `VOXER_COOKIES`; not asked without the key and router
+- **Rambler Mail** (`rambler`): Outgoing port 25
 - **FitOn** (`fiton`): `FITON_TOKEN` for the profile
 - **MapMyWalk** (`mapmywalk`): Optional `MAPMY_TOKEN` + `MAPMY_API_KEY` for the profile
 - **Duolingo** (`duolingo`): `DUOLINGO_JWT` or `DUOLINGO_AUTOCREATE`; not asked without them
 - **BBC** (`bbc`): Chrome or Chromium
+- **The New York Times** (`nytimes`): Chrome, and a display (Xvfb is started by the check)
 - **Amazon** (`amazon`): Chrome or Chromium
 - **CaratLane** (`caratlane`): Playwright and Lightpanda (python scripts/install_lightpanda.py)
 - **Snapchat (browser)** (`snapchat_browser`): SNAPCHAT_BROWSER_ENABLED (shared Phone accounts setting) and Chrome/Chromium; optional SNAPCHAT_BROWSER_BIN
@@ -115,7 +117,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
 | [Proton Mail](https://proton.me) | `proton` | Sign-in step | Key fingerprint, Key created | Also an address on a custom domain hosted at Proton |
-| [Rambler ID](https://rambler.ru) | `rambler` | Sign-up form | Registered or not |  |
+| [Rambler Mail](https://rambler.ru) | `rambler` | Code (sign-up form) | Whether the mailbox exists | Rambler's mail server is asked whether it takes mail for the address; the session ends before any message, so nothing is sent. Only for Rambler's own domains; needs Outgoing port 25 |
 | [Seznam Email](https://seznam.cz) | `seznam` | Sign-up form | Registered or not | Whether a seznam.cz, email.cz or post.cz mailbox exists, from the mailbox sign-up's username check. Other domains are skipped; only addresses at email.cz, post.cz, seznam.cz |
 | [Yahoo / AOL](https://yahoo.com) | `yahoo` | Code (sign-up form) | Registered or not | Only yahoo.com and aol.com addresses: whether the mailbox exists, from the sign-up's own ID check |
 | [Yandex ID](https://yandex.com) | `yandex` | Sign-in step | Signs in with, Preferred, Two-factor (RFC) |  |
@@ -531,7 +533,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [News24](https://news24.com) | `news24` | Firebase sign-in | Signs in with |  |
 | [NewsBreak](https://newsbreak.com) | `newsbreak` | Sign-in step | Signs in with |  |
 | [Nin](https://nin.rs) | `nin` | Firebase sign-in | Signs in with |  |
-| [The New York Times](https://nytimes.com) | `nytimes` | Sign-in step | Signs in with, Linked social sign-ins | The sign-in page's first step. Codes and links are separate calls that are never made. Its bot check turns down a Referer without the page's query |
+| [The New York Times](https://nytimes.com) | `nytimes` | Code (sign-in step) | Registered or not, how the account signs in | The sign-in page's first step, from a headed Chrome on a private virtual display (DataDome turns plain requests down). Codes and links are separate calls that are never made; needs Chrome, and a display (Xvfb is started by the check) |
 | [The Quint](https://thequint.com) | `thequint` | Firebase sign-in | Signs in with |  |
 | [Theimpression](https://theimpression.com) | `theimpression` | Firebase sign-in | Signs in with |  |
 | [Times of India, Gaana](https://indiatimes.com) | `timesinternet` | Sign-in step | Status |  |
@@ -557,7 +559,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Spur](https://spur.us) | `spur` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Visualping](https://visualping.io) | `visualping` | AWS Cognito sign-in | Registered or not |  |
 
-### Other (394)
+### Other (393)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -808,7 +810,6 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Peregrine Land](https://peregrine.land) | `peregrine_land` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [PerpDB](https://perpdb.xyz) | `perpdb` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Persuits](https://persuits.com) | `persuits` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
-| [Pewresearch](https://pewresearch.org) | `pewresearch` | Firebase sign-in | Signs in with |  |
 | [Pff](https://pff.com) | `pff` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [PG](https://exlaso.in) | `pg` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
 | [Picflow](https://picflow.com) | `picflow` | Clerk sign-in | Name, Picture, Signs in with, Two-factor, Phone (masked) |  |
@@ -1162,7 +1163,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Época Cosméticos](https://epocacosmeticos.com.br) | `epocacosmeticos` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 | [Éxito](https://exito.com) | `exito` | VTEX checkout | Profile ID, Name (masked), Document (masked), Phone (masked), Company, Saved cards, Card numbers (masked), Address states, Address cities (masked) |  |
 
-### Social (39)
+### Social (40)
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -1184,6 +1185,7 @@ Credentials are never sent through the proxy pool. These checks are never used b
 | [Inkitt](https://inkitt.com) | `inkitt` | Firebase sign-in | Signs in with |  |
 | [Instagram](https://instagram.com) | `instagram` | Code (recovery options (send-free)) | Registered or not; the account's masked recovery options and picture when shown | The lookup step of Instagram's web password-recovery flow names whether an address has an account and lists its masked recovery options. Nothing is sent: selecting a delivery option and its reCAPTCHA are a separate step this never performs. Confirmed silent |
 | [Libravatar](https://libravatar.org) | `libravatar` | Code (sign-in step) | Picture | A picture on the open, federated Gravatar alternative, asked without its Gravatar fallback. Picture only: no profile is public. Only the central service, not an address's own domain's avatar server |
+| [Life360](https://life360.com) | `life360` | Sign-in step | First letters of the name, Signs in with | Life360's own account-lookup endpoint, found on its sign-up page (a public client credential, not a login of the operator's). Registered or not, the first letters of the name and whether the account signs in by phone or email. Read-only; nothing is sent. |
 | [Locket](https://locket.camera) | `locket` | Sign-in step | Registered or not |  |
 | [Magic](https://magic.ly) | `magic` | Firebase sign-in | Signs in with |  |
 | [Mastodon (mastodon.social)](https://mastodon.social) | `mastodon` | Sign-up form | Registered or not |  |

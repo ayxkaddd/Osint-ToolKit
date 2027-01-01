@@ -130,7 +130,8 @@ Email accounts and Phone accounts work without any setup. A few of their sites n
 - **Samsung** uses a free headless Chrome or Chromium by default. Install Chrome, or run `python -m patchright install chromium`, then `python -m services.samsung_browser setup` to prepare its local speech model. **Settings → Advanced → Samsung** can use a visible browser or paid [Anti-captcha](https://anti-captcha.com) instead; only the selected way runs. A rejected CAPTCHA is "couldn't tell", and no way always gets through. See [Samsung setup and limits](samsung_free_browser.md).
 - **Apple** says whether an address has an account without a browser. Its masked trusted phone numbers are a separate, slower step, off until you turn on **Settings → Modules → Apple phone numbers** (`APPLE_PHONES` in `.env`): it needs Chrome and a GPU, works better with residential or mobile proxies saved under Proxies, and doesn't always get through.
 - **Snapchat** is off until you turn it on in **Settings → Advanced → Snapchat browser**. It uses installed Chrome or Chromium, or `python -m playwright install chromium`.
-- **Amazon** and **Trip.com** need Google Chrome or Chromium. Trip.com also needs `Xvfb` (Linux): it opens the browser on a private display of its own, so no window appears.
+- **Amazon**, **Trip.com** and **The New York Times** need Google Chrome or Chromium. Trip.com and The New York Times also need `Xvfb` (Linux): the browser opens on a private display of its own, so no window appears.
+- **Rambler** asks its mail server whether a mailbox exists (no message is sent), so it needs outgoing port 25, which many home providers block.
 - **CaratLane** uses Lightpanda (Linux and macOS): `python scripts/install_lightpanda.py`.
 - **Zenoti**: about 120 smaller booking sites are asked only with **Check every Zenoti booking site** on in Settings, because they make searches slower.
 - **OK.ru and Lidl** go through the proxy pool (Settings → **Proxies**), like the other checks.

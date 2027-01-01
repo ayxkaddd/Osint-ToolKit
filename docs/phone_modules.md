@@ -3,7 +3,7 @@
 <!-- Made by `python -m services.phone_accounts docs` from services/phone_checks.yaml and the
      code checks in services/phone_accounts.py. Don't edit by hand: a test fails when it's out of step. -->
 
-The Phone accounts module (`/phone-accounts`) asks 424 sites whether a phone number is registered there, through sign-in, sign-up, read-only recovery options or contact matching. No verification code, call, password reset or target account sign-up is requested. Contact matching uses the same sessions as Email accounts and may suggest the session's account to the owner; use throwaways. An unmatched contact is couldn't tell, because privacy settings can hide it. Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
+The Phone accounts module (`/phone-accounts`) asks 425 sites whether a phone number is registered there, through sign-in, sign-up, read-only recovery options or contact matching. No verification code, call, password reset or target account sign-up is requested. Contact matching uses the same sessions as Email accounts and may suggest the session's account to the owner; use throwaways. An unmatched contact is couldn't tell, because privacy settings can hide it. Each answer is registered, not registered, couldn't tell (with why) or not asked. The number must carry its country code.
 
 | Site | ID | Asks | Returns | Note |
 |---|---|---|---|---|
@@ -375,6 +375,7 @@ The Phone accounts module (`/phone-accounts`) asks 424 sites whether a phone num
 | [Fred](https://fredapp.com) | `fredapp` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Heckler](https://heckler.com) | `heckler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
 | [Holler](https://holler.com) | `holler` | Clerk sign-in | Email (masked), Name, Picture, Signs in with, Two-factor |  |
+| [Life360](https://life360.com) | `life360` | Code (sign-in step) | First letters of the name, Signs in with | Life360's own account-lookup endpoint (a public client credential, not a login of the operator's). Registered or not, the first letters of the name and whether the account signs in by phone or email. Not self-tested: some of the fictional 555-01xx test numbers are real Life360 accounts |
 | [MeWe](https://mewe.com) | `mewe` | Sign-in step | Registered or not |  |
 | [OK.ru](https://ok.ru) | `okru` | Code (recovery options (send-free)) | Masked name, phone/email hints, age, join date when available | Anonymous account search and recovery-options page only; no code or password attempt. Goes through the proxy pool; a proxy is needed where OK.ru is blocked |
 | [Snapchat](https://snapchat.com) | `snapchat` | Code (sign-in step) | Registered or not, from an explicit password challenge or account-not-found response | Headless browser runs Snapchat's own CAPTCHA flow. Only one identifier lookup and up to two native CAPTCHA answers; final response withheld before password/OTP actions. Runs directly and serially; never automatically self-tested |
