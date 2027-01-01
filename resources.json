@@ -6,7 +6,7 @@
         "type": "checkbox",
         "default": "true",
         "label": "Falling snow",
-        "help": "A New Year decoration for a week or so. It shows on the next page you open."
+        "help": "A New Year decoration. It shows on the next page you open."
       },
       "DEBUG_LOG": {
         "type": "checkbox",
